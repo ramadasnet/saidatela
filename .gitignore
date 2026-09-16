@@ -1,0 +1,69 @@
+# Nuxt dev/build outputs
+.output
+.data
+.nuxt
+.nitro
+.cache
+dist
+
+# Node dependencies
+node_modules
+
+# Logs
+logs
+*.log
+
+# Misc
+.DS_Store
+.fleet
+.idea
+
+# Local env files
+.env
+.env.*
+!.env.example
+
+# SetMeUp secrets (never commit real credentials)
+settings.secret.json
+settings.local.json
+
+# Private keys and exported credentials
+*.key
+*.keystore
+*.p12
+*.pem
+*.pfx
+*.jks
+credentials*.json
+client_secret*.json
+service-account*.json
+service_account*.json
+google-services.json
+GoogleService-Info.plist
+
+# Android
+android/.gradle
+android/build
+android/*/build
+android/local.properties
+android/captures
+android/.externalNativeBuild
+android/.cxx
+android/.kotlin
+
+# iOS / Xcode
+ios/*.xcodeproj
+ios/*.xcworkspace
+ios/DerivedData
+ios/build
+ios/.build
+ios/Pods
+ios/**/xcuserdata
+ios/**/*.xcuserstate
+
+# Local databases and dumps
+*.db
+*.dump
+*.sqlite
+*.sqlite3
+*.sql

@@ -1,0 +1,8 @@
+// Debug configuration: inherits the shared settings, override values below for local development.
+#include "Settings.xcconfig"
+
+// Example: point debug builds to a local server (uncomment and adapt).
+// CHAPPERONE_API_BASE_URL = http:/$()/localhost:3000
+
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
+SWIFT_OPTIMIZATION_LEVEL = -Onone

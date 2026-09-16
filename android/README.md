@@ -1,0 +1,134 @@
+# Chapperone Android child app
+
+Kotlin + Jetpack Compose (Material 3) app installed on the child's Android phone or tablet. It pairs with the parents dashboard, enforces the screen time, time of day windows, schedules and app policies described in [`docs/device-api.md`](../docs/device-api.md), and reports usage, location and timeline events to the server.
+
+## Architecture
+
+```
+app/src/main/kotlin/net/ramadasnet/chapperone/
+├── ChapperoneApp.kt        Application: builds AppGraph, resumes protection when paired
+├── AppGraph.kt             Manual dependency graph (service locator)
+├── data/
+│   ├── api/                OkHttp + kotlinx.serialization client for the device API
+│   ├── model/              State and request/response models (mirror docs/device-api.md)
+│   └── store/              DataStore (state, usage, queues) and EncryptedSharedPreferences (token, PIN hash)
+├── domain/                 Pure, unit tested logic: PolicyEngine, TimeRules, AllowanceCalculator, UsageTracker, PinHasher
+├── dns/                    IPv4/UDP DNS packet parser, checksums and the DoH client
+├── service/                MonitorService, AppAccessibilityService, DnsVpnService, FCM service, receivers, enforcement glue
+├── sync/                   SyncManager (heartbeats, commands, apps), ProtectionManager, EventReporter, PairingManager, Unlinker
+├── system/                 Android facades: permissions, notifications, network, location, alarms, app inventory
+├── ui/                     Compose screens (pairing, QR scanner, permissions, PIN, home, parent area, blocked)
+└── work/                   WorkManager workers (idle heartbeat, daily app inventory)
+```
+
+Enforcement approach: **Device Admin + AccessibilityService + UsageStatsManager + local VpnService for DNS**. There is no Device Owner / managed provisioning, so the app can be installed on an already set up device (see limitations below).
+
+## Building
+
+Requirements:
+
+- JDK 17 (Android Gradle Plugin 8.7 requires it; newer JDKs are not supported by the Gradle version used here).
+- Android SDK with platform 35 and build tools 35 (`ANDROID_HOME` or `local.properties` with `sdk.dir=...`).
+- Gradle is provided by the wrapper (`./gradlew`); no global install is needed.
+
+```bash
+cd android
+./gradlew :app:assembleDebug        # debug APK in app/build/outputs/apk/debug/
+./gradlew :app:testDebugUnitTest    # JVM unit tests (PolicyEngine, TimeRules, DNS packets...)
+./gradlew :app:assembleRelease      # needs a signing configuration
+```
+
+The version catalog lives in `gradle/libs.versions.toml` (Kotlin 2.1, Compose BOM, kotlinx.serialization, OkHttp, WorkManager, CameraX, ML Kit, Firebase BOM, Play Services location).
+
+### Environment values (`gradle.properties`)
+
+No environment specific value is hard-coded. Everything comes from `gradle.properties` and can be overridden with an environment variable of the same name at build time (for CI). They end up as `BuildConfig` fields.
+
+| Property                              | Default                  | Purpose                                                           |
+| ------------------------------------- | ------------------------ | ----------------------------------------------------------------- |
+| `CHAPPERONE_API_BASE_URL`             | `http://10.0.2.2:3010`   | Default server origin (emulator -> host). Overridden at runtime by the `api` query parameter of the pairing QR / deep link. |
+| `CHAPPERONE_PAIR_SCHEME`              | `chapperone`             | Deep link scheme registered for `<scheme>://pair?code=...&api=...`. |
+| `CHAPPERONE_HEARTBEAT_ACTIVE_SECONDS` | `60`                     | Heartbeat interval while the screen is on.                        |
+| `CHAPPERONE_HEARTBEAT_IDLE_MINUTES`   | `15`                     | WorkManager heartbeat interval while idle (minimum 15).           |
+| `CHAPPERONE_APPS_SYNC_HOURS`          | `24`                     | Installed apps inventory interval.                                |
+| `CHAPPERONE_LOCATION_TIMEOUT_SECONDS` | `30`                     | Timeout for a fresh location fix.                                 |
+| `CHAPPERONE_DNS_TUN_ADDRESS`          | `10.111.222.1`           | Address of the local DNS tunnel interface.                        |
+| `CHAPPERONE_DNS_FAKE_SERVER`          | `10.111.222.3`           | Fake DNS server advertised to the system and routed into the tunnel. |
+| `CHAPPERONE_DOH_BASE_URL`             | `https://dns.nextdns.io` | DoH endpoint base; the NextDNS configuration code is appended.    |
+
+Example for a production build:
+
+```bash
+CHAPPERONE_API_BASE_URL=https://chapperone.app ./gradlew :app:assembleRelease
+```
+
+### `google-services.json` (Firebase Cloud Messaging)
+
+Push notifications use FCM. Download `google-services.json` for the Android app `net.ramadasnet.chapperone` from the Firebase console and place it at `app/google-services.json` (gitignored). `app/google-services.example.json` shows the expected shape.
+
+The Google services Gradle plugin is applied **only when the file exists**, so the project builds without it; in that case Firebase is not initialised, the app reports no push token and relies on the periodic heartbeats only.
+
+## Runtime behaviour
+
+- **Pairing**: 10 character code typed (auto uppercase) or scanned from the dashboard QR (`chapperone://pair?code=...&api=...`). `POST /api/device/pair`, token stored in EncryptedSharedPreferences, state stored in DataStore.
+- **Permissions walkthrough**: usage access, accessibility service, display over other apps, device admin, notifications (Android 13+), location + background location, ignore battery optimizations, VPN consent (only when NextDNS is enabled). Required ones must be granted to continue.
+- **Optional offline PIN** (4-8 digits) stored as a salted SHA-256 hash. Can be skipped; changeable from the parent area.
+- **State sync**: heartbeat every 60 s while the screen is on (`MonitorService`), every 15 min while idle (WorkManager), immediately on FCM data messages and when the app opens. Commands are executed and acknowledged; the last state is persisted so enforcement works offline using the family `timezone`.
+- **Usage counting**: seconds of screen-on foreground use, excluding `allow_always` apps, Chapperone, the launcher and system UI. Resets at family midnight, sent as a running total (`usedSecondsToday`).
+- **Enforcement**: the accessibility service reports the foreground package, the pure `PolicyEngine` applies the precedence list of `docs/device-api.md`, blocked apps are sent home (`GLOBAL_ACTION_HOME`) and `BlockedActivity` covers the screen. Without the accessibility service the monitor falls back to `UsageStatsManager` polling (slower, no home action).
+- **Blocked screen**: reason text, 5 taps on the title within 2 s reveal the PIN form (if a PIN exists) and the online code flow. PIN -> mandatory 10 min / 1 h auto reactivation, `POST /api/device/protection`. Code -> optional 10 min / 1 h / 24 h / never, `POST /api/device/deactivate`. Reactivation uses `AlarmManager` (exact when allowed) and works offline.
+- **Child notifications**: allowance < 15 / < 5 min, device locks in < 15 / < 5 min, extra time granted; each once per family day. A persistent low priority notification belongs to the foreground service.
+- **Timeline events**: `wifi_connected` (only when the SSID changes), `vpn_connected` (third party VPNs only), queued offline and flushed with exponential backoff. `app_installed` is derived server side from `PUT /api/device/apps`.
+- **Installed apps**: uploaded after pairing, on package added / removed / fully removed, and daily.
+- **Unlink**: any `401` wipes token, PIN, state and queues, stops the services and the DNS tunnel and returns to pairing.
+
+## Permissions rationale
+
+| Permission / special access                 | Why                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `PACKAGE_USAGE_STATS` (usage access)        | Count screen time and detect the foreground app when the accessibility service is off. |
+| Accessibility service                       | Real time foreground app detection, closing blocked apps, guarding the Settings screens that could disable Chapperone. No content is stored or transmitted. |
+| `SYSTEM_ALERT_WINDOW`                       | Show the blocked screen on top of other apps from the background.                     |
+| Device admin (`BIND_DEVICE_ADMIN`)          | Warn on deactivation and report tampering; makes uninstalling harder.                 |
+| `POST_NOTIFICATIONS`                        | Screen time reminders, extra time, protection alerts.                                 |
+| `ACCESS_FINE_LOCATION` + `ACCESS_BACKGROUND_LOCATION` | Answer the parent's `locate` command even when the app is not open; also needed to read the Wi-Fi SSID. |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`      | Keep the monitor service and heartbeats reliable.                                     |
+| `FOREGROUND_SERVICE(_SPECIAL_USE)`          | The monitor service runs as a foreground service (special use subtype: parental control). |
+| `SCHEDULE_EXACT_ALARM`                      | Re-enable protection exactly at `reactivateAt`, offline. Falls back to inexact alarms. |
+| `QUERY_ALL_PACKAGES`                        | Build the installed apps inventory for the dashboard (parental control apps qualify). |
+| `BIND_VPN_SERVICE` + VPN consent            | Local DNS-only tunnel for NextDNS.                                                    |
+| `CAMERA`                                    | Scan the pairing QR code (only during pairing).                                       |
+| `RECEIVE_BOOT_COMPLETED`                    | Resume protection after a reboot.                                                     |
+
+## NextDNS (DNS VpnService)
+
+When `config.nextDns.enabled` is true, `DnsVpnService` establishes a VPN interface that:
+
+- advertises a fake DNS server (`CHAPPERONE_DNS_FAKE_SERVER`) and routes **only** that `/32`, so all system DNS queries enter the tunnel while every other packet uses the normal network;
+- excludes Chapperone itself (`addDisallowedApplication`) so its own HTTPS/DoH traffic never loops;
+- parses each IPv4/UDP packet (`dns/DnsPacket.kt`), forwards the DNS message to `https://dns.nextdns.io/<code>` with `application/dns-message` (RFC 8484) and writes the answer back with recomputed IPv4 and UDP checksums.
+
+The tunnel stops when the parent disables NextDNS or the device is unlinked. It keeps running while protection is paused (pausing only concerns app blocking). Only UDP over IPv4 is handled; DNS over TCP, IPv6 DNS servers and DoT/DoH configured by other apps bypass the tunnel. Android allows a single VPN at a time: if the child enables another VPN app the tunnel is revoked (`onRevoke`) and the third party VPN is reported as a `vpn_connected` event.
+
+## Limitations: Device Admin vs Device Owner
+
+Chapperone uses the legacy Device Admin API plus an accessibility service, not Device Owner (managed device). Consequences:
+
+- The child can still reach *Settings > Security > Device admin apps*, *App info* and *Accessibility*. The accessibility service detects those screens (by text heuristics) and bounces back, but this is best effort: OEM Settings apps with different wording, split screen, or a disabled accessibility service can defeat it.
+- Uninstall cannot be hard-blocked. Removing the device admin triggers a warning (`onDisableRequested`) and, when completed, a `protection_disabled` event with method `device_admin_removed` plus a "Protection incomplete" notification.
+- Force stop, "clear data", safe mode, factory reset and Android's guest/work profiles are outside the app's control.
+- The blocked screen relies on `SYSTEM_ALERT_WINDOW` / accessibility to be started from the background; on some Android 14+ builds the start may be delayed by the system.
+- Device Owner mode would make the app unremovable and allow true package suspension, but it requires a factory reset / provisioning of the device, which is why it was ruled out.
+
+## Google Play policy notes
+
+- **Accessibility service**: Play requires the `IsAccessibilityTool` flag to be false for non assistive uses and a prominent in-app disclosure. The onboarding screen explains what the service does before sending the user to Settings, and the service description (`strings.xml`) states that no content is recorded or transmitted. Declare the "Parental control" core functionality in the Play Console *AccessibilityService API* declaration form.
+- **Device admin**: allowed for parental control apps; the Play listing must describe it. Do not request the deprecated password policies (only `force-lock` / `watch-login` are declared).
+- **`QUERY_ALL_PACKAGES`**: requires a declaration; parental control is an accepted use case.
+- **Background location**: requires a Play Console declaration and the in-app explanation shown in the permissions screen.
+- **VpnService**: the app must declare the VPN usage in the Play Console; the tunnel handles only DNS and does not collect traffic.
+- **Foreground service special use**: the manifest declares the `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` reason; describe it in the Play Console FGS declaration.
+
+## Verification status
+
+The code was written and reviewed without an Android SDK at hand: it has not been compiled or run on a device yet. Before the first release, run the unit tests and the debug build, and exercise on real devices: accessibility bouncing on stock Android and Samsung One UI, the blocked screen over the lock screen, alarm based reactivation with the app killed, the DNS tunnel with IPv6 networks, and FCM delivery in Doze.

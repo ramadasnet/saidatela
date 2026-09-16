@@ -1,0 +1,170 @@
+// Load, validate and cache application settings with SetMeUp.
+// Files are loaded from the settings directory (settings.json, settings.NODE_ENV.json, settings.secret.json)
+// and any key can be overridden with CHAPPERONE_ prefixed environment variables.
+import path from "node:path"
+import setmeup from "setmeup"
+import {z} from "zod"
+
+const envPrefix = "CHAPPERONE"
+
+// Environment variables always arrive as strings, so every leaf accepts coercion.
+const bool = z.preprocess((value) => (value === "true" ? true : value === "false" ? false : value), z.boolean())
+const int = z.coerce.number().int()
+const str = z.preprocess((value) => (value === undefined || value === null ? "" : String(value)), z.string())
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM")
+const intList = z.preprocess(
+    (value) =>
+        typeof value === "string"
+            ? value
+                  .split(",")
+                  .map((item) => Number(item.trim()))
+                  .filter((item) => Number.isFinite(item))
+            : value,
+    z.array(z.number().int().positive())
+)
+
+const planSchema = z.object({
+    name: str,
+    parents: int.min(1),
+    children: int.min(1),
+    devicesPerChild: int.min(1),
+    customSchedules: bool,
+    priceEur: z.coerce.number().min(0),
+    stripePriceId: str.default("")
+})
+
+// Full settings tree. Keep in sync with settings.json.
+export const settingsSchema = z.object({
+    app: z.object({
+        name: str,
+        url: z.url().transform((value) => new URL(value).origin),
+        supportEmail: str,
+        chatbaseEmbedUrl: str,
+        defaultTimezone: str,
+        androidStoreUrl: str,
+        iosStoreUrl: str
+    }),
+    logging: z.object({
+        json: bool,
+        timestamp: bool,
+        level: z.enum(["debug", "info", "warn", "error"])
+    }),
+    database: z.object({
+        uri: str,
+        name: str.pipe(z.string().min(1)),
+        maxPoolSize: int.min(1),
+        minPoolSize: int.min(0),
+        serverSelectionTimeoutMS: int.min(100)
+    }),
+    auth: z.object({
+        sessionCookie: str.pipe(z.string().min(1)),
+        sessionDays: int.min(1),
+        magicLinkMinutes: int.min(1),
+        inviteDays: int.min(1),
+        google: z.object({clientId: str, clientSecret: str}),
+        microsoft: z.object({clientId: str, clientSecret: str, tenant: str})
+    }),
+    security: z.object({
+        sessionSecret: str,
+        checkOrigin: bool
+    }),
+    mail: z.object({
+        host: str,
+        port: int.min(1).max(65535),
+        secure: bool,
+        user: str,
+        password: str,
+        from: str
+    }),
+    devices: z.object({
+        codeLength: int.min(6).max(16),
+        pairingCodeMinutes: int.min(1),
+        deactivationCodeMinutes: int.min(1),
+        heartbeatSeconds: int.min(10),
+        idleHeartbeatMinutes: int.min(1),
+        offlineAfterMinutes: int.min(1),
+        eventsRetentionDays: int.min(1),
+        usageRetentionDays: int.min(1)
+    }),
+    screenTime: z.object({
+        extraTimePresets: intList,
+        reactivatePresetsCode: intList,
+        reactivatePresetsPin: intList,
+        defaultDailyLimitMinutes: int.min(0),
+        defaultWindow: z.object({start: clock, end: clock})
+    }),
+    plans: z.object({
+        free: planSchema,
+        plus: planSchema,
+        max: planSchema
+    }),
+    stripe: z.object({
+        secretKey: str,
+        publishableKey: str,
+        webhookSecret: str,
+        currency: str.pipe(z.string().length(3))
+    }),
+    firebase: z.object({
+        projectId: str,
+        serviceAccount: str
+    }),
+    mapbox: z.object({
+        token: str,
+        style: str
+    })
+})
+
+export type Settings = z.infer<typeof settingsSchema>
+export type PlanSettings = Settings["plans"][keyof Settings["plans"]]
+
+// Directory containing the settings files (defaults to the process working directory).
+export function resolveSettingsDir(): string {
+    return process.env.CHAPPERONE_SETTINGS_DIR ? path.resolve(process.env.CHAPPERONE_SETTINGS_DIR) : process.cwd()
+}
+
+// Validate a raw settings object (exported for tests).
+export function parseSettings(raw: unknown): Settings {
+    return settingsSchema.parse(raw)
+}
+
+let cached: Settings | undefined
+
+// Load settings once: JSON files first, then environment overrides, then validation.
+export function getSettings(): Settings {
+    if (cached) {
+        return cached
+    }
+    const dir = resolveSettingsDir()
+    const env = process.env.APP_ENV || process.env.NODE_ENV || "development"
+    // Never write encrypted secrets back to disk from the application process.
+    setmeup.readOnly = true
+    setmeup.load([path.join(dir, "settings.json"), path.join(dir, `settings.${env}.json`), path.join(dir, "settings.local.json"), path.join(dir, "settings.secret.json")])
+    setmeup.loadFromEnv(envPrefix)
+    cached = parseSettings(setmeup.settings)
+    return cached
+}
+
+// Drop the cached settings so the next call reloads them (tests only).
+export function resetSettings(): void {
+    cached = undefined
+    setmeup.reset()
+}
+
+// Error raised when a required setting is missing; Nitro maps `statusCode` to the HTTP response.
+export class MissingSettingError extends Error {
+    statusCode = 503
+    statusMessage: string
+
+    constructor(name: string) {
+        super(`Missing required setting: ${name}`)
+        this.statusMessage = this.message
+    }
+}
+
+// Return a setting that must be present, failing with a service-unavailable error otherwise.
+export function requireSetting<T>(value: T, name: string): NonNullable<T> {
+    if (value === undefined || value === null || value === "") {
+        throw new MissingSettingError(name)
+    }
+    return value as NonNullable<T>
+}

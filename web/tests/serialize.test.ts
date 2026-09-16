@@ -1,0 +1,60 @@
+// Serialization helpers for devices and installed apps.
+import {describe, expect, test} from "bun:test"
+import {ObjectId} from "mongodb"
+import {mergeInstalledApps} from "../server/domain/children/serialize"
+import {isDeviceOnline, serializeProtection} from "../server/domain/devices/serialize"
+import type {DeviceDocument} from "../shared/types/domain"
+
+function device(overrides: Partial<DeviceDocument>): DeviceDocument {
+    const now = new Date()
+    return {
+        familyId: new ObjectId(),
+        childId: new ObjectId(),
+        name: "Test",
+        platform: "android",
+        status: "active",
+        protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+        pinConfigured: false,
+        apps: [],
+        createdAt: now,
+        updatedAt: now,
+        ...overrides
+    }
+}
+
+describe("serializeProtection", () => {
+    test("shows an expired pause as active again", () => {
+        const now = new Date("2026-09-16T12:00:00.000Z")
+        const paused = {active: false, disabledAt: new Date("2026-09-16T11:00:00.000Z"), disabledBy: "pin" as const, reactivateAt: new Date("2026-09-16T11:10:00.000Z")}
+        expect(serializeProtection(paused, now).active).toBe(true)
+        const stillPaused = {...paused, reactivateAt: new Date("2026-09-16T12:10:00.000Z")}
+        expect(serializeProtection(stillPaused, now)).toEqual({active: false, disabledAt: "2026-09-16T11:00:00.000Z", disabledBy: "pin", reactivateAt: "2026-09-16T12:10:00.000Z"})
+    })
+})
+
+describe("isDeviceOnline", () => {
+    test("depends on the last heartbeat and the configured window", () => {
+        const now = new Date("2026-09-16T12:00:00.000Z")
+        expect(isDeviceOnline(device({lastSeenAt: new Date("2026-09-16T11:50:00.000Z")}), now)).toBe(true)
+        expect(isDeviceOnline(device({lastSeenAt: new Date("2026-09-16T11:00:00.000Z")}), now)).toBe(false)
+        expect(isDeviceOnline(device({status: "pending"}), now)).toBe(false)
+    })
+})
+
+describe("mergeInstalledApps", () => {
+    test("merges apps across devices and platforms", () => {
+        const apps = mergeInstalledApps([
+            device({
+                apps: [
+                    {appId: "com.whatsapp", name: "WhatsApp"},
+                    {appId: "com.b", name: "B"}
+                ]
+            }),
+            device({platform: "ios", apps: [{appId: "com.whatsapp", name: "WhatsApp"}]})
+        ])
+        expect(apps).toEqual([
+            {appId: "com.b", name: "B", platforms: ["android"]},
+            {appId: "com.whatsapp", name: "WhatsApp", platforms: ["android", "ios"]}
+        ])
+    })
+})

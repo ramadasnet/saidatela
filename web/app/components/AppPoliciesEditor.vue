@@ -1,0 +1,117 @@
+<script setup lang="ts">
+// App policies (always allow / block), system app blocks and NextDNS.
+import {Search} from "lucide-vue-next"
+import type {AppPolicyOption, ChildSummary} from "~~/shared/types/api"
+import type {AppPolicyEntry} from "~~/shared/types/domain"
+
+const props = defineProps<{child: ChildSummary}>()
+const children = useChildrenStore()
+const {busy, error, success, run} = useApiAction()
+
+const search = ref("")
+const policies = ref<Record<string, AppPolicyOption>>({})
+const system = ref({...props.child.config.system})
+const nextDns = ref({enabled: props.child.config.nextDns?.enabled ?? false, code: props.child.config.nextDns?.code ?? ""})
+const iosOnly = computed(() => props.child.devices.length > 0 && props.child.devices.every((device) => device.platform === "ios"))
+
+// Rebuild the local policy map from the child configuration.
+function reset() {
+    policies.value = Object.fromEntries(props.child.config.apps.map((entry) => [entry.appId, entry.policy]))
+    system.value = {...props.child.config.system}
+    nextDns.value = {enabled: props.child.config.nextDns?.enabled ?? false, code: props.child.config.nextDns?.code ?? ""}
+}
+reset()
+watch(() => props.child.updatedAt, reset)
+
+// Apps known from the devices plus any app that has a policy but is no longer installed.
+const apps = computed(() => {
+    const known = new Map(props.child.apps.map((app) => [app.appId, app]))
+    for (const entry of props.child.config.apps) {
+        if (!known.has(entry.appId)) {
+            known.set(entry.appId, {appId: entry.appId, name: entry.appId, platforms: []})
+        }
+    }
+    const term = search.value.trim().toLowerCase()
+    return [...known.values()].filter((app) => !term || app.name.toLowerCase().includes(term) || app.appId.toLowerCase().includes(term)).sort((a, b) => a.name.localeCompare(b.name))
+})
+
+async function save() {
+    const entries: AppPolicyEntry[] = Object.entries(policies.value)
+        .filter(([, policy]) => policy !== "default")
+        .map(([appId, policy]) => ({appId, policy: policy as AppPolicyEntry["policy"]}))
+    const updated = await run(
+        () => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {apps: entries, system: system.value, nextDns: nextDns.value.enabled || nextDns.value.code ? nextDns.value : null}}}),
+        "App rules saved."
+    )
+    if (updated) {
+        children.upsert(updated)
+    }
+}
+</script>
+
+<template>
+    <form class="stack" style="gap: 20px" @submit.prevent="save">
+        <div class="card">
+            <div class="card-header">
+                <h3>System apps and DNS</h3>
+            </div>
+            <div class="stack">
+                <label class="checkbox"><input v-model="system.settingsBlocked" type="checkbox" /> Block the system Settings app <small class="muted">(Android only)</small></label>
+                <label class="checkbox"><input v-model="system.storeBlocked" type="checkbox" /> Block Play Store / App Store</label>
+                <div class="row" style="margin-top: 8px">
+                    <label class="checkbox"><input v-model="nextDns.enabled" type="checkbox" /> Use NextDNS</label>
+                    <input v-model="nextDns.code" class="input compact" type="text" placeholder="NextDNS configuration ID" :required="nextDns.enabled" maxlength="12" />
+                    <small class="muted"
+                        >The device will use the encrypted endpoint <span class="mono">https://dns.nextdns.io/{{ nextDns.code || "id" }}</span></small
+                    >
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3>App policies</h3>
+                <label class="row" style="gap: 6px"><Search :size="16" /> <input v-model="search" class="input compact" type="search" placeholder="Search apps" /></label>
+            </div>
+            <p class="muted" style="font-size: 0.9rem">
+                By default an app can be used while {{ child.name }} still has screen time and is within the allowed hours. <strong>Always allow</strong> ignores the daily limit (allowed hours still apply). <strong>Always block</strong> closes the
+                app immediately if it is opened.
+            </p>
+            <p v-if="iosOnly" class="alert alert-info">iOS does not expose app identities. Choose which apps to block or always allow on the device itself, in the Chapperone parent area.</p>
+            <div v-if="!apps.length" class="empty">No apps reported yet. Apps appear here after a device has been paired and synced.</div>
+            <table v-else class="table">
+                <thead>
+                    <tr>
+                        <th>App</th>
+                        <th>Platforms</th>
+                        <th style="width: 200px">Policy</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="app in apps" :key="app.appId">
+                        <td>
+                            <strong>{{ app.name }}</strong>
+                            <br />
+                            <span class="muted mono" style="font-size: 0.75rem">{{ app.appId }}</span>
+                        </td>
+                        <td>
+                            <span v-for="platform in app.platforms" :key="platform" class="badge badge-gray" style="margin-right: 4px">{{ platform }}</span>
+                        </td>
+                        <td>
+                            <select v-model="policies[app.appId]" class="select">
+                                <option value="default">Default</option>
+                                <option value="allow_always">Always allow</option>
+                                <option value="block">Always block</option>
+                            </select>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="form-actions">
+            <button class="button button-primary" type="submit" :disabled="busy">Save app rules</button>
+            <span v-if="success" class="alert alert-success">{{ success }}</span>
+            <span v-if="error" class="alert alert-error">{{ error }}</span>
+        </div>
+    </form>
+</template>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chapperone</string>
+
+    <!-- System components -->
+    <string name="accessibility_service_label">Chapperone protection</string>
+    <string name="accessibility_service_description">Chapperone uses this service to see which app is in the foreground so it can enforce the screen time, schedules and app rules set by the parents. It closes blocked apps and shows the blocked screen. No content is recorded or sent anywhere.</string>
+    <string name="device_admin_description">Protects Chapperone from being deactivated or uninstalled by the child.</string>
+    <string name="device_admin_disable_warning">Disabling Chapperone will remove the parental controls on this device. Parents will be notified.</string>
+
+    <!-- Notification channels -->
+    <string name="channel_monitor_name">Protection status</string>
+    <string name="channel_monitor_description">Persistent notification while Chapperone is protecting this device.</string>
+    <string name="channel_allowance_name">Screen time</string>
+    <string name="channel_allowance_description">Reminders about the remaining screen time and lock times.</string>
+    <string name="channel_alerts_name">Protection alerts</string>
+    <string name="channel_alerts_description">Warnings when the protection is incomplete.</string>
+
+    <!-- Notifications -->
+    <string name="notification_monitor_title">Chapperone is protecting this device</string>
+    <string name="notification_monitor_text">Screen time and app rules are active.</string>
+    <string name="notification_monitor_paused">Protection is paused.</string>
+    <string name="notification_allowance_15_title">15 minutes left</string>
+    <string name="notification_allowance_15_text">You have less than 15 minutes of screen time left today.</string>
+    <string name="notification_allowance_5_title">5 minutes left</string>
+    <string name="notification_allowance_5_text">You have less than 5 minutes of screen time left today.</string>
+    <string name="notification_window_15_title">Locking soon</string>
+    <string name="notification_window_15_text">This device will lock in less than 15 minutes.</string>
+    <string name="notification_window_5_title">Locking very soon</string>
+    <string name="notification_window_5_text">This device will lock in less than 5 minutes.</string>
+    <string name="notification_extra_time_title">Extra time!</string>
+    <string name="notification_extra_time_text">Your parents gave you %1$d extra minutes today.</string>
+    <string name="notification_incomplete_title">Protection incomplete</string>
+    <string name="notification_incomplete_text">A required permission was turned off. Tap to restore it.</string>
+
+    <!-- Blocked screen -->
+    <string name="blocked_title">Blocked</string>
+    <string name="blocked_reason_time_up">Your screen time for today is used up.</string>
+    <string name="blocked_reason_outside_window">This device cannot be used at this time of the day.</string>
+    <string name="blocked_reason_app_blocked">This app was blocked by your parents.</string>
+    <string name="blocked_reason_schedule">A schedule is active right now.</string>
+    <string name="blocked_reason_settings">Settings are blocked by your parents.</string>
+    <string name="blocked_reason_store">The app store is blocked by your parents.</string>
+    <string name="blocked_reason_protected">This setting is protected by Chapperone.</string>
+    <string name="blocked_reason_incomplete">Chapperone needs a permission to be restored before this device can be used.</string>
+</resources>

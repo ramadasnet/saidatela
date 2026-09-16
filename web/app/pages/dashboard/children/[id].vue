@@ -1,0 +1,155 @@
+<script setup lang="ts">
+// Child detail page with tabs for screen time, apps, schedules, holiday mode, devices, timeline and settings.
+import {Plus, Trash2} from "lucide-vue-next"
+import type {ChildSummary, FamilySummary, TimelineEvent, UsageDaySummary} from "~~/shared/types/api"
+
+definePageMeta({layout: "dashboard", middleware: "auth"})
+
+const route = useRoute()
+const children = useChildrenStore()
+const childId = computed(() => String(route.params.id))
+const child = computed(() => children.byId(childId.value))
+const {data: family} = await useFetch<FamilySummary>("/api/family")
+
+useSeoMeta({title: () => child.value?.name ?? "Child"})
+
+const tabs = [
+    {id: "time", label: "Screen time"},
+    {id: "apps", label: "Apps"},
+    {id: "schedules", label: "Schedules"},
+    {id: "holiday", label: "Holiday mode"},
+    {id: "devices", label: "Devices"},
+    {id: "timeline", label: "Timeline"},
+    {id: "settings", label: "Settings"}
+] as const
+type TabId = (typeof tabs)[number]["id"]
+const tab = ref<TabId>((route.query.tab as TabId) || "time")
+watch(tab, (value) => navigateTo({query: {...route.query, tab: value}}, {replace: true}))
+
+// Lazy data for the usage chart and timeline.
+const {data: usage, refresh: refreshUsage} = await useFetch<UsageDaySummary[]>(() => `/api/children/${childId.value}/usage?days=14`, {default: () => [], server: false, lazy: true})
+const timelineDevice = ref("")
+const {data: events, refresh: refreshEvents} = await useFetch<TimelineEvent[]>(() => `/api/children/${childId.value}/events${timelineDevice.value ? `?deviceId=${timelineDevice.value}` : ""}`, {default: () => [], server: false, lazy: true})
+
+const addingDevice = ref(false)
+const {busy, error, run} = useApiAction()
+const settings = ref({name: child.value?.name ?? "", color: child.value?.color ?? "#2f5bea"})
+watch(child, (value) => value && (settings.value = {name: value.name, color: value.color}))
+
+async function reload() {
+    const fresh = await $fetch<ChildSummary>(`/api/children/${childId.value}`)
+    children.upsert(fresh)
+    await Promise.all([refreshUsage(), refreshEvents()])
+}
+
+async function saveSettings() {
+    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: settings.value}))
+    if (updated) {
+        children.upsert(updated)
+    }
+}
+
+async function removeChild() {
+    if (!child.value || !confirm(`Delete ${child.value.name} and all their devices, usage and events? This cannot be undone.`)) {
+        return
+    }
+    const result = await run(() => api(`/api/children/${childId.value}`, {method: "DELETE"}))
+    if (result) {
+        children.remove(childId.value)
+        await navigateTo("/dashboard")
+    }
+}
+
+// Keep usage and device status current while the page is open.
+let timer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+    timer = setInterval(reload, 60_000)
+})
+onBeforeUnmount(() => clearInterval(timer))
+</script>
+
+<template>
+    <div v-if="child">
+        <div class="page-heading row spread">
+            <div class="row">
+                <span class="avatar" :style="{background: child.color}">{{ initials(child.name) }}</span>
+                <div>
+                    <h2 style="margin: 0">{{ child.name }}</h2>
+                    <span class="muted" style="font-size: 0.85rem">{{ child.devices.length }} device{{ child.devices.length === 1 ? "" : "s" }} · {{ family?.timezone }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="tabs" role="tablist">
+            <button v-for="entry in tabs" :key="entry.id" type="button" role="tab" :aria-selected="tab === entry.id" :class="{active: tab === entry.id}" @click="tab = entry.id">{{ entry.label }}</button>
+        </div>
+
+        <div v-if="tab === 'time'" class="stack" style="gap: 20px">
+            <div class="grid grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Today</h3>
+                        <span class="muted">{{ child.today.date }}</span>
+                    </div>
+                    <TimeBudget :today="child.today" />
+                    <p class="eyebrow" style="margin: 18px 0 6px">Give extra time</p>
+                    <ExtraTimeButtons :child="child" />
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Last 14 days</h3>
+                    </div>
+                    <UsageChart :days="usage ?? []" />
+                </div>
+            </div>
+            <WeekLimitsEditor :child="child" />
+        </div>
+
+        <AppPoliciesEditor v-else-if="tab === 'apps'" :child="child" />
+        <SchedulesEditor v-else-if="tab === 'schedules' && family" :child="child" :limits="family.limits" />
+        <HolidayEditor v-else-if="tab === 'holiday'" :child="child" />
+
+        <div v-else-if="tab === 'devices'" class="stack" style="gap: 20px">
+            <div class="row spread">
+                <p class="muted" style="margin: 0">{{ family ? `${child.devices.length} of ${family.limits.devicesPerChild} devices on your ${family.limits.name} plan.` : "" }}</p>
+                <button class="button button-primary" type="button" :disabled="!family || child.devices.length >= family.limits.devicesPerChild" @click="addingDevice = true"><Plus :size="17" /> Add device</button>
+            </div>
+            <div v-if="!child.devices.length" class="empty">No devices yet. Add one to receive a pairing QR code.</div>
+            <div class="grid grid-2">
+                <DeviceCard v-for="device in child.devices" :key="device.id" :device="device" @changed="reload" />
+            </div>
+            <AddDeviceDialog v-if="addingDevice" :child-id="child.id" @close="addingDevice = false" @created="reload" />
+        </div>
+
+        <div v-else-if="tab === 'timeline'" class="card">
+            <div class="card-header">
+                <h3>Timeline</h3>
+                <select v-model="timelineDevice" class="select" style="width: auto">
+                    <option value="">All devices</option>
+                    <option v-for="device in child.devices" :key="device.id" :value="device.id">{{ device.name }}</option>
+                </select>
+            </div>
+            <TimelineList :events="events ?? []" />
+        </div>
+
+        <div v-else-if="tab === 'settings'" class="grid grid-2">
+            <form class="card" @submit.prevent="saveSettings">
+                <div class="card-header"><h3>Profile</h3></div>
+                <div class="stack">
+                    <label class="field">Name <input v-model="settings.name" class="input" type="text" required maxlength="60" /></label>
+                    <label class="field">Color <input v-model="settings.color" class="input compact" type="color" /></label>
+                </div>
+                <div class="form-actions">
+                    <button class="button button-primary" type="submit" :disabled="busy">Save</button>
+                    <span v-if="error" class="alert alert-error">{{ error }}</span>
+                </div>
+            </form>
+            <div class="card">
+                <div class="card-header"><h3>Danger zone</h3></div>
+                <p class="muted" style="font-size: 0.9rem">Deleting {{ child.name }} removes all devices (the apps unlink themselves), usage history and events.</p>
+                <button class="button button-danger" type="button" :disabled="busy" @click="removeChild"><Trash2 :size="16" /> Delete child</button>
+            </div>
+        </div>
+    </div>
+    <div v-else class="empty">Child not found.</div>
+</template>

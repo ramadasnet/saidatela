@@ -1,0 +1,13 @@
+{
+    // Production overrides. Credentials belong in settings.secret.json or CHAPPERONE_* variables.
+    "app": {
+        "url": "https://chapperone.app"
+    },
+    "logging": {
+        "json": true,
+        "timestamp": false
+    },
+    "security": {
+        "checkOrigin": true
+    }
+}

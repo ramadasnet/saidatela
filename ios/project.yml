@@ -1,0 +1,132 @@
+# XcodeGen project definition for the Chapperone iOS child app.
+# Generate the project with `xcodegen generate` from this folder; the .xcodeproj is not committed.
+name: Chapperone
+
+options:
+    bundleIdPrefix: net.ramadasnet
+    deploymentTarget:
+        iOS: "16.0"
+    xcodeVersion: "15.0"
+    createIntermediateGroups: true
+    generateEmptyDirectories: true
+    groupSortPosition: top
+
+# Build settings shared by every target come from the xcconfig files (no hard coded environment values).
+configs:
+    Debug: debug
+    Release: release
+
+configFiles:
+    Debug: Config/Debug.xcconfig
+    Release: Config/Release.xcconfig
+
+settings:
+    base:
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 1.0.0
+        DEVELOPMENT_TEAM: $(CHAPPERONE_DEVELOPMENT_TEAM)
+        CODE_SIGN_STYLE: Automatic
+
+packages:
+    ChapperoneCore:
+        path: Packages/ChapperoneCore
+    Firebase:
+        url: https://github.com/firebase/firebase-ios-sdk.git
+        from: "11.0.0"
+
+targets:
+    # Main app: onboarding, home, blocked screen, parent area and all services.
+    Chapperone:
+        type: application
+        platform: iOS
+        sources:
+            - path: Chapperone
+              excludes:
+                  - "Resources/GoogleService-Info.example.plist"
+            - path: Shared
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.chapperone
+                PRODUCT_NAME: Chapperone
+                INFOPLIST_FILE: Chapperone/Resources/Info.plist
+                CODE_SIGN_ENTITLEMENTS: Chapperone/Chapperone.entitlements
+                ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+                ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+                SUPPORTS_MACCATALYST: NO
+                INFOPLIST_KEY_UILaunchScreen_Generation: YES
+                OTHER_LDFLAGS: -ObjC
+        dependencies:
+            - package: ChapperoneCore
+            - package: Firebase
+              product: FirebaseMessaging
+            - target: ChapperoneMonitor
+            - target: ChapperoneShield
+            - target: ChapperoneShieldAction
+            - sdk: FamilyControls.framework
+            - sdk: ManagedSettings.framework
+            - sdk: DeviceActivity.framework
+            - sdk: NetworkExtension.framework
+            - sdk: BackgroundTasks.framework
+        scheme:
+            testTargets: []
+            gatherCoverageData: false
+
+    # DeviceActivityMonitor extension: interval and usage threshold callbacks.
+    ChapperoneMonitor:
+        type: app-extension
+        platform: iOS
+        sources:
+            - path: ChapperoneMonitor
+            - path: Shared
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.chapperone.monitor
+                INFOPLIST_FILE: ChapperoneMonitor/Info.plist
+                CODE_SIGN_ENTITLEMENTS: ChapperoneMonitor/ChapperoneMonitor.entitlements
+                SKIP_INSTALL: YES
+        dependencies:
+            - package: ChapperoneCore
+            - sdk: DeviceActivity.framework
+            - sdk: ManagedSettings.framework
+            - sdk: FamilyControls.framework
+
+    # ShieldConfiguration extension: appearance of the system shield.
+    ChapperoneShield:
+        type: app-extension
+        platform: iOS
+        sources:
+            - path: ChapperoneShield
+            - path: Shared
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.chapperone.shield
+                INFOPLIST_FILE: ChapperoneShield/Info.plist
+                CODE_SIGN_ENTITLEMENTS: ChapperoneShield/ChapperoneShield.entitlements
+                SKIP_INSTALL: YES
+        dependencies:
+            - package: ChapperoneCore
+            - sdk: ManagedSettings.framework
+            - sdk: ManagedSettingsUI.framework
+            - sdk: FamilyControls.framework
+
+    # ShieldAction extension: handles the buttons of the system shield.
+    ChapperoneShieldAction:
+        type: app-extension
+        platform: iOS
+        sources:
+            - path: ChapperoneShieldAction
+            - path: Shared
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.chapperone.shieldaction
+                INFOPLIST_FILE: ChapperoneShieldAction/Info.plist
+                CODE_SIGN_ENTITLEMENTS: ChapperoneShieldAction/ChapperoneShieldAction.entitlements
+                SKIP_INSTALL: YES
+        dependencies:
+            - package: ChapperoneCore
+            - sdk: ManagedSettings.framework
+            - sdk: FamilyControls.framework

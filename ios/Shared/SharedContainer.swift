@@ -1,0 +1,53 @@
+import Foundation
+import ChapperoneCore
+
+/// Dependency container available to every target: storage, keychain, selections, shields, API client.
+final class SharedContainer {
+    /// Process wide instance.
+    static let shared = SharedContainer()
+
+    let settings: AppSettings
+    let store: SharedStore
+    let keychain: KeychainStore
+    let selections: SelectionStore
+    let shields: ShieldApplier
+    let notifier: LocalNotifier
+    let api: APIClient
+
+    // MARK: - Init
+
+    init(settings: AppSettings = AppSettings()) {
+        self.settings = settings
+        let store = SharedStore(suiteName: AppGroup.identifier)
+        let keychain = KeychainStore()
+        let selections = SelectionStore(store: store)
+        self.store = store
+        self.keychain = keychain
+        self.selections = selections
+        self.shields = ShieldApplier(selections: selections)
+        self.notifier = LocalNotifier()
+        let defaultBase = settings.defaultAPIBaseURL
+        self.api = APIClient(
+            userAgent: "Chapperone-iOS/\(AppSettings.appVersion)",
+            baseURL: { store.apiBaseURL ?? defaultBase },
+            token: { keychain.deviceToken }
+        )
+    }
+
+    // MARK: - Convenience
+
+    /// True when a device token exists.
+    var isPaired: Bool {
+        return keychain.deviceToken != nil
+    }
+
+    /// Effective server origin.
+    var apiBaseURL: URL {
+        return store.apiBaseURL ?? settings.defaultAPIBaseURL
+    }
+
+    /// Family clock for the cached state (device timezone when unpaired).
+    var familyClock: FamilyClock {
+        return FamilyClock(identifier: store.deviceState?.timezone ?? TimeZone.current.identifier)
+    }
+}

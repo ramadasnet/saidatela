@@ -1,0 +1,153 @@
+// JSON payloads exchanged between the server, the dashboard and the child apps.
+import type {AppPolicy, ChildConfig, ClockWindow, DeviceCommandType, EventType, NotificationType, PlanId, Platform, ProtectionMethod, Weekday} from "./domain"
+
+// ---- Parent dashboard ----
+
+export interface SessionUser {
+    id: string
+    email: string
+    displayName?: string
+    avatarUrl?: string
+    familyId: string
+    isOwner: boolean
+}
+
+export interface PlanLimits {
+    name: string
+    parents: number
+    children: number
+    devicesPerChild: number
+    customSchedules: boolean
+    priceEur: number
+}
+
+export interface FamilyMember {
+    id: string
+    email: string
+    displayName?: string
+    avatarUrl?: string
+    isOwner: boolean
+}
+
+export interface FamilyInvite {
+    id: string
+    email: string
+    expiresAt: string
+}
+
+export interface FamilySummary {
+    id: string
+    name: string
+    timezone: string
+    plan: PlanId
+    limits: PlanLimits
+    subscriptionStatus?: string
+    planPeriodEnd?: string
+    members: FamilyMember[]
+    invites: FamilyInvite[]
+    usage: {children: number; parents: number}
+}
+
+export interface ProtectionSummary {
+    active: boolean
+    disabledAt: string | null
+    disabledBy: ProtectionMethod | null
+    reactivateAt: string | null
+}
+
+export interface DeviceSummary {
+    id: string
+    childId: string
+    name: string
+    platform: Platform
+    model?: string
+    osVersion?: string
+    appVersion?: string
+    status: "pending" | "active"
+    online: boolean
+    protection: ProtectionSummary
+    pinConfigured: boolean
+    lastSeenAt?: string
+    lastHeartbeat?: {foregroundApp?: string; batteryLevel?: number; network?: {type: string; ssid?: string | null}; vpn?: {active: boolean; name?: string | null}; at: string}
+    lastLocation?: {latitude: number; longitude: number; accuracyMeters: number; at: string}
+    locationRequestedAt?: string
+    appsCount: number
+    pairing?: {code: string; qr: string; expiresAt: string}
+}
+
+export interface ChildSummary {
+    id: string
+    name: string
+    color: string
+    config: ChildConfig
+    devices: DeviceSummary[]
+    today: {date: string; weekday: Weekday; dailyLimitMinutes: number | null; window: ClockWindow | null; holiday: boolean; usedSeconds: number; extraMinutes: number; remainingSeconds: number | null}
+    apps: {appId: string; name: string; platforms: Platform[]}[]
+    createdAt: string
+    updatedAt: string
+}
+
+export interface TimelineEvent {
+    id: string
+    childId: string
+    deviceId?: string
+    deviceName?: string
+    type: EventType
+    data: Record<string, unknown>
+    at: string
+}
+
+export interface UsageDaySummary {
+    date: string
+    usedSeconds: number
+    extraMinutes: number
+    dailyLimitMinutes: number | null
+}
+
+export interface DashboardNotification {
+    id: string
+    type: NotificationType
+    title: string
+    message: string
+    childId?: string
+    deviceId?: string
+    createdAt: string
+    readAt?: string
+}
+
+// ---- Device API (see docs/device-api.md) ----
+
+export interface DeviceStateAllowance {
+    date: string
+    dailyLimitSeconds: number | null
+    extraSeconds: number
+    usedSeconds: number
+    remainingSeconds: number | null
+    holiday: boolean
+}
+
+export interface DeviceCommand {
+    id: string
+    type: DeviceCommandType
+    payload: Record<string, unknown>
+    createdAt: string
+}
+
+export interface DeviceState {
+    revision: string
+    serverTime: string
+    timezone: string
+    device: {id: string; name: string; platform: Platform; childId: string; childName: string}
+    protection: ProtectionSummary
+    allowance: DeviceStateAllowance
+    window: ClockWindow | null
+    config: ChildConfig
+    commands: DeviceCommand[]
+}
+
+export interface DevicePairResponse {
+    deviceToken: string
+    state: DeviceState
+}
+
+export type AppPolicyOption = AppPolicy | "default"

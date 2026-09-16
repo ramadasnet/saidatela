@@ -1,0 +1,53 @@
+// Persist timeline events and expose them to the dashboard.
+import type {ObjectId} from "mongodb"
+import type {TimelineEvent} from "~~/shared/types/api"
+import type {EventDocument, EventType} from "~~/shared/types/domain"
+import {collections} from "../../data/collections"
+import logger from "../../utils/logger"
+
+export interface EventInput {
+    type: EventType
+    data?: Record<string, unknown>
+    at?: Date
+    deviceId?: ObjectId
+}
+
+// Store one or more events for a child.
+export async function recordEvents(familyId: ObjectId, childId: ObjectId, inputs: EventInput[]): Promise<number> {
+    if (inputs.length === 0) {
+        return 0
+    }
+    const db = await collections()
+    const now = new Date()
+    const documents: EventDocument[] = inputs.map((input) => ({familyId, childId, deviceId: input.deviceId, type: input.type, data: input.data ?? {}, at: input.at ?? now, createdAt: now}))
+    await db.events.insertMany(documents)
+    logger.info("Events.record", `Child ${childId.toHexString()}`, documents.map((document) => document.type).join(", "))
+    return documents.length
+}
+
+// Convenience wrapper for a single event.
+export async function recordEvent(familyId: ObjectId, childId: ObjectId, input: EventInput): Promise<void> {
+    await recordEvents(familyId, childId, [input])
+}
+
+// Serialize events with the device names resolved.
+export async function serializeEvents(events: EventDocument[]): Promise<TimelineEvent[]> {
+    const db = await collections()
+    const deviceIds = [...new Set(events.filter((event) => event.deviceId).map((event) => event.deviceId!.toHexString()))]
+    const devices = deviceIds.length
+        ? await db.devices
+              .find({_id: {$in: events.filter((event) => event.deviceId).map((event) => event.deviceId!)}})
+              .project<{_id: ObjectId; name: string}>({name: 1})
+              .toArray()
+        : []
+    const names = new Map(devices.map((device) => [device._id.toHexString(), device.name]))
+    return events.map((event) => ({
+        id: event._id!.toHexString(),
+        childId: event.childId.toHexString(),
+        deviceId: event.deviceId?.toHexString(),
+        deviceName: event.deviceId ? names.get(event.deviceId.toHexString()) : undefined,
+        type: event.type,
+        data: event.data,
+        at: event.at.toISOString()
+    }))
+}

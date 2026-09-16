@@ -1,0 +1,150 @@
+import XCTest
+@testable import ChapperoneCore
+
+/// Decoding of the JSON samples from docs/device-api.md.
+final class ModelDecodingTests: XCTestCase {
+    func testDeviceStateSampleDecodes() throws {
+        let state = try Fixtures.state()
+
+        XCTAssertEqual(state.revision, "2026-09-16T18:22:10.000Z")
+        XCTAssertEqual(JSONCoding.string(from: state.serverTime), "2026-09-16T19:00:00.000Z")
+        XCTAssertEqual(state.timezone, "Europe/Berlin")
+        XCTAssertEqual(state.device.childName, "Lucas")
+        XCTAssertTrue(state.protection.active)
+        XCTAssertNil(state.protection.reactivateAt)
+
+        XCTAssertEqual(state.allowance.date, LocalDate(year: 2026, month: 9, day: 16))
+        XCTAssertEqual(state.allowance.dailyLimitSeconds, 7200)
+        XCTAssertEqual(state.allowance.extraSeconds, 600)
+        XCTAssertEqual(state.allowance.remainingSeconds, 4400)
+        XCTAssertFalse(state.allowance.holiday)
+
+        XCTAssertEqual(state.window, TimeWindow(start: ClockTime(hour: 8, minute: 0), end: ClockTime(hour: 21, minute: 0)))
+
+        XCTAssertEqual(state.config.dailyLimitSeconds(for: .fri), 180 * 60)
+        XCTAssertNil(state.config.window(for: .tue), "tue is null -> unrestricted")
+        XCTAssertEqual(state.config.window(for: .sat)?.end, ClockTime(hour: 22, minute: 0))
+
+        XCTAssertEqual(state.config.holiday?.enabled, true)
+        XCTAssertEqual(state.config.holiday?.startDate, LocalDate(string: "2026-12-20"))
+        XCTAssertEqual(state.config.holiday?.dailyLimitMinutes, 300)
+
+        XCTAssertEqual(state.config.apps.count, 2)
+        XCTAssertEqual(state.config.apps[0].policy, .allowAlways)
+        XCTAssertEqual(state.config.apps[1].policy, .block)
+        XCTAssertTrue(state.config.system.storeBlocked)
+        XCTAssertFalse(state.config.system.settingsBlocked)
+        XCTAssertEqual(state.config.nextDns?.dohURL?.absoluteString, "https://dns.nextdns.io/abc123")
+
+        XCTAssertEqual(state.config.schedules.count, 2)
+        XCTAssertEqual(state.config.schedules[0].action, .allowOnly)
+        XCTAssertEqual(state.config.schedules[0].days, [.mon, .tue, .wed, .thu, .fri])
+        XCTAssertEqual(state.config.schedules[1].action, .blockAll)
+
+        XCTAssertEqual(state.commands.count, 1)
+        XCTAssertEqual(state.commands[0].type, .locate)
+        XCTAssertEqual(state.commands[0].id, "cmd_1")
+    }
+
+    func testPairResponseDecodes() throws {
+        let response = try JSONCoding.decoder.decode(PairResponse.self, from: Data(Fixtures.pairResponseJSON.utf8))
+        XCTAssertEqual(response.deviceToken, "abc")
+        XCTAssertEqual(response.state.device.childName, "Lucas")
+    }
+
+    func testStateRoundTripsThroughStorageEncoding() throws {
+        let state = try Fixtures.state()
+        let data = try JSONCoding.encoder.encode(state)
+        let decoded = try JSONCoding.decoder.decode(DeviceState.self, from: data)
+        XCTAssertEqual(decoded, state)
+    }
+
+    func testEventsSampleRoundTrip() throws {
+        let request = try JSONCoding.decoder.decode(EventsRequest.self, from: Data(Fixtures.eventsJSON.utf8))
+        XCTAssertEqual(request.events.count, 4)
+        XCTAssertEqual(request.events[0].type, .wifiConnected)
+        XCTAssertEqual(request.events[0].data.ssid, "Home")
+        XCTAssertEqual(request.events[2].data.method, "pin")
+        XCTAssertEqual(request.events[2].data.reactivateAt.map(JSONCoding.string(from:)), "2026-09-16T19:10:00.000Z")
+
+        // Encoded events must not leak the local id and must keep the millisecond timestamps.
+        let encoded = try JSONCoding.encoder.encode(request)
+        let object = try JSONSerialization.jsonObject(with: encoded) as? [String: Any]
+        let events = object?["events"] as? [[String: Any]]
+        XCTAssertEqual(events?.count, 4)
+        XCTAssertNil(events?[0]["id"])
+        XCTAssertEqual(events?[0]["at"] as? String, "2026-09-16T18:00:00.000Z")
+    }
+
+    func testUnknownEnumValuesAreTolerated() throws {
+        let json = """
+        {"id": "x", "type": "teleport", "payload": {"minutes": 5}, "createdAt": "2026-09-16T18:59:00Z"}
+        """
+        let command = try JSONCoding.decoder.decode(DeviceCommand.self, from: Data(json.utf8))
+        XCTAssertEqual(command.type, .unknown)
+        XCTAssertEqual(command.payload.minutes, 5)
+    }
+
+    func testUnlimitedAllowanceDecodesNulls() throws {
+        let json = """
+        {"date": "2026-09-16", "dailyLimitSeconds": null, "extraSeconds": 0, "usedSeconds": 10, "remainingSeconds": null, "holiday": false}
+        """
+        let allowance = try JSONCoding.decoder.decode(Allowance.self, from: Data(json.utf8))
+        XCTAssertTrue(allowance.isUnlimited)
+        XCTAssertNil(allowance.remainingSeconds)
+    }
+
+    func testRequestBodiesMatchContractFieldNames() throws {
+        let heartbeat = HeartbeatRequest(date: LocalDate(string: "2026-09-16")!, usedSecondsToday: 1260, network: NetworkInfo(type: "wifi", ssid: "Home"), vpn: VpnInfo(active: false), protection: ProtectionReport(active: true), pinConfigured: true, appVersion: "1.0.0", osVersion: "17.0")
+        let object = try JSONSerialization.jsonObject(with: JSONCoding.encoder.encode(heartbeat)) as? [String: Any]
+        XCTAssertEqual(object?["date"] as? String, "2026-09-16")
+        XCTAssertEqual(object?["usedSecondsToday"] as? Int, 1260)
+        XCTAssertEqual((object?["network"] as? [String: Any])?["ssid"] as? String, "Home")
+        XCTAssertEqual(object?["pinConfigured"] as? Bool, true)
+
+        let protection = ProtectionRequest(active: false, method: "pin", reactivateAfterMinutes: 10)
+        let protectionObject = try JSONSerialization.jsonObject(with: JSONCoding.encoder.encode(protection)) as? [String: Any]
+        XCTAssertEqual(protectionObject?["method"] as? String, "pin")
+        XCTAssertEqual(protectionObject?["reactivateAfterMinutes"] as? Int, 10)
+
+        let ack = AckRequest.failed("Location permission denied")
+        let ackObject = try JSONSerialization.jsonObject(with: JSONCoding.encoder.encode(ack)) as? [String: Any]
+        XCTAssertEqual(ackObject?["result"] as? String, "failed")
+        XCTAssertEqual(ackObject?["error"] as? String, "Location permission denied")
+    }
+
+    func testErrorMapping() throws {
+        XCTAssertThrowsError(try APIClient.validate(status: 401, headers: [:], data: Data())) { error in
+            XCTAssertEqual(error as? APIError, .unauthorized)
+        }
+        let body = Data("{\"statusCode\": 403, \"statusMessage\": \"Invalid pairing code\"}".utf8)
+        XCTAssertThrowsError(try APIClient.validate(status: 403, headers: [:], data: body)) { error in
+            XCTAssertEqual(error as? APIError, .forbidden(message: "Invalid pairing code"))
+        }
+        XCTAssertThrowsError(try APIClient.validate(status: 429, headers: ["Retry-After": "30"], data: Data())) { error in
+            XCTAssertEqual(error as? APIError, .rateLimited(retryAfterSeconds: 30))
+        }
+        XCTAssertNoThrow(try APIClient.validate(status: 202, headers: [:], data: Data()))
+    }
+
+    func testPairingPayloadParsing() {
+        let qr = PairingPayload.parse("chapperone://pair?code=ABCDEFGHJK&api=https://chapperone.app")
+        XCTAssertEqual(qr?.code, "ABCDEFGHJK")
+        XCTAssertEqual(qr?.apiBaseURL?.absoluteString, "https://chapperone.app")
+
+        XCTAssertEqual(PairingPayload.parse(" abcd-efgh jk ")?.code, "ABCDEFGHJK")
+        XCTAssertNil(PairingPayload.parse("ABCDEFGH10"), "0 and 1 are not allowed")
+        XCTAssertNil(PairingPayload.parse("chapperone://pair?code=ABCDEFGHJK&api=javascript:alert(1)")?.apiBaseURL)
+        XCTAssertNil(PairingPayload.parse("https://example.com"))
+    }
+
+    func testPinHasher() {
+        XCTAssertTrue(PinHasher.isValid(pin: "1234"))
+        XCTAssertFalse(PinHasher.isValid(pin: "123"))
+        XCTAssertFalse(PinHasher.isValid(pin: "12a4"))
+        let record = PinHasher.make(pin: "246810")!
+        XCTAssertTrue(PinHasher.verify(pin: "246810", record: record))
+        XCTAssertFalse(PinHasher.verify(pin: "246811", record: record))
+        XCTAssertNotEqual(PinHasher.make(pin: "246810")!.hash, record.hash, "salts must differ")
+    }
+}

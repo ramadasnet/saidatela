@@ -1,0 +1,25 @@
+// Chapperone iOS settings shared by all configurations.
+// Every value here is exposed to the app through Info.plist keys of the same name, so nothing environment
+// specific is hard coded in Swift. Override per configuration in Debug.xcconfig / Release.xcconfig or with
+// `xcodebuild ... CHAPPERONE_API_BASE_URL=https://staging.example.com`.
+
+// Default server origin. The pairing QR (`api` query param) overrides it at runtime.
+// `$()` is an empty expansion that prevents `//` from being parsed as a comment.
+CHAPPERONE_API_BASE_URL = https:/$()/chapperone.app
+
+// URL scheme of the pairing QR payload (`chapperone://pair?code=...&api=...`).
+CHAPPERONE_PAIRING_SCHEME = chapperone
+
+// Heartbeat cadence: while the app is in the foreground, and the minimum while idle (background refresh).
+CHAPPERONE_HEARTBEAT_ACTIVE_SECONDS = 60
+CHAPPERONE_HEARTBEAT_IDLE_SECONDS = 900
+
+// One-shot location fix timeout and minimum interval between opportunistic location reports.
+CHAPPERONE_LOCATION_TIMEOUT_SECONDS = 20
+CHAPPERONE_LOCATION_THROTTLE_SECONDS = 600
+
+// BGAppRefreshTask identifier (must also be listed in Info.plist BGTaskSchedulerPermittedIdentifiers).
+CHAPPERONE_BG_REFRESH_TASK_ID = net.ramadasnet.chapperone.refresh
+
+// Apple Developer team used for automatic signing. Empty by default, set it locally or in CI.
+CHAPPERONE_DEVELOPMENT_TEAM =

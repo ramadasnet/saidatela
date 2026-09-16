@@ -1,0 +1,282 @@
+# Chapperone device API
+
+Contract between the child apps (Android, iOS) and the Chapperone web server. This document is the source of truth: the server implementation in `web/server/api/device/` and the clients in `android/` and `ios/` must follow it.
+
+## Conventions
+
+- Base URL: configurable per environment. The pairing QR code embeds it, so the app never hard-codes a server address (a default can ship in the app settings).
+- All bodies are JSON. All timestamps are ISO 8601 UTC strings (`2026-09-16T19:00:00.000Z`).
+- Local dates are `YYYY-MM-DD`, local clock times are `HH:MM` (24h). Both are always expressed in the family `timezone` (IANA name) returned in the device state. Clients must compute "today" and clock windows using that timezone, not the device timezone.
+- Weekdays are the strings `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`.
+- App identifiers (`appId`) are Android package names (`com.example.app`) or iOS bundle identifiers when known. iOS Screen Time tokens are opaque and never leave the device, see [iOS notes](#ios-notes).
+- Authentication: after pairing, every request sends `Authorization: Bearer <deviceToken>`. The token is a random 48 byte base64url string, stored securely on the device (Android Keystore backed EncryptedSharedPreferences / iOS Keychain).
+- Errors use standard HTTP codes with a JSON body `{"statusCode": 403, "statusMessage": "Invalid pairing code"}`.
+    - `401` on any authenticated call means the device was revoked or unlinked by the parent. The app must stop enforcing, clear its token and return to the pairing screen.
+    - `409` on pairing means the code was already used.
+    - `429` means the client should back off (retry after the `Retry-After` header, in seconds).
+
+## Pairing
+
+The parent creates a device in the dashboard and receives a 10 character code (uppercase letters and digits, without `0 O 1 I`), valid for a limited time (default 30 minutes, configurable server side). The dashboard also renders it as a QR code with this payload:
+
+```
+chapperone://pair?code=ABCDEFGHJK&api=https://chapperone.app
+```
+
+`api` is the server origin the app must use for all requests.
+
+### `POST /api/device/pair`
+
+No auth. Body:
+
+```json
+{
+    "code": "ABCDEFGHJK",
+    "platform": "android",
+    "name": "Pixel 8",
+    "model": "Google Pixel 8",
+    "osVersion": "15",
+    "appVersion": "1.0.0",
+    "pushToken": "fcm-token-optional"
+}
+```
+
+`platform` is `android` or `ios`. Response `201`:
+
+```json
+{
+    "deviceToken": "…",
+    "state": {"…": "see Device state below"}
+}
+```
+
+After pairing the app offers the parent an optional offline PIN (4 to 8 digits). The PIN is only stored on the device as a salted hash; the server is only told whether one exists (`pinConfigured` in the heartbeat).
+
+## Device state
+
+Returned by `GET /api/device/state` and by every `POST /api/device/heartbeat`. The client keeps the latest copy on disk so enforcement works offline.
+
+```json
+{
+    "revision": "2026-09-16T18:22:10.000Z",
+    "serverTime": "2026-09-16T19:00:00.000Z",
+    "timezone": "Europe/Berlin",
+    "device": {"id": "66f…", "name": "Pixel 8", "platform": "android", "childId": "66e…", "childName": "Lucas"},
+    "protection": {
+        "active": true,
+        "disabledAt": null,
+        "disabledBy": null,
+        "reactivateAt": null
+    },
+    "allowance": {
+        "date": "2026-09-16",
+        "dailyLimitSeconds": 7200,
+        "extraSeconds": 600,
+        "usedSeconds": 3400,
+        "remainingSeconds": 4400,
+        "holiday": false
+    },
+    "window": {"start": "08:00", "end": "21:00"},
+    "config": {
+        "dailyLimitMinutes": {"mon": 120, "tue": 120, "wed": 120, "thu": 120, "fri": 180, "sat": 240, "sun": 240},
+        "windows": {
+            "mon": {"start": "08:00", "end": "21:00"},
+            "tue": null,
+            "wed": {"start": "08:00", "end": "21:00"},
+            "thu": {"start": "08:00", "end": "21:00"},
+            "fri": {"start": "08:00", "end": "22:00"},
+            "sat": {"start": "09:00", "end": "22:00"},
+            "sun": {"start": "09:00", "end": "21:00"}
+        },
+        "holiday": {
+            "enabled": true,
+            "startDate": "2026-12-20",
+            "endDate": "2027-01-06",
+            "dailyLimitMinutes": 300,
+            "window": {"start": "09:00", "end": "22:30"}
+        },
+        "apps": [
+            {"appId": "com.whatsapp", "policy": "allow_always"},
+            {"appId": "com.zhiliaoapp.musically", "policy": "block"}
+        ],
+        "system": {"settingsBlocked": false, "storeBlocked": true},
+        "nextDns": {"enabled": true, "code": "abc123"},
+        "schedules": [
+            {"id": "sch_1", "name": "Homework", "days": ["mon", "tue", "wed", "thu", "fri"], "start": "15:00", "end": "17:00", "action": "allow_only", "apps": ["com.google.android.apps.classroom"]},
+            {"id": "sch_2", "name": "Night", "days": ["sun"], "start": "20:00", "end": "21:00", "action": "block_all", "apps": []}
+        ]
+    },
+    "commands": [{"id": "cmd_1", "type": "locate", "payload": {}, "createdAt": "2026-09-16T18:59:00.000Z"}]
+}
+```
+
+Field semantics:
+
+- `revision` changes whenever the parent edits anything about this child or device. Clients may use it to detect configuration changes.
+- `protection`: server side view. `disabledBy` is `pin` or `code`. When `reactivateAt` is set, the client re-enables protection at that instant even if offline. When `active` is `false` and `reactivateAt` is `null`, protection stays off until the parent or the device re-enables it.
+- `allowance` is the effective value for **today** in the family timezone, already resolved for holiday mode. `dailyLimitSeconds: null` means unlimited. `usedSeconds` is the total across **all** devices of the child, which is how screen time stays in sync between devices. `remainingSeconds` is `max(0, dailyLimitSeconds + extraSeconds - usedSeconds)` or `null` when unlimited.
+- `window` is the effective allowed time of day for today (holiday aware). `null` means the device can be used at any time. Outside the window the device is completely blocked (only `allow_always` apps are **not** exempt: the time of day restriction always applies).
+- `config` is the full weekly configuration, so the client can enforce offline across midnight and on following days. A `null` weekday limit means unlimited, a `null` weekday window means unrestricted.
+- `config.apps` lists only apps with a non default policy. Anything not listed follows the default policy (allowed while the child still has allowance and is inside the window).
+    - `allow_always`: usable even when the allowance is exhausted. Time of day windows and `block_all` schedules still apply.
+    - `block`: must never open. If detected in the foreground it must be closed immediately and the block screen shown.
+- `config.system`: `settingsBlocked` blocks the OS Settings app, `storeBlocked` blocks Play Store / App Store.
+- `config.nextDns`: when enabled the device must route DNS through the NextDNS encrypted endpoint for the given code (`https://dns.nextdns.io/<code>` for DoH, `<code>.dns.nextdns.io` for DoT). When disabled or `null`, remove the DNS override.
+- `config.schedules`: while a schedule is active (weekday in `days` and current time within `start`-`end`), `block_all` blocks every app, `allow_only` allows only the listed `apps` (still consuming allowance). Schedules override `allow_always` policies, but an app with the `block` policy stays blocked even when listed in an `allow_only` schedule, and schedules never override the time of day window. The numbered precedence list below is authoritative.
+- `commands`: pending commands for this device. Acknowledge each one with `POST /api/device/commands/{id}/ack` once handled. Types:
+    - `locate`: report the current location with `POST /api/device/location` as soon as possible.
+    - `sync`: configuration changed, the state in this response is already current, just acknowledge.
+    - `extra_time`: payload `{"minutes": 30}`. Show the child a notification with the amount given. The new allowance is already reflected in `allowance.extraSeconds`.
+    - `reactivate`: payload `{}`. The parent asked to re-enable protection immediately.
+
+### Enforcement precedence (both platforms)
+
+1. Protection disabled (`protection.active == false`) → enforce nothing, but keep sending heartbeats.
+2. Outside `window` → block everything (block screen), including `allow_always` apps.
+3. Active `block_all` schedule → block everything.
+4. App policy `block` → block that app.
+5. Active `allow_only` schedule → block every app not in its list.
+6. `system.settingsBlocked` / `system.storeBlocked` → block those system apps.
+7. Allowance exhausted (`remainingSeconds == 0`) → block every app not marked `allow_always`.
+8. Otherwise allowed. Time spent in the foreground with the screen on counts as used time, except while an `allow_always` app is in front.
+
+Child notifications the app must show locally:
+
+- Remaining allowance drops below 15 minutes and below 5 minutes (once each per day).
+- Device will lock because the window ends in less than 15 minutes and less than 5 minutes (once each per day).
+- Extra time received (the `extra_time` command).
+
+## Heartbeat
+
+### `POST /api/device/heartbeat`
+
+Send every 60 seconds while the screen is on, at least every 15 minutes while idle, immediately after receiving a push, and whenever local usage crosses a minute boundary while the child is close to the limit. Body (all fields except `date` and `usedSecondsToday` are optional):
+
+```json
+{
+    "date": "2026-09-16",
+    "usedSecondsToday": 1260,
+    "foregroundApp": "com.whatsapp",
+    "batteryLevel": 74,
+    "network": {"type": "wifi", "ssid": "Home"},
+    "vpn": {"active": false, "name": null},
+    "protection": {"active": true, "reactivateAt": null},
+    "pinConfigured": true,
+    "appVersion": "1.0.0",
+    "osVersion": "15"
+}
+```
+
+`usedSecondsToday` is the total this device has counted for `date`, not a delta. The server keeps the maximum value reported per device per day and sums all devices of the child. When the family day rolls over the client resets its counter to `0` and starts sending the new `date`. Response `200`: the full [device state](#device-state).
+
+## Events
+
+### `POST /api/device/events`
+
+Batch of timeline events, sent as they happen (or queued while offline). Body:
+
+```json
+{
+    "events": [
+        {"type": "wifi_connected", "at": "2026-09-16T18:00:00.000Z", "data": {"ssid": "Home"}},
+        {"type": "vpn_connected", "at": "2026-09-16T18:05:00.000Z", "data": {"name": "ProtonVPN"}},
+        {"type": "protection_disabled", "at": "2026-09-16T18:10:00.000Z", "data": {"method": "pin", "reactivateAt": "2026-09-16T19:10:00.000Z"}},
+        {"type": "protection_enabled", "at": "2026-09-16T19:10:00.000Z", "data": {"method": "auto"}}
+    ]
+}
+```
+
+Rules:
+
+- `wifi_connected`: only when connecting to a **different** SSID than the last one reported. Reconnecting to the same network does not produce a new event.
+- `vpn_connected`: whenever a VPN other than Chapperone's own DNS tunnel becomes active.
+- `protection_disabled` / `protection_enabled`: the server records these itself when it handles `/api/device/deactivate` and `/api/device/protection`, so clients must **not** send them for PIN, code, auto or manual transitions. Clients only send `protection_disabled` for **tampering** they detect, with `data.method` set to `device_admin_removed` (Android device administrator deactivated), `accessibility_disabled` (Android accessibility service turned off) or `authorization_revoked` (iOS Screen Time authorization revoked). The server notifies the parents dashboard for these.
+- `app_installed` events are generated **by the server** when `PUT /api/device/apps` reports an app that was not in the previous list. Clients must not send them.
+
+Response `202` `{"accepted": 4}`.
+
+## Installed apps
+
+### `PUT /api/device/apps`
+
+Full replacement of the list of user visible apps installed on the device. Send after pairing, whenever a package is added or removed, and at least once a day.
+
+```json
+{"apps": [{"appId": "com.whatsapp", "name": "WhatsApp", "version": "2.26.1"}]}
+```
+
+Response `200` `{"count": 41, "installed": ["com.new.app"]}`. The dashboard uses this list so parents can choose app policies and schedule allow lists.
+
+## Location
+
+### `POST /api/device/location`
+
+```json
+{"latitude": 52.52, "longitude": 13.405, "accuracyMeters": 12.5, "at": "2026-09-16T19:00:00.000Z"}
+```
+
+Response `200` `{"ok": true}`. Send in response to a `locate` command (and optionally when the app is opened, throttled to once every 10 minutes).
+
+## Push token
+
+### `POST /api/device/push-token`
+
+```json
+{"token": "fcm-registration-token", "provider": "fcm"}
+```
+
+Push notifications are delivery hints only: the data message is `{"type": "sync"}` (or `locate`, `extra_time`, `reactivate`), and the client must always fetch or heartbeat to get the authoritative state.
+
+## Deactivation
+
+Protection can be paused by a parent in two ways.
+
+### Online code: `POST /api/device/deactivate`
+
+The parent generates a one time 10 character deactivation code in the dashboard (valid for 30 minutes by default). The app sends:
+
+```json
+{"code": "ABCDEFGHJK", "reactivateAfterMinutes": 60}
+```
+
+`reactivateAfterMinutes` is optional and one of `10`, `60`, `1440`. When omitted protection stays off until re-enabled manually. Response `200` `{"protection": {"active": false, "disabledAt": "…", "disabledBy": "code", "reactivateAt": "…"}}`. `403` when the code is wrong or expired. The server records the `protection_disabled` event itself.
+
+### Offline PIN: `POST /api/device/protection`
+
+The app verifies the PIN locally. `reactivateAfterMinutes` is **mandatory** for the PIN path and must be `10` or `60`. Then it reports:
+
+```json
+{"active": false, "method": "pin", "reactivateAfterMinutes": 10}
+```
+
+The server records the `protection_disabled` event, sets `reactivateAt` and pushes a notification to the parents dashboard ("device unblocked with PIN"). When the device re-enables protection (timer expired or manual action), send:
+
+```json
+{"active": true, "method": "auto"}
+```
+
+with `method` being `auto` (timer) or `manual`. Response `200` `{"protection": {…}}`. If the device is offline, queue the call and retry; enforcement decisions are always taken locally.
+
+## Commands acknowledgement
+
+### `POST /api/device/commands/{id}/ack`
+
+Body `{"result": "ok"}` or `{"result": "failed", "error": "Location permission denied"}`. Response `200` `{"ok": true}`.
+
+## Blocked screen
+
+Whenever an app is blocked for any reason the app shows a full screen "Blocked" view stating the reason (time is up, outside allowed hours, app blocked by parents, schedule). Tapping the main title 5 times within 2 seconds reveals the offline PIN form (only if a PIN was configured) and a link to the online code flow. A correct PIN or code follows the [Deactivation](#deactivation) rules.
+
+## Unlinking
+
+A parent can delete a device from the dashboard. The next authenticated call returns `401`; the app must then remove all protections, clear the token and PIN, and return to the pairing screen. Deleting a device does not require the PIN.
+
+## iOS notes
+
+The iOS app is built on the Screen Time API (FamilyControls + ManagedSettings + DeviceActivity), so:
+
+- App identities are opaque `ApplicationToken`s selected on the device with `FamilyActivityPicker`. The parent opens the protected "Parent area" on the child device (PIN or online code) to pick the apps for `block`, `allow_always` and for each `allow_only` schedule. Tokens are stored locally and mapped to the schedule `id` from the server state.
+- iOS cannot enumerate installed apps, so `PUT /api/device/apps` is called once after pairing with an empty `apps` array. The dashboard explains that iOS app selection happens on the device.
+- The dashboard app policy and schedule app pickers are disabled for iOS-only children, but the rest of the configuration (allowance, windows, schedules, holiday mode, system blocks, NextDNS) applies unchanged.
+- Uninstall protection relies on `ManagedSettingsStore.application.denyAppRemoval`. Store blocking uses `appStore.maximumRating = 0` and `appStore.denyInAppPurchases`. Settings blocking is not possible with the Screen Time API and is reported as unsupported.
+- NextDNS uses `NEDNSSettingsManager` with a DoH configuration; iOS asks the user to enable it in Settings once.

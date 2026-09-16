@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher foreground: a shield with a check mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,22 L78,31 V52 C78,66 68,78 54,84 C40,78 30,66 30,52 V31 Z" />
+    <path
+        android:fillColor="#1E5EFF"
+        android:pathData="M54,30 L72,37 V52 C72,63 64,72 54,77 C44,72 36,63 36,52 V37 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M46,53 L51,58 L63,45 L66,48 L51,64 L43,56 Z" />
+</vector>

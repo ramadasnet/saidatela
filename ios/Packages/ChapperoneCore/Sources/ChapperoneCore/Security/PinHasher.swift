@@ -1,0 +1,62 @@
+import Foundation
+import CryptoKit
+
+/// Salted SHA-256 hash of the offline parent PIN. Only the record is stored (in the Keychain), never the PIN itself.
+public struct PinRecord: Codable, Equatable, Sendable {
+    public let salt: Data
+    public let hash: Data
+    /// Number of hashing rounds, kept so the scheme can evolve.
+    public let rounds: Int
+
+    public init(salt: Data, hash: Data, rounds: Int) {
+        self.salt = salt
+        self.hash = hash
+        self.rounds = rounds
+    }
+}
+
+/// Creates and verifies PIN records.
+public enum PinHasher {
+    /// PINs must be 4 to 8 digits.
+    public static let allowedLengths = 4...8
+    private static let defaultRounds = 10_000
+
+    /// Validates the PIN format.
+    public static func isValid(pin: String) -> Bool {
+        return allowedLengths.contains(pin.count) && pin.allSatisfy { $0.isASCII && $0.isNumber }
+    }
+
+    /// Hashes the PIN with a fresh random salt.
+    public static func make(pin: String) -> PinRecord? {
+        guard isValid(pin: pin) else { return nil }
+        var salt = Data(count: 16)
+        salt.withUnsafeMutableBytes { buffer in
+            for i in 0..<buffer.count { buffer[i] = UInt8.random(in: 0...255) }
+        }
+        let hash = digest(pin: pin, salt: salt, rounds: defaultRounds)
+        return PinRecord(salt: salt, hash: hash, rounds: defaultRounds)
+    }
+
+    /// Constant time comparison of the PIN against a record.
+    public static func verify(pin: String, record: PinRecord) -> Bool {
+        guard isValid(pin: pin) else { return false }
+        let candidate = digest(pin: pin, salt: record.salt, rounds: record.rounds)
+        guard candidate.count == record.hash.count else { return false }
+        var diff: UInt8 = 0
+        for (a, b) in zip(candidate, record.hash) { diff |= a ^ b }
+        return diff == 0
+    }
+
+    /// Iterated SHA-256 over salt + pin.
+    private static func digest(pin: String, salt: Data, rounds: Int) -> Data {
+        var value = Data(salt)
+        value.append(Data(pin.utf8))
+        var current = Data(SHA256.hash(data: value))
+        for _ in 1..<max(1, rounds) {
+            var next = Data(salt)
+            next.append(current)
+            current = Data(SHA256.hash(data: next))
+        }
+        return current
+    }
+}

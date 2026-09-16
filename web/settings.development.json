@@ -1,0 +1,17 @@
+{
+    // Local development overrides.
+    "app": {
+        "url": "http://localhost:3010"
+    },
+    "logging": {
+        "level": "debug"
+    },
+    "database": {
+        "uri": "mongodb://localhost:27017/chapperone",
+        "name": "chapperone"
+    },
+    "security": {
+        "sessionSecret": "development-only-secret-change-me",
+        "checkOrigin": false
+    }
+}

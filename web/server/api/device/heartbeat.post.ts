@@ -1,0 +1,48 @@
+// Record usage and device status, then return the current device state.
+import {z} from "zod"
+import {localDate} from "~~/shared/time"
+import {collections} from "../../data/collections"
+import {requireDevice} from "../../domain/devices/auth"
+import {buildDeviceState} from "../../domain/devices/state"
+import {recordDeviceUsage} from "../../domain/usage/usage"
+import logger from "../../utils/logger"
+
+const bodySchema = z.object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    usedSecondsToday: z.number().min(0).max(86_400),
+    foregroundApp: z.string().max(200).optional(),
+    batteryLevel: z.number().min(0).max(100).optional(),
+    network: z.object({type: z.string().max(20), ssid: z.string().max(64).nullable().optional()}).optional(),
+    vpn: z.object({active: z.boolean(), name: z.string().max(120).nullable().optional()}).optional(),
+    protection: z.object({active: z.boolean(), reactivateAt: z.string().nullable().optional()}).optional(),
+    pinConfigured: z.boolean().optional(),
+    appVersion: z.string().max(40).optional(),
+    osVersion: z.string().max(40).optional()
+})
+
+export default defineEventHandler(async (event) => {
+    const {device, child, family} = await requireDevice(event)
+    const body = await readValidatedBody(event, bodySchema.parse)
+    const now = new Date()
+    const today = localDate(now, family.timezone)
+    // Only count usage for the current family day; stale reports for other days are ignored.
+    if (body.date === today) {
+        await recordDeviceUsage(family._id, child._id, device._id, today, body.usedSecondsToday)
+    } else {
+        logger.debug("Device.heartbeat", `Device ${device._id.toHexString()}`, `Ignoring usage for ${body.date} (today is ${today})`)
+    }
+    const db = await collections()
+    await db.devices.updateOne(
+        {_id: device._id},
+        {
+            $set: {
+                lastSeenAt: now,
+                lastHeartbeat: {foregroundApp: body.foregroundApp, batteryLevel: body.batteryLevel, network: body.network, vpn: body.vpn, at: now},
+                ...(body.pinConfigured !== undefined ? {pinConfigured: body.pinConfigured} : {}),
+                ...(body.appVersion ? {appVersion: body.appVersion} : {}),
+                ...(body.osVersion ? {osVersion: body.osVersion} : {})
+            }
+        }
+    )
+    return buildDeviceState({...device, lastSeenAt: now, pinConfigured: body.pinConfigured ?? device.pinConfigured}, child, family)
+})

@@ -1,0 +1,36 @@
+{
+    "name": "chapperone",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/ramadasnet/chapperone.git"
+    },
+    "workspaces": ["web"],
+    "scripts": {
+        "dev": "bun --filter @chapperone/web dev",
+        "build": "bun --filter @chapperone/web build",
+        "preview": "bun --filter @chapperone/web preview",
+        "typecheck": "bun --filter @chapperone/web typecheck",
+        "test": "bun --filter @chapperone/web test",
+        "check": "bun --filter @chapperone/web check",
+        "format": "prettier --write \"web/**/*.{ts,vue,json,css,md}\" \"docs/**/*.md\" \"*.md\"",
+        "format:check": "prettier --check \"web/**/*.{ts,vue,json,css,md}\" \"docs/**/*.md\" \"*.md\""
+    },
+    "engines": {
+        "bun": ">=1.2.0"
+    },
+    "devDependencies": {
+        "prettier": "^3.9.6"
+    },
+    "prettier": {
+        "trailingComma": "none",
+        "tabWidth": 4,
+        "semi": false,
+        "singleQuote": false,
+        "arrowParens": "always",
+        "bracketSpacing": false,
+        "printWidth": 250
+    }
+}

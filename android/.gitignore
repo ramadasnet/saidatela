@@ -1,0 +1,12 @@
+# Gradle and IDE outputs (the repository root .gitignore also covers these)
+.gradle/
+build/
+*/build/
+local.properties
+.idea/
+.kotlin/
+captures/
+*.iml
+
+# Firebase configuration with real project values
+app/google-services.json

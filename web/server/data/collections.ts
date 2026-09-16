@@ -1,0 +1,118 @@
+// Provide typed MongoDB collections and create the indexes they require.
+import type {Collection} from "mongodb"
+import type {
+    ChildDocument,
+    DeactivationCodeDocument,
+    DeviceCommandDocument,
+    DeviceDocument,
+    EventDocument,
+    FamilyDocument,
+    FamilyInviteDocument,
+    LoginTokenDocument,
+    NotificationDocument,
+    OAuthTransactionDocument,
+    SessionDocument,
+    UsageDayDocument,
+    UserDocument,
+    WebhookEventDocument
+} from "~~/shared/types/domain"
+import {getDatabase} from "../utils/database"
+import {getSettings} from "../utils/settings"
+
+const collectionNames = {
+    users: "users",
+    families: "families",
+    familyInvites: "familyInvites",
+    sessions: "sessions",
+    loginTokens: "loginTokens",
+    oauthTransactions: "oauthTransactions",
+    children: "children",
+    devices: "devices",
+    usageDays: "usageDays",
+    deviceCommands: "deviceCommands",
+    deactivationCodes: "deactivationCodes",
+    events: "events",
+    notifications: "notifications",
+    webhookEvents: "webhookEvents"
+} as const
+
+export interface Collections {
+    users: Collection<UserDocument>
+    families: Collection<FamilyDocument>
+    familyInvites: Collection<FamilyInviteDocument>
+    sessions: Collection<SessionDocument>
+    loginTokens: Collection<LoginTokenDocument>
+    oauthTransactions: Collection<OAuthTransactionDocument>
+    children: Collection<ChildDocument>
+    devices: Collection<DeviceDocument>
+    usageDays: Collection<UsageDayDocument>
+    deviceCommands: Collection<DeviceCommandDocument>
+    deactivationCodes: Collection<DeactivationCodeDocument>
+    events: Collection<EventDocument>
+    notifications: Collection<NotificationDocument>
+    webhookEvents: Collection<WebhookEventDocument>
+}
+
+// Return the application's typed collection handles.
+export async function collections(): Promise<Collections> {
+    const database = await getDatabase()
+    return {
+        users: database.collection<UserDocument>(collectionNames.users),
+        families: database.collection<FamilyDocument>(collectionNames.families),
+        familyInvites: database.collection<FamilyInviteDocument>(collectionNames.familyInvites),
+        sessions: database.collection<SessionDocument>(collectionNames.sessions),
+        loginTokens: database.collection<LoginTokenDocument>(collectionNames.loginTokens),
+        oauthTransactions: database.collection<OAuthTransactionDocument>(collectionNames.oauthTransactions),
+        children: database.collection<ChildDocument>(collectionNames.children),
+        devices: database.collection<DeviceDocument>(collectionNames.devices),
+        usageDays: database.collection<UsageDayDocument>(collectionNames.usageDays),
+        deviceCommands: database.collection<DeviceCommandDocument>(collectionNames.deviceCommands),
+        deactivationCodes: database.collection<DeactivationCodeDocument>(collectionNames.deactivationCodes),
+        events: database.collection<EventDocument>(collectionNames.events),
+        notifications: database.collection<NotificationDocument>(collectionNames.notifications),
+        webhookEvents: database.collection<WebhookEventDocument>(collectionNames.webhookEvents)
+    }
+}
+
+// Ensure uniqueness, lookup and TTL indexes exist. TTL indexes are best effort because some
+// MongoDB compatible layers do not support them; expired documents are also filtered in queries.
+export async function ensureIndexes(): Promise<void> {
+    const db = await collections()
+    const retention = getSettings().devices
+    const day = 60 * 60 * 24
+    await Promise.all([
+        db.users.createIndex({email: 1}, {unique: true}),
+        db.users.createIndex({familyId: 1}),
+        db.users.createIndex({"providers.provider": 1, "providers.externalId": 1}),
+        db.families.createIndex({stripeCustomerId: 1}, {sparse: true}),
+        db.families.createIndex({stripeSubscriptionId: 1}, {sparse: true}),
+        db.familyInvites.createIndex({tokenHash: 1}, {unique: true}),
+        db.familyInvites.createIndex({familyId: 1, email: 1}),
+        db.sessions.createIndex({tokenHash: 1}, {unique: true}),
+        db.loginTokens.createIndex({tokenHash: 1}, {unique: true}),
+        db.oauthTransactions.createIndex({stateHash: 1}, {unique: true}),
+        db.children.createIndex({familyId: 1}),
+        db.devices.createIndex({familyId: 1, childId: 1}),
+        db.devices.createIndex({tokenHash: 1}, {unique: true, sparse: true}),
+        db.devices.createIndex({pairingCodeHash: 1}, {sparse: true}),
+        db.usageDays.createIndex({childId: 1, date: 1}, {unique: true}),
+        db.deviceCommands.createIndex({deviceId: 1, ackedAt: 1, createdAt: 1}),
+        db.deactivationCodes.createIndex({deviceId: 1, codeHash: 1}),
+        db.events.createIndex({familyId: 1, childId: 1, at: -1}),
+        db.events.createIndex({deviceId: 1, at: -1}),
+        db.notifications.createIndex({familyId: 1, createdAt: -1}),
+        db.webhookEvents.createIndex({eventId: 1}, {unique: true})
+    ])
+    await Promise.allSettled([
+        db.sessions.createIndex({expiresAt: 1}, {expireAfterSeconds: 0}),
+        db.loginTokens.createIndex({expiresAt: 1}, {expireAfterSeconds: 0}),
+        db.oauthTransactions.createIndex({expiresAt: 1}, {expireAfterSeconds: 0}),
+        db.familyInvites.createIndex({expiresAt: 1}, {expireAfterSeconds: 0}),
+        db.deactivationCodes.createIndex({expiresAt: 1}, {expireAfterSeconds: day}),
+        db.deviceCommands.createIndex({createdAt: 1}, {expireAfterSeconds: day * 7}),
+        db.events.createIndex({at: 1}, {expireAfterSeconds: day * retention.eventsRetentionDays}),
+        db.usageDays.createIndex({updatedAt: 1}, {expireAfterSeconds: day * retention.usageRetentionDays}),
+        db.notifications.createIndex({createdAt: 1}, {expireAfterSeconds: day * 90}),
+        db.webhookEvents.createIndex({processedAt: 1}, {expireAfterSeconds: day * 90})
+    ])
+}

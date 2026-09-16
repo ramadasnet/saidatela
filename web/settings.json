@@ -1,0 +1,121 @@
+{
+    // Default settings shared by every environment. Override per environment in
+    // settings.development.json / settings.production.json, secrets in settings.secret.json,
+    // or any key via environment variables using the CHAPPERONE_ prefix, for example
+    // CHAPPERONE_database_uri or CHAPPERONE_auth_google_clientId.
+    "app": {
+        "name": "Chapperone",
+        "url": "http://localhost:3010",
+        "supportEmail": "support@chapperone.app",
+        // Chatbase (or any other) chat app URL rendered inside an iframe on the support page.
+        "chatbaseEmbedUrl": "",
+        // Default timezone assigned to new families.
+        "defaultTimezone": "Europe/Berlin",
+        // Public stores where the child apps are published (empty hides the badge).
+        "androidStoreUrl": "",
+        "iosStoreUrl": ""
+    },
+    "logging": {
+        "json": false,
+        "timestamp": true,
+        "level": "info"
+    },
+    "database": {
+        "uri": "",
+        "name": "chapperone",
+        "maxPoolSize": 20,
+        "minPoolSize": 1,
+        "serverSelectionTimeoutMS": 5000
+    },
+    "auth": {
+        "sessionCookie": "chapperone_session",
+        "sessionDays": 30,
+        "magicLinkMinutes": 15,
+        "inviteDays": 7,
+        "google": {
+            "clientId": "",
+            "clientSecret": ""
+        },
+        "microsoft": {
+            "clientId": "",
+            "clientSecret": "",
+            "tenant": "common"
+        }
+    },
+    "security": {
+        // HMAC secret for session tokens, magic links and pairing codes. Required in production.
+        "sessionSecret": "",
+        // Enforce the Origin check on state mutations.
+        "checkOrigin": true
+    },
+    "mail": {
+        "host": "",
+        "port": 587,
+        "secure": false,
+        "user": "",
+        "password": "",
+        "from": "Chapperone <no-reply@chapperone.app>"
+    },
+    "devices": {
+        "codeLength": 10,
+        "pairingCodeMinutes": 30,
+        "deactivationCodeMinutes": 30,
+        "heartbeatSeconds": 60,
+        "idleHeartbeatMinutes": 15,
+        // A device is shown as offline after this many minutes without a heartbeat.
+        "offlineAfterMinutes": 20,
+        "eventsRetentionDays": 180,
+        "usageRetentionDays": 400
+    },
+    "screenTime": {
+        "extraTimePresets": [10, 20, 30, 45, 60],
+        "reactivatePresetsCode": [10, 60, 1440],
+        "reactivatePresetsPin": [10, 60],
+        "defaultDailyLimitMinutes": 120,
+        "defaultWindow": {"start": "08:00", "end": "21:00"}
+    },
+    "plans": {
+        "free": {
+            "name": "Free",
+            "parents": 1,
+            "children": 1,
+            "devicesPerChild": 1,
+            "customSchedules": false,
+            "priceEur": 0
+        },
+        "plus": {
+            "name": "Plus",
+            "parents": 2,
+            "children": 2,
+            "devicesPerChild": 2,
+            "customSchedules": true,
+            "priceEur": 39,
+            "stripePriceId": ""
+        },
+        "max": {
+            "name": "Max",
+            "parents": 3,
+            "children": 5,
+            "devicesPerChild": 5,
+            "customSchedules": true,
+            "priceEur": 69,
+            "stripePriceId": ""
+        }
+    },
+    "stripe": {
+        "secretKey": "",
+        "publishableKey": "",
+        "webhookSecret": "",
+        "currency": "eur"
+    },
+    "firebase": {
+        // Firebase project used for Cloud Messaging (FCM HTTP v1).
+        "projectId": "",
+        // Service account JSON (stringified) or a path to the JSON file.
+        "serviceAccount": ""
+    },
+    "mapbox": {
+        "token": "",
+        "style": "mapbox://styles/mapbox/streets-v12"
+    }
+}

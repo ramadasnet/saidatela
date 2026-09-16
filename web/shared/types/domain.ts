@@ -1,0 +1,265 @@
+// Domain types shared by the server, the dashboard and the device API.
+import type {ObjectId} from "mongodb"
+
+export type Platform = "android" | "ios"
+export type PlanId = "free" | "plus" | "max"
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun"
+export type AppPolicy = "allow_always" | "block"
+export type ScheduleAction = "allow_only" | "block_all"
+export type ProtectionMethod = "pin" | "code"
+export type AuthProvider = "google" | "microsoft"
+export type DeviceCommandType = "locate" | "sync" | "extra_time" | "reactivate"
+export type EventType = "app_installed" | "wifi_connected" | "vpn_connected" | "protection_disabled" | "protection_enabled" | "extra_time" | "device_paired" | "device_removed" | "location_updated"
+export type NotificationType = "protection_disabled_pin" | "protection_tampered" | "device_paired" | "plan_changed" | "member_joined"
+
+export const weekdays: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+export const weekdayLabels: Record<Weekday, string> = {mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday"}
+
+// Allowed time of day, HH:MM inclusive start and exclusive end.
+export interface ClockWindow {
+    start: string
+    end: string
+}
+
+export interface AppPolicyEntry {
+    appId: string
+    policy: AppPolicy
+}
+
+export interface Schedule {
+    id: string
+    name: string
+    days: Weekday[]
+    start: string
+    end: string
+    action: ScheduleAction
+    apps: string[]
+}
+
+export interface HolidayMode {
+    enabled: boolean
+    startDate: string
+    endDate: string
+    dailyLimitMinutes: number | null
+    window: ClockWindow | null
+}
+
+export interface SystemPolicies {
+    settingsBlocked: boolean
+    storeBlocked: boolean
+}
+
+export interface NextDnsConfig {
+    enabled: boolean
+    code: string
+}
+
+// Complete configuration of a child, applied to all of the child's devices.
+export interface ChildConfig {
+    dailyLimitMinutes: Record<Weekday, number | null>
+    windows: Record<Weekday, ClockWindow | null>
+    holiday: HolidayMode | null
+    apps: AppPolicyEntry[]
+    system: SystemPolicies
+    nextDns: NextDnsConfig | null
+    schedules: Schedule[]
+}
+
+export interface ProtectionState {
+    active: boolean
+    disabledAt: Date | null
+    disabledBy: ProtectionMethod | null
+    reactivateAt: Date | null
+}
+
+export interface InstalledApp {
+    appId: string
+    name: string
+    version?: string
+}
+
+export interface GeoLocation {
+    latitude: number
+    longitude: number
+    accuracyMeters: number
+    at: Date
+}
+
+// ---- MongoDB documents ----
+
+export interface UserDocument {
+    _id?: ObjectId
+    email: string
+    displayName?: string
+    avatarUrl?: string
+    familyId: ObjectId
+    providers: {provider: AuthProvider; externalId: string}[]
+    createdAt: Date
+    updatedAt: Date
+    lastLoginAt?: Date
+}
+
+export interface FamilyDocument {
+    _id?: ObjectId
+    name: string
+    ownerUserId: ObjectId
+    timezone: string
+    plan: PlanId
+    stripeCustomerId?: string
+    stripeSubscriptionId?: string
+    stripeSubscriptionStatus?: string
+    stripePriceId?: string
+    planPeriodEnd?: Date
+    createdAt: Date
+    updatedAt: Date
+}
+
+export interface FamilyInviteDocument {
+    _id?: ObjectId
+    familyId: ObjectId
+    email: string
+    tokenHash: string
+    invitedByUserId: ObjectId
+    createdAt: Date
+    expiresAt: Date
+}
+
+export interface SessionDocument {
+    _id?: ObjectId
+    userId: ObjectId
+    tokenHash: string
+    createdAt: Date
+    expiresAt: Date
+}
+
+export interface LoginTokenDocument {
+    _id?: ObjectId
+    email: string
+    tokenHash: string
+    redirect?: string
+    inviteToken?: string
+    createdAt: Date
+    expiresAt: Date
+}
+
+export interface OAuthTransactionDocument {
+    _id?: ObjectId
+    stateHash: string
+    provider: AuthProvider
+    codeVerifier: string
+    nonce?: string
+    redirect?: string
+    inviteToken?: string
+    createdAt: Date
+    expiresAt: Date
+}
+
+export interface ChildDocument {
+    _id?: ObjectId
+    familyId: ObjectId
+    name: string
+    color: string
+    config: ChildConfig
+    createdAt: Date
+    updatedAt: Date
+}
+
+export interface DeviceHeartbeatInfo {
+    foregroundApp?: string
+    batteryLevel?: number
+    network?: {type: string; ssid?: string | null}
+    vpn?: {active: boolean; name?: string | null}
+    at: Date
+}
+
+export interface DeviceDocument {
+    _id?: ObjectId
+    familyId: ObjectId
+    childId: ObjectId
+    name: string
+    platform: Platform
+    model?: string
+    osVersion?: string
+    appVersion?: string
+    status: "pending" | "active"
+    pairingCodeHash?: string
+    pairingCodeExpiresAt?: Date
+    tokenHash?: string
+    pushToken?: string
+    pushProvider?: string
+    protection: ProtectionState
+    pinConfigured: boolean
+    lastSeenAt?: Date
+    lastHeartbeat?: DeviceHeartbeatInfo
+    lastLocation?: GeoLocation
+    locationRequestedAt?: Date
+    lastSsid?: string
+    apps: InstalledApp[]
+    appsSyncedAt?: Date
+    pairedAt?: Date
+    createdAt: Date
+    updatedAt: Date
+}
+
+// Aggregated usage for one child on one local date. `devices` maps device id to used seconds.
+export interface UsageDayDocument {
+    _id?: ObjectId
+    familyId: ObjectId
+    childId: ObjectId
+    date: string
+    devices: Record<string, number>
+    extraMinutes: number
+    updatedAt: Date
+}
+
+export interface DeviceCommandDocument {
+    _id?: ObjectId
+    familyId: ObjectId
+    deviceId: ObjectId
+    type: DeviceCommandType
+    payload: Record<string, unknown>
+    createdAt: Date
+    ackedAt?: Date
+    result?: string
+    error?: string
+}
+
+export interface DeactivationCodeDocument {
+    _id?: ObjectId
+    familyId: ObjectId
+    deviceId: ObjectId
+    codeHash: string
+    createdByUserId: ObjectId
+    createdAt: Date
+    expiresAt: Date
+    usedAt?: Date
+}
+
+export interface EventDocument {
+    _id?: ObjectId
+    familyId: ObjectId
+    childId: ObjectId
+    deviceId?: ObjectId
+    type: EventType
+    data: Record<string, unknown>
+    at: Date
+    createdAt: Date
+}
+
+export interface NotificationDocument {
+    _id?: ObjectId
+    familyId: ObjectId
+    type: NotificationType
+    title: string
+    message: string
+    childId?: ObjectId
+    deviceId?: ObjectId
+    createdAt: Date
+    readAt?: Date
+}
+
+export interface WebhookEventDocument {
+    _id?: ObjectId
+    eventId: string
+    processedAt: Date
+}

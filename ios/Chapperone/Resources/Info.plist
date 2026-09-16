@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>$(DEVELOPMENT_LANGUAGE)</string>
+    <key>CFBundleDisplayName</key>
+    <string>Chapperone</string>
+    <key>CFBundleExecutable</key>
+    <string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundleIdentifier</key>
+    <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>$(PRODUCT_NAME)</string>
+    <key>CFBundlePackageType</key>
+    <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+    <key>CFBundleShortVersionString</key>
+    <string>$(MARKETING_VERSION)</string>
+    <key>CFBundleVersion</key>
+    <string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>LSRequiresIPhoneOS</key>
+    <true/>
+    <key>UILaunchScreen</key>
+    <dict/>
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+    <key>UISupportedInterfaceOrientations~ipad</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationPortraitUpsideDown</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key>
+        <false/>
+    </dict>
+
+    <!-- Settings injected from Config/*.xcconfig, read by AppSettings. -->
+    <key>CHAPPERONE_API_BASE_URL</key>
+    <string>$(CHAPPERONE_API_BASE_URL)</string>
+    <key>CHAPPERONE_PAIRING_SCHEME</key>
+    <string>$(CHAPPERONE_PAIRING_SCHEME)</string>
+    <key>CHAPPERONE_HEARTBEAT_ACTIVE_SECONDS</key>
+    <string>$(CHAPPERONE_HEARTBEAT_ACTIVE_SECONDS)</string>
+    <key>CHAPPERONE_HEARTBEAT_IDLE_SECONDS</key>
+    <string>$(CHAPPERONE_HEARTBEAT_IDLE_SECONDS)</string>
+    <key>CHAPPERONE_LOCATION_TIMEOUT_SECONDS</key>
+    <string>$(CHAPPERONE_LOCATION_TIMEOUT_SECONDS)</string>
+    <key>CHAPPERONE_LOCATION_THROTTLE_SECONDS</key>
+    <string>$(CHAPPERONE_LOCATION_THROTTLE_SECONDS)</string>
+    <key>CHAPPERONE_BG_REFRESH_TASK_ID</key>
+    <string>$(CHAPPERONE_BG_REFRESH_TASK_ID)</string>
+
+    <!-- URL scheme of the pairing QR code. -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>CFBundleURLName</key>
+            <string>net.ramadasnet.chapperone.pair</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>$(CHAPPERONE_PAIRING_SCHEME)</string>
+            </array>
+        </dict>
+    </array>
+
+    <!-- Background execution: periodic state sync and push delivery hints. -->
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>fetch</string>
+        <string>remote-notification</string>
+    </array>
+    <key>BGTaskSchedulerPermittedIdentifiers</key>
+    <array>
+        <string>$(CHAPPERONE_BG_REFRESH_TASK_ID)</string>
+    </array>
+
+    <!-- Firebase Messaging: APNs token is forwarded manually by the AppDelegate. -->
+    <key>FirebaseAppDelegateProxyEnabled</key>
+    <false/>
+
+    <!-- Permission prompts. -->
+    <key>NSCameraUsageDescription</key>
+    <string>The camera is used to scan the pairing QR code shown in the parents dashboard.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Parents can request the location of this device from their dashboard.</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>Location is needed so parents can locate this device even when Chapperone is not open, and to detect the Wi-Fi network name.</string>
+    <key>NSUserNotificationsUsageDescription</key>
+    <string>Chapperone notifies you when your screen time is about to end.</string>
+</dict>
+</plist>

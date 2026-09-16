@@ -1,0 +1,50 @@
+// Build the device payload shown on the dashboard.
+import type {ObjectId} from "mongodb"
+import type {DeviceSummary, ProtectionSummary} from "~~/shared/types/api"
+import type {DeviceDocument, ProtectionState} from "~~/shared/types/domain"
+import {getSettings} from "../../utils/settings"
+import type {PairingInfo} from "./pairing"
+
+// Serialize the protection state with ISO dates. A pause whose reactivation time has passed is shown as active.
+export function serializeProtection(protection: ProtectionState, now = new Date()): ProtectionSummary {
+    if (!protection.active && protection.reactivateAt && protection.reactivateAt.getTime() <= now.getTime()) {
+        return {active: true, disabledAt: null, disabledBy: null, reactivateAt: null}
+    }
+    return {
+        active: protection.active,
+        disabledAt: protection.disabledAt?.toISOString() ?? null,
+        disabledBy: protection.disabledBy ?? null,
+        reactivateAt: protection.reactivateAt?.toISOString() ?? null
+    }
+}
+
+// Whether a device sent a heartbeat recently.
+export function isDeviceOnline(device: Pick<DeviceDocument, "lastSeenAt" | "status">, now = new Date()): boolean {
+    if (device.status !== "active" || !device.lastSeenAt) {
+        return false
+    }
+    return now.getTime() - device.lastSeenAt.getTime() < getSettings().devices.offlineAfterMinutes * 60 * 1000
+}
+
+// Serialize a device document. Pairing info is only included right after a code was issued.
+export function serializeDevice(device: DeviceDocument & {_id: ObjectId}, pairing?: PairingInfo): DeviceSummary {
+    return {
+        id: device._id.toHexString(),
+        childId: device.childId.toHexString(),
+        name: device.name,
+        platform: device.platform,
+        model: device.model,
+        osVersion: device.osVersion,
+        appVersion: device.appVersion,
+        status: device.status,
+        online: isDeviceOnline(device),
+        protection: serializeProtection(device.protection),
+        pinConfigured: device.pinConfigured,
+        lastSeenAt: device.lastSeenAt?.toISOString(),
+        lastHeartbeat: device.lastHeartbeat ? {...device.lastHeartbeat, at: device.lastHeartbeat.at.toISOString()} : undefined,
+        lastLocation: device.lastLocation ? {...device.lastLocation, at: device.lastLocation.at.toISOString()} : undefined,
+        locationRequestedAt: device.locationRequestedAt?.toISOString(),
+        appsCount: device.apps?.length ?? 0,
+        pairing
+    }
+}

@@ -1,0 +1,34 @@
+// Deliver transactional email when SMTP is configured.
+import nodemailer from "nodemailer"
+import logger from "../../utils/logger"
+import {getSettings} from "../../utils/settings"
+
+export interface OutboundEmail {
+    to: string
+    subject: string
+    text: string
+    html: string
+}
+
+// Check whether outbound SMTP delivery is available.
+export function isMailConfigured(): boolean {
+    return Boolean(getSettings().mail.host)
+}
+
+// Send an email and report whether delivery was attempted.
+export async function sendMail(message: OutboundEmail): Promise<boolean> {
+    const mail = getSettings().mail
+    if (!mail.host) {
+        logger.warn("Mail.send", `To ${message.to}`, "SMTP is not configured; message was not delivered")
+        return false
+    }
+    const transporter = nodemailer.createTransport({
+        host: mail.host,
+        port: mail.port,
+        secure: mail.secure || mail.port === 465,
+        auth: mail.user && mail.password ? {user: mail.user, pass: mail.password} : undefined
+    })
+    await transporter.sendMail({from: mail.from, to: message.to, subject: message.subject, text: message.text, html: message.html})
+    logger.info("Mail.send", `To ${message.to}`, message.subject)
+    return true
+}

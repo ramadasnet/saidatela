@@ -1,0 +1,89 @@
+// Implement the Google / Microsoft login flow with short-lived PKCE transactions.
+import {createHash} from "node:crypto"
+import type {H3Event} from "h3"
+import type {AuthProvider} from "~~/shared/types/domain"
+import {collections} from "../../data/collections"
+import {generateOpaqueToken, hashSecret} from "../../utils/codes"
+import logger from "../../utils/logger"
+import {getSettings} from "../../utils/settings"
+import {acceptInvite, findOrCreateUser, identityFromProfile} from "../family/account"
+import {getOAuthProvider} from "./providers"
+import {createSession, normalizeRedirect} from "./session"
+
+// Build the callback URL registered for a provider.
+function callbackUrl(provider: AuthProvider): string {
+    return `${getSettings().app.url}/api/auth/${provider}/callback`
+}
+
+// Create a PKCE OAuth transaction and return the provider authorization URL.
+export async function beginOAuth(event: H3Event, provider: AuthProvider): Promise<string> {
+    const definition = getOAuthProvider(provider)
+    const state = generateOpaqueToken(32)
+    const codeVerifier = generateOpaqueToken(48)
+    const challenge = createHash("sha256").update(codeVerifier).digest("base64url")
+    const query = getQuery(event)
+    const db = await collections()
+    const now = new Date()
+    await db.oauthTransactions.insertOne({
+        provider,
+        stateHash: hashSecret(state),
+        codeVerifier,
+        redirect: normalizeRedirect(query.redirect),
+        inviteToken: typeof query.invite === "string" ? query.invite : undefined,
+        createdAt: now,
+        expiresAt: new Date(now.getTime() + 10 * 60 * 1000)
+    })
+    logger.info("OAuth.begin", provider)
+
+    const url = new URL(definition.authorizeUrl)
+    url.searchParams.set("client_id", definition.clientId)
+    url.searchParams.set("redirect_uri", callbackUrl(provider))
+    url.searchParams.set("response_type", "code")
+    url.searchParams.set("scope", definition.scopes.join(" "))
+    url.searchParams.set("state", state)
+    url.searchParams.set("code_challenge", challenge)
+    url.searchParams.set("code_challenge_method", "S256")
+    for (const [key, value] of Object.entries(definition.extraAuthorizeParams ?? {})) {
+        url.searchParams.set(key, value)
+    }
+    return url.toString()
+}
+
+// Exchange an authorization code for a provider access token.
+async function exchangeCode(provider: AuthProvider, code: string, codeVerifier: string): Promise<string> {
+    const definition = getOAuthProvider(provider)
+    const body = new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: callbackUrl(provider),
+        code_verifier: codeVerifier,
+        client_id: definition.clientId,
+        client_secret: definition.clientSecret
+    })
+    const response = await fetch(definition.tokenUrl, {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body})
+    if (!response.ok) {
+        logger.error("OAuth.exchangeCode", provider, `Provider returned status ${response.status}`)
+        throw createError({statusCode: 502, statusMessage: `Login with ${definition.label} failed (${response.status})`})
+    }
+    const token = (await response.json()) as {access_token: string}
+    return token.access_token
+}
+
+// Consume the OAuth transaction, find or create the parent account and establish a session.
+export async function finishOAuth(event: H3Event, provider: AuthProvider, code: string, state: string): Promise<string> {
+    const db = await collections()
+    const transaction = await db.oauthTransactions.findOneAndDelete({provider, stateHash: hashSecret(state), expiresAt: {$gt: new Date()}})
+    if (!transaction) {
+        logger.warn("OAuth.finish", provider, "OAuth transaction is invalid or expired")
+        throw createError({statusCode: 400, statusMessage: "Login session is invalid or expired, please try again"})
+    }
+    const accessToken = await exchangeCode(provider, code, transaction.codeVerifier)
+    const profile = await getOAuthProvider(provider).fetchProfile(accessToken)
+    const user = await findOrCreateUser(identityFromProfile(provider, profile))
+    if (transaction.inviteToken) {
+        await acceptInvite(user, transaction.inviteToken).catch((error) => logger.warn("OAuth.finish", `User ${user._id.toHexString()}`, "Invite could not be accepted", error))
+    }
+    await createSession(event, user._id)
+    logger.info("OAuth.finish", provider, `User ${user._id.toHexString()}`)
+    return transaction.redirect || "/dashboard"
+}

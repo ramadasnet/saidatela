@@ -1,0 +1,60 @@
+// https://nuxt.com/docs/api/configuration/nuxt-config
+// Public runtime configuration is derived from the SetMeUp settings so there is a single source of truth.
+import {getSettings} from "./server/utils/settings"
+
+const settings = getSettings()
+const appHost = new URL(settings.app.url).hostname
+
+// Only expose the plan attributes the browser needs (limits and prices, never Stripe identifiers).
+const publicPlans = Object.fromEntries(
+    Object.entries(settings.plans).map(([id, plan]) => [id, {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, priceEur: plan.priceEur}])
+)
+
+export default defineNuxtConfig({
+    compatibilityDate: "2025-07-15",
+    css: ["~/assets/css/main.css"],
+    // DevTools instruments the whole app; keep it opt-in so idle `nuxt dev` stays lean.
+    devtools: {enabled: process.env.NUXT_DEVTOOLS === "true"},
+    modules: ["@pinia/nuxt"],
+    sourcemap: {
+        server: false
+    },
+    vite: {
+        server: {
+            allowedHosts: [appHost],
+            headers: {
+                "Cache-Control": "no-store, max-age=0"
+            }
+        }
+    },
+    nitro: {
+        preset: "bun",
+        sourceMap: false
+    },
+    runtimeConfig: {
+        public: {
+            appName: settings.app.name,
+            siteUrl: settings.app.url,
+            supportEmail: settings.app.supportEmail,
+            chatbaseEmbedUrl: settings.app.chatbaseEmbedUrl,
+            androidStoreUrl: settings.app.androidStoreUrl,
+            iosStoreUrl: settings.app.iosStoreUrl,
+            mapboxToken: settings.mapbox.token,
+            mapboxStyle: settings.mapbox.style,
+            stripePublishableKey: settings.stripe.publishableKey,
+            plans: publicPlans,
+            extraTimePresets: settings.screenTime.extraTimePresets,
+            screenTimeDefaults: {dailyLimitMinutes: settings.screenTime.defaultDailyLimitMinutes, window: settings.screenTime.defaultWindow},
+            offlineAfterMinutes: settings.devices.offlineAfterMinutes,
+            googleLogin: Boolean(settings.auth.google.clientId),
+            microsoftLogin: Boolean(settings.auth.microsoft.clientId),
+            magicLinkLogin: Boolean(settings.mail.host)
+        }
+    },
+    typescript: {
+        strict: true,
+        // Skip the persistent vue-tsc watcher during `nuxt dev` / `nuxt build`.
+        // Typecheck with `bun run typecheck` or `bun run check` instead.
+        typeCheck: false
+    }
+})

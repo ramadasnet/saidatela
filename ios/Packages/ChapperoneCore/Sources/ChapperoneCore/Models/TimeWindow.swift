@@ -1,0 +1,44 @@
+import Foundation
+
+/// Allowed time of day window (`{"start": "08:00", "end": "21:00"}`).
+public struct TimeWindow: Hashable, Codable, Sendable {
+    public let start: ClockTime
+    public let end: ClockTime
+
+    // MARK: - Init
+
+    public init(start: ClockTime, end: ClockTime) {
+        self.start = start
+        self.end = end
+    }
+
+    // MARK: - Helpers
+
+    /// True when the window wraps past midnight (end is before start).
+    public var spansMidnight: Bool {
+        return end < start
+    }
+
+    /// Whether the given number of seconds since local midnight lies inside the window (start inclusive, end exclusive).
+    public func contains(secondsSinceMidnight seconds: Int) -> Bool {
+        if spansMidnight {
+            return seconds >= start.secondsSinceMidnight || seconds < end.secondsSinceMidnight
+        }
+        return seconds >= start.secondsSinceMidnight && seconds < end.secondsSinceMidnight
+    }
+
+    /// Seconds until the window closes for a moment inside the window, nil when outside.
+    public func secondsUntilEnd(secondsSinceMidnight seconds: Int) -> Int? {
+        guard contains(secondsSinceMidnight: seconds) else { return nil }
+        var end = self.end.secondsSinceMidnight
+        if spansMidnight && seconds >= start.secondsSinceMidnight {
+            end += 86400
+        }
+        return max(0, end - seconds)
+    }
+
+    /// Human readable `HH:MM - HH:MM`.
+    public var label: String {
+        return "\(start.description) - \(end.description)"
+    }
+}
