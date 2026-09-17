@@ -162,7 +162,7 @@ final class PolicyEngineTests: XCTestCase {
 
     func testNotificationPlannerAllowanceAlertsFireOncePerDay() throws {
         var state = try Fixtures.state()
-        state.allowance.remainingSeconds = 14 * 60
+        state.allowance.remainingSeconds = 15 * 60
         let flags = NotificationFlags(date: state.allowance.date)
         let first = NotificationPlanner.allowanceAlerts(decision: decide(state, at: "12:00"), flags: flags)
         XCTAssertEqual(first.fire, [.allowanceBelow15])
@@ -171,7 +171,7 @@ final class PolicyEngineTests: XCTestCase {
         let again = NotificationPlanner.allowanceAlerts(decision: decide(state, at: "12:01"), flags: first.flags)
         XCTAssertTrue(again.fire.isEmpty)
 
-        state.allowance.remainingSeconds = 4 * 60
+        state.allowance.remainingSeconds = 5 * 60
         let five = NotificationPlanner.allowanceAlerts(decision: decide(state, at: "12:02"), flags: again.flags)
         XCTAssertEqual(five.fire, [.allowanceBelow5])
 

@@ -42,18 +42,24 @@ final class KeychainStore {
     /// syncs keep working, and never migrate to another device.
     func set(_ data: Data, for key: Key) {
         let query = baseQuery(key)
-        let attributes: [String: Any] = [
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let updateAttributes: [String: Any] = [
+            kSecValueData as String: data
         ]
-        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        let status = SecItemUpdate(query as CFDictionary, updateAttributes as CFDictionary)
         if status == errSecItemNotFound {
             var insert = query
-            attributes.forEach { insert[$0.key] = $0.value }
+            insert[kSecValueData as String] = data
+            insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             let addStatus = SecItemAdd(insert as CFDictionary, nil)
             if addStatus != errSecSuccess { log.error("Keychain add failed for \(key.rawValue): \(addStatus)") }
         } else if status != errSecSuccess {
-            log.error("Keychain update failed for \(key.rawValue): \(status)")
+            // SecItemUpdate failed with another error (e.g. legacy item without accessibility attribute), delete and re-add.
+            SecItemDelete(query as CFDictionary)
+            var insert = query
+            insert[kSecValueData as String] = data
+            insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            let addStatus = SecItemAdd(insert as CFDictionary, nil)
+            if addStatus != errSecSuccess { log.error("Keychain update fallback failed for \(key.rawValue): \(addStatus)") }
         }
     }
 

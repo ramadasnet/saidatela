@@ -123,6 +123,10 @@ final class SyncService {
         if revoked && !protectionIncompleteNotified && !wasRevoked {
             container.notifier.post(.protectionIncomplete)
             protectionIncompleteNotified = true
+            container.store.enqueue(event: DeviceEvent(
+                type: .protectionDisabled,
+                data: DeviceEventData(method: "authorization_revoked")
+            ))
             log.warning("Screen Time authorization is not approved: protection incomplete")
         }
         if !revoked {
@@ -217,12 +221,14 @@ final class SyncService {
         guard container.isPaired else { return }
         let store = container.store
 
-        var reports = store.pendingProtectionReports
-        while let report = reports.first {
+        while let report = store.pendingProtectionReports.first {
             do {
                 _ = try await container.api.setProtection(report)
-                reports.removeFirst()
-                store.pendingProtectionReports = reports
+                var current = store.pendingProtectionReports
+                if !current.isEmpty {
+                    current.removeFirst()
+                    store.pendingProtectionReports = current
+                }
             } catch APIError.unauthorized {
                 unlink()
                 return

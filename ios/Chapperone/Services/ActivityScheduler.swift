@@ -79,7 +79,13 @@ final class ActivityScheduler {
         container.store.write(window, forKey: windowKey)
         guard let window = window else { return }
         // DeviceActivity requires at least 15 minutes between start and end.
-        guard abs(window.end.secondsSinceMidnight - window.start.secondsSinceMidnight) >= 15 * 60 else { return }
+        let durationSeconds: Int
+        if window.spansMidnight {
+            durationSeconds = (86400 - window.start.secondsSinceMidnight) + window.end.secondsSinceMidnight
+        } else {
+            durationSeconds = window.end.secondsSinceMidnight - window.start.secondsSinceMidnight
+        }
+        guard durationSeconds >= 15 * 60 else { return }
         let schedule = DeviceActivitySchedule(intervalStart: clock.scheduleComponents(window.start), intervalEnd: clock.scheduleComponents(window.end), repeats: true)
         do {
             try center.startMonitoring(name, during: schedule)

@@ -85,11 +85,11 @@ public enum NotificationPlanner {
         guard decision.protection.active, let remaining = decision.remainingSeconds, remaining > 0 else {
             return (fire, flags)
         }
-        if remaining < fiveMinutes, !flags.allowanceBelow5 {
+        if remaining <= fiveMinutes, !flags.allowanceBelow5 {
             flags.allowanceBelow5 = true
             flags.allowanceBelow15 = true
             fire.append(.allowanceBelow5)
-        } else if remaining < fifteenMinutes, !flags.allowanceBelow15 {
+        } else if remaining <= fifteenMinutes, !flags.allowanceBelow15 {
             flags.allowanceBelow15 = true
             fire.append(.allowanceBelow15)
         }
@@ -102,7 +102,11 @@ public enum NotificationPlanner {
         guard var end = clock.date(on: decision.date, at: window.end) else { return [] }
         // Windows spanning midnight end on the following day.
         if window.spansMidnight, let start = clock.date(on: decision.date, at: window.start), now >= start {
-            end = end.addingTimeInterval(86400)
+            if let nextDay = clock.calendar.date(byAdding: .day, value: 1, to: end) {
+                end = nextDay
+            } else {
+                end = end.addingTimeInterval(86400)
+            }
         }
         var result: [ScheduledNotification] = []
         let at15 = end.addingTimeInterval(TimeInterval(-fifteenMinutes))
