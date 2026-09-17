@@ -12,6 +12,7 @@ import net.ramadasnet.chapperone.data.store.SecureStore
 import net.ramadasnet.chapperone.data.store.StateStore
 import net.ramadasnet.chapperone.data.store.UsageStore
 import net.ramadasnet.chapperone.service.DnsVpnService
+import net.ramadasnet.chapperone.service.EnforcementController
 import net.ramadasnet.chapperone.service.MonitorService
 import net.ramadasnet.chapperone.system.ChildNotifications
 import net.ramadasnet.chapperone.system.ProtectionScheduler
@@ -26,7 +27,8 @@ class Unlinker(
     private val usageStore: UsageStore,
     private val queueStore: QueueStore,
     private val notifications: ChildNotifications,
-    private val scheduler: ProtectionScheduler
+    private val scheduler: ProtectionScheduler,
+    private val enforcement: EnforcementController? = null
 ) {
     private val mutex = Mutex()
     private val mutablePaired = MutableStateFlow(secureStore.isPaired)
@@ -54,6 +56,7 @@ class Unlinker(
 
         context.stopService(Intent(context, MonitorService::class.java))
         DnsVpnService.stop(context)
+        enforcement?.clearActiveBlock()
 
         mutablePaired.value = false
 

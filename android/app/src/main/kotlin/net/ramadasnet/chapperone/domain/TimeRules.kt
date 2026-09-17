@@ -71,9 +71,10 @@ object TimeRules {
         if (parts.size != 2) return null
         val hour = parts[0].toIntOrNull() ?: return null
         val minute = parts[1].toIntOrNull() ?: return null
-        if (hour !in 0..24 || minute !in 0..59) return null
         // "24:00" is accepted as the end of the day.
-        return if (hour == 24) LocalTime.MAX else LocalTime.of(hour, minute)
+        if (hour == 24 && minute == 0) return LocalTime.MAX
+        if (hour !in 0..23 || minute !in 0..59) return null
+        return LocalTime.of(hour, minute)
     }
 
     /**
@@ -83,10 +84,11 @@ object TimeRules {
     fun isWithin(start: String, end: String, time: LocalTime): Boolean {
         val from = parseClock(start) ?: return true
         val to = parseClock(end) ?: return true
+        if (from == to) return false
         return if (from <= to) {
-            !time.isBefore(from) && time.isBefore(to)
+            !time.isBefore(from) && (if (to == LocalTime.MAX) !time.isAfter(to) else time.isBefore(to))
         } else {
-            !time.isBefore(from) || time.isBefore(to)
+            !time.isBefore(from) || (if (to == LocalTime.MAX) !time.isAfter(to) else time.isBefore(to))
         }
     }
 
@@ -98,7 +100,7 @@ object TimeRules {
         if (window == null || !isWithin(window.start, window.end, time)) return null
         val to = parseClock(window.end) ?: return null
         val current = time.toSecondOfDay().toLong()
-        val end = to.toSecondOfDay().toLong()
+        val end = if (to == LocalTime.MAX) 86_400L else to.toSecondOfDay().toLong()
         return if (end >= current) end - current else (86_400L - current) + end
     }
 

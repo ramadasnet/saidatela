@@ -11,6 +11,7 @@ import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import net.ramadasnet.chapperone.AppGraph
 import net.ramadasnet.chapperone.BuildConfig
 import net.ramadasnet.chapperone.dns.DnsPacket
 import net.ramadasnet.chapperone.dns.DohClient
@@ -39,7 +40,13 @@ class DnsVpnService : VpnService() {
                 return START_NOT_STICKY
             }
             else -> {
-                val code = intent?.getStringExtra(EXTRA_CODE)?.trim().orEmpty()
+                var code = intent?.getStringExtra(EXTRA_CODE)?.trim().orEmpty()
+                if (code.isEmpty() && AppGraph.isInitialized) {
+                    val nextDns = AppGraph.stateStore.current?.config?.nextDns
+                    if (nextDns != null && nextDns.enabled && !nextDns.code.isNullOrBlank()) {
+                        code = nextDns.code.trim()
+                    }
+                }
                 if (code.isEmpty()) {
                     stopSelf()
                     return START_NOT_STICKY

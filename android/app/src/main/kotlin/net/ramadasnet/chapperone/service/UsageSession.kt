@@ -22,10 +22,17 @@ class UsageSession(
     private var lastPersistedSeconds = -1
     private var lastPersistAt = 0L
 
+    @Volatile
+    private var isRestored = false
+
     /** Family date the counter belongs to. */
     @Volatile
     var date: String = ""
         private set
+
+    /** Effective date for heartbeats and calculations, falling back to today if not yet restored. */
+    val effectiveDate: String
+        get() = date.ifBlank { TimeRules.formatDate(today()) }
 
     /** Local counter when the server allowance was last received (anchor for the offline estimate). */
     @Volatile
@@ -52,6 +59,7 @@ class UsageSession(
             usageStore.setUsedSeconds(today, 0)
         }
         lastPersistedSeconds = tracker.snapshot(SystemClock.elapsedRealtime())
+        isRestored = true
     }
 
     /** Starts or stops counting depending on whether the foreground app consumes allowance. */
@@ -62,6 +70,7 @@ class UsageSession(
 
     /** Called every second by the monitor: handles midnight rollover and persists periodically. */
     suspend fun tick() {
+        if (!isRestored) return
         val today = TimeRules.formatDate(today())
         if (today != date) {
             rollover(today)

@@ -48,6 +48,8 @@ class TimeRulesTest {
         assertEquals(LocalTime.of(8, 0), TimeRules.parseClock("08:00"))
         assertEquals(LocalTime.of(21, 45), TimeRules.parseClock("21:45"))
         assertEquals(LocalTime.MAX, TimeRules.parseClock("24:00"))
+        assertNull(TimeRules.parseClock("24:15"))
+        assertNull(TimeRules.parseClock("24:01"))
         assertNull(TimeRules.parseClock("8"))
         assertNull(TimeRules.parseClock("25:00"))
         assertNull(TimeRules.parseClock(null))
@@ -61,6 +63,8 @@ class TimeRulesTest {
         assertFalse(TimeRules.isInsideWindow(window, LocalTime.of(21, 0)))
         assertFalse(TimeRules.isInsideWindow(window, LocalTime.of(7, 59)))
         assertTrue(TimeRules.isInsideWindow(null, LocalTime.of(3, 0)))
+        assertFalse(TimeRules.isInsideWindow(TimeWindow("08:00", "08:00"), LocalTime.of(8, 0)))
+        assertTrue(TimeRules.isInsideWindow(TimeWindow("08:00", "24:00"), LocalTime.of(23, 59)))
     }
 
     @Test
@@ -80,6 +84,8 @@ class TimeRulesTest {
         assertNull(TimeRules.secondsUntilWindowEnd(null, LocalTime.of(20, 45)))
         // Overnight: at 23:00 the 22:00-06:00 window ends in 7 hours.
         assertEquals(7 * 3600L, TimeRules.secondsUntilWindowEnd(TimeWindow("22:00", "06:00"), LocalTime.of(23, 0)))
+        // Window until 24:00 at 23:00 ends in 1 hour.
+        assertEquals(3600L, TimeRules.secondsUntilWindowEnd(TimeWindow("08:00", "24:00"), LocalTime.of(23, 0)))
     }
 
     @Test
