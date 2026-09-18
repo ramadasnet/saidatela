@@ -1,12 +1,12 @@
-# Chapperone Android child app
+# Saidatela Android child app
 
 Kotlin + Jetpack Compose (Material 3) app installed on the child's Android phone or tablet. It pairs with the parents dashboard, enforces the screen time, time of day windows, schedules and app policies described in [`docs/device-api.md`](../docs/device-api.md), and reports usage, location and timeline events to the server.
 
 ## Architecture
 
 ```
-app/src/main/kotlin/net/ramadasnet/chapperone/
-├── ChapperoneApp.kt        Application: builds AppGraph, resumes protection when paired
+app/src/main/kotlin/net/ramadasnet/saidatela/
+├── SaidatelaApp.kt        Application: builds AppGraph, resumes protection when paired
 ├── AppGraph.kt             Manual dependency graph (service locator)
 ├── data/
 │   ├── api/                OkHttp + kotlinx.serialization client for the device API
@@ -46,35 +46,35 @@ No environment specific value is hard-coded. Everything comes from `gradle.prope
 
 | Property                              | Default                  | Purpose                                                           |
 | ------------------------------------- | ------------------------ | ----------------------------------------------------------------- |
-| `CHAPPERONE_API_BASE_URL`             | `http://10.0.2.2:3010`   | Default server origin (emulator -> host). Overridden at runtime by the `api` query parameter of the pairing QR / deep link. |
-| `CHAPPERONE_PAIR_SCHEME`              | `chapperone`             | Deep link scheme registered for `<scheme>://pair?code=...&api=...`. |
-| `CHAPPERONE_HEARTBEAT_ACTIVE_SECONDS` | `60`                     | Heartbeat interval while the screen is on.                        |
-| `CHAPPERONE_HEARTBEAT_IDLE_MINUTES`   | `15`                     | WorkManager heartbeat interval while idle (minimum 15).           |
-| `CHAPPERONE_APPS_SYNC_HOURS`          | `24`                     | Installed apps inventory interval.                                |
-| `CHAPPERONE_LOCATION_TIMEOUT_SECONDS` | `30`                     | Timeout for a fresh location fix.                                 |
-| `CHAPPERONE_DNS_TUN_ADDRESS`          | `10.111.222.1`           | Address of the local DNS tunnel interface.                        |
-| `CHAPPERONE_DNS_FAKE_SERVER`          | `10.111.222.3`           | Fake DNS server advertised to the system and routed into the tunnel. |
-| `CHAPPERONE_DOH_BASE_URL`             | `https://dns.nextdns.io` | DoH endpoint base; the NextDNS configuration code is appended.    |
+| `SAIDATELA_API_BASE_URL`             | `http://10.0.2.2:3010`   | Default server origin (emulator -> host). Overridden at runtime by the `api` query parameter of the pairing QR / deep link. |
+| `SAIDATELA_PAIR_SCHEME`              | `saidatela`             | Deep link scheme registered for `<scheme>://pair?code=...&api=...`. |
+| `SAIDATELA_HEARTBEAT_ACTIVE_SECONDS` | `60`                     | Heartbeat interval while the screen is on.                        |
+| `SAIDATELA_HEARTBEAT_IDLE_MINUTES`   | `15`                     | WorkManager heartbeat interval while idle (minimum 15).           |
+| `SAIDATELA_APPS_SYNC_HOURS`          | `24`                     | Installed apps inventory interval.                                |
+| `SAIDATELA_LOCATION_TIMEOUT_SECONDS` | `30`                     | Timeout for a fresh location fix.                                 |
+| `SAIDATELA_DNS_TUN_ADDRESS`          | `10.111.222.1`           | Address of the local DNS tunnel interface.                        |
+| `SAIDATELA_DNS_FAKE_SERVER`          | `10.111.222.3`           | Fake DNS server advertised to the system and routed into the tunnel. |
+| `SAIDATELA_DOH_BASE_URL`             | `https://dns.nextdns.io` | DoH endpoint base; the NextDNS configuration code is appended.    |
 
 Example for a production build:
 
 ```bash
-CHAPPERONE_API_BASE_URL=https://chapperone.app ./gradlew :app:assembleRelease
+SAIDATELA_API_BASE_URL=https://saidatela.app ./gradlew :app:assembleRelease
 ```
 
 ### `google-services.json` (Firebase Cloud Messaging)
 
-Push notifications use FCM. Download `google-services.json` for the Android app `net.ramadasnet.chapperone` from the Firebase console and place it at `app/google-services.json` (gitignored). `app/google-services.example.json` shows the expected shape.
+Push notifications use FCM. Download `google-services.json` for the Android app `net.ramadasnet.saidatela` from the Firebase console and place it at `app/google-services.json` (gitignored). `app/google-services.example.json` shows the expected shape.
 
 The Google services Gradle plugin is applied **only when the file exists**, so the project builds without it; in that case Firebase is not initialised, the app reports no push token and relies on the periodic heartbeats only.
 
 ## Runtime behaviour
 
-- **Pairing**: 10 character code typed (auto uppercase) or scanned from the dashboard QR (`chapperone://pair?code=...&api=...`). `POST /api/device/pair`, token stored in EncryptedSharedPreferences, state stored in DataStore.
+- **Pairing**: 10 character code typed (auto uppercase) or scanned from the dashboard QR (`saidatela://pair?code=...&api=...`). `POST /api/device/pair`, token stored in EncryptedSharedPreferences, state stored in DataStore.
 - **Permissions walkthrough**: usage access, accessibility service, display over other apps, device admin, notifications (Android 13+), location + background location, ignore battery optimizations, VPN consent (only when NextDNS is enabled). Required ones must be granted to continue.
 - **Optional offline PIN** (4-8 digits) stored as a salted SHA-256 hash. Can be skipped; changeable from the parent area.
 - **State sync**: heartbeat every 60 s while the screen is on (`MonitorService`), every 15 min while idle (WorkManager), immediately on FCM data messages and when the app opens. Commands are executed and acknowledged; the last state is persisted so enforcement works offline using the family `timezone`.
-- **Usage counting**: seconds of screen-on foreground use, excluding `allow_always` apps, Chapperone, the launcher and system UI. Resets at family midnight, sent as a running total (`usedSecondsToday`).
+- **Usage counting**: seconds of screen-on foreground use, excluding `allow_always` apps, Saidatela, the launcher and system UI. Resets at family midnight, sent as a running total (`usedSecondsToday`).
 - **Enforcement**: the accessibility service reports the foreground package, the pure `PolicyEngine` applies the precedence list of `docs/device-api.md`, blocked apps are sent home (`GLOBAL_ACTION_HOME`) and `BlockedActivity` covers the screen. Without the accessibility service the monitor falls back to `UsageStatsManager` polling (slower, no home action).
 - **Blocked screen**: reason text, 5 taps on the title within 2 s reveal the PIN form (if a PIN exists) and the online code flow. PIN -> mandatory 10 min / 1 h auto reactivation, `POST /api/device/protection`. Code -> optional 10 min / 1 h / 24 h / never, `POST /api/device/deactivate`. Reactivation uses `AlarmManager` (exact when allowed) and works offline.
 - **Child notifications**: allowance < 15 / < 5 min, device locks in < 15 / < 5 min, extra time granted; each once per family day. A persistent low priority notification belongs to the foreground service.
@@ -87,7 +87,7 @@ The Google services Gradle plugin is applied **only when the file exists**, so t
 | Permission / special access                 | Why                                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `PACKAGE_USAGE_STATS` (usage access)        | Count screen time and detect the foreground app when the accessibility service is off. |
-| Accessibility service                       | Real time foreground app detection, closing blocked apps, guarding the Settings screens that could disable Chapperone. No content is stored or transmitted. |
+| Accessibility service                       | Real time foreground app detection, closing blocked apps, guarding the Settings screens that could disable Saidatela. No content is stored or transmitted. |
 | `SYSTEM_ALERT_WINDOW`                       | Show the blocked screen on top of other apps from the background.                     |
 | Device admin (`BIND_DEVICE_ADMIN`)          | Warn on deactivation and report tampering; makes uninstalling harder.                 |
 | `POST_NOTIFICATIONS`                        | Screen time reminders, extra time, protection alerts.                                 |
@@ -104,15 +104,15 @@ The Google services Gradle plugin is applied **only when the file exists**, so t
 
 When `config.nextDns.enabled` is true, `DnsVpnService` establishes a VPN interface that:
 
-- advertises a fake DNS server (`CHAPPERONE_DNS_FAKE_SERVER`) and routes **only** that `/32`, so all system DNS queries enter the tunnel while every other packet uses the normal network;
-- excludes Chapperone itself (`addDisallowedApplication`) so its own HTTPS/DoH traffic never loops;
+- advertises a fake DNS server (`SAIDATELA_DNS_FAKE_SERVER`) and routes **only** that `/32`, so all system DNS queries enter the tunnel while every other packet uses the normal network;
+- excludes Saidatela itself (`addDisallowedApplication`) so its own HTTPS/DoH traffic never loops;
 - parses each IPv4/UDP packet (`dns/DnsPacket.kt`), forwards the DNS message to `https://dns.nextdns.io/<code>` with `application/dns-message` (RFC 8484) and writes the answer back with recomputed IPv4 and UDP checksums.
 
 The tunnel stops when the parent disables NextDNS or the device is unlinked. It keeps running while protection is paused (pausing only concerns app blocking). Only UDP over IPv4 is handled; DNS over TCP, IPv6 DNS servers and DoT/DoH configured by other apps bypass the tunnel. Android allows a single VPN at a time: if the child enables another VPN app the tunnel is revoked (`onRevoke`) and the third party VPN is reported as a `vpn_connected` event.
 
 ## Limitations: Device Admin vs Device Owner
 
-Chapperone uses the legacy Device Admin API plus an accessibility service, not Device Owner (managed device). Consequences:
+Saidatela uses the legacy Device Admin API plus an accessibility service, not Device Owner (managed device). Consequences:
 
 - The child can still reach *Settings > Security > Device admin apps*, *App info* and *Accessibility*. The accessibility service detects those screens (by text heuristics) and bounces back, but this is best effort: OEM Settings apps with different wording, split screen, or a disabled accessibility service can defeat it.
 - Uninstall cannot be hard-blocked. Removing the device admin triggers a warning (`onDisableRequested`) and, when completed, a `protection_disabled` event with method `device_admin_removed` plus a "Protection incomplete" notification.

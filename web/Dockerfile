@@ -1,4 +1,4 @@
-# Build and run the Chapperone web app with Bun.
+# Build and run the Saidatela web app with Bun.
 FROM oven/bun:1 AS build
 WORKDIR /app
 COPY package.json bun.lock* ./

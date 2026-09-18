@@ -1,6 +1,6 @@
-# XcodeGen project definition for the Chapperone iOS child app.
+# XcodeGen project definition for the Saidatela iOS child app.
 # Generate the project with `xcodegen generate` from this folder; the .xcodeproj is not committed.
-name: Chapperone
+name: Saidatela
 
 options:
     bundleIdPrefix: net.ramadasnet
@@ -28,44 +28,44 @@ settings:
         ENABLE_USER_SCRIPT_SANDBOXING: YES
         CURRENT_PROJECT_VERSION: 1
         MARKETING_VERSION: 1.0.0
-        DEVELOPMENT_TEAM: $(CHAPPERONE_DEVELOPMENT_TEAM)
+        DEVELOPMENT_TEAM: $(SAIDATELA_DEVELOPMENT_TEAM)
         CODE_SIGN_STYLE: Automatic
 
 packages:
-    ChapperoneCore:
-        path: Packages/ChapperoneCore
+    SaidatelaCore:
+        path: Packages/SaidatelaCore
     Firebase:
         url: https://github.com/firebase/firebase-ios-sdk.git
         from: "11.0.0"
 
 targets:
     # Main app: onboarding, home, blocked screen, parent area and all services.
-    Chapperone:
+    Saidatela:
         type: application
         platform: iOS
         sources:
-            - path: Chapperone
+            - path: Saidatela
               excludes:
                   - "Resources/GoogleService-Info.example.plist"
             - path: Shared
         settings:
             base:
-                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.chapperone
-                PRODUCT_NAME: Chapperone
-                INFOPLIST_FILE: Chapperone/Resources/Info.plist
-                CODE_SIGN_ENTITLEMENTS: Chapperone/Chapperone.entitlements
+                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela
+                PRODUCT_NAME: Saidatela
+                INFOPLIST_FILE: Saidatela/Resources/Info.plist
+                CODE_SIGN_ENTITLEMENTS: Saidatela/Saidatela.entitlements
                 ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
                 ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
                 SUPPORTS_MACCATALYST: NO
                 INFOPLIST_KEY_UILaunchScreen_Generation: YES
                 OTHER_LDFLAGS: -ObjC
         dependencies:
-            - package: ChapperoneCore
+            - package: SaidatelaCore
             - package: Firebase
               product: FirebaseMessaging
-            - target: ChapperoneMonitor
-            - target: ChapperoneShield
-            - target: ChapperoneShieldAction
+            - target: SaidatelaMonitor
+            - target: SaidatelaShield
+            - target: SaidatelaShieldAction
             - sdk: FamilyControls.framework
             - sdk: ManagedSettings.framework
             - sdk: DeviceActivity.framework
@@ -76,57 +76,57 @@ targets:
             gatherCoverageData: false
 
     # DeviceActivityMonitor extension: interval and usage threshold callbacks.
-    ChapperoneMonitor:
+    SaidatelaMonitor:
         type: app-extension
         platform: iOS
         sources:
-            - path: ChapperoneMonitor
+            - path: SaidatelaMonitor
             - path: Shared
         settings:
             base:
-                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.chapperone.monitor
-                INFOPLIST_FILE: ChapperoneMonitor/Info.plist
-                CODE_SIGN_ENTITLEMENTS: ChapperoneMonitor/ChapperoneMonitor.entitlements
+                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela.monitor
+                INFOPLIST_FILE: SaidatelaMonitor/Info.plist
+                CODE_SIGN_ENTITLEMENTS: SaidatelaMonitor/SaidatelaMonitor.entitlements
                 SKIP_INSTALL: YES
         dependencies:
-            - package: ChapperoneCore
+            - package: SaidatelaCore
             - sdk: DeviceActivity.framework
             - sdk: ManagedSettings.framework
             - sdk: FamilyControls.framework
 
     # ShieldConfiguration extension: appearance of the system shield.
-    ChapperoneShield:
+    SaidatelaShield:
         type: app-extension
         platform: iOS
         sources:
-            - path: ChapperoneShield
+            - path: SaidatelaShield
             - path: Shared
         settings:
             base:
-                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.chapperone.shield
-                INFOPLIST_FILE: ChapperoneShield/Info.plist
-                CODE_SIGN_ENTITLEMENTS: ChapperoneShield/ChapperoneShield.entitlements
+                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela.shield
+                INFOPLIST_FILE: SaidatelaShield/Info.plist
+                CODE_SIGN_ENTITLEMENTS: SaidatelaShield/SaidatelaShield.entitlements
                 SKIP_INSTALL: YES
         dependencies:
-            - package: ChapperoneCore
+            - package: SaidatelaCore
             - sdk: ManagedSettings.framework
             - sdk: ManagedSettingsUI.framework
             - sdk: FamilyControls.framework
 
     # ShieldAction extension: handles the buttons of the system shield.
-    ChapperoneShieldAction:
+    SaidatelaShieldAction:
         type: app-extension
         platform: iOS
         sources:
-            - path: ChapperoneShieldAction
+            - path: SaidatelaShieldAction
             - path: Shared
         settings:
             base:
-                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.chapperone.shieldaction
-                INFOPLIST_FILE: ChapperoneShieldAction/Info.plist
-                CODE_SIGN_ENTITLEMENTS: ChapperoneShieldAction/ChapperoneShieldAction.entitlements
+                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela.shieldaction
+                INFOPLIST_FILE: SaidatelaShieldAction/Info.plist
+                CODE_SIGN_ENTITLEMENTS: SaidatelaShieldAction/SaidatelaShieldAction.entitlements
                 SKIP_INSTALL: YES
         dependencies:
-            - package: ChapperoneCore
+            - package: SaidatelaCore
             - sdk: ManagedSettings.framework
             - sdk: FamilyControls.framework

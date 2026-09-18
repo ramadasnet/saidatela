@@ -38,7 +38,7 @@ async function submit() {
             <img :src="created.pairing!.qr" alt="Pairing QR code" />
             <span class="pair-code">{{ created.pairing!.code }}</span>
             <p class="muted" style="font-size: 0.9rem">
-                Install the Chapperone app on <strong>{{ created.name }}</strong
+                Install the Saidatela app on <strong>{{ created.name }}</strong
                 >, open it and scan this QR code or type the code. It expires at {{ formatDateTime(created.pairing!.expiresAt) }}; you can generate a new one from the device card.
             </p>
             <button class="button button-primary" type="button" @click="emit('close')">Done</button>

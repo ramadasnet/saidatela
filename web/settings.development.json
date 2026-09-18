@@ -7,8 +7,8 @@
         "level": "debug"
     },
     "database": {
-        "uri": "mongodb://localhost:27017/chapperone",
-        "name": "chapperone"
+        "uri": "mongodb://localhost:27017/saidatela",
+        "name": "saidatela"
     },
     "security": {
         "sessionSecret": "development-only-secret-change-me",

@@ -7,7 +7,7 @@ const auth = useAuthStore()
 
 useSeoMeta({
     title: "Screen time and app control for your kids' devices",
-    description: "Chapperone pairs a child app for Android and iOS with a parents dashboard: screen time limits synced across devices, allowed hours, app policies, schedules, holiday mode, location and an activity timeline."
+    description: "Saidatela pairs a child app for Android and iOS with a parents dashboard: screen time limits synced across devices, allowed hours, app policies, schedules, holiday mode, location and an activity timeline."
 })
 </script>
 
@@ -16,7 +16,7 @@ useSeoMeta({
         <div class="shell hero-content">
             <div>
                 <p class="eyebrow light">Parental controls, without the drama</p>
-                <h1>Chapperone keeps an eye on the screens, so you can keep an eye on the kids.</h1>
+                <h1>Saidatela keeps an eye on the screens, so you can keep an eye on the kids.</h1>
                 <p class="hero-copy">
                     Install the {{ config.public.appName }} app on your child's phones and tablets, then manage everything from one dashboard: daily screen time shared across all their devices, allowed hours, app rules, schedules, holiday mode,
                     location and a timeline of what happened.

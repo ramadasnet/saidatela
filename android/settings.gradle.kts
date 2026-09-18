@@ -1,4 +1,4 @@
-// Gradle settings for the Chapperone Android child app.
+// Gradle settings for the Saidatela Android child app.
 pluginManagement {
     repositories {
         google {
@@ -21,5 +21,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Chapperone"
+rootProject.name = "Saidatela"
 include(":app")

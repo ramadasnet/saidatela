@@ -62,7 +62,7 @@ export default defineEventHandler(async (event) => {
         throw createError({statusCode: 410, statusMessage: "The child for this device no longer exists"})
     }
     await recordEvent(device.familyId, device.childId, {type: "device_paired", deviceId: device._id, data: {name: device.name, platform: device.platform, model: body.model}})
-    await addNotification(device.familyId, {type: "device_paired", title: "Device paired", message: `${device.name} is now protected by Chapperone.`, childId: device.childId, deviceId: device._id})
+    await addNotification(device.familyId, {type: "device_paired", title: "Device paired", message: `${device.name} is now protected by Saidatela.`, childId: device.childId, deviceId: device._id})
     logger.info("Device.pair", `Device ${device._id.toHexString()}`, body.platform, body.model ?? "")
     const state = await buildDeviceState(claimed as typeof device, child as ChildDocument & {_id: typeof device._id}, family as FamilyDocument)
     setResponseStatus(event, 201)

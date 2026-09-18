@@ -1,5 +1,5 @@
 import Foundation
-import ChapperoneCore
+import SaidatelaCore
 
 /// Dependency container available to every target: storage, keychain, selections, shields, API client.
 final class SharedContainer {
@@ -28,7 +28,7 @@ final class SharedContainer {
         self.notifier = LocalNotifier()
         let defaultBase = settings.defaultAPIBaseURL
         self.api = APIClient(
-            userAgent: "Chapperone-iOS/\(AppSettings.appVersion)",
+            userAgent: "Saidatela-iOS/\(AppSettings.appVersion)",
             baseURL: { store.apiBaseURL ?? defaultBase },
             token: { keychain.deviceToken }
         )

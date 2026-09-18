@@ -1,8 +1,7 @@
-# Requirements for the Chapperone app
+# Requirements for the Saidatela app
 
-Chapperone is an app that you can install on your child devices to control them. The app is paired with a parents dashboard,
-available as a web app, to monitor and adjust the settings of the controller apps. The name puts the double p to make reference of an app,
-so Chapperone instead of Chaperone.
+Saidatela is an app that you can install on your child devices to control them. The app is paired with a parents dashboard,
+available as a web app, to monitor and adjust the settings of the controller apps.
 
 I am developing it to replace Qustodio and Xbox Family Settings on my child devices. Features will be very similar to what
 these two apps provider.

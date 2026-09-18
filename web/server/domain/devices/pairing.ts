@@ -15,7 +15,7 @@ export interface PairingInfo {
 
 // Payload embedded in the QR: the code plus the API origin the app should use.
 export function pairingPayload(code: string): string {
-    return `chapperone://pair?code=${code}&api=${encodeURIComponent(getSettings().app.url)}`
+    return `saidatela://pair?code=${code}&api=${encodeURIComponent(getSettings().app.url)}`
 }
 
 // Render the pairing QR as an SVG data URL.

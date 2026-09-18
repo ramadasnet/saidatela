@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Base platform theme; the real theming happens in Compose (ui/theme/Theme.kt). -->
-    <style name="Theme.Chapperone" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Saidatela" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@color/brand_primary</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
     <!-- Dark full screen theme for the blocked screen. -->
-    <style name="Theme.Chapperone.Blocked" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Saidatela.Blocked" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/blocked_background</item>
         <item name="android:statusBarColor">@color/blocked_background</item>
         <item name="android:navigationBarColor">@color/blocked_background</item>
