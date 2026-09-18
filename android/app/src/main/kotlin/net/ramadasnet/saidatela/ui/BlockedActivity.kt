@@ -1,4 +1,4 @@
-package net.ramadasnet.chapperone.ui
+package net.ramadasnet.saidatela.ui
 
 import android.content.Intent
 import android.os.Build
@@ -13,10 +13,12 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import net.ramadasnet.chapperone.AppGraph
-import net.ramadasnet.chapperone.domain.BlockReason
-import net.ramadasnet.chapperone.ui.screens.BlockedScreen
-import net.ramadasnet.chapperone.ui.theme.ChapperoneTheme
+import net.ramadasnet.saidatela.AppGraph
+import net.ramadasnet.saidatela.data.api.ApiException
+import net.ramadasnet.saidatela.data.model.TimeRequestBody
+import net.ramadasnet.saidatela.domain.BlockReason
+import net.ramadasnet.saidatela.ui.screens.BlockedScreen
+import net.ramadasnet.saidatela.ui.theme.SaidatelaTheme
 
 /**
  * Full screen "Blocked" view shown on top of blocked apps (and the lock screen). Back is disabled; the activity
@@ -39,13 +41,15 @@ class BlockedActivity : ComponentActivity() {
         })
 
         setContent {
-            ChapperoneTheme(darkTheme = true) {
+            SaidatelaTheme(darkTheme = true) {
                 BlockedScreen(
                     reason = reason,
                     hasPin = AppGraph.protection.hasPin,
                     onPinUnlock = { pin, minutes -> AppGraph.protection.disableWithPin(pin, minutes).also { if (it.isSuccess) finishBlock() } },
                     onCodeUnlock = { code, minutes -> AppGraph.protection.disableWithCode(code, minutes).also { if (it.isSuccess) finishBlock() } },
-                    onOpenApp = { openMainApp() }
+                    onOpenApp = { openMainApp() },
+                    onRequestTime = { minutes -> requestTime(minutes) },
+                    onRefreshRequest = { currentRequest() }
                 )
             }
         }
@@ -94,6 +98,31 @@ class BlockedActivity : ComponentActivity() {
         AppGraph.enforcement.clearActiveBlock()
         if (!isFinishing) {
             finishAndRemoveTask()
+        }
+    }
+
+    /** Asks the parents for more time (block screen when the allowance is exhausted). */
+    private suspend fun requestTime(minutes: Int): Result<String> {
+        return try {
+            val response = AppGraph.api.requestTime(TimeRequestBody(minutes = minutes))
+            Result.success(response.status)
+        } catch (error: ApiException) {
+            if (error.isUnauthorized) AppGraph.unlinker.unlink("401 on time-request")
+            Result.failure(error)
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
+    /** Polls the latest extra-time request of today, if any. */
+    private suspend fun currentRequest(): Result<String?> {
+        return try {
+            Result.success(AppGraph.api.currentTimeRequest()?.status)
+        } catch (error: ApiException) {
+            if (error.isUnauthorized) AppGraph.unlinker.unlink("401 on time-request")
+            Result.failure(error)
+        } catch (error: Exception) {
+            Result.failure(error)
         }
     }
 

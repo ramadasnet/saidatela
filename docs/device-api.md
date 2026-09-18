@@ -1,6 +1,6 @@
-# Chapperone device API
+# Saidatela device API
 
-Contract between the child apps (Android, iOS) and the Chapperone web server. This document is the source of truth: the server implementation in `web/server/api/device/` and the clients in `android/` and `ios/` must follow it.
+Contract between the child apps (Android, iOS) and the Saidatela web server. This document is the source of truth: the server implementation in `web/server/api/device/` and the clients in `android/` and `ios/` must follow it.
 
 ## Conventions
 
@@ -20,7 +20,7 @@ Contract between the child apps (Android, iOS) and the Chapperone web server. Th
 The parent creates a device in the dashboard and receives a 10 character code (uppercase letters and digits, without `0 O 1 I`), valid for a limited time (default 30 minutes, configurable server side). The dashboard also renders it as a QR code with this payload:
 
 ```
-chapperone://pair?code=ABCDEFGHJK&api=https://chapperone.app
+saidatela://pair?code=ABCDEFGHJK&api=https://saidatela.app
 ```
 
 `api` is the server origin the app must use for all requests.
@@ -189,7 +189,7 @@ Batch of timeline events, sent as they happen (or queued while offline). Body:
 Rules:
 
 - `wifi_connected`: only when connecting to a **different** SSID than the last one reported. Reconnecting to the same network does not produce a new event.
-- `vpn_connected`: whenever a VPN other than Chapperone's own DNS tunnel becomes active.
+- `vpn_connected`: whenever a VPN other than Saidatela's own DNS tunnel becomes active.
 - `protection_disabled` / `protection_enabled`: the server records these itself when it handles `/api/device/deactivate` and `/api/device/protection`, so clients must **not** send them for PIN, code, auto or manual transitions. Clients only send `protection_disabled` for **tampering** they detect, with `data.method` set to `device_admin_removed` (Android device administrator deactivated), `accessibility_disabled` (Android accessibility service turned off) or `authorization_revoked` (iOS Screen Time authorization revoked). The server notifies the parents dashboard for these.
 - `app_installed` events are generated **by the server** when `PUT /api/device/apps` reports an app that was not in the previous list. Clients must not send them.
 
@@ -263,9 +263,49 @@ with `method` being `auto` (timer) or `manual`. Response `200` `{"protection": {
 
 Body `{"result": "ok"}` or `{"result": "failed", "error": "Location permission denied"}`. Response `200` `{"ok": true}`.
 
+## Extra-time requests
+
+When the allowance is exhausted the block screen offers "Ask parents for more time" (only for the
+`TIME_UP` / `timeUp` reason). The child picks one of the `extraTimePresets` amounts (10/20/30/45/60
+minutes by default) and the app calls:
+
+### `POST /api/device/time-request`
+
+Body `{"minutes": 30}`. `400` when the amount is not a configured preset. When a pending request for
+today already exists the server returns it with `200` instead of creating (and emailing) a duplicate.
+Otherwise `201` with the request summary:
+
+```json
+{"id": "66f…", "childId": "66e…", "deviceId": "66d…", "date": "2026-09-16", "minutes": 30, "status": "pending", "createdAt": "2026-09-16T19:00:00.000Z"}
+```
+
+Creating a request records a `time_requested` timeline event, shows a dashboard notification and emails
+**every** parent of the family. The email contains two one-click links:
+
+```
+https://<app>/api/time-requests/verify?token=<secret>&decision=approve
+https://<app>/api/time-requests/verify?token=<secret>&decision=deny
+```
+
+Clicking a link decides the request **exactly once** (atomic `pending` → `approved` / `denied`) and
+redirects to `/dashboard?timeRequest=<outcome>` where the dashboard shows a banner. Outcomes are
+`approved`, `denied`, `already-approved`, `already-denied`, `expired` and `invalid`: the second parent
+clicking later only sees "already approved/denied". Approving grants the minutes through the normal
+extra-time path (`extra_time` event + `extra_time` command); denying only records `time_request_decided`.
+Requests expire after `screenTime.timeRequestExpiryMinutes` (default 180) and at the family day rollover.
+
+### `GET /api/device/time-requests/current`
+
+Returns `{"request": {…} | null}` with the latest request of today, so the block screen can show
+"Request sent, waiting for parents" and poll until it is decided. Approval itself arrives through the
+normal `extra_time` command on the next heartbeat; clients must keep heartbeating while blocked.
+
+Parent dashboard APIs (session auth): `GET /api/time-requests?childId=&status=pending`,
+`POST /api/time-requests/{id}/approve` and `POST /api/time-requests/{id}/deny` (`409` when already decided).
+
 ## Blocked screen
 
-Whenever an app is blocked for any reason the app shows a full screen "Blocked" view stating the reason (time is up, outside allowed hours, app blocked by parents, schedule). Tapping the main title 5 times within 2 seconds reveals the offline PIN form (only if a PIN was configured) and a link to the online code flow. A correct PIN or code follows the [Deactivation](#deactivation) rules.
+Whenever an app is blocked for any reason the app shows a full screen "Blocked" view stating the reason (time is up, outside allowed hours, app blocked by parents, schedule). Tapping the main title 5 times within 2 seconds reveals the offline PIN form (only if a PIN was configured) and a link to the online code flow. A correct PIN or code follows the [Deactivation](#deactivation) rules. When the reason is exhausted allowance, the blocked view additionally offers "Ask parents for more time" following [Extra-time requests](#extra-time-requests); other block reasons never show it.
 
 ## Unlinking
 

@@ -1,11 +1,11 @@
 // Load, validate and cache application settings with SetMeUp.
 // Files are loaded from the settings directory (settings.json, settings.NODE_ENV.json, settings.secret.json)
-// and any key can be overridden with CHAPPERONE_ prefixed environment variables.
+// and any key can be overridden with SAIDATELA_ prefixed environment variables.
 import path from "node:path"
 import setmeup from "setmeup"
 import {z} from "zod"
 
-const envPrefix = "CHAPPERONE"
+const envPrefix = "SAIDATELA"
 
 // Environment variables always arrive as strings, so every leaf accepts coercion.
 const bool = z.preprocess((value) => (value === "true" ? true : value === "false" ? false : value), z.boolean())
@@ -91,7 +91,8 @@ export const settingsSchema = z.object({
         reactivatePresetsCode: intList,
         reactivatePresetsPin: intList,
         defaultDailyLimitMinutes: int.min(0),
-        defaultWindow: z.object({start: clock, end: clock})
+        defaultWindow: z.object({start: clock, end: clock}),
+        timeRequestExpiryMinutes: int.min(5)
     }),
     plans: z.object({
         free: planSchema,
@@ -119,7 +120,7 @@ export type PlanSettings = Settings["plans"][keyof Settings["plans"]]
 
 // Directory containing the settings files (defaults to the process working directory).
 export function resolveSettingsDir(): string {
-    return process.env.CHAPPERONE_SETTINGS_DIR ? path.resolve(process.env.CHAPPERONE_SETTINGS_DIR) : process.cwd()
+    return process.env.SAIDATELA_SETTINGS_DIR ? path.resolve(process.env.SAIDATELA_SETTINGS_DIR) : process.cwd()
 }
 
 // Validate a raw settings object (exported for tests).

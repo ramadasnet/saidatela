@@ -1,4 +1,4 @@
-package net.ramadasnet.chapperone.ui.screens
+package net.ramadasnet.saidatela.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,9 +35,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import net.ramadasnet.chapperone.R
-import net.ramadasnet.chapperone.domain.BlockReason
-import net.ramadasnet.chapperone.ui.theme.BrandNavy
+import net.ramadasnet.saidatela.R
+import net.ramadasnet.saidatela.domain.BlockReason
+import net.ramadasnet.saidatela.ui.theme.BrandNavy
 
 /** Which hidden form is visible on the blocked screen. */
 private enum class UnlockForm {
@@ -49,6 +49,8 @@ private enum class UnlockForm {
 /**
  * Full screen "Blocked" view. Tapping the title 5 times within 2 seconds reveals the offline PIN form (when a PIN
  * exists) and the online code flow. `onOpenApp` is shown for the "protection incomplete" reason.
+ * When the allowance is exhausted (`TIME_UP`), `onRequestTime` offers "Ask parents for more time": the parents
+ * receive an email with one-click approve / deny links and the request can only be decided once.
  */
 @Composable
 fun BlockedScreen(
@@ -56,7 +58,10 @@ fun BlockedScreen(
     hasPin: Boolean,
     onPinUnlock: suspend (pin: String, reactivateAfterMinutes: Int) -> Result<Unit>,
     onCodeUnlock: suspend (code: String, reactivateAfterMinutes: Int?) -> Result<Unit>,
-    onOpenApp: () -> Unit
+    onOpenApp: () -> Unit,
+    presets: List<Int> = listOf(10, 20, 30, 45, 60),
+    onRequestTime: (suspend (minutes: Int) -> Result<String>)? = null,
+    onRefreshRequest: (suspend () -> Result<String?>)? = null
 ) {
     val scope = rememberCoroutineScope()
     val tapTimes = remember { ArrayDeque<Long>() }
@@ -66,6 +71,11 @@ fun BlockedScreen(
     var minutes by remember { mutableStateOf<Int?>(if (hasPin) 10 else null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // Extra-time request state (only used when the allowance is exhausted).
+    var requestMinutes by remember { mutableStateOf(presets.firstOrNull() ?: 30) }
+    var requestStatus by remember { mutableStateOf<String?>(null) }
+    var requestBusy by remember { mutableStateOf(false) }
+    var requestError by remember { mutableStateOf<String?>(null) }
 
     /** Counts taps on the title: 5 within 2 seconds reveals the parent controls. */
     fun onTitleTap() {
@@ -122,7 +132,46 @@ fun BlockedScreen(
             )
 
             if (reason == BlockReason.PROTECTION_INCOMPLETE) {
-                Button(onClick = onOpenApp) { Text("Open Chapperone to restore it") }
+                Button(onClick = onOpenApp) { Text("Open Saidatela to restore it") }
+            }
+
+            if (reason == BlockReason.TIME_UP && onRequestTime != null) {
+                TimeRequestSection(
+                    presets = presets,
+                    selectedMinutes = requestMinutes,
+                    onSelectMinutes = { requestMinutes = it; requestError = null },
+                    status = requestStatus,
+                    busy = requestBusy,
+                    error = requestError,
+                    onAsk = {
+                        requestBusy = true
+                        requestError = null
+                        scope.launch {
+                            val result = onRequestTime(requestMinutes)
+                            requestBusy = false
+                            if (result.isSuccess) {
+                                requestStatus = result.getOrNull()
+                            } else {
+                                requestError = result.exceptionOrNull()?.message ?: "Could not send the request"
+                            }
+                        }
+                    },
+                    onRefresh = onRefreshRequest?.let { refresh ->
+                        {
+                            requestBusy = true
+                            requestError = null
+                            scope.launch {
+                                val result = refresh()
+                                requestBusy = false
+                                if (result.isSuccess) {
+                                    requestStatus = result.getOrNull()
+                                } else {
+                                    requestError = result.exceptionOrNull()?.message ?: "Could not refresh the request"
+                                }
+                            }
+                        }
+                    }
+                )
             }
 
             if (revealed) {
@@ -179,6 +228,69 @@ fun BlockedScreen(
                     Text("Hide", color = Color.White)
                 }
             }
+        }
+    }
+}
+
+/** "Ask parents for more time" section, only shown when the allowance is exhausted. */
+@Composable
+private fun TimeRequestSection(
+    presets: List<Int>,
+    selectedMinutes: Int,
+    onSelectMinutes: (Int) -> Unit,
+    status: String?,
+    busy: Boolean,
+    error: String?,
+    onAsk: () -> Unit,
+    onRefresh: (() -> Unit)?
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.time_request_title),
+            color = Color.White,
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center
+        )
+        if (status == null) {
+            Text(
+                text = stringResource(R.string.time_request_text),
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                presets.forEach { preset ->
+                    FilterChip(selected = preset == selectedMinutes, onClick = { onSelectMinutes(preset) }, label = { Text("$preset min") })
+                }
+            }
+            Button(onClick = onAsk, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(if (busy) stringResource(R.string.time_request_sending) else stringResource(R.string.time_request_ask, selectedMinutes))
+            }
+        } else {
+            Text(
+                text = when (status) {
+                    "approved" -> stringResource(R.string.time_request_approved)
+                    "denied" -> stringResource(R.string.time_request_denied)
+                    "expired" -> stringResource(R.string.time_request_expired)
+                    else -> stringResource(R.string.time_request_pending)
+                },
+                color = Color.White,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center
+            )
+            if (status == "pending" && onRefresh != null) {
+                TextButton(onClick = onRefresh, enabled = !busy) {
+                    Text(stringResource(R.string.time_request_refresh), color = Color.White)
+                }
+            }
+            if (status == "denied" || status == "expired") {
+                TextButton(onClick = onAsk, enabled = !busy) {
+                    Text(stringResource(R.string.time_request_again), color = Color.White)
+                }
+            }
+        }
+        if (error != null) {
+            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         }
     }
 }

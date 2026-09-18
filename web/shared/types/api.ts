@@ -115,6 +115,20 @@ export interface DashboardNotification {
     readAt?: string
 }
 
+// A child's extra-time request as shown in the parents dashboard.
+export interface TimeRequestSummary {
+    id: string
+    childId: string
+    childName?: string
+    deviceId: string
+    deviceName?: string
+    date: string
+    minutes: number
+    status: "pending" | "approved" | "denied" | "expired"
+    createdAt: string
+    decidedAt?: string
+}
+
 // ---- Device API (see docs/device-api.md) ----
 
 export interface DeviceStateAllowance {

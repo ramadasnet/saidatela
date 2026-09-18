@@ -12,6 +12,8 @@ public protocol DeviceAPI: Sendable {
     func deactivate(_ request: DeactivateRequest) async throws -> ProtectionResponse
     func setProtection(_ request: ProtectionRequest) async throws -> ProtectionResponse
     func acknowledge(commandId: String, _ request: AckRequest) async throws
+    func requestTime(_ request: TimeRequestBody) async throws -> TimeRequest
+    func currentTimeRequest() async throws -> TimeRequest?
 }
 
 /// `URLSession` based implementation of the device API.
@@ -29,7 +31,7 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
 
     // MARK: - Init
 
-    public init(session: URLSession = APIClient.defaultSession(), userAgent: String = "Chapperone-iOS", baseURL: @escaping BaseURLProvider, token: @escaping TokenProvider) {
+    public init(session: URLSession = APIClient.defaultSession(), userAgent: String = "Saidatela-iOS", baseURL: @escaping BaseURLProvider, token: @escaping TokenProvider) {
         self.session = session
         self.baseURLProvider = baseURL
         self.tokenProvider = token
@@ -86,6 +88,17 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
     public func acknowledge(commandId: String, _ request: AckRequest) async throws {
         let encodedId = commandId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? commandId
         _ = try await send(method: "POST", path: "/api/device/commands/\(encodedId)/ack", body: request, authenticated: true, expecting: OkResponse.self)
+    }
+
+    /// Asks the parents for more time (block screen when the allowance is exhausted).
+    public func requestTime(_ request: TimeRequestBody) async throws -> TimeRequest {
+        return try await send(method: "POST", path: "/api/device/time-request", body: request, authenticated: true, expecting: TimeRequest.self)
+    }
+
+    /// Latest extra-time request of today, if any.
+    public func currentTimeRequest() async throws -> TimeRequest? {
+        let response = try await send(method: "GET", path: "/api/device/time-requests/current", body: Optional<Int>.none, authenticated: true, expecting: CurrentTimeRequestResponse.self)
+        return response.request
     }
 
     // MARK: - Transport

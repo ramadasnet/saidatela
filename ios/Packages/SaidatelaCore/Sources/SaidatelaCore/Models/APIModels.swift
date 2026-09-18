@@ -252,9 +252,9 @@ public struct ProtectionRequest: Codable, Equatable, Sendable {
 public struct ProtectionResponse: Codable, Equatable, Sendable {
     public var protection: ProtectionState
 }
-
 /// `POST /api/device/commands/{id}/ack` body.
 public struct AckRequest: Codable, Equatable, Sendable {
+
     public var result: String
     public var error: String?
 
@@ -275,6 +275,48 @@ public struct AckRequest: Codable, Equatable, Sendable {
 /// Generic `{"ok": true}` response.
 public struct OkResponse: Codable, Equatable, Sendable {
     public var ok: Bool
+}
+
+/// `POST /api/device/time-request` body (extra-time request from the block screen).
+public struct TimeRequestBody: Codable, Equatable, Sendable {
+    public var minutes: Int
+
+    public init(minutes: Int) {
+        self.minutes = minutes
+    }
+}
+
+/// An extra-time request, see docs/device-api.md "Extra-time requests".
+public struct TimeRequest: Codable, Equatable, Sendable {
+    public var id: String
+    public var childId: String
+    public var deviceId: String
+    public var date: String
+    public var minutes: Int
+    /// `pending`, `approved`, `denied` or `expired`.
+    public var status: String
+    public var createdAt: Date?
+    public var decidedAt: Date?
+
+    public init(id: String, childId: String, deviceId: String, date: String, minutes: Int, status: String, createdAt: Date? = nil, decidedAt: Date? = nil) {
+        self.id = id
+        self.childId = childId
+        self.deviceId = deviceId
+        self.date = date
+        self.minutes = minutes
+        self.status = status
+        self.createdAt = createdAt
+        self.decidedAt = decidedAt
+    }
+}
+
+/// `GET /api/device/time-requests/current` response.
+public struct CurrentTimeRequestResponse: Codable, Equatable, Sendable {
+    public var request: TimeRequest?
+
+    public init(request: TimeRequest? = nil) {
+        self.request = request
+    }
 }
 
 /// Error body returned by the server.

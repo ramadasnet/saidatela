@@ -1,33 +1,36 @@
-package net.ramadasnet.chapperone.data.api
+package net.ramadasnet.saidatela.data.api
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
-import net.ramadasnet.chapperone.data.model.ApiErrorBody
-import net.ramadasnet.chapperone.data.model.AppsRequest
-import net.ramadasnet.chapperone.data.model.AppsResponse
-import net.ramadasnet.chapperone.data.model.CommandAckRequest
-import net.ramadasnet.chapperone.data.model.DeactivateRequest
-import net.ramadasnet.chapperone.data.model.DeviceState
-import net.ramadasnet.chapperone.data.model.EventsRequest
-import net.ramadasnet.chapperone.data.model.EventsResponse
-import net.ramadasnet.chapperone.data.model.HeartbeatRequest
-import net.ramadasnet.chapperone.data.model.LocationRequest
-import net.ramadasnet.chapperone.data.model.OkResponse
-import net.ramadasnet.chapperone.data.model.PairRequest
-import net.ramadasnet.chapperone.data.model.PairResponse
-import net.ramadasnet.chapperone.data.model.ProtectionRequest
-import net.ramadasnet.chapperone.data.model.ProtectionResponse
-import net.ramadasnet.chapperone.data.model.PushTokenRequest
+import net.ramadasnet.saidatela.data.model.ApiErrorBody
+import net.ramadasnet.saidatela.data.model.AppsRequest
+import net.ramadasnet.saidatela.data.model.AppsResponse
+import net.ramadasnet.saidatela.data.model.CommandAckRequest
+import net.ramadasnet.saidatela.data.model.CurrentTimeRequestResponse
+import net.ramadasnet.saidatela.data.model.DeactivateRequest
+import net.ramadasnet.saidatela.data.model.DeviceState
+import net.ramadasnet.saidatela.data.model.EventsRequest
+import net.ramadasnet.saidatela.data.model.EventsResponse
+import net.ramadasnet.saidatela.data.model.HeartbeatRequest
+import net.ramadasnet.saidatela.data.model.LocationRequest
+import net.ramadasnet.saidatela.data.model.OkResponse
+import net.ramadasnet.saidatela.data.model.PairRequest
+import net.ramadasnet.saidatela.data.model.PairResponse
+import net.ramadasnet.saidatela.data.model.ProtectionRequest
+import net.ramadasnet.saidatela.data.model.ProtectionResponse
+import net.ramadasnet.saidatela.data.model.PushTokenRequest
+import net.ramadasnet.saidatela.data.model.TimeRequest
+import net.ramadasnet.saidatela.data.model.TimeRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
- * HTTP client for the Chapperone device API (docs/device-api.md).
+ * HTTP client for the Saidatela device API (docs/device-api.md).
  * `baseUrlProvider` and `tokenProvider` are read on every call so the values can change after pairing.
  */
 class DeviceApi(
@@ -75,6 +78,12 @@ class DeviceApi(
 
     /** POST /api/device/commands/{id}/ack: acknowledges a handled command. */
     suspend fun ackCommand(commandId: String, request: CommandAckRequest): OkResponse = call("POST", "/api/device/commands/$commandId/ack", request, CommandAckRequest.serializer(), OkResponse.serializer())
+
+    /** POST /api/device/time-request: asks the parents for more time (block screen, allowance exhausted). */
+    suspend fun requestTime(request: TimeRequestBody): TimeRequest = call("POST", "/api/device/time-request", request, TimeRequestBody.serializer(), TimeRequest.serializer())
+
+    /** GET /api/device/time-requests/current: latest extra-time request of today, if any. */
+    suspend fun currentTimeRequest(): TimeRequest? = call<Unit, CurrentTimeRequestResponse>("GET", "/api/device/time-requests/current", null, null, CurrentTimeRequestResponse.serializer()).request
 
     /** Executes a JSON request and decodes the response, converting HTTP errors into ApiException. */
     private suspend fun <Req, Res> call(method: String, path: String, body: Req?, requestSerializer: KSerializer<Req>?, responseSerializer: KSerializer<Res>, authenticated: Boolean = true): Res = withContext(Dispatchers.IO) {

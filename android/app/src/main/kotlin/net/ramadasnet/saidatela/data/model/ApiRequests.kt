@@ -1,4 +1,4 @@
-package net.ramadasnet.chapperone.data.model
+package net.ramadasnet.saidatela.data.model
 
 import kotlinx.serialization.Serializable
 
@@ -147,6 +147,31 @@ data class ProtectionResponse(
 data class CommandAckRequest(
     val result: String,
     val error: String? = null
+)
+
+/** Body of POST /api/device/time-request (extra-time request from the block screen). */
+@Serializable
+data class TimeRequestBody(
+    val minutes: Int
+)
+
+/** An extra-time request, see docs/device-api.md "Extra-time requests". */
+@Serializable
+data class TimeRequest(
+    val id: String = "",
+    val childId: String = "",
+    val deviceId: String = "",
+    val date: String = "",
+    val minutes: Int = 0,
+    val status: String = "pending",
+    val createdAt: String? = null,
+    val decidedAt: String? = null
+)
+
+/** Response of GET /api/device/time-requests/current. */
+@Serializable
+data class CurrentTimeRequestResponse(
+    val request: TimeRequest? = null
 )
 
 /** Generic `{"ok": true}` response. */

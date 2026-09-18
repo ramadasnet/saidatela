@@ -85,6 +85,7 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
 
         <div v-if="tab === 'time'" class="stack" style="gap: 20px">
+            <TimeRequests :child-id="childId" />
             <div class="grid grid-2">
                 <div class="card">
                     <div class="card-header">

@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Chapperone</string>
+    <string name="app_name">Saidatela</string>
 
     <!-- System components -->
-    <string name="accessibility_service_label">Chapperone protection</string>
-    <string name="accessibility_service_description">Chapperone uses this service to see which app is in the foreground so it can enforce the screen time, schedules and app rules set by the parents. It closes blocked apps and shows the blocked screen. No content is recorded or sent anywhere.</string>
-    <string name="device_admin_description">Protects Chapperone from being deactivated or uninstalled by the child.</string>
-    <string name="device_admin_disable_warning">Disabling Chapperone will remove the parental controls on this device. Parents will be notified.</string>
+    <string name="accessibility_service_label">Saidatela protection</string>
+    <string name="accessibility_service_description">Saidatela uses this service to see which app is in the foreground so it can enforce the screen time, schedules and app rules set by the parents. It closes blocked apps and shows the blocked screen. No content is recorded or sent anywhere.</string>
+    <string name="device_admin_description">Protects Saidatela from being deactivated or uninstalled by the child.</string>
+    <string name="device_admin_disable_warning">Disabling Saidatela will remove the parental controls on this device. Parents will be notified.</string>
 
     <!-- Notification channels -->
     <string name="channel_monitor_name">Protection status</string>
-    <string name="channel_monitor_description">Persistent notification while Chapperone is protecting this device.</string>
+    <string name="channel_monitor_description">Persistent notification while Saidatela is protecting this device.</string>
     <string name="channel_allowance_name">Screen time</string>
     <string name="channel_allowance_description">Reminders about the remaining screen time and lock times.</string>
     <string name="channel_alerts_name">Protection alerts</string>
     <string name="channel_alerts_description">Warnings when the protection is incomplete.</string>
 
     <!-- Notifications -->
-    <string name="notification_monitor_title">Chapperone is protecting this device</string>
+    <string name="notification_monitor_title">Saidatela is protecting this device</string>
     <string name="notification_monitor_text">Screen time and app rules are active.</string>
     <string name="notification_monitor_paused">Protection is paused.</string>
     <string name="notification_allowance_15_title">15 minutes left</string>
@@ -41,6 +41,18 @@
     <string name="blocked_reason_schedule">A schedule is active right now.</string>
     <string name="blocked_reason_settings">Settings are blocked by your parents.</string>
     <string name="blocked_reason_store">The app store is blocked by your parents.</string>
-    <string name="blocked_reason_protected">This setting is protected by Chapperone.</string>
-    <string name="blocked_reason_incomplete">Chapperone needs a permission to be restored before this device can be used.</string>
+    <string name="blocked_reason_protected">This setting is protected by Saidatela.</string>
+    <string name="blocked_reason_incomplete">Saidatela needs a permission to be restored before this device can be used.</string>
+
+    <!-- Extra-time request (block screen when the allowance is exhausted) -->
+    <string name="time_request_title">Need more time?</string>
+    <string name="time_request_text">Ask your parents: they receive an email with one-click approve and deny links.</string>
+    <string name="time_request_ask">Ask parents for %1$d min</string>
+    <string name="time_request_sending">Sending…</string>
+    <string name="time_request_pending">Request sent! Waiting for your parents.</string>
+    <string name="time_request_approved">Approved! Your extra time is on its way.</string>
+    <string name="time_request_denied">Your parents denied the request.</string>
+    <string name="time_request_expired">The request expired. You can ask again.</string>
+    <string name="time_request_refresh">Check again</string>
+    <string name="time_request_again">Ask again</string>
 </resources>

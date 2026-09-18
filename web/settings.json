@@ -1,12 +1,12 @@
 {
     // Default settings shared by every environment. Override per environment in
     // settings.development.json / settings.production.json, secrets in settings.secret.json,
-    // or any key via environment variables using the CHAPPERONE_ prefix, for example
-    // CHAPPERONE_database_uri or CHAPPERONE_auth_google_clientId.
+    // or any key via environment variables using the SAIDATELA_ prefix, for example
+    // SAIDATELA_database_uri or SAIDATELA_auth_google_clientId.
     "app": {
-        "name": "Chapperone",
+        "name": "Saidatela",
         "url": "http://localhost:3010",
-        "supportEmail": "support@chapperone.app",
+        "supportEmail": "support@saidatela.app",
         // Chatbase (or any other) chat app URL rendered inside an iframe on the support page.
         "chatbaseEmbedUrl": "",
         // Default timezone assigned to new families.
@@ -22,13 +22,13 @@
     },
     "database": {
         "uri": "",
-        "name": "chapperone",
+        "name": "saidatela",
         "maxPoolSize": 20,
         "minPoolSize": 1,
         "serverSelectionTimeoutMS": 5000
     },
     "auth": {
-        "sessionCookie": "chapperone_session",
+        "sessionCookie": "saidatela_session",
         "sessionDays": 30,
         "magicLinkMinutes": 15,
         "inviteDays": 7,
@@ -54,7 +54,7 @@
         "secure": false,
         "user": "",
         "password": "",
-        "from": "Chapperone <no-reply@chapperone.app>"
+        "from": "Saidatela <no-reply@saidatela.app>"
     },
     "devices": {
         "codeLength": 10,
@@ -72,7 +72,9 @@
         "reactivatePresetsCode": [10, 60, 1440],
         "reactivatePresetsPin": [10, 60],
         "defaultDailyLimitMinutes": 120,
-        "defaultWindow": {"start": "08:00", "end": "21:00"}
+        "defaultWindow": {"start": "08:00", "end": "21:00"},
+        // How long a child's extra-time request stays decidable via the email links.
+        "timeRequestExpiryMinutes": 180
     },
     "plans": {
         "free": {
