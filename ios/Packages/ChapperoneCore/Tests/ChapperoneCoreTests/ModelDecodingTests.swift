@@ -147,4 +147,17 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertFalse(PinHasher.verify(pin: "246811", record: record))
         XCTAssertNotEqual(PinHasher.make(pin: "246810")!.hash, record.hash, "salts must differ")
     }
+
+    func testProtectionQueueDequeueKeepsReportsEnqueuedAfterTheSentReport() {
+        let defaults = UserDefaults(suiteName: "ChapperoneCoreTests.queue.\(UUID().uuidString)")!
+        let store = SharedStore(defaults: defaults)
+        let first = ProtectionRequest(active: false, method: "pin", reactivateAfterMinutes: 10)
+        let second = ProtectionRequest(active: true, method: "manual")
+
+        store.enqueue(protectionReport: first)
+        store.enqueue(protectionReport: second)
+
+        XCTAssertTrue(store.dequeue(protectionReport: first))
+        XCTAssertEqual(store.pendingProtectionReports, [second])
+    }
 }

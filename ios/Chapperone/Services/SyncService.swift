@@ -224,11 +224,7 @@ final class SyncService {
         while let report = store.pendingProtectionReports.first {
             do {
                 _ = try await container.api.setProtection(report)
-                var current = store.pendingProtectionReports
-                if !current.isEmpty {
-                    current.removeFirst()
-                    store.pendingProtectionReports = current
-                }
+                store.dequeue(protectionReport: report)
             } catch APIError.unauthorized {
                 unlink()
                 return
