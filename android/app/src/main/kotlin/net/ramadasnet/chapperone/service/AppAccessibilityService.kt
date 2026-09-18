@@ -1,9 +1,12 @@
 package net.ramadasnet.chapperone.service
 
 import android.accessibilityservice.AccessibilityService
+import android.os.Build
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import kotlinx.coroutines.launch
 import net.ramadasnet.chapperone.AppGraph
+import net.ramadasnet.chapperone.data.model.DeviceEvent
 import net.ramadasnet.chapperone.domain.Decision
 
 /**
@@ -52,6 +55,16 @@ class AppAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         graph.foreground.accessibilityConnected = false
         graph.enforcement.homeAction = null
+        if (graph.isInitialized && graph.secureStore.isPaired && !graph.permissions.isAccessibilityEnabled()) {
+            graph.scope.launch {
+                try {
+                    graph.events.record(DeviceEvent.PROTECTION_DISABLED, mapOf("method" to "accessibility_disabled", "reactivateAt" to null))
+                    graph.notifications.showProtectionIncomplete()
+                    graph.enforcement.refreshPermissions()
+                } catch (ignored: Exception) {
+                }
+            }
+        }
         super.onDestroy()
     }
 
@@ -68,10 +81,17 @@ class AppAccessibilityService : AccessibilityService() {
         } catch (error: Exception) {
             null
         }
-        if (graph.settingsGuard.isProtectedScreen(className, root)) {
-            Log.i(TAG, "Protected screen detected in $packageName, bouncing to home")
-            performGlobalAction(GLOBAL_ACTION_BACK)
-            graph.enforcement.blockProtectedScreen(packageName)
+        try {
+            if (graph.settingsGuard.isProtectedScreen(className, root)) {
+                Log.i(TAG, "Protected screen detected in $packageName, bouncing to home")
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                graph.enforcement.blockProtectedScreen(packageName)
+            }
+        } finally {
+            if (Build.VERSION.SDK_INT < 34) {
+                @Suppress("DEPRECATION")
+                root?.recycle()
+            }
         }
     }
 

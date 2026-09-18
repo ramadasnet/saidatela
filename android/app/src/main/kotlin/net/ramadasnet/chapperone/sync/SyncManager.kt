@@ -63,15 +63,18 @@ class SyncManager(
         get() = lastHeartbeatAt
 
     /** Sends a heartbeat and applies the returned state. Returns true on success. Single flight. */
-    suspend fun heartbeat(reason: String): Boolean {
+    suspend fun heartbeat(reason: String, force: Boolean = false): Boolean {
         if (!secureStore.isPaired) return false
+        val now = System.currentTimeMillis()
+        if (!force && now - lastHeartbeatAt < HEARTBEAT_DEBOUNCE_MILLIS) return true
         return heartbeatMutex.withLock {
+            if (!force && System.currentTimeMillis() - lastHeartbeatAt < HEARTBEAT_DEBOUNCE_MILLIS) return@withLock true
             try {
                 usage.persist()
                 val network = networkSnapshot()
                 val cached = stateStore.read()
                 val request = HeartbeatRequest(
-                    date = usage.date,
+                    date = usage.effectiveDate,
                     usedSecondsToday = usage.usedSeconds(),
                     foregroundApp = foreground.current.value,
                     batteryLevel = deviceInfo.batteryLevel(),
@@ -241,5 +244,6 @@ class SyncManager(
 
     companion object {
         private const val TAG = "SyncManager"
+        private const val HEARTBEAT_DEBOUNCE_MILLIS = 3_000L
     }
 }

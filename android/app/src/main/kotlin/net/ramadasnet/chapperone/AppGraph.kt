@@ -45,7 +45,14 @@ object AppGraph {
     val usageStore: UsageStore by lazy { UsageStore(application.chapperoneDataStore) }
     val queueStore: QueueStore by lazy { QueueStore(application.chapperoneDataStore) }
 
-    val api: DeviceApi by lazy { DeviceApi(baseUrlProvider = { secureStore.apiBaseUrl }, tokenProvider = { secureStore.deviceToken }) }
+    val api: DeviceApi by lazy {
+        DeviceApi(
+            baseUrlProvider = { secureStore.apiBaseUrl },
+            tokenProvider = { secureStore.deviceToken },
+            appVersionProvider = { deviceInfo.appVersion },
+            osVersionProvider = { deviceInfo.osVersion }
+        )
+    }
 
     val policyEngine: PolicyEngine by lazy { PolicyEngine() }
     val deviceInfo: DeviceInfoProvider by lazy { DeviceInfoProvider(application) }
@@ -59,7 +66,7 @@ object AppGraph {
     val usageSession: UsageSession by lazy { UsageSession(usageStore, stateStore) }
     val enforcement: EnforcementController by lazy { EnforcementController(application, policyEngine, stateStore, usageSession, permissions, inventory) }
 
-    val unlinker: Unlinker by lazy { Unlinker(application, secureStore, stateStore, usageStore, queueStore, notifications, scheduler) }
+    val unlinker: Unlinker by lazy { Unlinker(application, secureStore, stateStore, usageStore, queueStore, notifications, scheduler, enforcement) }
     val events: EventReporter by lazy { EventReporter(api, queueStore) { unlinker.unlink("401 on events") } }
     val protection: ProtectionManager by lazy { ProtectionManager(api, secureStore, stateStore, queueStore, scheduler) { unlinker.unlink("401 on protection") } }
     val location: LocationReporter by lazy { LocationReporter(application, api, permissions) }

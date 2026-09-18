@@ -1,5 +1,6 @@
 package net.ramadasnet.chapperone.service
 
+import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import net.ramadasnet.chapperone.domain.PolicyInput
 
@@ -61,8 +62,15 @@ class SettingsGuard(
                 node.getChild(index)
             } catch (error: Exception) {
                 null
+            } ?: continue
+            try {
+                collectText(child, out, depth + 1)
+            } finally {
+                if (Build.VERSION.SDK_INT < 34) {
+                    @Suppress("DEPRECATION")
+                    child.recycle()
+                }
             }
-            collectText(child, out, depth + 1)
         }
     }
 

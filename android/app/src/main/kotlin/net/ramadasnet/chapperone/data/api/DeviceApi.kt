@@ -33,6 +33,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 class DeviceApi(
     private val baseUrlProvider: () -> String,
     private val tokenProvider: () -> String?,
+    private val appVersionProvider: (() -> String)? = null,
+    private val osVersionProvider: (() -> String)? = null,
     client: OkHttpClient? = null
 ) {
     private val json = AppJson
@@ -78,6 +80,8 @@ class DeviceApi(
     private suspend fun <Req, Res> call(method: String, path: String, body: Req?, requestSerializer: KSerializer<Req>?, responseSerializer: KSerializer<Res>, authenticated: Boolean = true): Res = withContext(Dispatchers.IO) {
         val base = baseUrlProvider().trimEnd('/')
         val builder = Request.Builder().url(base + path).header("Accept", "application/json")
+        appVersionProvider?.invoke()?.let { builder.header("X-App-Version", it) }
+        osVersionProvider?.invoke()?.let { builder.header("X-OS-Version", it) }
 
         if (authenticated) {
             val token = tokenProvider() ?: throw ApiException(401, "Device is not paired")

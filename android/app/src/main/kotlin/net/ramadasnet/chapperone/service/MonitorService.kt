@@ -236,18 +236,18 @@ class MonitorService : LifecycleService() {
         val store = graph.usageStore
 
         allowance.remainingSeconds?.let { remaining ->
-            if (remaining in 1 until 5 * 60) {
+            if (remaining in 1..(5 * 60)) {
                 if (store.markNotified(date, UsageStore.FLAG_ALLOWANCE_5)) graph.notifications.showAllowanceWarning(fiveMinutes = true)
-            } else if (remaining in 1 until 15 * 60) {
+            } else if (remaining in 1..(15 * 60)) {
                 if (store.markNotified(date, UsageStore.FLAG_ALLOWANCE_15)) graph.notifications.showAllowanceWarning(fiveMinutes = false)
             }
         }
 
         val now = TimeRules.now(state.timezone)
         TimeRules.secondsUntilWindowEnd(allowance.window, now.toLocalTime())?.let { seconds ->
-            if (seconds in 1 until 5 * 60) {
+            if (seconds in 1..(5 * 60)) {
                 if (store.markNotified(date, UsageStore.FLAG_WINDOW_5)) graph.notifications.showWindowWarning(fiveMinutes = true)
-            } else if (seconds in 1 until 15 * 60) {
+            } else if (seconds in 1..(15 * 60)) {
                 if (store.markNotified(date, UsageStore.FLAG_WINDOW_15)) graph.notifications.showWindowWarning(fiveMinutes = false)
             }
         }

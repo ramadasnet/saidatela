@@ -11,6 +11,12 @@ import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import net.ramadasnet.chapperone.AppGraph
 import net.ramadasnet.chapperone.BuildConfig
 import net.ramadasnet.chapperone.dns.DnsPacket
 import net.ramadasnet.chapperone.dns.DohClient
@@ -27,6 +33,8 @@ class DnsVpnService : VpnService() {
     private var executor: ExecutorService? = null
     private var doh: DohClient? = null
     private val running = AtomicBoolean(false)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var startRequest = 0
 
     @Volatile
     private var activeCode: String? = null
@@ -34,19 +42,21 @@ class DnsVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                ++startRequest
                 shutdown()
                 stopSelf()
                 return START_NOT_STICKY
             }
             else -> {
                 val code = intent?.getStringExtra(EXTRA_CODE)?.trim().orEmpty()
-                if (code.isEmpty()) {
-                    stopSelf()
-                    return START_NOT_STICKY
+                val request = ++startRequest
+                if (code.isNotEmpty()) {
+                    start(code, startId)
+                } else if (AppGraph.isInitialized) {
+                    recoverPersistedConfiguration(request, startId)
+                } else {
+                    stopSelfResult(startId)
                 }
-                if (running.get() && code == activeCode) return START_STICKY
-                shutdown()
-                if (!establish(code)) stopSelf()
                 return START_STICKY
             }
         }
@@ -59,8 +69,33 @@ class DnsVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        serviceScope.cancel()
         shutdown()
         super.onDestroy()
+    }
+
+    /** Loads the persisted NextDNS configuration before handling a sticky restart. */
+    private fun recoverPersistedConfiguration(request: Int, startId: Int) {
+        serviceScope.launch {
+            val code = AppGraph.stateStore.read()?.config?.nextDns
+                ?.takeIf { it.enabled }
+                ?.code
+                ?.trim()
+                .orEmpty()
+            if (request != startRequest) return@launch
+            if (code.isEmpty()) {
+                stopSelfResult(startId)
+            } else {
+                start(code, startId)
+            }
+        }
+    }
+
+    /** Starts the tunnel for a validated configuration code. */
+    private fun start(code: String, startId: Int) {
+        if (running.get() && code == activeCode) return
+        shutdown()
+        if (!establish(code)) stopSelfResult(startId)
     }
 
     /** Builds the TUN interface and starts the reader thread. */
