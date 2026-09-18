@@ -35,6 +35,15 @@ final class TimeMathTests: XCTestCase {
         XCTAssertEqual(overnight.secondsUntilEnd(secondsSinceMidnight: 23 * 3600), 3 * 3600)
     }
 
+    func testClockTimeParsing() {
+        XCTAssertNotNil(ClockTime(string: "08:00"))
+        XCTAssertNotNil(ClockTime(string: "24:00"))
+        XCTAssertNil(ClockTime(string: "24:01"))
+        XCTAssertNil(ClockTime(string: "24:15"))
+        XCTAssertNil(ClockTime(string: "25:00"))
+        XCTAssertNil(ClockTime(string: "invalid"))
+    }
+
     func testDayRulesUseServerValuesForTodayAndConfigForOtherDays() throws {
         let state = try Fixtures.state()
         let today = LocalDate(string: "2026-09-16")!

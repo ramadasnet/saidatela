@@ -215,9 +215,38 @@ public final class SharedStore: @unchecked Sendable {
 
     /// Appends a protection report to the offline queue.
     public func enqueue(protectionReport: ProtectionRequest) {
-        var reports = pendingProtectionReports
+        lock.lock()
+        defer { lock.unlock() }
+        var reports = readLocked([ProtectionRequest].self, .pendingProtectionReports) ?? []
         reports.append(protectionReport)
-        pendingProtectionReports = reports
+        writeLocked(reports, .pendingProtectionReports)
+    }
+
+    /// Removes the report at the head of the offline queue when it is still the report that was sent.
+    @discardableResult
+    public func dequeue(protectionReport: ProtectionRequest) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        var reports = readLocked([ProtectionRequest].self, .pendingProtectionReports) ?? []
+        guard reports.first == protectionReport else { return false }
+        reports.removeFirst()
+        writeLocked(reports.isEmpty ? nil : reports, .pendingProtectionReports)
+        return true
+    }
+
+    /// Reads a value while the store lock is already held.
+    private func readLocked<T: Decodable>(_ type: T.Type, _ key: SharedStoreKey) -> T? {
+        guard let data = defaults.data(forKey: key.rawValue) else { return nil }
+        return try? JSONCoding.decoder.decode(T.self, from: data)
+    }
+
+    /// Writes a value while the store lock is already held.
+    private func writeLocked<T: Encodable>(_ value: T?, _ key: SharedStoreKey) {
+        guard let value = value, let data = try? JSONCoding.encoder.encode(value) else {
+            defaults.removeObject(forKey: key.rawValue)
+            return
+        }
+        defaults.set(data, forKey: key.rawValue)
     }
 }
 

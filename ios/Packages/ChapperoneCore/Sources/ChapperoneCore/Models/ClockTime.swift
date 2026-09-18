@@ -19,6 +19,9 @@ public struct ClockTime: Hashable, Comparable, Codable, Sendable, CustomStringCo
         guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]), (0...24).contains(h), (0...59).contains(m) else {
             return nil
         }
+        if h == 24 && m != 0 {
+            return nil
+        }
         self.init(hour: h, minute: m)
     }
 
