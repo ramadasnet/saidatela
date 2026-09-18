@@ -84,11 +84,13 @@ private fun CameraPreview(onResult: (String) -> Unit) {
     val scanner = remember { BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()) }
     val executor = remember { Executors.newSingleThreadExecutor() }
     val delivered = remember { AtomicBoolean(false) }
+    val disposed = remember { AtomicBoolean(false) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
     DisposableEffect(Unit) {
         onDispose {
+            disposed.set(true)
             executor.shutdown()
             scanner.close()
             cameraProvider?.unbindAll()
@@ -102,20 +104,28 @@ private fun CameraPreview(onResult: (String) -> Unit) {
             val providerFuture = ProcessCameraProvider.getInstance(ctx)
             providerFuture.addListener({
                 val provider = providerFuture.get()
-                cameraProvider = provider
-                val preview = Preview.Builder().build()
-                preview.setSurfaceProvider(previewView.surfaceProvider)
-                val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-                analysis.setAnalyzer(executor) { proxy ->
-                    analyze(proxy, scanner) { value ->
-                        if (delivered.compareAndSet(false, true)) mainHandler.post { onResult(value) }
-                    }
-                }
-                try {
+                if (disposed.get()) {
                     provider.unbindAll()
-                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-                } catch (error: Exception) {
-                    // Camera unavailable (emulator without camera, etc.): the user can still type the code.
+                } else {
+                    cameraProvider = provider
+                    val preview = Preview.Builder().build()
+                    preview.setSurfaceProvider(previewView.surfaceProvider)
+                    val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+                    analysis.setAnalyzer(executor) { proxy ->
+                        analyze(proxy, scanner) { value ->
+                            if (delivered.compareAndSet(false, true)) mainHandler.post { onResult(value) }
+                        }
+                    }
+                    try {
+                        if (disposed.get()) {
+                            provider.unbindAll()
+                        } else {
+                            provider.unbindAll()
+                            provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                        }
+                    } catch (error: Exception) {
+                        // Camera unavailable (emulator without camera, etc.): the user can still type the code.
+                    }
                 }
             }, ContextCompat.getMainExecutor(ctx))
             previewView

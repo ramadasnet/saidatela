@@ -55,7 +55,7 @@ class AppAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         graph.foreground.accessibilityConnected = false
         graph.enforcement.homeAction = null
-        if (graph.isInitialized && graph.secureStore.isPaired) {
+        if (graph.isInitialized && graph.secureStore.isPaired && !graph.permissions.isAccessibilityEnabled()) {
             graph.scope.launch {
                 try {
                     graph.events.record(DeviceEvent.PROTECTION_DISABLED, mapOf("method" to "accessibility_disabled", "reactivateAt" to null))

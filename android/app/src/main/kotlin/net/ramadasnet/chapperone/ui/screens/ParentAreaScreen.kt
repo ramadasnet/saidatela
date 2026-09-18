@@ -84,7 +84,7 @@ fun ParentAreaScreen(onClose: () -> Unit) {
                         syncing = true
                         message = null
                         scope.launch {
-                            val ok = AppGraph.sync.heartbeat("manual")
+                            val ok = AppGraph.sync.heartbeat("manual", force = true)
                             AppGraph.sync.syncApps(force = true)
                             syncing = false
                             message = if (ok) "Synced with the server" else "Sync failed, check the connection"
