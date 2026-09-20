@@ -15,7 +15,9 @@ const icons: Record<string, {icon: unknown; tone: string}> = {
     extra_time: {icon: Plus, tone: "ok"},
     device_paired: {icon: Package, tone: "ok"},
     device_removed: {icon: Trash2, tone: "warn"},
-    location_updated: {icon: MapPin, tone: ""}
+    location_updated: {icon: MapPin, tone: ""},
+    time_requested: {icon: Plus, tone: "warn"},
+    time_request_decided: {icon: ShieldCheck, tone: "ok"}
 }
 
 // Human readable sentence for an event.
@@ -43,6 +45,10 @@ function describe(event: TimelineEvent): string {
             return `Protection resumed (${data.method || "manual"})`
         case "extra_time":
             return `${data.minutes} minutes of extra time given${data.by ? ` by ${data.by}` : ""}`
+        case "time_requested":
+            return `Asked for ${data.minutes} more minutes${data.deviceName ? ` on ${data.deviceName}` : ""}`
+        case "time_request_decided":
+            return data.decision === "deny" ? `Extra-time request denied${data.by ? ` by ${data.by}` : ""}` : `${data.minutes} minutes of extra time approved${data.by ? ` by ${data.by}` : ""}`
         case "device_paired":
             return `Device paired${data.model ? ` (${data.model})` : ""}`
         case "device_removed":

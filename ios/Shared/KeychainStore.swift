@@ -1,6 +1,6 @@
 import Foundation
 import Security
-import ChapperoneCore
+import SaidatelaCore
 
 /// Keychain wrapper shared by the app and extensions through the App Group access group.
 /// Stores the device token and the PIN record; both must survive app restarts but not device restores.
@@ -69,7 +69,7 @@ final class KeychainStore {
         if status != errSecSuccess && status != errSecItemNotFound { log.warning("Keychain delete failed for \(key.rawValue): \(status)") }
     }
 
-    /// Removes every Chapperone item (unlink).
+    /// Removes every Saidatela item (unlink).
     func removeAll() {
         remove(.deviceToken)
         remove(.pinRecord)

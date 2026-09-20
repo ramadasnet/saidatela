@@ -1,7 +1,7 @@
 import Foundation
 import FamilyControls
 import ManagedSettings
-import ChapperoneCore
+import SaidatelaCore
 
 /// Persists the `FamilyActivitySelection`s picked by the parent on the device, keyed by `SelectionKey`,
 /// in the App Group so the extensions can resolve the opaque tokens when applying shields.

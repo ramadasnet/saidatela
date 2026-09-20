@@ -115,6 +115,20 @@ export interface DashboardNotification {
     readAt?: string
 }
 
+// A child's extra-time request as shown in the parents dashboard.
+export interface TimeRequestSummary {
+    id: string
+    childId: string
+    childName?: string
+    deviceId: string
+    deviceName?: string
+    date: string
+    minutes: number
+    status: "pending" | "approved" | "denied" | "expired"
+    createdAt: string
+    decidedAt?: string
+}
+
 // ---- Device API (see docs/device-api.md) ----
 
 export interface DeviceStateAllowance {
@@ -133,6 +147,9 @@ export interface DeviceCommand {
     createdAt: string
 }
 
+// Child configuration plus server-managed request choices, supplied on every device-state response.
+export type DeviceStateConfig = ChildConfig & {extraTimePresets: number[]}
+
 export interface DeviceState {
     revision: string
     serverTime: string
@@ -141,7 +158,7 @@ export interface DeviceState {
     protection: ProtectionSummary
     allowance: DeviceStateAllowance
     window: ClockWindow | null
-    config: ChildConfig
+    config: DeviceStateConfig
     commands: DeviceCommand[]
 }
 

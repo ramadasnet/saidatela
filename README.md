@@ -1,6 +1,6 @@
-# Chapperone
+# Saidatela
 
-Protect your child devices! Chapperone is a parental control platform: native child apps for Android and iOS paired with a parents dashboard on the web. It replaces Qustodio and Xbox Family Settings style controls with one screen time budget per child shared across all of their devices.
+Protect your child devices! Saidatela is a parental control platform: native child apps for Android and iOS paired with a parents dashboard on the web. It replaces Qustodio and Xbox Family Settings style controls with one screen time budget per child shared across all of their devices.
 
 ## Repository layout
 
@@ -15,6 +15,7 @@ Protect your child devices! Chapperone is a parental control platform: native ch
 ## Features
 
 - Daily screen time budget per child, synced across every device, with 10/20/30/45/60 minute extensions.
+- Children can ask for more time from the block screen when time is up; parents get an email with one-click approve / deny links (a request is decided exactly once).
 - Allowed hours per weekday; the device is fully blocked outside them.
 - App policies (always allow / always block), Settings and store blocking, NextDNS encrypted DNS.
 - Schedules (allow only specific apps, or block everything) per weekday and time range.

@@ -1,12 +1,12 @@
 import Foundation
 import ManagedSettings
-import ChapperoneCore
+import SaidatelaCore
 
 /// Maps a `ShieldPlan` onto the `ManagedSettingsStore`. This is the only place that touches ManagedSettings
 /// so the app and the extensions enforce exactly the same thing.
 final class ShieldApplier {
     /// Named store so the settings can be cleared as a whole on unlink.
-    static let storeName = ManagedSettingsStore.Name("chapperone")
+    static let storeName = ManagedSettingsStore.Name("saidatela")
 
     private let store = ManagedSettingsStore(named: ShieldApplier.storeName)
     private let selections: SelectionStore

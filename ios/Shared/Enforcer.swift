@@ -1,5 +1,5 @@
 import Foundation
-import ChapperoneCore
+import SaidatelaCore
 
 /// Runs the policy engine against the cached state and applies the result: shields, usage ledger rollover,
 /// expired protection pauses and allowance notifications. Used by the app and by the monitor extension so

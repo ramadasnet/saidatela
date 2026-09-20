@@ -1,6 +1,6 @@
 import Foundation
 import UserNotifications
-import ChapperoneCore
+import SaidatelaCore
 
 /// Posts and schedules the child notifications. Shared so the DeviceActivityMonitor extension can notify too.
 final class LocalNotifier {
@@ -44,7 +44,7 @@ final class LocalNotifier {
         }
     }
 
-    /// Cancels every pending and delivered Chapperone notification (unlink).
+    /// Cancels every pending and delivered Saidatela notification (unlink).
     func cancelAll() {
         center.removeAllPendingNotificationRequests()
         center.removeAllDeliveredNotifications()

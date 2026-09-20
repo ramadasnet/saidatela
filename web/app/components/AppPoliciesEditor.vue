@@ -77,7 +77,7 @@ async function save() {
                 By default an app can be used while {{ child.name }} still has screen time and is within the allowed hours. <strong>Always allow</strong> ignores the daily limit (allowed hours still apply). <strong>Always block</strong> closes the
                 app immediately if it is opened.
             </p>
-            <p v-if="iosOnly" class="alert alert-info">iOS does not expose app identities. Choose which apps to block or always allow on the device itself, in the Chapperone parent area.</p>
+            <p v-if="iosOnly" class="alert alert-info">iOS does not expose app identities. Choose which apps to block or always allow on the device itself, in the Saidatela parent area.</p>
             <div v-if="!apps.length" class="empty">No apps reported yet. Apps appear here after a device has been paired and synced.</div>
             <table v-else class="table">
                 <thead>

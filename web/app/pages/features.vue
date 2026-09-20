@@ -2,7 +2,7 @@
 // Feature matrix for Android and iOS.
 import {Check, Minus, TriangleAlert} from "lucide-vue-next"
 
-useSeoMeta({title: "Features", description: "Everything Chapperone can do on Android and iOS devices."})
+useSeoMeta({title: "Features", description: "Everything Saidatela can do on Android and iOS devices."})
 
 type Support = "yes" | "partial" | "no"
 interface FeatureRow {
@@ -47,8 +47,8 @@ const rows: FeatureRow[] = [
     <div class="shell page-shell">
         <div class="page-heading">
             <p class="eyebrow">Features</p>
-            <h1 style="font-size: clamp(2rem, 4vw, 3rem)">What Chapperone does on each platform</h1>
-            <p>Android offers the deepest control because apps can act as a device administrator. On iOS Chapperone builds on Apple's Screen Time API, which is powerful but comes with a few platform limits, listed honestly below.</p>
+            <h1 style="font-size: clamp(2rem, 4vw, 3rem)">What Saidatela does on each platform</h1>
+            <p>Android offers the deepest control because apps can act as a device administrator. On iOS Saidatela builds on Apple's Screen Time API, which is powerful but comes with a few platform limits, listed honestly below.</p>
         </div>
         <table class="compare">
             <thead>

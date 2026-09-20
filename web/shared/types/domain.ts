@@ -9,8 +9,9 @@ export type ScheduleAction = "allow_only" | "block_all"
 export type ProtectionMethod = "pin" | "code"
 export type AuthProvider = "google" | "microsoft"
 export type DeviceCommandType = "locate" | "sync" | "extra_time" | "reactivate"
-export type EventType = "app_installed" | "wifi_connected" | "vpn_connected" | "protection_disabled" | "protection_enabled" | "extra_time" | "device_paired" | "device_removed" | "location_updated"
-export type NotificationType = "protection_disabled_pin" | "protection_tampered" | "device_paired" | "plan_changed" | "member_joined"
+export type EventType = "app_installed" | "wifi_connected" | "vpn_connected" | "protection_disabled" | "protection_enabled" | "extra_time" | "device_paired" | "device_removed" | "location_updated" | "time_requested" | "time_request_decided"
+export type NotificationType = "protection_disabled_pin" | "protection_tampered" | "device_paired" | "plan_changed" | "member_joined" | "time_requested" | "time_request_decided"
+export type TimeRequestStatus = "pending" | "approved" | "denied" | "expired"
 
 export const weekdays: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 export const weekdayLabels: Record<Weekday, string> = {mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday"}
@@ -209,6 +210,8 @@ export interface UsageDayDocument {
     date: string
     devices: Record<string, number>
     extraMinutes: number
+    // Request ids already included in `extraMinutes`, preventing approval retries from granting twice.
+    extraTimeRequestIds?: Record<string, true>
     updatedAt: Date
 }
 
@@ -218,6 +221,8 @@ export interface DeviceCommandDocument {
     deviceId: ObjectId
     type: DeviceCommandType
     payload: Record<string, unknown>
+    // Present for commands resulting from an approved time request, making retries idempotent per device.
+    timeRequestId?: ObjectId
     createdAt: Date
     ackedAt?: Date
     result?: string
@@ -233,6 +238,25 @@ export interface DeactivationCodeDocument {
     createdAt: Date
     expiresAt: Date
     usedAt?: Date
+}
+
+// A child's request for more screen time, decided once by a parent via email link or dashboard.
+export interface TimeRequestDocument {
+    _id?: ObjectId
+    familyId: ObjectId
+    childId: ObjectId
+    deviceId: ObjectId
+    date: string
+    minutes: number
+    status: TimeRequestStatus
+    // Local date while the request is pending. Removed when it is decided or expires; a sparse unique index
+    // allows exactly one pending request per child and day without relying on partial-index support.
+    pendingDate?: string
+    tokenHash: string
+    createdAt: Date
+    expiresAt: Date
+    decidedAt?: Date
+    decidedByUserId?: ObjectId
 }
 
 export interface EventDocument {

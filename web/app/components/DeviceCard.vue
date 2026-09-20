@@ -98,7 +98,7 @@ async function remove() {
         <div v-if="pairing && device.status === 'pending'" class="qr-box">
             <img :src="pairing.qr" alt="Pairing QR code" />
             <span class="pair-code">{{ pairing.code }}</span>
-            <p class="muted" style="margin: 0; font-size: 0.85rem">Open the Chapperone app on the device and scan the code or type it. Valid until {{ formatDateTime(pairing.expiresAt) }}.</p>
+            <p class="muted" style="margin: 0; font-size: 0.85rem">Open the Saidatela app on the device and scan the code or type it. Valid until {{ formatDateTime(pairing.expiresAt) }}.</p>
         </div>
 
         <div v-if="deactivation" class="qr-box">

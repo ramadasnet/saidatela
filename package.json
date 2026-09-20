@@ -1,20 +1,20 @@
 {
-    "name": "chapperone",
+    "name": "saidatela",
     "version": "0.1.0",
     "private": true,
     "type": "module",
     "repository": {
         "type": "git",
-        "url": "https://github.com/ramadasnet/chapperone.git"
+        "url": "https://github.com/ramadasnet/saidatela.git"
     },
     "workspaces": ["web"],
     "scripts": {
-        "dev": "bun --filter @chapperone/web dev",
-        "build": "bun --filter @chapperone/web build",
-        "preview": "bun --filter @chapperone/web preview",
-        "typecheck": "bun --filter @chapperone/web typecheck",
-        "test": "bun --filter @chapperone/web test",
-        "check": "bun --filter @chapperone/web check",
+        "dev": "bun --filter @saidatela/web dev",
+        "build": "bun --filter @saidatela/web build",
+        "preview": "bun --filter @saidatela/web preview",
+        "typecheck": "bun --filter @saidatela/web typecheck",
+        "test": "bun --filter @saidatela/web test",
+        "check": "bun --filter @saidatela/web check",
         "format": "prettier --write \"web/**/*.{ts,vue,json,css,md}\" \"docs/**/*.md\" \"*.md\"",
         "format:check": "prettier --check \"web/**/*.{ts,vue,json,css,md}\" \"docs/**/*.md\" \"*.md\""
     },

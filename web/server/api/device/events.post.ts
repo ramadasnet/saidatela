@@ -23,7 +23,11 @@ const tamperMethods: Record<string, string> = {
 export default defineEventHandler(async (event) => {
     const {device, family} = await requireDevice(event)
     const body = await readValidatedBody(event, bodySchema.parse)
-    const accepted = await recordEvents(family._id, device.childId, body.events.map((entry) => ({type: entry.type, at: entry.at, data: entry.data, deviceId: device._id})))
+    const accepted = await recordEvents(
+        family._id,
+        device.childId,
+        body.events.map((entry) => ({type: entry.type, at: entry.at, data: entry.data, deviceId: device._id}))
+    )
     // Protection disabled by tampering deserves an immediate parent notification.
     for (const entry of body.events) {
         const method = entry.type === "protection_disabled" ? String(entry.data.method ?? "") : ""

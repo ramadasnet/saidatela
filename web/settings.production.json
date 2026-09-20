@@ -1,7 +1,7 @@
 {
-    // Production overrides. Credentials belong in settings.secret.json or CHAPPERONE_* variables.
+    // Production overrides. Credentials belong in settings.secret.json or SAIDATELA_* variables.
     "app": {
-        "url": "https://chapperone.app"
+        "url": "https://saidatela.app"
     },
     "logging": {
         "json": true,

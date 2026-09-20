@@ -1,0 +1,249 @@
+package net.ramadasnet.saidatela.sync
+
+import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import net.ramadasnet.saidatela.BuildConfig
+import net.ramadasnet.saidatela.data.api.ApiException
+import net.ramadasnet.saidatela.data.api.DeviceApi
+import net.ramadasnet.saidatela.data.model.AppsRequest
+import net.ramadasnet.saidatela.data.model.CommandAckRequest
+import net.ramadasnet.saidatela.data.model.DeviceCommand
+import net.ramadasnet.saidatela.data.model.DeviceState
+import net.ramadasnet.saidatela.data.model.HeartbeatRequest
+import net.ramadasnet.saidatela.data.model.NetworkInfo
+import net.ramadasnet.saidatela.data.model.ProtectionReport
+import net.ramadasnet.saidatela.data.model.PushTokenRequest
+import net.ramadasnet.saidatela.data.model.VpnInfo
+import net.ramadasnet.saidatela.data.store.QueueStore
+import net.ramadasnet.saidatela.data.store.SecureStore
+import net.ramadasnet.saidatela.data.store.StateStore
+import net.ramadasnet.saidatela.service.DnsVpnService
+import net.ramadasnet.saidatela.service.EnforcementController
+import net.ramadasnet.saidatela.service.ForegroundTracker
+import net.ramadasnet.saidatela.service.UsageSession
+import net.ramadasnet.saidatela.system.AppInventory
+import net.ramadasnet.saidatela.system.ChildNotifications
+import net.ramadasnet.saidatela.system.DeviceInfoProvider
+import net.ramadasnet.saidatela.system.LocationReporter
+import net.ramadasnet.saidatela.system.NetworkSnapshot
+
+/**
+ * Orchestrates the conversation with the server: heartbeats, state refresh, command handling, installed apps,
+ * push token registration and the offline queues. Every entry point handles 401 by unlinking the device.
+ */
+class SyncManager(
+    private val context: Context,
+    private val api: DeviceApi,
+    private val secureStore: SecureStore,
+    private val stateStore: StateStore,
+    private val queueStore: QueueStore,
+    private val usage: UsageSession,
+    private val protection: ProtectionManager,
+    private val events: EventReporter,
+    private val notifications: ChildNotifications,
+    private val inventory: AppInventory,
+    private val location: LocationReporter,
+    private val enforcement: EnforcementController,
+    private val deviceInfo: DeviceInfoProvider,
+    private val foreground: ForegroundTracker,
+    private val unlinker: Unlinker,
+    private val networkSnapshot: () -> NetworkSnapshot
+) {
+    private val heartbeatMutex = Mutex()
+
+    @Volatile
+    private var lastHeartbeatAt: Long = 0L
+
+    /** Time of the last successful heartbeat (epoch millis). */
+    val lastSuccessfulHeartbeat: Long
+        get() = lastHeartbeatAt
+
+    /** Sends a heartbeat and applies the returned state. Returns true on success. Single flight. */
+    suspend fun heartbeat(reason: String, force: Boolean = false): Boolean {
+        if (!secureStore.isPaired) return false
+        val now = System.currentTimeMillis()
+        if (!force && now - lastHeartbeatAt < HEARTBEAT_DEBOUNCE_MILLIS) return true
+        return heartbeatMutex.withLock {
+            if (!force && System.currentTimeMillis() - lastHeartbeatAt < HEARTBEAT_DEBOUNCE_MILLIS) return@withLock true
+            try {
+                usage.persist()
+                val network = networkSnapshot()
+                val cached = stateStore.read()
+                val request = HeartbeatRequest(
+                    date = usage.effectiveDate,
+                    usedSecondsToday = usage.usedSeconds(),
+                    foregroundApp = foreground.current.value,
+                    batteryLevel = deviceInfo.batteryLevel(),
+                    network = NetworkInfo(type = network.type, ssid = network.ssid),
+                    vpn = VpnInfo(active = network.vpnActive, name = network.vpnName),
+                    protection = cached?.protection?.let { ProtectionReport(active = it.active, reactivateAt = it.reactivateAt) },
+                    pinConfigured = secureStore.hasPin,
+                    appVersion = deviceInfo.appVersion,
+                    osVersion = deviceInfo.osVersion
+                )
+                val state = api.heartbeat(request)
+                applyState(state)
+                lastHeartbeatAt = System.currentTimeMillis()
+                Log.d(TAG, "Heartbeat ok ($reason)")
+
+                // Drain the queues while we know the network works.
+                protection.flushPending()
+                events.flush()
+                true
+            } catch (error: ApiException) {
+                handleApiError(error, "heartbeat")
+                false
+            } catch (error: Exception) {
+                Log.d(TAG, "Heartbeat failed ($reason): ${error.message}")
+                false
+            }
+        }
+    }
+
+    /** GET /api/device/state and apply it. */
+    suspend fun fetchState(): Boolean {
+        if (!secureStore.isPaired) return false
+        return try {
+            applyState(api.getState())
+            true
+        } catch (error: ApiException) {
+            handleApiError(error, "state")
+            false
+        } catch (error: Exception) {
+            Log.d(TAG, "State fetch failed: ${error.message}")
+            false
+        }
+    }
+
+    /**
+     * Stores a server state: keeps the local protection while a report is pending, syncs the reactivation alarm,
+     * anchors the usage counters, starts / stops the DNS tunnel and processes the commands.
+     */
+    suspend fun applyState(server: DeviceState) {
+        val cached = stateStore.read()
+        val pendingProtection = queueStore.pendingProtection()
+        val merged = if (pendingProtection != null && cached != null) server.copy(protection = cached.protection, commands = server.commands) else server
+        stateStore.save(merged.copy(commands = emptyList()))
+        protection.syncAlarm(merged.protection)
+
+        if (merged.allowance.date == usage.date) {
+            usage.markSynced(merged.allowance.usedSeconds)
+        }
+
+        syncDns(merged)
+        enforcement.refreshActiveBlock()
+        handleCommands(server.commands)
+    }
+
+    /** Starts or stops the DNS tunnel according to the NextDNS configuration (independent of the protection pause). */
+    fun syncDns(state: DeviceState) {
+        val nextDns = state.config.nextDns
+        val code = nextDns?.code?.trim().orEmpty()
+        if (nextDns != null && nextDns.enabled && code.isNotEmpty()) {
+            DnsVpnService.start(context, code)
+        } else {
+            DnsVpnService.stop(context)
+        }
+    }
+
+    /** Handles and acknowledges each pending command. */
+    private suspend fun handleCommands(commands: List<DeviceCommand>) {
+        for (command in commands) {
+            val ack = try {
+                handleCommand(command)
+            } catch (error: Exception) {
+                CommandAckRequest(result = "failed", error = error.message ?: error.javaClass.simpleName)
+            }
+            try {
+                api.ackCommand(command.id, ack)
+            } catch (error: ApiException) {
+                handleApiError(error, "ack")
+            } catch (error: Exception) {
+                Log.d(TAG, "Ack failed for ${command.id}: ${error.message}")
+            }
+        }
+    }
+
+    /** Executes one command and returns its acknowledgement. */
+    private suspend fun handleCommand(command: DeviceCommand): CommandAckRequest = when (command.type) {
+        DeviceCommand.LOCATE -> {
+            val result = location.report()
+            if (result.isSuccess) CommandAckRequest("ok") else CommandAckRequest("failed", result.exceptionOrNull()?.message ?: "Location unavailable")
+        }
+        DeviceCommand.EXTRA_TIME -> {
+            val minutes = command.payload["minutes"]?.jsonPrimitive?.intOrNull ?: 0
+            if (minutes > 0) notifications.showExtraTime(minutes)
+            enforcement.refreshActiveBlock()
+            CommandAckRequest("ok")
+        }
+        DeviceCommand.REACTIVATE -> {
+            protection.reactivate("manual")
+            CommandAckRequest("ok")
+        }
+        DeviceCommand.SYNC -> CommandAckRequest("ok")
+        else -> CommandAckRequest("failed", "Unknown command type ${command.type}")
+    }
+
+    /** PUT /api/device/apps when the inventory changed, when forced or when the daily interval elapsed. */
+    suspend fun syncApps(force: Boolean): Boolean {
+        if (!secureStore.isPaired) return false
+        return try {
+            val apps = inventory.collect()
+            val signature = inventory.signature(apps)
+            val elapsed = System.currentTimeMillis() - queueStore.appsSyncedAt()
+            val stale = elapsed > BuildConfig.APPS_SYNC_HOURS * 3_600_000L
+            if (!force && !stale && signature == queueStore.appsSignature()) return true
+            api.putApps(AppsRequest(apps))
+            queueStore.setAppsSignature(signature)
+            true
+        } catch (error: ApiException) {
+            handleApiError(error, "apps")
+            false
+        } catch (error: Exception) {
+            Log.d(TAG, "Apps sync failed: ${error.message}")
+            false
+        }
+    }
+
+    /** Registers the FCM token when it differs from the last accepted one. */
+    suspend fun registerPushToken(token: String, force: Boolean = false) {
+        if (!secureStore.isPaired || token.isBlank()) return
+        if (!force && queueStore.pushedToken() == token) return
+        try {
+            api.sendPushToken(PushTokenRequest(token = token))
+            queueStore.setPushedToken(token)
+        } catch (error: ApiException) {
+            handleApiError(error, "push-token")
+        } catch (error: Exception) {
+            Log.d(TAG, "Push token registration failed: ${error.message}")
+        }
+    }
+
+    /** Reports the location when the app is opened, throttled to once every 10 minutes. */
+    suspend fun reportLocationIfDue() {
+        if (!secureStore.isPaired) return
+        val now = System.currentTimeMillis()
+        if (now - queueStore.lastLocationAt() < 10 * 60_000L) return
+        if (location.report().isSuccess) {
+            queueStore.setLastLocationAt(now)
+        }
+    }
+
+    /** Unlinks on 401, logs everything else. */
+    private suspend fun handleApiError(error: ApiException, what: String) {
+        if (error.isUnauthorized) {
+            unlinker.unlink("401 on $what")
+        } else {
+            Log.w(TAG, "$what failed: ${error.statusCode} ${error.statusMessage}")
+        }
+    }
+
+    companion object {
+        private const val TAG = "SyncManager"
+        private const val HEARTBEAT_DEBOUNCE_MILLIS = 3_000L
+    }
+}

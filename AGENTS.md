@@ -1,4 +1,4 @@
-# Chapperone
+# Saidatela
 
 Parental control platform: native child apps (Android, iOS) paired with a parents dashboard (web).
 
@@ -11,7 +11,7 @@ Parental control platform: native child apps (Android, iOS) paired with a parent
 
 ## Conventions
 
-- Logging with `anyhow`, settings with `setmeup`. No hard-coded environment specific values: everything lives in `web/settings*.json` and can be overridden with `CHAPPERONE_*` environment variables.
+- Logging with `anyhow`, settings with `setmeup`. No hard-coded environment specific values: everything lives in `web/settings*.json` and can be overridden with `SAIDATELA_*` environment variables.
 - Keep the same style and patterns used in the existing source code, paying attention to comments, line breaks and code blocks.
 - Every module, function and important block has a brief comment describing what it does.
 - Prettier rules are defined in the root `package.json`.

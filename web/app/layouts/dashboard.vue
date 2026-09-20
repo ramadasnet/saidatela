@@ -14,6 +14,10 @@
                 </NuxtLink>
             </nav>
             <main class="dashboard-main">
+                <p v-if="timeRequestBanner" class="alert" :class="`alert-${timeRequestBanner.tone}`" style="margin-bottom: 20px" role="status">
+                    {{ timeRequestBanner.message }}
+                    <button class="button" type="button" style="margin-left: 12px" @click="dismissTimeRequestBanner">Dismiss</button>
+                </p>
                 <slot />
             </main>
         </div>
@@ -26,7 +30,31 @@ import {Activity, LayoutDashboard, MapPin, Users} from "lucide-vue-next"
 
 const children = useChildrenStore()
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 if (auth.user) {
     await children.load()
+}
+
+// Banner for one-click email decisions (?timeRequest=approved / already-approved / ...).
+// Mirrors timeRequestAlert() in server/domain/mail/templates.ts (kept local so no server code ships to the browser).
+const timeRequestMessages: Record<string, {tone: string; message: string}> = {
+    approved: {tone: "success", message: "Extra time approved and sent to the child's devices."},
+    denied: {tone: "info", message: "The extra-time request was denied."},
+    "already-approved": {tone: "info", message: "This request was already approved by the other parent."},
+    "already-denied": {tone: "info", message: "This request was already denied by the other parent."},
+    expired: {tone: "error", message: "This extra-time request has expired."},
+    invalid: {tone: "error", message: "This extra-time link is invalid."}
+}
+const timeRequestBanner = computed(() => {
+    const value = route.query.timeRequest
+    return typeof value === "string" ? timeRequestMessages[value] : undefined
+})
+
+// Dismiss the banner by dropping the query parameter.
+async function dismissTimeRequestBanner() {
+    const query = {...route.query}
+    delete query.timeRequest
+    await router.replace({query})
 }
 </script>

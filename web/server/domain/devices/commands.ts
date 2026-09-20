@@ -7,13 +7,20 @@ import logger from "../../utils/logger"
 import {pushToDevice} from "./push"
 
 // Store a command and push a hint to the device. The device fetches the authoritative state itself.
-export async function enqueueCommand(device: DeviceDocument & {_id: ObjectId}, type: DeviceCommandType, payload: Record<string, unknown> = {}): Promise<void> {
+export async function enqueueCommand(device: DeviceDocument & {_id: ObjectId}, type: DeviceCommandType, payload: Record<string, unknown> = {}, timeRequestId?: ObjectId): Promise<void> {
     const db = await collections()
     // A pending command of the same type is enough; avoid piling up duplicate locate/sync requests.
     if (type !== "extra_time") {
         await db.deviceCommands.deleteMany({deviceId: device._id, type, ackedAt: {$exists: false}})
     }
-    await db.deviceCommands.insertOne({familyId: device.familyId, deviceId: device._id, type, payload, createdAt: new Date()})
+    try {
+        await db.deviceCommands.insertOne({familyId: device.familyId, deviceId: device._id, type, payload, timeRequestId, createdAt: new Date()})
+    } catch (error: unknown) {
+        if (timeRequestId && error && typeof error === "object" && "code" in error && error.code === 11000) {
+            return
+        }
+        throw error
+    }
     logger.info("Commands.enqueue", `Device ${device._id.toHexString()}`, type)
     await pushToDevice(device, {type, ...Object.fromEntries(Object.entries(payload).map(([key, value]) => [key, String(value)]))})
 }
@@ -23,6 +30,13 @@ export async function enqueueForChild(childId: ObjectId, type: DeviceCommandType
     const db = await collections()
     const devices = (await db.devices.find({childId, status: "active"}).toArray()) as (DeviceDocument & {_id: ObjectId})[]
     await Promise.all(devices.map((device) => enqueueCommand(device, type, payload)))
+}
+
+// Queue an approved request's notification at most once per active device.
+export async function enqueueTimeRequestExtraTime(childId: ObjectId, minutes: number, requestId: ObjectId): Promise<void> {
+    const db = await collections()
+    const devices = (await db.devices.find({childId, status: "active"}).toArray()) as (DeviceDocument & {_id: ObjectId})[]
+    await Promise.all(devices.map((device) => enqueueCommand(device, "extra_time", {minutes}, requestId)))
 }
 
 // Pending commands for a device, serialized for the state payload.

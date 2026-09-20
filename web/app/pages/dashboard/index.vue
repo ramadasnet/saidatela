@@ -47,9 +47,10 @@ onBeforeUnmount(() => clearInterval(timer))
         <p v-if="family && !canAddChild" class="alert alert-info" style="margin-bottom: 20px">
             Your {{ family.limits.name }} plan allows {{ family.limits.children }} child{{ family.limits.children === 1 ? "" : "ren" }}. <NuxtLink to="/pricing" style="text-decoration: underline">Upgrade</NuxtLink> to add more.
         </p>
+        <TimeRequests style="margin-bottom: 20px" />
         <div v-if="!children.list.length" class="empty">
-            <h3>Welcome to Chapperone</h3>
-            <p>Start by adding your first child. You will then register their devices and pair the Chapperone app with a QR code.</p>
+            <h3>Welcome to Saidatela</h3>
+            <p>Start by adding your first child. You will then register their devices and pair the Saidatela app with a QR code.</p>
             <button class="button button-primary" type="button" @click="adding = true"><Plus :size="17" /> Add your first child</button>
         </div>
         <div v-else class="grid grid-2">

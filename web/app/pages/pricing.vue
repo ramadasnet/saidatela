@@ -5,7 +5,7 @@ import {planFeatureList} from "~~/shared/plans"
 import type {PlanLimits} from "~~/shared/types/api"
 import type {PlanId} from "~~/shared/types/domain"
 
-useSeoMeta({title: "Pricing", description: "Free, Plus and Max plans for Chapperone."})
+useSeoMeta({title: "Pricing", description: "Free, Plus and Max plans for Saidatela."})
 
 const config = useRuntimeConfig()
 const auth = useAuthStore()

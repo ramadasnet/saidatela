@@ -40,14 +40,14 @@
         android:required="false" />
 
     <application
-        android:name=".ChapperoneApp"
+        android:name=".SaidatelaApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Chapperone"
+        android:theme="@style/Theme.Saidatela"
         tools:targetApi="31">
 
         <!-- Main entry: pairing, onboarding and the child home screen. Also handles the pairing deep link. -->
@@ -77,8 +77,8 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:showWhenLocked="true"
-            android:taskAffinity="net.ramadasnet.chapperone.blocked"
-            android:theme="@style/Theme.Chapperone.Blocked"
+            android:taskAffinity="net.ramadasnet.saidatela.blocked"
+            android:theme="@style/Theme.Saidatela.Blocked"
             android:turnScreenOn="true" />
 
         <!-- Foreground service keeping usage counting, heartbeats and enforcement alive. -->
@@ -117,7 +117,7 @@
 
         <!-- Firebase Cloud Messaging entry point. -->
         <service
-            android:name=".service.ChapperoneMessagingService"
+            android:name=".service.SaidatelaMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
@@ -126,7 +126,7 @@
 
         <!-- Device admin receiver: makes deactivation harder and reports tampering. -->
         <receiver
-            android:name=".service.ChapperoneDeviceAdminReceiver"
+            android:name=".service.SaidatelaDeviceAdminReceiver"
             android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data

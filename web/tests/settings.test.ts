@@ -2,7 +2,7 @@
 import {describe, expect, test} from "bun:test"
 import {readFileSync} from "node:fs"
 import path from "node:path"
-import {parseSettings} from "../server/utils/settings"
+import {getSettings, parseSettings, resetSettings} from "../server/utils/settings"
 
 // Strip the // comments so the shipped JSON5-ish files can be parsed here.
 function loadJson(file: string): Record<string, unknown> {
@@ -34,5 +34,15 @@ describe("parseSettings", () => {
         const raw = loadJson("settings.json") as Record<string, Record<string, unknown>>
         raw.screenTime!.defaultWindow = {start: "8:00", end: "21:00"}
         expect(() => parseSettings(raw)).toThrow()
+    })
+
+    test("loads the legacy prefix before the current prefix", () => {
+        process.env.CHAPPERONE_screenTime_extraTimePresets = "15,30"
+        process.env.SAIDATELA_screenTime_extraTimePresets = "20,40"
+        resetSettings()
+        expect(getSettings().screenTime.extraTimePresets).toEqual([20, 40])
+        delete process.env.CHAPPERONE_screenTime_extraTimePresets
+        delete process.env.SAIDATELA_screenTime_extraTimePresets
+        resetSettings()
     })
 })

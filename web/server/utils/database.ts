@@ -16,7 +16,7 @@ export async function getDatabase(): Promise<Db> {
     const settings = getSettings().database
     logger.info("Database.connect", `Database ${settings.name}`)
     client = new MongoClient(requireSetting(settings.uri, "database.uri"), {
-        appName: "chapperone",
+        appName: "saidatela",
         // Optional fields set to undefined are omitted instead of being stored as null.
         ignoreUndefined: true,
         maxPoolSize: settings.maxPoolSize,
