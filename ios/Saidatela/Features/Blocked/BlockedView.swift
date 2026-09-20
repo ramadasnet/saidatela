@@ -97,8 +97,6 @@ struct BlockedView: View {
 /// The parents receive an email with one-click approve / deny links and the request is decided exactly once.
 private struct TimeRequestSection: View {
     @EnvironmentObject private var model: AppModel
-    /// Preset amounts (minutes), matching the server `extraTimePresets` defaults.
-    private let presets = [10, 20, 30, 45, 60]
     @State private var selectedMinutes = 30
     @State private var status: String?
     @State private var busy = false
@@ -109,24 +107,31 @@ private struct TimeRequestSection: View {
             Text("Need more time?")
                 .font(.headline)
             if status == nil {
-                Text("Ask your parents: they receive an email with one-click approve and deny links.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                HStack(spacing: 8) {
-                    ForEach(presets, id: \.self) { preset in
-                        Button("\(preset) min") { selectedMinutes = preset }
-                            .buttonStyle(.bordered)
-                            .tint(preset == selectedMinutes ? .accentColor : .secondary)
+                if presets.isEmpty {
+                    Text("Extra-time requests are not currently available.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                } else {
+                    Text("Ask your parents: they receive an email with one-click approve and deny links.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    HStack(spacing: 8) {
+                        ForEach(presets, id: \.self) { preset in
+                            Button("\(preset) min") { selectedMinutes = preset }
+                                .buttonStyle(.bordered)
+                                .tint(preset == selectedMinutes ? .accentColor : .secondary)
+                        }
                     }
+                    Button {
+                        ask()
+                    } label: {
+                        if busy { ProgressView() } else { Text("Ask parents for \(selectedMinutes) min").frame(maxWidth: .infinity) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(busy)
                 }
-                Button {
-                    ask()
-                } label: {
-                    if busy { ProgressView() } else { Text("Ask parents for \(selectedMinutes) min").frame(maxWidth: .infinity) }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(busy)
             } else {
                 Text(statusMessage)
                     .font(.subheadline)
@@ -149,6 +154,7 @@ private struct TimeRequestSection: View {
             }
         }
         .task {
+            selectedMinutes = presets.first ?? 0
             await loadCurrent()
         }
     }
@@ -161,6 +167,11 @@ private struct TimeRequestSection: View {
         case "expired": return "The request expired. You can ask again."
         default: return "Request sent! Waiting for your parents."
         }
+    }
+
+    /// Choices are part of the cached device state so they remain available while offline.
+    private var presets: [Int] {
+        model.state?.config.extraTimePresets ?? []
     }
 
     /// Restores an already sent request (for example after the app restarted).

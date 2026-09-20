@@ -104,6 +104,8 @@ export async function ensureIndexes(): Promise<void> {
         db.deactivationCodes.createIndex({deviceId: 1, codeHash: 1}),
         db.timeRequests.createIndex({tokenHash: 1}, {unique: true}),
         db.timeRequests.createIndex({familyId: 1, childId: 1, date: 1, status: 1}),
+        db.timeRequests.createIndex({childId: 1, pendingDate: 1}, {unique: true, sparse: true}),
+        db.deviceCommands.createIndex({deviceId: 1, timeRequestId: 1}, {unique: true, sparse: true}),
         db.events.createIndex({familyId: 1, childId: 1, at: -1}),
         db.events.createIndex({deviceId: 1, at: -1}),
         db.notifications.createIndex({familyId: 1, createdAt: -1}),

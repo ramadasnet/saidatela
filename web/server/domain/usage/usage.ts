@@ -48,3 +48,22 @@ export async function addExtraTime(familyId: ObjectId, childId: ObjectId, date: 
     logger.info("Usage.extraTime", `Child ${childId.toHexString()}`, date, `${minutes} minutes`)
     return totalsOf(result, date)
 }
+
+// Add a request's allowance exactly once. The conditional update and increment share one document,
+// which works on Mongo-compatible backends without a multi-document transaction.
+export async function addTimeRequestExtraTime(familyId: ObjectId, childId: ObjectId, date: string, minutes: number, requestId: ObjectId): Promise<boolean> {
+    const db = await collections()
+    const grantKey = `extraTimeRequestIds.${requestId.toHexString()}`
+    try {
+        const result = await db.usageDays.updateOne({childId, date, [grantKey]: {$exists: false}}, {$inc: {extraMinutes: minutes}, $set: {[grantKey]: true, updatedAt: new Date()}, $setOnInsert: {familyId, childId, date, devices: {}}}, {upsert: true})
+        return result.modifiedCount > 0 || result.upsertedCount > 0
+    } catch (error: unknown) {
+        // A concurrent first grant can race on the child/date unique index. Its conditional retry
+        // observes the stored request id and therefore cannot increment a second time.
+        if (!(error && typeof error === "object" && "code" in error && error.code === 11000)) {
+            throw error
+        }
+        const retry = await db.usageDays.updateOne({childId, date, [grantKey]: {$exists: false}}, {$inc: {extraMinutes: minutes}, $set: {[grantKey]: true, updatedAt: new Date()}})
+        return retry.modifiedCount > 0
+    }
+}

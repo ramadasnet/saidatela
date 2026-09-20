@@ -147,6 +147,9 @@ export interface DeviceCommand {
     createdAt: string
 }
 
+// Child configuration plus server-managed request choices, supplied on every device-state response.
+export type DeviceStateConfig = ChildConfig & {extraTimePresets: number[]}
+
 export interface DeviceState {
     revision: string
     serverTime: string
@@ -155,7 +158,7 @@ export interface DeviceState {
     protection: ProtectionSummary
     allowance: DeviceStateAllowance
     window: ClockWindow | null
-    config: ChildConfig
+    config: DeviceStateConfig
     commands: DeviceCommand[]
 }
 

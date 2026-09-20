@@ -48,6 +48,7 @@ class BlockedActivity : ComponentActivity() {
                     onPinUnlock = { pin, minutes -> AppGraph.protection.disableWithPin(pin, minutes).also { if (it.isSuccess) finishBlock() } },
                     onCodeUnlock = { code, minutes -> AppGraph.protection.disableWithCode(code, minutes).also { if (it.isSuccess) finishBlock() } },
                     onOpenApp = { openMainApp() },
+                    presets = AppGraph.stateStore.current?.config?.extraTimePresets.orEmpty(),
                     onRequestTime = { minutes -> requestTime(minutes) },
                     onRefreshRequest = { currentRequest() }
                 )

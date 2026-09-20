@@ -101,6 +101,7 @@ Returned by `GET /api/device/state` and by every `POST /api/device/heartbeat`. T
         ],
         "system": {"settingsBlocked": false, "storeBlocked": true},
         "nextDns": {"enabled": true, "code": "abc123"},
+        "extraTimePresets": [10, 20, 30, 45, 60],
         "schedules": [
             {"id": "sch_1", "name": "Homework", "days": ["mon", "tue", "wed", "thu", "fri"], "start": "15:00", "end": "17:00", "action": "allow_only", "apps": ["com.google.android.apps.classroom"]},
             {"id": "sch_2", "name": "Night", "days": ["sun"], "start": "20:00", "end": "21:00", "action": "block_all", "apps": []}
@@ -117,6 +118,7 @@ Field semantics:
 - `allowance` is the effective value for **today** in the family timezone, already resolved for holiday mode. `dailyLimitSeconds: null` means unlimited. `usedSeconds` is the total across **all** devices of the child, which is how screen time stays in sync between devices. `remainingSeconds` is `max(0, dailyLimitSeconds + extraSeconds - usedSeconds)` or `null` when unlimited.
 - `window` is the effective allowed time of day for today (holiday aware). `null` means the device can be used at any time. Outside the window the device is completely blocked (only `allow_always` apps are **not** exempt: the time of day restriction always applies).
 - `config` is the full weekly configuration, so the client can enforce offline across midnight and on following days. A `null` weekday limit means unlimited, a `null` weekday window means unrestricted.
+- `config.extraTimePresets` is the configured set of minute amounts accepted by `POST /api/device/time-request`. Clients must use this array for the blocked-screen choices rather than hard-coding values.
 - `config.apps` lists only apps with a non default policy. Anything not listed follows the default policy (allowed while the child still has allowance and is inside the window).
     - `allow_always`: usable even when the allowance is exhausted. Time of day windows and `block_all` schedules still apply.
     - `block`: must never open. If detected in the foreground it must be closed immediately and the block screen shown.
@@ -272,7 +274,8 @@ minutes by default) and the app calls:
 ### `POST /api/device/time-request`
 
 Body `{"minutes": 30}`. `400` when the amount is not a configured preset. When a pending request for
-today already exists the server returns it with `200` instead of creating (and emailing) a duplicate.
+today already exists the server returns it with `200` instead of creating (and emailing) a duplicate. Expired
+requests are returned with `status: "expired"` and no longer prevent creating a new request.
 Otherwise `201` with the request summary:
 
 ```json

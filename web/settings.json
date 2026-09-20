@@ -2,7 +2,8 @@
     // Default settings shared by every environment. Override per environment in
     // settings.development.json / settings.production.json, secrets in settings.secret.json,
     // or any key via environment variables using the SAIDATELA_ prefix, for example
-    // SAIDATELA_database_uri or SAIDATELA_auth_google_clientId.
+    // SAIDATELA_database_uri or SAIDATELA_auth_google_clientId. CHAPPERONE_ remains supported
+    // for existing deployments, but SAIDATELA_ takes precedence when both are configured.
     "app": {
         "name": "Saidatela",
         "url": "http://localhost:3010",

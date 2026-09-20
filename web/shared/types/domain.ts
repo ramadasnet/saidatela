@@ -210,6 +210,8 @@ export interface UsageDayDocument {
     date: string
     devices: Record<string, number>
     extraMinutes: number
+    // Request ids already included in `extraMinutes`, preventing approval retries from granting twice.
+    extraTimeRequestIds?: Record<string, true>
     updatedAt: Date
 }
 
@@ -219,6 +221,8 @@ export interface DeviceCommandDocument {
     deviceId: ObjectId
     type: DeviceCommandType
     payload: Record<string, unknown>
+    // Present for commands resulting from an approved time request, making retries idempotent per device.
+    timeRequestId?: ObjectId
     createdAt: Date
     ackedAt?: Date
     result?: string
@@ -245,6 +249,9 @@ export interface TimeRequestDocument {
     date: string
     minutes: number
     status: TimeRequestStatus
+    // Local date while the request is pending. Removed when it is decided or expires; a sparse unique index
+    // allows exactly one pending request per child and day without relying on partial-index support.
+    pendingDate?: string
     tokenHash: string
     createdAt: Date
     expiresAt: Date

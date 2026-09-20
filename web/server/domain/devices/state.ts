@@ -10,6 +10,7 @@ import {getUsage} from "../usage/usage"
 import {pendingCommands} from "./commands"
 import {enableProtection} from "./protection"
 import {serializeProtection} from "./serialize"
+import {getSettings} from "../../utils/settings"
 
 // Return the child's configuration, switching holiday mode off when it expired.
 export async function currentChildConfig(child: ChildDocument & {_id: ObjectId}, today: string) {
@@ -55,7 +56,7 @@ export async function buildDeviceState(device: DeviceDocument & {_id: ObjectId},
             holiday: day.holiday
         },
         window: day.window,
-        config,
+        config: {...config, extraTimePresets: getSettings().screenTime.extraTimePresets},
         commands
     }
 }

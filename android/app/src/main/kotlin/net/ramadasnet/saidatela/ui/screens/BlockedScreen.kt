@@ -59,7 +59,7 @@ fun BlockedScreen(
     onPinUnlock: suspend (pin: String, reactivateAfterMinutes: Int) -> Result<Unit>,
     onCodeUnlock: suspend (code: String, reactivateAfterMinutes: Int?) -> Result<Unit>,
     onOpenApp: () -> Unit,
-    presets: List<Int> = listOf(10, 20, 30, 45, 60),
+    presets: List<Int> = emptyList(),
     onRequestTime: (suspend (minutes: Int) -> Result<String>)? = null,
     onRefreshRequest: (suspend () -> Result<String?>)? = null
 ) {
@@ -72,7 +72,7 @@ fun BlockedScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     // Extra-time request state (only used when the allowance is exhausted).
-    var requestMinutes by remember { mutableStateOf(presets.firstOrNull() ?: 30) }
+    var requestMinutes by remember { mutableStateOf(presets.firstOrNull() ?: 0) }
     var requestStatus by remember { mutableStateOf<String?>(null) }
     var requestBusy by remember { mutableStateOf(false) }
     var requestError by remember { mutableStateOf<String?>(null) }
@@ -135,7 +135,7 @@ fun BlockedScreen(
                 Button(onClick = onOpenApp) { Text("Open Saidatela to restore it") }
             }
 
-            if (reason == BlockReason.TIME_UP && onRequestTime != null) {
+            if (reason == BlockReason.TIME_UP && onRequestTime != null && presets.isNotEmpty()) {
                 TimeRequestSection(
                     presets = presets,
                     selectedMinutes = requestMinutes,

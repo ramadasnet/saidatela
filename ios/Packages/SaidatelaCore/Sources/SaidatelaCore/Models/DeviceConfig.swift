@@ -12,10 +12,12 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
     public var system: SystemConfig
     public var nextDns: NextDnsConfig?
     public var schedules: [Schedule]
+    /// Server-configured choices displayed by the extra-time request control.
+    public var extraTimePresets: [Int]
 
     // MARK: - Init
 
-    public init(dailyLimitMinutes: [Weekday: Int?] = [:], windows: [Weekday: TimeWindow?] = [:], holiday: HolidayConfig? = nil, apps: [AppPolicyEntry] = [], system: SystemConfig = SystemConfig(), nextDns: NextDnsConfig? = nil, schedules: [Schedule] = []) {
+    public init(dailyLimitMinutes: [Weekday: Int?] = [:], windows: [Weekday: TimeWindow?] = [:], holiday: HolidayConfig? = nil, apps: [AppPolicyEntry] = [], system: SystemConfig = SystemConfig(), nextDns: NextDnsConfig? = nil, schedules: [Schedule] = [], extraTimePresets: [Int] = []) {
         self.dailyLimitMinutes = dailyLimitMinutes
         self.windows = windows
         self.holiday = holiday
@@ -23,12 +25,13 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
         self.system = system
         self.nextDns = nextDns
         self.schedules = schedules
+        self.extraTimePresets = extraTimePresets
     }
 
     // MARK: - Codable
 
     private enum CodingKeys: String, CodingKey {
-        case dailyLimitMinutes, windows, holiday, apps, system, nextDns, schedules
+        case dailyLimitMinutes, windows, holiday, apps, system, nextDns, schedules, extraTimePresets
     }
 
     public init(from decoder: Decoder) throws {
@@ -53,6 +56,7 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
         system = try c.decodeIfPresent(SystemConfig.self, forKey: .system) ?? SystemConfig()
         nextDns = try c.decodeIfPresent(NextDnsConfig.self, forKey: .nextDns)
         schedules = try c.decodeIfPresent([Schedule].self, forKey: .schedules) ?? []
+        extraTimePresets = try c.decodeIfPresent([Int].self, forKey: .extraTimePresets) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -68,6 +72,7 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
         try c.encode(system, forKey: .system)
         try c.encodeIfPresent(nextDns, forKey: .nextDns)
         try c.encode(schedules, forKey: .schedules)
+        try c.encode(extraTimePresets, forKey: .extraTimePresets)
     }
 
     // MARK: - Lookups

@@ -63,7 +63,9 @@ data class DeviceConfig(
     val apps: List<AppPolicy> = emptyList(),
     val system: SystemPolicy = SystemPolicy(),
     val nextDns: NextDnsConfig? = null,
-    val schedules: List<Schedule> = emptyList()
+    val schedules: List<Schedule> = emptyList(),
+    /** Server-configured choices displayed by the extra-time request control. */
+    val extraTimePresets: List<Int> = emptyList()
 )
 
 /** Holiday mode: a date range with its own allowance and window. */
