@@ -150,6 +150,8 @@ export interface SessionDocument {
     tokenHash: string
     createdAt: Date
     expiresAt: Date
+    // Assistant sessions are accepted only by the MCP endpoint. Dashboard logins omit this.
+    scope?: "mcp"
 }
 
 export interface LoginTokenDocument {

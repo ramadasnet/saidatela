@@ -11,7 +11,7 @@ import {recordEvent, recordEvents} from "../events/record"
 import {getAppUsage} from "../usage/app-usage"
 import {getUsageRange} from "../usage/usage"
 import {McpToolError} from "./errors"
-import {appBlockedEventData, appsAllowedEventData, describeAppUsage, describeScreenTime, screenTimeByDevice, screenTimeDays, withAppsBlocked} from "./present"
+import {appBlockedEventData, appsAllowedEventData, commitAppsBlocked, describeAppUsage, describeScreenTime, screenTimeByDevice, screenTimeDays} from "./present"
 import type {McpToolDefinition} from "./protocol"
 import {resolveApps, resolveNamed, resolveUsageRange} from "./resolve"
 import logger from "../../utils/logger"
@@ -191,10 +191,21 @@ async function blockApp(context: AuthContext, args: z.infer<typeof blockAppSchem
     const child = await namedChild(context, args.child)
     const devices = await childDevices(child._id)
     const resolved = resolveApps(mergeInstalledApps(devices), args.app)
-    const config = withAppsBlocked(child.config, resolved.appIds)
-    const now = new Date()
     const db = await collections()
-    await db.children.updateOne({_id: child._id}, {$set: {config, updatedAt: now}})
+    await commitAppsBlocked(
+        resolved.appIds,
+        async () => {
+            const fresh = await db.children.findOne({_id: child._id})
+            if (!fresh) {
+                return null
+            }
+            return {config: fresh.config, updatedAt: fresh.updatedAt}
+        },
+        async (config, expectedUpdatedAt, now) => {
+            const result = await db.children.updateOne({_id: child._id, updatedAt: expectedUpdatedAt}, {$set: {config, updatedAt: now}})
+            return result.matchedCount === 1
+        }
+    )
     const by = parentLabel(context)
     const data = appBlockedEventData(resolved.label, resolved.appIds, by)
     if (devices.length === 0) {
@@ -230,5 +241,5 @@ async function allowAllApps(context: AuthContext, args: z.infer<typeof allowAllS
     if (device.status === "active") {
         await enqueueCommand({...device, updatedAt: now, allowAllAppsUntil: until}, "sync")
     }
-    return `All apps on ${device.name} are allowed until the end of today (${context.family.timezone}). Daily screen time and allowed hours still apply.`
+    return `All apps on ${device.name} are allowed until the end of today (${context.family.timezone}). Settings stays blocked. Daily screen time and allowed hours still apply. The device restores the other rules when today ends, even if it is offline.`
 }

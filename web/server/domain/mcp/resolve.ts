@@ -39,6 +39,19 @@ const knownApps: {name: string; aliases: string[]; appIds: string[]}[] = [
 ]
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/
+
+// A YYYY-MM-DD string is a calendar date only when the UTC components round-trip unchanged.
+export function isCalendarDate(value: string): boolean {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+    if (!match) {
+        return false
+    }
+    const year = Number(match[1])
+    const month = Number(match[2])
+    const day = Number(match[3])
+    const date = new Date(Date.UTC(year, month - 1, day))
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+}
 const weekdayIndex = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 // Compare labels the way a parent says them: case, apostrophes and extra spaces do not matter.
@@ -121,6 +134,9 @@ export function resolveUsageRange(today: string, input: {period?: string; from?:
     const to = input.to?.trim()
     if ((from && !isoDate.test(from)) || (to && !isoDate.test(to))) {
         throw new McpToolError("Dates must be YYYY-MM-DD")
+    }
+    if ((from && !isCalendarDate(from)) || (to && !isCalendarDate(to))) {
+        throw new McpToolError("That date does not exist")
     }
     if (from || to) {
         const start = from || to!

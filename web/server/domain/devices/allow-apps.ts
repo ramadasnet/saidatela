@@ -1,24 +1,12 @@
-// Temporarily lift app restrictions on one device until the end of the family day.
+// Track the allow-all window. The device receives the real child rules plus the deadline.
+// Clients lift app blocks, schedules and the store block only while that instant is still ahead,
+// then enforce the cached rules again, including while offline. The Settings block is never lifted.
 import type {ObjectId} from "mongodb"
-import type {ChildConfig, DeviceDocument} from "~~/shared/types/domain"
+import type {DeviceDocument} from "~~/shared/types/domain"
 import {collections} from "../../data/collections"
 import logger from "../../utils/logger"
 
-// Drop block policies, schedules and system blocks while an allow-all window is still open.
-// Daily limits and allowed hours stay on the config and keep being enforced.
-export function configWithAppsAllowed<T extends ChildConfig>(config: T, allowAllAppsUntil: Date | null | undefined, now: Date): T {
-    if (!allowAllAppsUntil || allowAllAppsUntil.getTime() <= now.getTime()) {
-        return config
-    }
-    return {
-        ...config,
-        apps: config.apps.filter((entry) => entry.policy !== "block"),
-        schedules: [],
-        system: {settingsBlocked: false, storeBlocked: false}
-    }
-}
-
-// Clear an expired allow-all window so the next state revision restores the normal rules.
+// Stop advertising an allow-all window after it has ended. Clients already restored the cached rules at the deadline.
 export async function settleAllowAllApps(device: DeviceDocument & {_id: ObjectId}, now: Date): Promise<Date | null> {
     const until = device.allowAllAppsUntil ?? null
     if (!until) {

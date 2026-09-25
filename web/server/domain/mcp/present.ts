@@ -2,6 +2,7 @@
 import type {ChildConfig} from "~~/shared/types/domain"
 import {addDays, formatDuration} from "~~/shared/time"
 import {applyConfigPatch} from "../children/config"
+import {McpToolError} from "./errors"
 import type {UsageRange} from "./resolve"
 
 export interface UsageDayTotal {
@@ -68,6 +69,27 @@ export function withAppsBlocked(config: ChildConfig, appIds: string[]): ChildCon
         apps.push({appId, policy: "block"})
     }
     return applyConfigPatch(config, {apps})
+}
+
+export interface ConfigRevision {
+    config: ChildConfig
+    updatedAt: Date
+}
+
+// Save a block with compare-and-swap on updatedAt so a concurrent block is not overwritten.
+export async function commitAppsBlocked(appIds: string[], read: () => Promise<ConfigRevision | null>, write: (config: ChildConfig, expectedUpdatedAt: Date, now: Date) => Promise<boolean>): Promise<ChildConfig> {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const current = await read()
+        if (!current) {
+            throw new McpToolError("This child no longer exists")
+        }
+        const next = withAppsBlocked(current.config, appIds)
+        const now = new Date()
+        if (await write(next, current.updatedAt, now)) {
+            return next
+        }
+    }
+    throw new McpToolError("The child's rules changed while saving the block. Try again.")
 }
 
 // Timeline payload for an assistant block.

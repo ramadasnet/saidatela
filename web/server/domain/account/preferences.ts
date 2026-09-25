@@ -27,6 +27,11 @@ export async function setMcpEnabled(user: UserDocument & {_id: ObjectId}, mcpEna
     const db = await collections()
     const now = new Date()
     await db.users.updateOne({_id: user._id}, {$set: {"preferences.mcpEnabled": mcpEnabled, updatedAt: now}})
-    logger.info("Account.preferences", `User ${user._id.toHexString()}`, mcpEnabled ? "MCP enabled" : "MCP disabled")
+    if (!mcpEnabled) {
+        const removed = await db.sessions.deleteMany({userId: user._id, scope: "mcp"})
+        logger.info("Account.preferences", `User ${user._id.toHexString()}`, `MCP disabled, revoked ${removed.deletedCount} assistant sessions`)
+    } else {
+        logger.info("Account.preferences", `User ${user._id.toHexString()}`, "MCP enabled")
+    }
     return serializeAccount({...user, preferences: {...user.preferences, mcpEnabled}, updatedAt: now})
 }

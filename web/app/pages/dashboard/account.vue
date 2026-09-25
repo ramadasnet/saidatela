@@ -61,7 +61,7 @@ async function copyToken() {
             <div class="row spread">
                 <div>
                     <strong>Let an assistant use this account</strong>
-                    <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">When this is on, an assistant signed in as you can check screen time and change app rules. When it is off, every assistant request is refused.</p>
+                    <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">When this is on, an assistant can check screen time and change app rules. When it is off, assistant sessions are revoked and every assistant request is refused.</p>
                 </div>
                 <button class="switch" :class="{on: account.mcpEnabled}" type="button" role="switch" :aria-checked="account.mcpEnabled" aria-label="Let an assistant use this account" :disabled="busy" @click="toggleMcp"></button>
             </div>
@@ -69,8 +69,8 @@ async function copyToken() {
             <div v-if="account.mcpEnabled" class="stack" style="margin-top: 18px">
                 <p class="muted" style="margin: 0; font-size: 0.9rem">
                     Point the assistant at <span class="mono">{{ account.mcpEndpoint }}</span
-                    >. It signs in with your Saidatela session: the dashboard cookie, or <span class="mono">Authorization: Bearer</span> with a session from the button below. That session is a normal login, not a separate key. Turning this switch off
-                    refuses assistant requests even if the session is still valid.
+                    >. You can send the dashboard cookie, or <span class="mono">Authorization: Bearer</span> with a session from the button below. A session from that button only works for this endpoint. It cannot open the dashboard. Turning this
+                    switch off revokes it.
                 </p>
                 <div class="form-actions" style="margin-top: 0">
                     <button class="button button-primary" type="button" :disabled="busy" @click="createAgentSession">Create a session for your assistant</button>

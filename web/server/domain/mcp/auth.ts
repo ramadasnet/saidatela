@@ -1,18 +1,12 @@
 // Gate every MCP request on the existing parent session and the account preference.
 import type {H3Event} from "h3"
-import {isMcpEnabled} from "../account/preferences"
-import {requireAuth, type AuthContext} from "../auth/session"
-import logger from "../../utils/logger"
+import {requireSession, type AuthContext} from "../auth/session"
 
-// Require a signed-in parent who has turned MCP on. Disabled accounts are rejected.
+// Require a parent session that may call MCP, and reject the request when MCP is off.
+// An assistant session presented while MCP is off is revoked. A dashboard session is left in place.
 export async function requireMcp(event: H3Event): Promise<AuthContext> {
     try {
-        const context = await requireAuth(event)
-        if (!isMcpEnabled(context.user)) {
-            logger.warn("Mcp.auth", `User ${context.user._id.toHexString()}`, "MCP is disabled")
-            throw createError({statusCode: 403, statusMessage: "MCP access is disabled. Enable it in account preferences."})
-        }
-        return context
+        return await requireSession(event, "mcp")
     } catch (error: unknown) {
         if (error && typeof error === "object" && "statusCode" in error && error.statusCode === 401) {
             setHeader(event, "WWW-Authenticate", 'Bearer realm="saidatela"')

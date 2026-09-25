@@ -1,10 +1,9 @@
 // MCP protocol, name resolution, usage summaries and the account preference gate.
 import {describe, expect, test} from "bun:test"
 import {isMcpEnabled} from "../server/domain/account/preferences"
-import {readSessionToken} from "../server/domain/auth/session"
-import {configWithAppsAllowed} from "../server/domain/devices/allow-apps"
+import {decideSessionAccess, readSessionToken} from "../server/domain/auth/session"
 import {McpToolError} from "../server/domain/mcp/errors"
-import {appBlockedEventData, appsAllowedEventData, describeAppUsage, describeScreenTime, screenTimeByDevice, screenTimeDays, withAppsBlocked} from "../server/domain/mcp/present"
+import {appBlockedEventData, appsAllowedEventData, commitAppsBlocked, describeAppUsage, describeScreenTime, screenTimeByDevice, screenTimeDays, withAppsBlocked} from "../server/domain/mcp/present"
 import {handleMcpBody, handleMcpMessage} from "../server/domain/mcp/protocol"
 import {normalizeLabel, resolveApps, resolveNamed, resolveUsageRange} from "../server/domain/mcp/resolve"
 import {mcpTools} from "../server/domain/mcp/tools"
@@ -28,6 +27,15 @@ describe("session token", () => {
         expect(readSessionToken(undefined, "bearer agent-token")).toBe("agent-token")
         expect(readSessionToken(undefined, "Basic agent-token")).toBeUndefined()
         expect(readSessionToken(undefined, undefined)).toBeUndefined()
+    })
+
+    test("assistant sessions are refused on the dashboard and revoked when MCP is off", () => {
+        expect(decideSessionAccess({audience: "dashboard", mcpEnabled: true})).toEqual({ok: true})
+        expect(decideSessionAccess({scope: "mcp", audience: "dashboard", mcpEnabled: true})).toEqual({ok: false, statusCode: 401, statusMessage: "Authentication required", revoke: false})
+        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true})).toEqual({ok: true})
+        expect(decideSessionAccess({audience: "mcp", mcpEnabled: true})).toEqual({ok: true})
+        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: false})).toMatchObject({ok: false, statusCode: 403, revoke: true})
+        expect(decideSessionAccess({audience: "mcp", mcpEnabled: false})).toMatchObject({ok: false, statusCode: 403, revoke: false})
     })
 })
 
@@ -76,6 +84,12 @@ describe("usage ranges", () => {
         expect(resolveUsageRange("2026-09-25", {from: "2026-09-01", to: "2026-09-03"}).from).toBe("2026-09-01")
         expect(() => resolveUsageRange("2026-09-25", {from: "2026-09-03", to: "2026-09-01"})).toThrow(/start date/)
         expect(() => resolveUsageRange("2026-09-25", {period: "fortnight"})).toThrow(/period must be/)
+        expect(() => resolveUsageRange("2026-09-25", {from: "2026-02-30"})).toThrow(/does not exist/)
+        expect(() => resolveUsageRange("2026-09-25", {from: "2026-13-01"})).toThrow(/does not exist/)
+        expect(() => resolveUsageRange("2026-09-25", {to: "2026-02-00"})).toThrow(/does not exist/)
+        expect(() => resolveUsageRange("2026-09-25", {from: "2026-02-29"})).toThrow(/does not exist/)
+        expect(resolveUsageRange("2026-09-25", {from: "2024-02-29"}).from).toBe("2024-02-29")
+        expect(() => resolveUsageRange("2026-09-25", {from: "09-01-2026"})).toThrow(/YYYY-MM-DD/)
     })
 })
 
@@ -135,26 +149,36 @@ describe("actions", () => {
         expect(appBlockedEventData("YouTube", ["com.google.android.youtube"], "Pat").source).toBe("mcp")
     })
 
-    test("allow-all lifts blocks until the deadline and keeps the daily limit", () => {
-        const current = {
-            ...defaultChildConfig(120, {start: "08:00", end: "21:00"}),
-            apps: [
-                {appId: "com.whatsapp", policy: "allow_always" as const},
-                {appId: "com.google.android.youtube", policy: "block" as const}
-            ],
-            system: {settingsBlocked: true, storeBlocked: true},
-            schedules: [{id: "sch_1", name: "Night", days: ["sun" as const], start: "20:00", end: "21:00", action: "block_all" as const, apps: []}]
-        }
+    test("a concurrent block is kept when this block retries", async () => {
+        const initial = defaultChildConfig(120, {start: "08:00", end: "21:00"})
+        let stored = {config: initial, updatedAt: new Date("2026-01-01T00:00:00.000Z")}
+        let raced = false
+        const next = await commitAppsBlocked(
+            ["com.google.android.youtube"],
+            async () => stored,
+            async (config, expectedUpdatedAt, now) => {
+                if (!raced) {
+                    raced = true
+                    stored = {config: withAppsBlocked(stored.config, ["com.whatsapp"]), updatedAt: new Date("2026-01-01T00:00:01.000Z")}
+                    return false
+                }
+                if (stored.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
+                    return false
+                }
+                stored = {config, updatedAt: now}
+                return true
+            }
+        )
+        expect(next.apps).toEqual([
+            {appId: "com.whatsapp", policy: "block"},
+            {appId: "com.google.android.youtube", policy: "block"}
+        ])
+        expect(stored.config.apps).toEqual(next.apps)
+    })
+
+    test("allow-all records the deadline and leaves the stored rules in place", () => {
         const until = new Date("2026-09-17T22:00:00.000Z")
-        const open = configWithAppsAllowed(current, until, new Date("2026-09-16T18:00:00.000Z"))
-        expect(open.apps).toEqual([{appId: "com.whatsapp", policy: "allow_always"}])
-        expect(open.schedules).toEqual([])
-        expect(open.system).toEqual({settingsBlocked: false, storeBlocked: false})
-        expect(open.dailyLimitMinutes.mon).toBe(120)
-        expect(open.windows.mon).toEqual({start: "08:00", end: "21:00"})
-        const closed = configWithAppsAllowed(current, until, new Date("2026-09-17T22:00:00.000Z"))
-        expect(closed.apps).toHaveLength(2)
-        expect(appsAllowedEventData(until, "Pat").until).toBe(until.toISOString())
+        expect(appsAllowedEventData(until, "Pat")).toEqual({until: until.toISOString(), by: "Pat", source: "mcp"})
     })
 })
 

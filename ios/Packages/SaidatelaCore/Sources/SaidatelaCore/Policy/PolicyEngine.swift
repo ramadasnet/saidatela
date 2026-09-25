@@ -97,7 +97,8 @@ public enum PolicyEngine {
         // 1. Protection disabled → nothing is enforced.
         guard protection.active else { return .clear }
 
-        // An allow-all window lifts explicit blocks and the store block. Time of day and the daily limit still apply.
+        // An allow-all window lifts explicit blocks, schedules and the store block until the instant passes.
+        // The cached config applies again after that, including while offline. Time of day and the daily limit still apply.
         let storeBlocked = allowAllApps ? false : state.config.system.storeBlocked
 
         // 2. Outside the allowed window → everything, allow_always included.
