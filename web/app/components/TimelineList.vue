@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Render timeline events with an icon and a readable description.
-import {Download, KeyRound, MapPin, Package, Plus, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
+import {Ban, Download, KeyRound, LockOpen, MapPin, Package, Plus, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
 import type {TimelineEvent} from "~~/shared/types/api"
 
 defineProps<{events: TimelineEvent[]; showChild?: boolean; childNames?: Record<string, string>}>()
@@ -17,7 +17,9 @@ const icons: Record<string, {icon: unknown; tone: string}> = {
     device_removed: {icon: Trash2, tone: "warn"},
     location_updated: {icon: MapPin, tone: ""},
     time_requested: {icon: Plus, tone: "warn"},
-    time_request_decided: {icon: ShieldCheck, tone: "ok"}
+    time_request_decided: {icon: ShieldCheck, tone: "ok"},
+    app_blocked: {icon: Ban, tone: "danger"},
+    apps_allowed: {icon: LockOpen, tone: "ok"}
 }
 
 // Human readable sentence for an event.
@@ -55,6 +57,10 @@ function describe(event: TimelineEvent): string {
             return `Device removed${data.by ? ` by ${data.by}` : ""}`
         case "location_updated":
             return "Location reported"
+        case "app_blocked":
+            return `Blocked ${data.name || data.appId || "an app"} via the assistant${data.by ? `, by ${data.by}` : ""}`
+        case "apps_allowed":
+            return `All apps allowed for the rest of the day via the assistant${data.by ? `, by ${data.by}` : ""}`
         default:
             return event.type
     }

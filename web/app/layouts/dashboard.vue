@@ -7,6 +7,7 @@
                 <NuxtLink to="/dashboard/map"><MapPin :size="18" /> Map</NuxtLink>
                 <NuxtLink to="/dashboard/timeline"><Activity :size="18" /> Timeline</NuxtLink>
                 <NuxtLink to="/dashboard/family"><Users :size="18" /> Family &amp; plan</NuxtLink>
+                <NuxtLink to="/dashboard/account"><UserRound :size="18" /> Account</NuxtLink>
                 <span class="nav-section">Children</span>
                 <NuxtLink v-for="child in children.list" :key="child.id" :to="`/dashboard/children/${child.id}`">
                     <span class="avatar" :style="{background: child.color, width: '22px', height: '22px', fontSize: '0.65rem'}">{{ initials(child.name) }}</span>
@@ -26,7 +27,7 @@
 
 <script setup lang="ts">
 // Dashboard shell with the side navigation; children are loaded once and shared through the store.
-import {Activity, LayoutDashboard, MapPin, Users} from "lucide-vue-next"
+import {Activity, LayoutDashboard, MapPin, UserRound, Users} from "lucide-vue-next"
 
 const children = useChildrenStore()
 const auth = useAuthStore()
