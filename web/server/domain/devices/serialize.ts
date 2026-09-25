@@ -45,6 +45,7 @@ export function serializeDevice(device: DeviceDocument & {_id: ObjectId}, pairin
         lastLocation: device.lastLocation ? {...device.lastLocation, at: device.lastLocation.at.toISOString()} : undefined,
         locationRequestedAt: device.locationRequestedAt?.toISOString(),
         appsCount: device.apps?.length ?? 0,
+        allowAllAppsUntil: device.allowAllAppsUntil && device.allowAllAppsUntil.getTime() > Date.now() ? device.allowAllAppsUntil.toISOString() : undefined,
         pairing
     }
 }

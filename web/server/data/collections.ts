@@ -13,6 +13,7 @@ import type {
     OAuthTransactionDocument,
     SessionDocument,
     TimeRequestDocument,
+    AppUsageDocument,
     UsageDayDocument,
     UserDocument,
     WebhookEventDocument
@@ -30,6 +31,7 @@ const collectionNames = {
     children: "children",
     devices: "devices",
     usageDays: "usageDays",
+    appUsage: "appUsage",
     deviceCommands: "deviceCommands",
     deactivationCodes: "deactivationCodes",
     timeRequests: "timeRequests",
@@ -48,6 +50,7 @@ export interface Collections {
     children: Collection<ChildDocument>
     devices: Collection<DeviceDocument>
     usageDays: Collection<UsageDayDocument>
+    appUsage: Collection<AppUsageDocument>
     deviceCommands: Collection<DeviceCommandDocument>
     deactivationCodes: Collection<DeactivationCodeDocument>
     timeRequests: Collection<TimeRequestDocument>
@@ -69,6 +72,7 @@ export async function collections(): Promise<Collections> {
         children: database.collection<ChildDocument>(collectionNames.children),
         devices: database.collection<DeviceDocument>(collectionNames.devices),
         usageDays: database.collection<UsageDayDocument>(collectionNames.usageDays),
+        appUsage: database.collection<AppUsageDocument>(collectionNames.appUsage),
         deviceCommands: database.collection<DeviceCommandDocument>(collectionNames.deviceCommands),
         deactivationCodes: database.collection<DeactivationCodeDocument>(collectionNames.deactivationCodes),
         timeRequests: database.collection<TimeRequestDocument>(collectionNames.timeRequests),
@@ -100,6 +104,8 @@ export async function ensureIndexes(): Promise<void> {
         db.devices.createIndex({tokenHash: 1}, {unique: true, sparse: true}),
         db.devices.createIndex({pairingCodeHash: 1}, {sparse: true}),
         db.usageDays.createIndex({childId: 1, date: 1}, {unique: true}),
+        db.appUsage.createIndex({childId: 1, deviceId: 1, date: 1, appId: 1}, {unique: true}),
+        db.appUsage.createIndex({childId: 1, date: 1, appId: 1}),
         db.deviceCommands.createIndex({deviceId: 1, ackedAt: 1, createdAt: 1}),
         db.deactivationCodes.createIndex({deviceId: 1, codeHash: 1}),
         db.timeRequests.createIndex({tokenHash: 1}, {unique: true}),
@@ -121,6 +127,7 @@ export async function ensureIndexes(): Promise<void> {
         db.deviceCommands.createIndex({createdAt: 1}, {expireAfterSeconds: day * 7}),
         db.events.createIndex({at: 1}, {expireAfterSeconds: day * retention.eventsRetentionDays}),
         db.usageDays.createIndex({updatedAt: 1}, {expireAfterSeconds: day * retention.usageRetentionDays}),
+        db.appUsage.createIndex({updatedAt: 1}, {expireAfterSeconds: day * retention.usageRetentionDays}),
         db.notifications.createIndex({createdAt: 1}, {expireAfterSeconds: day * 90}),
         db.webhookEvents.createIndex({processedAt: 1}, {expireAfterSeconds: day * 90})
     ])

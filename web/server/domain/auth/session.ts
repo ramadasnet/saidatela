@@ -13,15 +13,38 @@ export interface AuthContext {
     family: FamilyDocument & {_id: ObjectId}
 }
 
-// Create a persistent session record and set its secure browser cookie.
-export async function createSession(event: H3Event, userId: ObjectId): Promise<void> {
+// Read the session token from the dashboard cookie or an Authorization bearer header.
+// Both carry the same opaque session token created at login. There is no separate credential type.
+export function readSessionToken(cookieValue: string | undefined, authorizationHeader: string | undefined): string | undefined {
+    if (cookieValue) {
+        return cookieValue
+    }
+    if (!authorizationHeader) {
+        return undefined
+    }
+    const match = /^Bearer\s+(\S+)$/i.exec(authorizationHeader.trim())
+    return match?.[1]
+}
+
+// Store a new session and return its token. Login sets the cookie; an assistant reuses the same record.
+export async function issueSession(userId: ObjectId): Promise<{token: string; expiresAt: Date}> {
     const settings = getSettings().auth
     const token = generateOpaqueToken(32)
     const now = new Date()
+    const expiresAt = new Date(now.getTime() + settings.sessionDays * 24 * 60 * 60 * 1000)
+    const db = await collections()
+    await db.sessions.insertOne({userId, tokenHash: hashSecret(token), createdAt: now, expiresAt})
+    logger.info("Session.create", `User ${userId.toHexString()}`)
+    return {token, expiresAt}
+}
+
+// Create a persistent session record and set its secure browser cookie.
+export async function createSession(event: H3Event, userId: ObjectId): Promise<void> {
+    const settings = getSettings().auth
+    const {token} = await issueSession(userId)
     const durationSeconds = settings.sessionDays * 24 * 60 * 60
     const db = await collections()
-    await db.sessions.insertOne({userId, tokenHash: hashSecret(token), createdAt: now, expiresAt: new Date(now.getTime() + durationSeconds * 1000)})
-    await db.users.updateOne({_id: userId}, {$set: {lastLoginAt: now}})
+    await db.users.updateOne({_id: userId}, {$set: {lastLoginAt: new Date()}})
     setCookie(event, settings.sessionCookie, token, {
         httpOnly: true,
         secure: getSettings().app.url.startsWith("https://"),
@@ -29,21 +52,23 @@ export async function createSession(event: H3Event, userId: ObjectId): Promise<v
         path: "/",
         maxAge: durationSeconds
     })
-    logger.info("Session.create", `User ${userId.toHexString()}`)
 }
 
-// Resolve the authenticated user from a valid, unexpired session cookie.
+// Resolve the authenticated user from a valid, unexpired session cookie or bearer token.
 export async function getCurrentUser(event: H3Event): Promise<(UserDocument & {_id: ObjectId}) | null> {
     const cookieName = getSettings().auth.sessionCookie
-    const token = getCookie(event, cookieName)
+    const cookie = getCookie(event, cookieName)
+    const token = readSessionToken(cookie, getHeader(event, "authorization"))
     if (!token || !getSettings().security.sessionSecret) {
         return null
     }
     const db = await collections()
     const session = await db.sessions.findOne({tokenHash: hashSecret(token), expiresAt: {$gt: new Date()}})
     if (!session) {
-        logger.warn("Session.getCurrentUser", "Expired or unknown session cookie")
-        deleteCookie(event, cookieName, {path: "/"})
+        logger.warn("Session.getCurrentUser", cookie ? "Expired or unknown session cookie" : "Expired or unknown session token")
+        if (cookie) {
+            deleteCookie(event, cookieName, {path: "/"})
+        }
         return null
     }
     return db.users.findOne({_id: session.userId}) as Promise<(UserDocument & {_id: ObjectId}) | null>

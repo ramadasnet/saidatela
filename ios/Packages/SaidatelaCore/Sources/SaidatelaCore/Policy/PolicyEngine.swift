@@ -79,12 +79,13 @@ public enum PolicyEngine {
         let insideWindow = rules.isInsideWindow(secondsSinceMidnight: seconds)
         let untilEnd = rules.window?.secondsUntilEnd(secondsSinceMidnight: seconds)
 
-        let active = state.config.schedules.filter { $0.isActive(weekday: weekday, secondsSinceMidnight: seconds) }
+        let allowAllApps = state.allowAllAppsUntil.map { $0 > now } ?? false
+        let active = allowAllApps ? [] : state.config.schedules.filter { $0.isActive(weekday: weekday, secondsSinceMidnight: seconds) }
         let blockAll = active.first { $0.action == .blockAll }
         let allowOnly = active.first { $0.action == .allowOnly }
         let activeSchedule = blockAll ?? allowOnly
 
-        let plan = makePlan(state: state, protection: protection, insideWindow: insideWindow, blockAll: blockAll, allowOnly: allowOnly, remaining: remaining)
+        let plan = makePlan(state: state, protection: protection, insideWindow: insideWindow, blockAll: blockAll, allowOnly: allowOnly, remaining: remaining, allowAllApps: allowAllApps)
 
         return PolicyDecision(plan: plan, protection: protection, date: date, rules: rules, usage: usage, remainingSeconds: remaining, insideWindow: insideWindow, secondsUntilWindowEnd: untilEnd, activeSchedule: activeSchedule)
     }
@@ -92,11 +93,12 @@ public enum PolicyEngine {
     // MARK: - Plan
 
     /// Applies the precedence list to produce the shield plan.
-    private static func makePlan(state: DeviceState, protection: ProtectionStatus, insideWindow: Bool, blockAll: Schedule?, allowOnly: Schedule?, remaining: Int?) -> ShieldPlan {
+    private static func makePlan(state: DeviceState, protection: ProtectionStatus, insideWindow: Bool, blockAll: Schedule?, allowOnly: Schedule?, remaining: Int?, allowAllApps: Bool) -> ShieldPlan {
         // 1. Protection disabled → nothing is enforced.
         guard protection.active else { return .clear }
 
-        let storeBlocked = state.config.system.storeBlocked
+        // An allow-all window lifts explicit blocks and the store block. Time of day and the daily limit still apply.
+        let storeBlocked = allowAllApps ? false : state.config.system.storeBlocked
 
         // 2. Outside the allowed window → everything, allow_always included.
         if !insideWindow {
@@ -109,7 +111,7 @@ public enum PolicyEngine {
         }
 
         // 4. `block` policy apps are shielded from here on, whatever else applies.
-        let blocked: [SelectionKey] = [.blocked]
+        let blocked: [SelectionKey] = allowAllApps ? [] : [.blocked]
 
         // 5. allow_only schedule → everything except the schedule's apps.
         if let schedule = allowOnly {

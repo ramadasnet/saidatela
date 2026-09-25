@@ -1,6 +1,6 @@
 // Timezone helpers must produce family-local dates, weekdays and clock windows.
 import {describe, expect, test} from "bun:test"
-import {addDays, clockToMinutes, formatDuration, isValidTimezone, isWithinWindow, localParts, minutesToClock, minutesUntilWindowEnd, weekdayOfDate} from "../shared/time"
+import {addDays, clockToMinutes, formatDuration, isValidTimezone, isWithinWindow, localParts, minutesToClock, minutesUntilWindowEnd, startOfNextLocalDay, weekdayOfDate} from "../shared/time"
 
 describe("localParts", () => {
     test("converts an instant into the family timezone", () => {
@@ -57,6 +57,12 @@ describe("dates", () => {
         expect(formatDuration(59)).toBe("1m")
         expect(formatDuration(3600)).toBe("1h")
         expect(formatDuration(4800)).toBe("1h 20m")
+    })
+
+    test("end of the family day is the next local midnight", () => {
+        expect(startOfNextLocalDay(new Date("2026-09-16T12:00:00.000Z"), "UTC").toISOString()).toBe("2026-09-17T00:00:00.000Z")
+        expect(startOfNextLocalDay(new Date("2026-09-16T12:00:00.000Z"), "Europe/Berlin").toISOString()).toBe("2026-09-16T22:00:00.000Z")
+        expect(startOfNextLocalDay(new Date("2026-09-16T22:30:00.000Z"), "Europe/Berlin").toISOString()).toBe("2026-09-17T22:00:00.000Z")
     })
 
     test("timezone validation", () => {

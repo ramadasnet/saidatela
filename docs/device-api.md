@@ -107,7 +107,8 @@ Returned by `GET /api/device/state` and by every `POST /api/device/heartbeat`. T
             {"id": "sch_2", "name": "Night", "days": ["sun"], "start": "20:00", "end": "21:00", "action": "block_all", "apps": []}
         ]
     },
-    "commands": [{"id": "cmd_1", "type": "locate", "payload": {}, "createdAt": "2026-09-16T18:59:00.000Z"}]
+    "commands": [{"id": "cmd_1", "type": "locate", "payload": {}, "createdAt": "2026-09-16T18:59:00.000Z"}],
+    "allowAllAppsUntil": null
 }
 ```
 
@@ -125,6 +126,7 @@ Field semantics:
 - `config.system`: `settingsBlocked` blocks the OS Settings app, `storeBlocked` blocks Play Store / App Store.
 - `config.nextDns`: when enabled the device must route DNS through the NextDNS encrypted endpoint for the given code (`https://dns.nextdns.io/<code>` for DoH, `<code>.dns.nextdns.io` for DoT). When disabled or `null`, remove the DNS override.
 - `config.schedules`: while a schedule is active (weekday in `days` and current time within `start`-`end`), `block_all` blocks every app, `allow_only` allows only the listed `apps` (still consuming allowance). Schedules override `allow_always` policies, but an app with the `block` policy stays blocked even when listed in an `allow_only` schedule, and schedules never override the time of day window. The numbered precedence list below is authoritative.
+- `allowAllAppsUntil`: ISO instant, or `null`. While this instant is still in the future the server has already removed `block` app policies, schedules and system app blocks from `config` for this device only. Clients that keep their own block selections (iOS Screen Time tokens) must also skip those selections until the instant passes. Daily limits and the time-of-day window still apply. After the instant, the next state restores the normal rules.
 - `commands`: pending commands for this device. Acknowledge each one with `POST /api/device/commands/{id}/ack` once handled. Types:
     - `locate`: report the current location with `POST /api/device/location` as soon as possible.
     - `sync`: configuration changed, the state in this response is already current, just acknowledge.
@@ -165,11 +167,16 @@ Send every 60 seconds while the screen is on, at least every 15 minutes while id
     "protection": {"active": true, "reactivateAt": null},
     "pinConfigured": true,
     "appVersion": "1.0.0",
-    "osVersion": "15"
+    "osVersion": "15",
+    "appUsage": [{"appId": "com.whatsapp", "usedSeconds": 600}]
 }
 ```
 
-`usedSecondsToday` is the total this device has counted for `date`, not a delta. The server keeps the maximum value reported per device per day and sums all devices of the child. When the family day rolls over the client resets its counter to `0` and starts sending the new `date`. Response `200`: the full [device state](#device-state).
+`usedSecondsToday` is the total this device has counted for `date`, not a delta. The server keeps the maximum value reported per device per day and sums all devices of the child. When the family day rolls over the client resets its counter to `0` and starts sending the new `date`.
+
+`appUsage` is optional. Each entry is the running total of foreground seconds this device has counted for that `appId` on `date`, not a delta. The server keeps the maximum per device, app and day. Parents can ask an assistant how long a child spent in an app; that answer is the sum of these totals. Omit the field when the client does not track per-app time.
+
+Response `200`: the full [device state](#device-state).
 
 ## Events
 
@@ -194,6 +201,7 @@ Rules:
 - `vpn_connected`: whenever a VPN other than Saidatela's own DNS tunnel becomes active.
 - `protection_disabled` / `protection_enabled`: the server records these itself when it handles `/api/device/deactivate` and `/api/device/protection`, so clients must **not** send them for PIN, code, auto or manual transitions. Clients only send `protection_disabled` for **tampering** they detect, with `data.method` set to `device_admin_removed` (Android device administrator deactivated), `accessibility_disabled` (Android accessibility service turned off) or `authorization_revoked` (iOS Screen Time authorization revoked). The server notifies the parents dashboard for these.
 - `app_installed` events are generated **by the server** when `PUT /api/device/apps` reports an app that was not in the previous list. Clients must not send them.
+- `app_blocked` and `apps_allowed` events are generated **by the server** when a parent blocks an app or allows all apps through the assistant. Clients must not send them.
 
 Response `202` `{"accepted": 4}`.
 

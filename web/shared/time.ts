@@ -90,6 +90,31 @@ export function weekdayOfDate(date: string): Weekday {
     return (["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as Weekday[])[index]!
 }
 
+// Convert a family-local date and clock (HH:MM or HH:MM:SS) into a UTC instant.
+export function zonedLocalToUtc(date: string, clock: string, timezone: string): Date {
+    const [year, month, day] = date.split("-").map(Number)
+    const [hour, minute, second] = clock.split(":").map(Number)
+    const wanted = Date.UTC(year!, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0, second ?? 0)
+    let guess = wanted
+    for (let attempt = 0; attempt < 4; attempt++) {
+        const local = localParts(new Date(guess), timezone)
+        const [localYear, localMonth, localDay] = local.date.split("-").map(Number)
+        const [localHour, localMinute] = local.clock.split(":").map(Number)
+        const seen = Date.UTC(localYear!, (localMonth ?? 1) - 1, localDay ?? 1, localHour ?? 0, localMinute ?? 0, second ?? 0)
+        const delta = wanted - seen
+        if (delta === 0) {
+            return new Date(guess)
+        }
+        guess += delta
+    }
+    return new Date(guess)
+}
+
+// UTC instant of the next local midnight in the family timezone (the end of the current family day).
+export function startOfNextLocalDay(now: Date, timezone: string): Date {
+    return zonedLocalToUtc(addDays(localDate(now, timezone), 1), "00:00:00", timezone)
+}
+
 // Add days to a YYYY-MM-DD string.
 export function addDays(date: string, days: number): string {
     const [year, month, day] = date.split("-").map(Number)
