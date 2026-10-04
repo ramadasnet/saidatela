@@ -1,8 +1,8 @@
 // Pairing codes and QR codes that link a child app installation to a device record.
 import QRCode from "qrcode"
-import type {ObjectId} from "mongodb"
 import type {DeviceDocument} from "~~/shared/types/domain"
-import {collections} from "../../data/collections"
+import type {Doc} from "~~/shared/types/domain"
+import {findPendingDeviceByPairingCode, updateDevice} from "../../data/records"
 import {generateShortCode, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
@@ -25,18 +25,16 @@ export async function pairingQr(code: string): Promise<string> {
 }
 
 // Issue (or re-issue) a pairing code for a device that has not been paired yet.
-export async function issuePairingCode(deviceId: ObjectId): Promise<PairingInfo> {
+export async function issuePairingCode(deviceId: string): Promise<PairingInfo> {
     const settings = getSettings().devices
     const code = generateShortCode()
     const expiresAt = new Date(Date.now() + settings.pairingCodeMinutes * 60 * 1000)
-    const db = await collections()
-    await db.devices.updateOne({_id: deviceId}, {$set: {pairingCodeHash: hashSecret(code), pairingCodeExpiresAt: expiresAt, updatedAt: new Date()}})
-    logger.info("Pairing.issue", `Device ${deviceId.toHexString()}`, `Expires ${expiresAt.toISOString()}`)
+    await updateDevice(deviceId, {pairingCodeHash: hashSecret(code), pairingCodeExpiresAt: expiresAt, updatedAt: new Date()})
+    logger.info("Pairing.issue", `Device ${deviceId}`, `Expires ${expiresAt.toISOString()}`)
     return {code, qr: await pairingQr(code), expiresAt: expiresAt.toISOString()}
 }
 
 // Find the pending device that matches a pairing code.
-export async function findDeviceByPairingCode(code: string): Promise<(DeviceDocument & {_id: ObjectId}) | null> {
-    const db = await collections()
-    return db.devices.findOne({pairingCodeHash: hashSecret(code), status: "pending", pairingCodeExpiresAt: {$gt: new Date()}}) as Promise<(DeviceDocument & {_id: ObjectId}) | null>
+export async function findDeviceByPairingCode(code: string): Promise<Doc<DeviceDocument> | null> {
+    return findPendingDeviceByPairingCode(hashSecret(code), new Date())
 }

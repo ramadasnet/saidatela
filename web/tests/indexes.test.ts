@@ -1,24 +1,23 @@
-// Dropping a retired index must ignore "already gone" and surface every other failure.
+// Identifier format and unique-constraint classification.
 import {describe, expect, test} from "bun:test"
-import {dropIndexIfPresent, isMissingIndexError} from "../server/data/collections"
+import {createId, isId} from "../server/data/ids"
+import {isUniqueViolation, UniqueViolationError} from "../server/data/sql"
 
-describe("index drops", () => {
-    test("treats only IndexNotFound as ignorable", () => {
-        expect(isMissingIndexError({code: 27})).toBe(true)
-        expect(isMissingIndexError({codeName: "IndexNotFound"})).toBe(true)
-        expect(isMissingIndexError({code: 13, codeName: "Unauthorized"})).toBe(false)
-        expect(isMissingIndexError(new Error("socket hang up"))).toBe(false)
+describe("identifiers", () => {
+    test("accepts generated ids and rejects anything else", () => {
+        expect(isId(createId())).toBe(true)
+        expect(isId("507f1f77bcf86cd799439011")).toBe(false)
+        expect(isId("")).toBe(false)
+        expect(isId(null)).toBe(false)
     })
+})
 
-    test("propagates unexpected drop errors", async () => {
-        await expect(dropIndexIfPresent(async () => {
-            throw {code: 13, codeName: "Unauthorized"}
-        })).rejects.toEqual({code: 13, codeName: "Unauthorized"})
-    })
-
-    test("ignores a missing index", async () => {
-        await dropIndexIfPresent(async () => {
-            throw {code: 27, codeName: "IndexNotFound"}
-        })
+describe("unique violations", () => {
+    test("recognizes SQLite and D1 duplicate-key errors", () => {
+        expect(isUniqueViolation(new UniqueViolationError("UNIQUE constraint failed: users.email"))).toBe(true)
+        expect(isUniqueViolation({code: "SQLITE_CONSTRAINT_UNIQUE"})).toBe(true)
+        expect(isUniqueViolation(new Error("UNIQUE constraint failed: time_requests.pending_date"))).toBe(true)
+        expect(isUniqueViolation(new Error("D1 query failed (500)"))).toBe(false)
+        expect(isUniqueViolation({code: "SQLITE_CONSTRAINT_NOTNULL"})).toBe(false)
     })
 })

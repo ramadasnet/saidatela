@@ -48,7 +48,7 @@ The website must be developed with the following requirements:
 
 ### Stack and code standards
 
-- TypeScript + Nuxt + Bun + Cloud Firestore with MongoDB compatibility database.
+- TypeScript + Nuxt + Bun + Cloudflare D1.
 - Logging should be done with the "anyhow" module, settings should use the "setmeup" module.
 - No hard coded settings, anything that can differ from one environment to another must be configurable via settings.
 

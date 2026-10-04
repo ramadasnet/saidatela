@@ -1,7 +1,7 @@
 // Build the device payload shown on the dashboard.
-import type {ObjectId} from "mongodb"
 import type {DeviceSummary, ProtectionSummary} from "~~/shared/types/api"
 import type {DeviceDocument, ProtectionState} from "~~/shared/types/domain"
+import type {Doc} from "~~/shared/types/domain"
 import {getSettings} from "../../utils/settings"
 import type {PairingInfo} from "./pairing"
 
@@ -27,10 +27,10 @@ export function isDeviceOnline(device: Pick<DeviceDocument, "lastSeenAt" | "stat
 }
 
 // Serialize a device document. Pairing info is only included right after a code was issued.
-export function serializeDevice(device: DeviceDocument & {_id: ObjectId}, pairing?: PairingInfo): DeviceSummary {
+export function serializeDevice(device: Doc<DeviceDocument>, pairing?: PairingInfo): DeviceSummary {
     return {
-        id: device._id.toHexString(),
-        childId: device.childId.toHexString(),
+        id: device._id,
+        childId: device.childId,
         name: device.name,
         platform: device.platform,
         model: device.model,

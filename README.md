@@ -28,7 +28,7 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 
 ```bash
 bun install
-bun run dev        # web app on http://localhost:3010, expects MongoDB on localhost:27017
+bun run dev        # web app on http://localhost:3010, local SQLite unless D1 credentials are set
 bun run check      # typecheck + unit tests
 ```
 

@@ -58,11 +58,11 @@ export const settingsSchema = z.object({
         level: z.enum(["debug", "info", "warn", "error"])
     }),
     database: z.object({
-        uri: str,
-        name: str.pipe(z.string().min(1)),
-        maxPoolSize: int.min(1),
-        minPoolSize: int.min(0),
-        serverSelectionTimeoutMS: int.min(100)
+        // SQLite file used when remote D1 credentials are absent. Relative paths resolve from the working directory.
+        localPath: str,
+        accountId: str,
+        databaseId: str,
+        apiToken: str
     }),
     auth: z.object({
         sessionCookie: str.pipe(z.string().min(1)),

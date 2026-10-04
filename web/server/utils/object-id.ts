@@ -1,15 +1,15 @@
-// Parse route and body identifiers into MongoDB ObjectIds with friendly errors.
-import {ObjectId} from "mongodb"
+// Parse route and body identifiers. Primary keys are UUID strings.
+import {isId} from "../data/ids"
 
-// Convert a string into an ObjectId or fail with a 400 response.
-export function parseObjectId(value: unknown, label = "identifier"): ObjectId {
-    if (typeof value !== "string" || !ObjectId.isValid(value)) {
+// Convert a string into an id or fail with a 400 response.
+export function parseId(value: unknown, label = "identifier"): string {
+    if (!isId(value)) {
         throw createError({statusCode: 400, statusMessage: `Invalid ${label}`})
     }
-    return new ObjectId(value)
+    return value
 }
 
-// Read a route parameter and convert it into an ObjectId.
-export function routeObjectId(event: Parameters<typeof getRouterParam>[0], name: string, label = name): ObjectId {
-    return parseObjectId(getRouterParam(event, name), label)
+// Read a route parameter and convert it into an id.
+export function routeId(event: Parameters<typeof getRouterParam>[0], name: string, label = name): string {
+    return parseId(getRouterParam(event, name), label)
 }

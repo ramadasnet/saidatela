@@ -1,7 +1,7 @@
 // Apply protection state changes (pause / resume) reported by devices or requested by parents.
-import type {ObjectId} from "mongodb"
 import type {DeviceDocument, ProtectionMethod, ProtectionState} from "~~/shared/types/domain"
-import {collections} from "../../data/collections"
+import type {Doc} from "~~/shared/types/domain"
+import {updateDevice} from "../../data/records"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 import {recordEvent} from "../events/record"
@@ -37,7 +37,7 @@ export function planProtectionDisable(current: ProtectionState, method: Protecti
 }
 
 // Pause protection on a device and record the timeline event (and the parent notification for PIN unlocks).
-export async function disableProtection(device: DeviceDocument & {_id: ObjectId}, method: ProtectionMethod, reactivateAfterMinutes: number | undefined): Promise<ProtectionState> {
+export async function disableProtection(device: Doc<DeviceDocument>, method: ProtectionMethod, reactivateAfterMinutes: number | undefined): Promise<ProtectionState> {
     assertReactivatePreset(method, reactivateAfterMinutes)
     const now = new Date()
     const plan = planProtectionDisable(device.protection, method, reactivateAfterMinutes, now)
@@ -45,8 +45,7 @@ export async function disableProtection(device: DeviceDocument & {_id: ObjectId}
         return plan.protection
     }
     const protection = plan.protection
-    const db = await collections()
-    await db.devices.updateOne({_id: device._id}, {$set: {protection, updatedAt: now}})
+    await updateDevice(device._id, {protection, updatedAt: now})
     await recordEvent(device.familyId, device.childId, {type: "protection_disabled", deviceId: device._id, data: {method, reactivateAt: protection.reactivateAt?.toISOString() ?? null}})
     if (method === "pin") {
         await addNotification(device.familyId, {
@@ -57,20 +56,19 @@ export async function disableProtection(device: DeviceDocument & {_id: ObjectId}
             deviceId: device._id
         })
     }
-    logger.info("Protection.disable", `Device ${device._id.toHexString()}`, method, reactivateAfterMinutes ? `Reactivate after ${reactivateAfterMinutes} minutes` : "Manual reactivation")
+    logger.info("Protection.disable", `Device ${device._id}`, method, reactivateAfterMinutes ? `Reactivate after ${reactivateAfterMinutes} minutes` : "Manual reactivation")
     return protection
 }
 
 // Resume protection on a device.
-export async function enableProtection(device: DeviceDocument & {_id: ObjectId}, method: "auto" | "manual" | "parent"): Promise<ProtectionState> {
+export async function enableProtection(device: Doc<DeviceDocument>, method: "auto" | "manual" | "parent"): Promise<ProtectionState> {
     const now = new Date()
     const protection: ProtectionState = {active: true, disabledAt: null, disabledBy: null, reactivateAt: null}
-    const db = await collections()
-    await db.devices.updateOne({_id: device._id}, {$set: {protection, updatedAt: now}})
+    await updateDevice(device._id, {protection, updatedAt: now})
     if (!device.protection.active) {
         await recordEvent(device.familyId, device.childId, {type: "protection_enabled", deviceId: device._id, data: {method}})
     }
-    logger.info("Protection.enable", `Device ${device._id.toHexString()}`, method)
+    logger.info("Protection.enable", `Device ${device._id}`, method)
     return protection
 }
 
@@ -78,7 +76,7 @@ export async function enableProtection(device: DeviceDocument & {_id: ObjectId},
 // authoritative about what it is actually enforcing: an offline PIN unlock may never reach
 // /api/device/protection, so the server converges to the reported state here. Real transitions reuse
 // the normal protection semantics, so timeline events and parent notifications are recorded once.
-export async function applyProtectionReport(device: DeviceDocument & {_id: ObjectId}, report: {active: boolean; reactivateAt?: string | null}, now = new Date()): Promise<ProtectionState> {
+export async function applyProtectionReport(device: Doc<DeviceDocument>, report: {active: boolean; reactivateAt?: string | null}, now = new Date()): Promise<ProtectionState> {
     const current = device.protection
     if (report.active) {
         if (current.active) {
@@ -97,8 +95,7 @@ export async function applyProtectionReport(device: DeviceDocument & {_id: Objec
     const reported = report.reactivateAt ? new Date(report.reactivateAt) : null
     const reactivateAt = reported && !Number.isNaN(reported.getTime()) ? reported : null
     const protection: ProtectionState = {active: false, disabledAt: now, disabledBy: "pin", reactivateAt}
-    const db = await collections()
-    await db.devices.updateOne({_id: device._id}, {$set: {protection, updatedAt: now}})
+    await updateDevice(device._id, {protection, updatedAt: now})
     await recordEvent(device.familyId, device.childId, {type: "protection_disabled", deviceId: device._id, data: {method: "pin", reactivateAt: protection.reactivateAt?.toISOString() ?? null}})
     await addNotification(device.familyId, {
         type: "protection_disabled_pin",
@@ -107,6 +104,6 @@ export async function applyProtectionReport(device: DeviceDocument & {_id: Objec
         childId: device.childId,
         deviceId: device._id
     })
-    logger.info("Protection.report", `Device ${device._id.toHexString()}`, "pin", "Paused as reported by the device")
+    logger.info("Protection.report", `Device ${device._id}`, "pin", "Paused as reported by the device")
     return protection
 }

@@ -1,6 +1,6 @@
 // Accept a batch of timeline events from a device.
 import {z} from "zod"
-import {collections} from "../../data/collections"
+import {getDevice, updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
 import {filterWifiConnections, recordEvents} from "../../domain/events/record"
 import {addNotification} from "../../domain/notifications/notify"
@@ -27,9 +27,8 @@ export default defineEventHandler(async (event) => {
     const body = await readValidatedBody(event, bodySchema.parse)
     // One batch at a time per device. Concurrent posts would otherwise filter against the same
     // lastSsid and both insert the same Wi-Fi connection.
-    return serializeByKey(device._id.toHexString(), async () => {
-        const db = await collections()
-        const fresh = await db.devices.findOne({_id: device._id})
+    return serializeByKey(device._id, async () => {
+        const fresh = await getDevice(device._id)
         const currentSsid = fresh?.lastSsid ?? device.lastSsid
         // Server-side Wi-Fi dedupe: only connecting to a different SSID than the last recorded one is an
         // event. The batch is processed in order so repeated entries collapse onto the last connection.
@@ -40,7 +39,7 @@ export default defineEventHandler(async (event) => {
             reported.map((entry) => ({type: entry.type, at: entry.at, data: entry.data, deviceId: device._id}))
         )
         if (lastSsid !== currentSsid) {
-            await db.devices.updateOne({_id: device._id}, {$set: {lastSsid: lastSsid ?? "", updatedAt: new Date()}})
+            await updateDevice(device._id, {lastSsid: lastSsid ?? "", updatedAt: new Date()})
         }
         // Protection disabled by tampering deserves an immediate parent notification.
         for (const entry of reported) {

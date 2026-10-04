@@ -1,6 +1,5 @@
 // Serialization helpers for devices and installed apps.
 import {describe, expect, test} from "bun:test"
-import {ObjectId} from "mongodb"
 import {mergeInstalledApps} from "../server/domain/children/serialize"
 import {isDeviceOnline, serializeProtection} from "../server/domain/devices/serialize"
 import type {DeviceDocument} from "../shared/types/domain"
@@ -8,8 +7,8 @@ import type {DeviceDocument} from "../shared/types/domain"
 function device(overrides: Partial<DeviceDocument>): DeviceDocument {
     const now = new Date()
     return {
-        familyId: new ObjectId(),
-        childId: new ObjectId(),
+        familyId: "family",
+        childId: "child",
         name: "Test",
         platform: "android",
         status: "active",

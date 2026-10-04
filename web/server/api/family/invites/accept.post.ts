@@ -9,5 +9,5 @@ export default defineEventHandler(async (event) => {
     const {user} = await requireAuth(event)
     const body = await readValidatedBody(event, bodySchema.parse)
     const familyId = await acceptInvite(user, body.token)
-    return {familyId: familyId.toHexString()}
+    return {familyId: familyId}
 })

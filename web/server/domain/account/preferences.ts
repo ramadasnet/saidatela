@@ -1,8 +1,8 @@
 // Read and update the signed-in parent's account preferences.
-import type {ObjectId} from "mongodb"
 import type {AccountSummary} from "~~/shared/types/api"
 import type {UserDocument} from "~~/shared/types/domain"
-import {collections} from "../../data/collections"
+import type {Doc} from "~~/shared/types/domain"
+import {deleteMcpSessions, setMcpEnabled as setMcpEnabledRow} from "../../data/records"
 import {getSettings} from "../../utils/settings"
 import logger from "../../utils/logger"
 
@@ -12,9 +12,9 @@ export function isMcpEnabled(user: Pick<UserDocument, "preferences">): boolean {
 }
 
 // Public account payload, including the MCP endpoint the parent can give an assistant.
-export function serializeAccount(user: UserDocument & {_id: ObjectId}): AccountSummary {
+export function serializeAccount(user: Doc<UserDocument>): AccountSummary {
     return {
-        id: user._id.toHexString(),
+        id: user._id,
         email: user.email,
         displayName: user.displayName,
         mcpEnabled: isMcpEnabled(user),
@@ -23,16 +23,15 @@ export function serializeAccount(user: UserDocument & {_id: ObjectId}): AccountS
 }
 
 // Persist the MCP toggle and return the updated account.
-export async function setMcpEnabled(user: UserDocument & {_id: ObjectId}, mcpEnabled: boolean): Promise<AccountSummary> {
-    const db = await collections()
+export async function setMcpEnabled(user: Doc<UserDocument>, mcpEnabled: boolean): Promise<AccountSummary> {
     const now = new Date()
     if (!mcpEnabled) {
-        await db.users.updateOne({_id: user._id}, {$set: {"preferences.mcpEnabled": false, updatedAt: now}, $inc: {"preferences.mcpGeneration": 1}})
-        const removed = await db.sessions.deleteMany({userId: user._id, scope: "mcp"})
-        logger.info("Account.preferences", `User ${user._id.toHexString()}`, `MCP disabled, revoked ${removed.deletedCount} assistant sessions`)
+        await setMcpEnabledRow(user._id, false, now)
+        const removed = await deleteMcpSessions(user._id)
+        logger.info("Account.preferences", `User ${user._id}`, `MCP disabled, revoked ${removed} assistant sessions`)
     } else {
-        await db.users.updateOne({_id: user._id}, {$set: {"preferences.mcpEnabled": true, updatedAt: now}})
-        logger.info("Account.preferences", `User ${user._id.toHexString()}`, "MCP enabled")
+        await setMcpEnabledRow(user._id, true, now)
+        logger.info("Account.preferences", `User ${user._id}`, "MCP enabled")
     }
     return serializeAccount({...user, preferences: {...user.preferences, mcpEnabled}, updatedAt: now})
 }

@@ -1,10 +1,10 @@
 // Build the child payload for the dashboard: configuration, devices, today's usage and known apps.
-import type {ObjectId} from "mongodb"
 import type {ChildSummary} from "~~/shared/types/api"
 import {effectiveDay, remainingSeconds} from "~~/shared/screen-time"
 import {localDate} from "~~/shared/time"
 import type {ChildDocument, DeviceDocument, FamilyDocument, Platform} from "~~/shared/types/domain"
-import {collections} from "../../data/collections"
+import type {Doc} from "~~/shared/types/domain"
+import {listDevicesByChild, listChildren} from "../../data/records"
 import {currentChildConfig} from "../devices/state"
 import {serializeDevice} from "../devices/serialize"
 import {getUsage} from "../usage/usage"
@@ -26,17 +26,16 @@ export function mergeInstalledApps(devices: DeviceDocument[]): ChildSummary["app
 }
 
 // Serialize one child with everything the dashboard needs.
-export async function serializeChild(child: ChildDocument & {_id: ObjectId}, family: FamilyDocument): Promise<ChildSummary> {
-    const db = await collections()
+export async function serializeChild(child: Doc<ChildDocument>, family: FamilyDocument): Promise<ChildSummary> {
     const today = localDate(new Date(), family.timezone)
-    const [config, devices, usage] = await Promise.all([currentChildConfig(child, today), db.devices.find({childId: child._id}).sort({createdAt: 1}).toArray(), getUsage(child._id, today)])
+    const [config, devices, usage] = await Promise.all([currentChildConfig(child, today), listDevicesByChild(child._id), getUsage(child._id, today)])
     const day = effectiveDay(config, today)
     return {
-        id: child._id.toHexString(),
+        id: child._id,
         name: child.name,
         color: child.color,
         config,
-        devices: devices.map((device) => serializeDevice(device as DeviceDocument & {_id: ObjectId})),
+        devices: devices.map((device) => serializeDevice(device)),
         today: {
             date: today,
             weekday: day.weekday,
@@ -54,8 +53,7 @@ export async function serializeChild(child: ChildDocument & {_id: ObjectId}, fam
 }
 
 // Serialize all children of a family.
-export async function serializeChildren(family: FamilyDocument & {_id: ObjectId}): Promise<ChildSummary[]> {
-    const db = await collections()
-    const children = (await db.children.find({familyId: family._id}).sort({createdAt: 1}).toArray()) as (ChildDocument & {_id: ObjectId})[]
+export async function serializeChildren(family: Doc<FamilyDocument>): Promise<ChildSummary[]> {
+    const children = await listChildren(family._id)
     return Promise.all(children.map((child) => serializeChild(child, family)))
 }

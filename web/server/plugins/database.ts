@@ -1,21 +1,19 @@
-// Initialize MongoDB indexes at startup and close the client on shutdown.
-import {ensureIndexes} from "../data/collections"
-import {closeDatabase} from "../utils/database"
+// Apply the D1 schema at startup and close the local database on shutdown.
+import {closeDatabase, ensureSchema, isDatabaseConfigured, purgeExpired} from "../data/sql"
 import logger from "../utils/logger"
-import {getSettings} from "../utils/settings"
 
-// Skip database initialization when the deployment intentionally has no URI.
 export default defineNitroPlugin(async (nitroApp) => {
-    if (getSettings().database.uri) {
-        logger.info("Database.init", "Ensuring MongoDB indexes")
+    if (isDatabaseConfigured()) {
+        logger.info("Database.init", "Ensuring D1 schema")
         try {
-            await ensureIndexes()
-            logger.info("Database.init", "MongoDB indexes ready")
+            await ensureSchema()
+            await purgeExpired()
+            logger.info("Database.init", "D1 schema ready")
         } catch (error) {
-            logger.error("Database.init", error, "Failed to initialize MongoDB")
+            logger.error("Database.init", error, "Failed to initialize D1")
         }
     } else {
-        logger.warn("Database.init", "database.uri is not configured, database-backed routes are unavailable")
+        logger.warn("Database.init", "database is not configured, database-backed routes are unavailable")
     }
     nitroApp.hooks.hook("close", closeDatabase)
 })

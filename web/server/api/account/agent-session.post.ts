@@ -6,6 +6,6 @@ import logger from "../../utils/logger"
 export default defineEventHandler(async (event) => {
     const {user} = await requireAuth(event)
     const session = await issueAssistantSession(user._id)
-    logger.info("Account.agentSession", `User ${user._id.toHexString()}`)
+    logger.info("Account.agentSession", `User ${user._id}`)
     return {token: session.token, expiresAt: session.expiresAt.toISOString(), endpoint: `${getSettings().app.url}/api/mcp`}
 })

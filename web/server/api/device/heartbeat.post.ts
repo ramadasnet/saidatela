@@ -1,7 +1,7 @@
 // Record usage and device status, then return the current device state.
 import {z} from "zod"
 import {localDate, secondsSinceLocalMidnight} from "~~/shared/time"
-import {collections} from "../../data/collections"
+import {updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
 import {applyProtectionReport} from "../../domain/devices/protection"
 import {buildDeviceState} from "../../domain/devices/state"
@@ -41,22 +41,16 @@ export default defineEventHandler(async (event) => {
             await recordAppUsage(family._id, child._id, device._id, today, body.appUsage)
         }
     } else {
-        logger.debug("Device.heartbeat", `Device ${device._id.toHexString()}`, `Ignoring usage for ${body.date} (today is ${today})`)
+        logger.debug("Device.heartbeat", `Device ${device._id}`, `Ignoring usage for ${body.date} (today is ${today})`)
     }
     // Converge the server side protection view with what the device actually enforces.
     const protection = body.protection ? await applyProtectionReport(device, body.protection, now) : device.protection
-    const db = await collections()
-    await db.devices.updateOne(
-        {_id: device._id},
-        {
-            $set: {
-                lastSeenAt: now,
-                lastHeartbeat: {foregroundApp: body.foregroundApp, batteryLevel: body.batteryLevel, network: body.network, vpn: body.vpn, at: now},
-                ...(body.pinConfigured !== undefined ? {pinConfigured: body.pinConfigured} : {}),
-                ...(body.appVersion ? {appVersion: body.appVersion} : {}),
-                ...(body.osVersion ? {osVersion: body.osVersion} : {})
-            }
-        }
-    )
+    await updateDevice(device._id, {
+        lastSeenAt: now,
+        lastHeartbeat: {foregroundApp: body.foregroundApp, batteryLevel: body.batteryLevel, network: body.network, vpn: body.vpn, at: now},
+        ...(body.pinConfigured !== undefined ? {pinConfigured: body.pinConfigured} : {}),
+        ...(body.appVersion ? {appVersion: body.appVersion} : {}),
+        ...(body.osVersion ? {osVersion: body.osVersion} : {})
+    })
     return buildDeviceState({...device, protection, lastSeenAt: now, pinConfigured: body.pinConfigured ?? device.pinConfigured}, child, family)
 })

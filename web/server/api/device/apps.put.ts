@@ -1,6 +1,6 @@
 // Replace the list of installed apps of a device and emit app_installed events for new ones.
 import {z} from "zod"
-import {collections} from "../../data/collections"
+import {updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
 import {recordEvents} from "../../domain/events/record"
 import logger from "../../utils/logger"
@@ -18,8 +18,7 @@ export default defineEventHandler(async (event) => {
     // The very first sync after pairing describes the existing apps, so it does not produce install events.
     const installed = device.appsSyncedAt ? apps.filter((app) => !known.has(app.appId)) : []
     const now = new Date()
-    const db = await collections()
-    await db.devices.updateOne({_id: device._id}, {$set: {apps, appsSyncedAt: now, updatedAt: now}})
+    await updateDevice(device._id, {apps, appsSyncedAt: now, updatedAt: now})
     if (installed.length) {
         await recordEvents(
             family._id,
@@ -27,6 +26,6 @@ export default defineEventHandler(async (event) => {
             installed.map((app) => ({type: "app_installed" as const, deviceId: device._id, at: now, data: {appId: app.appId, name: app.name}}))
         )
     }
-    logger.info("Device.apps", `Device ${device._id.toHexString()}`, `${apps.length} apps`, installed.length ? `${installed.length} installed` : "")
+    logger.info("Device.apps", `Device ${device._id}`, `${apps.length} apps`, installed.length ? `${installed.length} installed` : "")
     return {count: apps.length, installed: installed.map((app) => app.appId)}
 })

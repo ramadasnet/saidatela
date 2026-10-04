@@ -2,7 +2,7 @@
 import {describe, expect, test} from "bun:test"
 import {isMcpEnabled} from "../server/domain/account/preferences"
 import {assistantSessionMatches, decideSessionAccess, readSessionToken} from "../server/domain/auth/session"
-import {appUsageLookupIndex} from "../server/data/collections"
+import {appUsageLookupColumns} from "../server/data/schema"
 import {deviceConfigForState, nextAllowAllDeadline} from "../server/domain/devices/allow-apps"
 import {McpToolError} from "../server/domain/mcp/errors"
 import {appBlockedEventData, appsAllowedEventData, commitAppsBlocked, describeAppUsage, describeScreenTime, screenTimeByDevice, screenTimeDays, withAppsBlocked} from "../server/domain/mcp/present"
@@ -236,7 +236,7 @@ describe("actions", () => {
     })
 
     test("app usage lookup index filters by app before the date range", () => {
-        expect(Object.keys(appUsageLookupIndex)).toEqual(["childId", "appId", "date"])
+        expect([...appUsageLookupColumns]).toEqual(["child_id", "app_id", "date"])
     })
 })
 
@@ -259,7 +259,7 @@ describe("MCP protocol", () => {
         })
         expect(failed && "result" in failed ? failed.result : null).toMatchObject({isError: true})
         const leaked = await handleMcpMessage({jsonrpc: "2.0", id: 9, method: "tools/call", params: {name: "get_screen_time", arguments: {child: "Joe"}}}, tools, async () => {
-            throw new Error("MongoServerError: connection refused at 10.0.0.8")
+            throw new Error("D1_ERROR: connection refused at 10.0.0.8")
         })
         expect(leaked && "error" in leaked ? leaked.error.message : "").toBe("Internal error")
         expect(JSON.stringify(leaked)).not.toContain("10.0.0.8")

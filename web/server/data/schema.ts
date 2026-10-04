@@ -1,0 +1,212 @@
+// Idempotent D1 schema. Applied on startup; expired rows are deleted by purgeExpired because SQLite has no TTL indexes.
+
+// Equality columns come before the date range so a per-app lookup does not scan every app in the period.
+export const appUsageLookupColumns = ["child_id", "app_id", "date"] as const
+
+export const schemaStatements = [
+    `CREATE TABLE IF NOT EXISTS families (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        owner_user_id TEXT NOT NULL,
+        timezone TEXT NOT NULL,
+        plan TEXT NOT NULL,
+        stripe_customer_id TEXT UNIQUE,
+        stripe_subscription_id TEXT UNIQUE,
+        stripe_subscription_status TEXT,
+        stripe_price_id TEXT,
+        plan_period_end TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        display_name TEXT,
+        avatar_url TEXT,
+        family_id TEXT NOT NULL,
+        providers TEXT NOT NULL DEFAULT '[]',
+        preferences TEXT NOT NULL DEFAULT '{"mcpEnabled":false}',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        last_login_at TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS users_family ON users (family_id)`,
+    `CREATE TABLE IF NOT EXISTS family_invites (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        email TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        invited_by_user_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS family_invites_family_email ON family_invites (family_id, email)`,
+    `CREATE TABLE IF NOT EXISTS sessions (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        scope TEXT,
+        mcp_generation INTEGER
+    )`,
+    `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
+    `CREATE TABLE IF NOT EXISTS login_tokens (
+        id TEXT PRIMARY KEY,
+        email TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        redirect TEXT,
+        invite_token TEXT,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS oauth_transactions (
+        id TEXT PRIMARY KEY,
+        state_hash TEXT NOT NULL UNIQUE,
+        provider TEXT NOT NULL,
+        code_verifier TEXT NOT NULL,
+        nonce TEXT,
+        redirect TEXT,
+        invite_token TEXT,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS children (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        color TEXT NOT NULL,
+        config TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS children_family ON children (family_id, created_at, id)`,
+    `CREATE TABLE IF NOT EXISTS devices (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        child_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        platform TEXT NOT NULL,
+        model TEXT,
+        os_version TEXT,
+        app_version TEXT,
+        status TEXT NOT NULL,
+        pairing_code_hash TEXT,
+        pairing_code_expires_at TEXT,
+        token_hash TEXT UNIQUE,
+        push_token TEXT,
+        push_provider TEXT,
+        protection TEXT NOT NULL,
+        pin_configured INTEGER NOT NULL,
+        last_seen_at TEXT,
+        last_heartbeat TEXT,
+        last_location TEXT,
+        location_requested_at TEXT,
+        last_ssid TEXT,
+        apps TEXT NOT NULL,
+        apps_synced_at TEXT,
+        paired_at TEXT,
+        allow_all_apps_until TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS devices_family_child ON devices (family_id, child_id, created_at, id)`,
+    `CREATE INDEX IF NOT EXISTS devices_child ON devices (child_id, status)`,
+    `CREATE INDEX IF NOT EXISTS devices_pairing ON devices (pairing_code_hash)`,
+    `CREATE TABLE IF NOT EXISTS usage_days (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        child_id TEXT NOT NULL,
+        date TEXT NOT NULL,
+        devices TEXT NOT NULL,
+        extra_minutes INTEGER NOT NULL DEFAULT 0,
+        extra_time_request_ids TEXT NOT NULL DEFAULT '{}',
+        updated_at TEXT NOT NULL,
+        UNIQUE (child_id, date)
+    )`,
+    `CREATE TABLE IF NOT EXISTS app_usage (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        child_id TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        date TEXT NOT NULL,
+        app_id TEXT NOT NULL,
+        used_seconds INTEGER NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (child_id, device_id, date, app_id)
+    )`,
+    `CREATE INDEX IF NOT EXISTS app_usage_lookup ON app_usage (${appUsageLookupColumns.join(", ")})`,
+    `CREATE TABLE IF NOT EXISTS device_commands (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        type TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        time_request_id TEXT,
+        dedupe_key TEXT UNIQUE,
+        created_at TEXT NOT NULL,
+        acked_at TEXT,
+        result TEXT,
+        error TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS device_commands_pending ON device_commands (device_id, acked_at, created_at)`,
+    `CREATE TABLE IF NOT EXISTS deactivation_codes (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        code_hash TEXT NOT NULL,
+        created_by_user_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        used_at TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS deactivation_codes_lookup ON deactivation_codes (device_id, code_hash)`,
+    `CREATE TABLE IF NOT EXISTS time_requests (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        child_id TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        date TEXT NOT NULL,
+        minutes INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        pending_date TEXT,
+        token_hash TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        decided_at TEXT,
+        decided_by_user_id TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS time_requests_lookup ON time_requests (family_id, child_id, date, status)`,
+    // One pending request per child and day. NULL pending_date (decided or expired) is not unique.
+    `CREATE UNIQUE INDEX IF NOT EXISTS time_requests_one_pending ON time_requests (child_id, pending_date) WHERE pending_date IS NOT NULL`,
+    `CREATE TABLE IF NOT EXISTS events (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        child_id TEXT NOT NULL,
+        device_id TEXT,
+        type TEXT NOT NULL,
+        data TEXT NOT NULL,
+        at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        dedupe_key TEXT UNIQUE
+    )`,
+    `CREATE INDEX IF NOT EXISTS events_child ON events (family_id, child_id, at)`,
+    `CREATE INDEX IF NOT EXISTS events_device ON events (device_id, at)`,
+    `CREATE TABLE IF NOT EXISTS notifications (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        type TEXT NOT NULL,
+        title TEXT NOT NULL,
+        message TEXT NOT NULL,
+        child_id TEXT,
+        device_id TEXT,
+        created_at TEXT NOT NULL,
+        read_at TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS notifications_family ON notifications (family_id, created_at)`,
+    `CREATE TABLE IF NOT EXISTS webhook_events (
+        id TEXT PRIMARY KEY,
+        event_id TEXT NOT NULL UNIQUE,
+        processed_at TEXT NOT NULL
+    )`
+]

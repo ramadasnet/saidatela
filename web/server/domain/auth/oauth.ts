@@ -2,7 +2,8 @@
 import {createHash} from "node:crypto"
 import type {H3Event} from "h3"
 import type {AuthProvider} from "~~/shared/types/domain"
-import {collections} from "../../data/collections"
+import {createId} from "../../data/ids"
+import {consumeOAuthTransaction, insertOAuthTransaction} from "../../data/records"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
@@ -22,9 +23,9 @@ export async function beginOAuth(event: H3Event, provider: AuthProvider): Promis
     const codeVerifier = generateOpaqueToken(48)
     const challenge = createHash("sha256").update(codeVerifier).digest("base64url")
     const query = getQuery(event)
-    const db = await collections()
     const now = new Date()
-    await db.oauthTransactions.insertOne({
+    await insertOAuthTransaction({
+        _id: createId(),
         provider,
         stateHash: hashSecret(state),
         codeVerifier,
@@ -71,8 +72,7 @@ async function exchangeCode(provider: AuthProvider, code: string, codeVerifier: 
 
 // Consume the OAuth transaction, find or create the parent account and establish a session.
 export async function finishOAuth(event: H3Event, provider: AuthProvider, code: string, state: string): Promise<string> {
-    const db = await collections()
-    const transaction = await db.oauthTransactions.findOneAndDelete({provider, stateHash: hashSecret(state), expiresAt: {$gt: new Date()}})
+    const transaction = await consumeOAuthTransaction(provider, hashSecret(state), new Date())
     if (!transaction) {
         logger.warn("OAuth.finish", provider, "OAuth transaction is invalid or expired")
         throw createError({statusCode: 400, statusMessage: "Login session is invalid or expired, please try again"})
@@ -81,9 +81,9 @@ export async function finishOAuth(event: H3Event, provider: AuthProvider, code: 
     const profile = await getOAuthProvider(provider).fetchProfile(accessToken)
     const user = await findOrCreateUser(identityFromProfile(provider, profile))
     if (transaction.inviteToken) {
-        await acceptInvite(user, transaction.inviteToken).catch((error) => logger.warn("OAuth.finish", `User ${user._id.toHexString()}`, "Invite could not be accepted", error))
+        await acceptInvite(user, transaction.inviteToken).catch((error) => logger.warn("OAuth.finish", `User ${user._id}`, "Invite could not be accepted", error))
     }
     await createSession(event, user._id)
-    logger.info("OAuth.finish", provider, `User ${user._id.toHexString()}`)
+    logger.info("OAuth.finish", provider, `User ${user._id}`)
     return transaction.redirect || "/dashboard"
 }

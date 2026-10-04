@@ -1,10 +1,10 @@
 // Build the device state payload described in docs/device-api.md.
-import type {ObjectId} from "mongodb"
 import type {DeviceState} from "~~/shared/types/api"
 import {effectiveDay, remainingSeconds} from "~~/shared/screen-time"
 import {localDate} from "~~/shared/time"
 import type {ChildDocument, DeviceDocument, FamilyDocument, ProtectionState} from "~~/shared/types/domain"
-import {collections} from "../../data/collections"
+import type {Doc} from "~~/shared/types/domain"
+import {disableHoliday} from "../../data/records"
 import {expireHoliday} from "../children/config"
 import {schedulesForPlan} from "../family/entitlement"
 import {getUsage} from "../usage/usage"
@@ -15,18 +15,17 @@ import {serializeProtection} from "./serialize"
 import {getSettings} from "../../utils/settings"
 
 // Return the child's configuration, switching holiday mode off when it expired.
-export async function currentChildConfig(child: ChildDocument & {_id: ObjectId}, today: string) {
+export async function currentChildConfig(child: Doc<ChildDocument>, today: string) {
     const {config, changed} = expireHoliday(child.config, today)
     if (changed) {
-        const db = await collections()
-        await db.children.updateOne({_id: child._id}, {$set: {"config.holiday.enabled": false, updatedAt: new Date()}})
+        await disableHoliday(child._id, new Date())
     }
     return config
 }
 
 // Protection paused with an auto reactivation time becomes active again once that time has passed,
 // even if the device never reported it (for example because it was offline).
-export async function settleProtection(device: DeviceDocument & {_id: ObjectId}, now: Date): Promise<ProtectionState> {
+export async function settleProtection(device: Doc<DeviceDocument>, now: Date): Promise<ProtectionState> {
     const protection = device.protection
     if (!protection.active && protection.reactivateAt && protection.reactivateAt.getTime() <= now.getTime()) {
         return enableProtection(device, "auto")
@@ -43,7 +42,7 @@ export function deviceStateRevision(childUpdatedAt: Date, deviceUpdatedAt: Date,
 }
 
 // Assemble the complete state for a device.
-export async function buildDeviceState(device: DeviceDocument & {_id: ObjectId}, child: ChildDocument & {_id: ObjectId}, family: FamilyDocument): Promise<DeviceState> {
+export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<ChildDocument>, family: FamilyDocument): Promise<DeviceState> {
     const now = new Date()
     const today = localDate(now, family.timezone)
     const protection = await settleProtection(device, now)
@@ -54,12 +53,18 @@ export async function buildDeviceState(device: DeviceDocument & {_id: ObjectId},
     // The revision must change for everything the client has to react to: child and device
     // configuration and protection (updatedAt), allowance changes of the usage day (extra time or
     // time used by a sibling device) and newly enqueued commands.
-    const revision = deviceStateRevision(child.updatedAt, device.updatedAt, family.updatedAt, usage.updatedAt, commands.map((command) => command.createdAt))
+    const revision = deviceStateRevision(
+        child.updatedAt,
+        device.updatedAt,
+        family.updatedAt,
+        usage.updatedAt,
+        commands.map((command) => command.createdAt)
+    )
     return {
         revision: revision.toISOString(),
         serverTime: now.toISOString(),
         timezone: family.timezone,
-        device: {id: device._id.toHexString(), name: device.name, platform: device.platform, childId: child._id.toHexString(), childName: child.name},
+        device: {id: device._id, name: device.name, platform: device.platform, childId: child._id, childName: child.name},
         protection: serializeProtection(protection),
         allowance: {
             date: today,
