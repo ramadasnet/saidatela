@@ -22,6 +22,7 @@ import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.BuildConfig
 import net.ramadasnet.saidatela.data.model.DeviceEvent
 import net.ramadasnet.saidatela.data.store.UsageStore
+import net.ramadasnet.saidatela.domain.AllowanceNotices
 import net.ramadasnet.saidatela.domain.Decision
 import net.ramadasnet.saidatela.domain.TimeRules
 import net.ramadasnet.saidatela.system.ChildNotifications
@@ -243,10 +244,12 @@ class MonitorService : LifecycleService() {
         allowance.remainingSeconds?.let { remaining ->
             // Independent checks: every crossed threshold warns exactly once per day, even when the remaining time
             // jumped from above 15 min to below 5 min in a single step (most urgent one ends on top).
-            if (remaining in 1..(15 * 60)) {
+            val (warn15, warn5) = AllowanceNotices.crossed(remaining)
+            // Zero is included: a sync that consumes the last of the allowance must still warn while the screen is off.
+            if (warn15) {
                 if (store.markNotified(date, UsageStore.FLAG_ALLOWANCE_15)) graph.notifications.showAllowanceWarning(fiveMinutes = false)
             }
-            if (remaining in 1..(5 * 60)) {
+            if (warn5) {
                 if (store.markNotified(date, UsageStore.FLAG_ALLOWANCE_5)) graph.notifications.showAllowanceWarning(fiveMinutes = true)
             }
         }

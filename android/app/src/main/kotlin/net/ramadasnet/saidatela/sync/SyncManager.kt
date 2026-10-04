@@ -59,10 +59,6 @@ class SyncManager(
     @Volatile
     private var lastHeartbeatAt: Long = 0L
 
-    /** Earliest time the persisted command acks are delivered again (429 rate limiting). */
-    @Volatile
-    private var nextAckAttemptAt: Long = 0L
-
     /** Time of the last successful heartbeat (epoch millis). */
     val lastSuccessfulHeartbeat: Long
         get() = lastHeartbeatAt
@@ -155,36 +151,45 @@ class SyncManager(
     }
 
     /**
-     * Handles each pending command and queues its acknowledgement. The effects run before the command is
-     * marked as handled: a crash in between leaves the command unmarked, so the server resends it and the
-     * effects run again. That is the safe direction — every effect is safe to repeat (`extra_time` is
-     * deduplicated server side; `locate`, `reactivate` and `sync` are idempotent) — while the reverse order
-     * could lose a `reactivate` or `locate` command entirely. An already handled command (its id is
-     * remembered because only the acknowledgement was lost) is only re-acknowledged.
+     * Handles each pending command and queues its acknowledgement. Effects run before a success is marked
+     * handled, and a failure is not marked at all: the server resends it and the effect runs again instead
+     * of being reported as ok. An already handled command whose acknowledgement is still queued keeps that
+     * result; only a lost successful acknowledgement is re-queued as ok.
      */
     private suspend fun handleCommands(commands: List<DeviceCommand>) {
         for (command in commands) {
-            val ack = if (queueStore.isCommandHandled(command.id)) {
-                // Already handled earlier and only the acknowledgement was lost: do not repeat the effects.
-                CommandAckRequest(result = "ok")
+            val alreadyHandled = queueStore.isCommandHandled(command.id)
+            val queued = if (alreadyHandled) queueStore.pendingAcks().find { it.commandId == command.id } else null
+            val effect = if (alreadyHandled) {
+                null
             } else {
-                val result = try {
+                try {
                     handleCommand(command)
                 } catch (error: Exception) {
                     CommandAckRequest(result = "failed", error = error.message ?: error.javaClass.simpleName)
                 }
-                queueStore.markCommandHandled(command.id)
-                result
             }
-            queueStore.enqueueAck(PendingCommandAck(commandId = command.id, result = ack.result, error = ack.error))
+            val decision = CommandAckPolicy.decide(alreadyHandled, queued, effect)
+            // Only a successful effect is remembered. A failed one is retried when the server resends it,
+            // instead of being acknowledged as ok.
+            if (decision.markHandled) queueStore.markCommandHandled(command.id)
+            if (decision.replaceQueuedAck) {
+                queueStore.enqueueAck(PendingCommandAck(commandId = command.id, result = decision.ack.result, error = decision.ack.error))
+            }
         }
         flushAcks()
     }
 
     /** Delivers the persisted command acknowledgements (retried across restarts). Honors 429 + Retry-After. */
     suspend fun flushAcks() {
-        if (System.currentTimeMillis() < nextAckAttemptAt) return
-        for (pending in queueStore.pendingAcks()) {
+        val pendingAcks = queueStore.pendingAcks()
+        if (pendingAcks.isEmpty()) {
+            queueStore.setAckRetryAt(0L)
+            return
+        }
+        // The deadline is stored with the queue so recreating SyncManager cannot retry before Retry-After.
+        if (System.currentTimeMillis() < queueStore.ackRetryAt()) return
+        for (pending in pendingAcks) {
             try {
                 api.ackCommand(pending.commandId, CommandAckRequest(pending.result, pending.error))
                 queueStore.removeAck(pending.commandId)
@@ -196,7 +201,7 @@ class SyncManager(
                     }
                     error.statusCode == 429 -> {
                         // Rate limited: honor Retry-After and stop the batch.
-                        nextAckAttemptAt = System.currentTimeMillis() + (error.retryAfterSeconds ?: ACK_RETRY_SECONDS) * 1000L
+                        queueStore.setAckRetryAt(System.currentTimeMillis() + (error.retryAfterSeconds ?: ACK_RETRY_SECONDS) * 1000L)
                         return
                     }
                     error.statusCode in 400..499 -> {
@@ -211,7 +216,7 @@ class SyncManager(
                 return // Keep the queue for a later heartbeat.
             }
         }
-        nextAckAttemptAt = 0L
+        queueStore.setAckRetryAt(0L)
     }
 
     /** Executes one command and returns its acknowledgement. */

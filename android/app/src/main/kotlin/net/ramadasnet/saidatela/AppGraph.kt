@@ -67,7 +67,7 @@ object AppGraph {
     val usageSession: UsageSession by lazy { UsageSession(usageStore, stateStore) }
     val enforcement: EnforcementController by lazy { EnforcementController(AndroidEnforcementHost(application, permissions, inventory), policyEngine, stateStore, usageSession) }
 
-    val unlinker: Unlinker by lazy { Unlinker(application, secureStore, stateStore, usageStore, queueStore, notifications, scheduler, enforcement) }
+    val unlinker: Unlinker by lazy { Unlinker(application, secureStore, stateStore, usageSession, queueStore, notifications, scheduler, enforcement) }
     val events: EventReporter by lazy { EventReporter(api, queueStore) { unlinker.unlink("401 on events") } }
     val protection: ProtectionManager by lazy { ProtectionManager(api, secureStore, stateStore, scheduler) { unlinker.unlink("401 on protection") } }
     val location: LocationReporter by lazy { LocationReporter(application, api, permissions) }

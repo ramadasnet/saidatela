@@ -32,13 +32,20 @@ class BlockedActivity : ComponentActivity() {
 
     /** Releases the "keep screen on" flag again so an untouched block screen does not drain the battery. */
     private val windowHandler = Handler(Looper.getMainLooper())
-    private val releaseKeepScreenOn = Runnable { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    private val keepAwake = KeepAwake(
+        KEEP_SCREEN_ON_MILLIS,
+        { runnable, delay -> windowHandler.postDelayed(runnable, delay) },
+        { runnable -> windowHandler.removeCallbacks(runnable) },
+        { awake ->
+            if (awake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         reason = readReason(intent)
         configureWindow()
-        keepScreenOnBriefly()
+        keepAwake.poke()
 
         // The child must not be able to dismiss the screen with the back gesture.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -76,7 +83,10 @@ class BlockedActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         reason = readReason(intent)
+        // singleTask reuses this activity. Restart the awake window or it expires from the previous opening.
+        keepAwake.poke()
     }
 
     /** Shows the activity over the lock screen and turns the screen on (manifest flags plus runtime API). */
@@ -90,20 +100,14 @@ class BlockedActivity : ComponentActivity() {
         }
     }
 
-    /** Keeps the screen on only for a limited window after user interaction (typing the PIN / code), not all night. */
-    private fun keepScreenOnBriefly() {
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        windowHandler.removeCallbacks(releaseKeepScreenOn)
-        windowHandler.postDelayed(releaseKeepScreenOn, KEEP_SCREEN_ON_MILLIS)
-    }
-
     /** Every interaction restarts the short keep-screen-on window. */
     override fun onUserInteraction() {
         super.onUserInteraction()
-        keepScreenOnBriefly()
+        keepAwake.poke()
     }
 
     override fun onDestroy() {
+        keepAwake.cancel()
         windowHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }

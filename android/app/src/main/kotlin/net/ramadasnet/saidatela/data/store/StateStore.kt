@@ -12,10 +12,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.Serializable
 import net.ramadasnet.saidatela.data.api.AppJson
 import net.ramadasnet.saidatela.data.model.DeviceState
 import net.ramadasnet.saidatela.data.model.ProtectionRequest
 import net.ramadasnet.saidatela.data.model.ProtectionState
+
+/** A queued protection report plus the generation that distinguishes identical payloads. */
+data class StoredPendingProtection(val generation: Long, val request: ProtectionRequest)
+
+@Serializable
+private data class PendingProtectionEnvelope(val generation: Long, val request: ProtectionRequest)
 
 /**
  * Persists the last device state received from the server plus the onboarding progress.
@@ -76,25 +83,25 @@ class StateStore(
      * write. Writing both together makes the pause + pending flag atomic w.r.t. [saveServerState]: a concurrent
      * heartbeat can never replace the pause with the older server state before the report exists.
      */
-    suspend fun applyLocalProtection(protection: ProtectionState, pending: ProtectionRequest) {
+    suspend fun applyLocalProtection(protection: ProtectionState, pending: ProtectionRequest): Long {
+        var generation = 1L
         dataStore.edit { prefs ->
             val existing = prefs[KEY_STATE]?.let { decode(it) }
             if (existing != null) {
                 prefs[KEY_STATE] = AppJson.encodeToString(DeviceState.serializer(), existing.copy(protection = protection))
                 prefs[KEY_STATE_SAVED_AT] = System.currentTimeMillis()
             }
-            prefs[KEY_PENDING_PROTECTION] = AppJson.encodeToString(ProtectionRequest.serializer(), pending)
+            generation = (decodePending(prefs[KEY_PENDING_PROTECTION])?.generation ?: 0L) + 1L
+            prefs[KEY_PENDING_PROTECTION] = AppJson.encodeToString(PendingProtectionEnvelope.serializer(), PendingProtectionEnvelope(generation, pending))
         }
+        return generation
     }
 
     /** Pending POST /api/device/protection body that could not be delivered yet. */
-    suspend fun pendingProtection(): ProtectionRequest? = dataStore.data.first()[KEY_PENDING_PROTECTION]?.let {
-        try {
-            AppJson.decodeFromString(ProtectionRequest.serializer(), it)
-        } catch (ignored: Exception) {
-            null
-        }
-    }
+    suspend fun pendingProtection(): ProtectionRequest? = peekPendingProtection()?.request
+
+    /** Pending report including the generation written with it. */
+    suspend fun peekPendingProtection(): StoredPendingProtection? = decodePending(dataStore.data.first()[KEY_PENDING_PROTECTION])
 
     /** Removes the pending protection report after the server accepted it. */
     suspend fun clearPendingProtection() {
@@ -102,22 +109,25 @@ class StateStore(
     }
 
     /**
-     * Removes the pending protection report only when it is still the one that was sent. A parent pausing or
-     * resuming protection while the report is in flight replaces the stored report, and that newer report must
-     * survive instead of being deleted unsent.
+     * Removes the pending protection report only when it is still the generation that was sent. Comparing the
+     * payload is not enough: a newer identical pause (same method and duration) must survive the older response.
      */
-    suspend fun clearPendingProtectionIf(sent: ProtectionRequest) {
+    suspend fun clearPendingProtectionIf(generation: Long) {
         dataStore.edit { prefs ->
-            val current = prefs[KEY_PENDING_PROTECTION]?.let {
-                try {
-                    AppJson.decodeFromString(ProtectionRequest.serializer(), it)
-                } catch (ignored: Exception) {
-                    null
-                }
-            }
-            if (current == sent) {
+            val current = decodePending(prefs[KEY_PENDING_PROTECTION])
+            if (current?.generation == generation) {
                 prefs.remove(KEY_PENDING_PROTECTION)
             }
+        }
+    }
+
+    /** Earliest time a pending protection report may be sent again (0 when there is no backoff). Survives process death. */
+    suspend fun protectionRetryAt(): Long = dataStore.data.first()[KEY_PROTECTION_RETRY_AT] ?: 0L
+
+    /** Persists the protection-report backoff. `0` clears it. */
+    suspend fun setProtectionRetryAt(at: Long) {
+        dataStore.edit { prefs ->
+            if (at <= 0L) prefs.remove(KEY_PROTECTION_RETRY_AT) else prefs[KEY_PROTECTION_RETRY_AT] = at
         }
     }
 
@@ -139,6 +149,7 @@ class StateStore(
             prefs.remove(KEY_STATE_SAVED_AT)
             prefs.remove(KEY_ONBOARDING)
             prefs.remove(KEY_PENDING_PROTECTION)
+            prefs.remove(KEY_PROTECTION_RETRY_AT)
         }
     }
 
@@ -147,6 +158,17 @@ class StateStore(
         AppJson.decodeFromString(DeviceState.serializer(), raw)
     } catch (ignored: Exception) {
         null
+    }
+
+    /** Decodes a queued protection report, ignoring corrupted values. */
+    private fun decodePending(raw: String?): StoredPendingProtection? {
+        if (raw.isNullOrBlank()) return null
+        return try {
+            val envelope = AppJson.decodeFromString(PendingProtectionEnvelope.serializer(), raw)
+            StoredPendingProtection(envelope.generation, envelope.request)
+        } catch (ignored: Exception) {
+            null
+        }
     }
 
     companion object {
@@ -160,5 +182,6 @@ class StateStore(
 
         // Kept next to the cached state so a local pause and its pending report are written in one atomic edit.
         private val KEY_PENDING_PROTECTION = stringPreferencesKey("queue_pending_protection")
+        private val KEY_PROTECTION_RETRY_AT = longPreferencesKey("protection_retry_at")
     }
 }

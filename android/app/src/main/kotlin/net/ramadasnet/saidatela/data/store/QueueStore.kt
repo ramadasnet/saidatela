@@ -119,6 +119,16 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { prefs -> prefs[KEY_PUSHED_TOKEN] = token }
     }
 
+    /** Earliest time queued command acks may be sent again (0 when there is no backoff). Survives process death. */
+    suspend fun ackRetryAt(): Long = dataStore.data.first()[KEY_ACK_RETRY_AT] ?: 0L
+
+    /** Persists the ack backoff. `0` clears it. */
+    suspend fun setAckRetryAt(at: Long) {
+        dataStore.edit { prefs ->
+            if (at <= 0L) prefs.remove(KEY_ACK_RETRY_AT) else prefs[KEY_ACK_RETRY_AT] = at
+        }
+    }
+
     /** Wipes the queues (unlink). */
     suspend fun clear() {
         dataStore.edit { prefs ->
@@ -130,6 +140,7 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
             prefs.remove(KEY_APPS_SYNCED_AT)
             prefs.remove(KEY_LOCATION_AT)
             prefs.remove(KEY_PUSHED_TOKEN)
+            prefs.remove(KEY_ACK_RETRY_AT)
         }
     }
 
@@ -179,5 +190,6 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
         private val KEY_APPS_SYNCED_AT = longPreferencesKey("queue_apps_synced_at")
         private val KEY_LOCATION_AT = longPreferencesKey("queue_location_at")
         private val KEY_PUSHED_TOKEN = stringPreferencesKey("queue_pushed_token")
+        private val KEY_ACK_RETRY_AT = longPreferencesKey("queue_ack_retry_at")
     }
 }

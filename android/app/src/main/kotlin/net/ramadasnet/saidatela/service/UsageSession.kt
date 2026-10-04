@@ -106,6 +106,19 @@ class UsageSession(
         usageStore.markSynced(date, local, serverUsedSeconds)
     }
 
+    /**
+     * Drops the in-memory counter and clears the stored day. Unlink must do both under this lock: a later
+     * persist would otherwise write the previous child's counter back over the cleared store.
+     */
+    suspend fun resetAfterUnlink() = mutex.withLock {
+        isRestored = false
+        date = ""
+        usedAtSync = 0
+        tracker.reset(0, SystemClock.elapsedRealtime())
+        lastPersistedSeconds = -1
+        usageStore.clear()
+    }
+
     /** Resets the counter for a new family day. */
     private suspend fun rollover(newDate: String) = mutex.withLock {
         date = newDate

@@ -22,11 +22,14 @@ class UsageSessionTest {
 
     private val dataStore = InMemoryDataStore()
 
+    /** One instant for seeding and for the session, so a UTC midnight during the test cannot split them. */
+    private val fixedNow = Instant.parse("2026-06-15T12:00:00Z")
+
     private fun usageStore() = UsageStore(dataStore)
 
-    private fun session() = UsageSession(usageStore(), StateStore(dataStore, CoroutineScope(Dispatchers.Unconfined)))
+    private fun session() = UsageSession(usageStore(), StateStore(dataStore, CoroutineScope(Dispatchers.Unconfined))) { fixedNow }
 
-    private fun today() = TimeRules.formatDate(TimeRules.now(null).toLocalDate())
+    private fun today() = TimeRules.formatDate(TimeRules.now(null, fixedNow).toLocalDate())
 
     @Test
     fun `persist before restore never wipes the stored day`() = runBlocking {
@@ -113,5 +116,21 @@ class UsageSessionTest {
         assertEquals(0, stored.usedSeconds)
         assertEquals(0, stored.localUsedAtSync)
         assertEquals(0, stored.serverUsedAtSync)
+    }
+
+    @Test
+    fun `unlink drops the in memory counter so the next persist cannot restore it`() = runBlocking {
+        val day = today()
+        usageStore().setUsedSeconds(day, 3400)
+        val usage = session()
+        usage.restore()
+        assertEquals(3400, usage.usedSeconds())
+
+        usage.resetAfterUnlink()
+        usage.persist()
+
+        val stored = usageStore().read()
+        assertEquals(0, stored.usedSeconds)
+        assertEquals(0, usage.usedSeconds())
     }
 }

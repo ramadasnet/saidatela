@@ -30,10 +30,6 @@ class ProtectionManager(
 ) {
     private val mutableChanges = MutableStateFlow(0L)
 
-    /** Earliest time a pending protection report is retried again (429 rate limiting). */
-    @Volatile
-    private var nextAttemptAt = 0L
-
     /** Emits whenever the local protection state changes (UI and enforcement refresh). */
     val changes: StateFlow<Long> = mutableChanges
 
@@ -131,25 +127,30 @@ class ProtectionManager(
 
     /** Sends the pending protection report, keeping it queued on network failures and rate limits (429). */
     suspend fun flushPending() {
-        if (System.currentTimeMillis() < nextAttemptAt) return
-        val pending = stateStore.pendingProtection() ?: return
+        val pending = stateStore.peekPendingProtection() ?: run {
+            stateStore.setProtectionRetryAt(0L)
+            return
+        }
+        // The deadline is stored with the report so a process restart cannot retry before Retry-After.
+        if (System.currentTimeMillis() < stateStore.protectionRetryAt()) return
         try {
-            api.reportProtection(pending)
-            stateStore.clearPendingProtectionIf(pending)
-            nextAttemptAt = 0L
+            api.reportProtection(pending.request)
+            stateStore.clearPendingProtectionIf(pending.generation)
+            stateStore.setProtectionRetryAt(0L)
         } catch (error: ApiException) {
             when {
                 error.isUnauthorized -> onUnauthorized()
                 error.statusCode == 429 -> {
                     // Rate limited: honor Retry-After and keep the report queued.
-                    nextAttemptAt = System.currentTimeMillis() + (error.retryAfterSeconds ?: RETRY_SECONDS) * 1000L
+                    val retryAt = System.currentTimeMillis() + (error.retryAfterSeconds ?: RETRY_SECONDS) * 1000L
+                    stateStore.setProtectionRetryAt(retryAt)
                     Log.d(TAG, "Protection report rate limited, retrying in ${(error.retryAfterSeconds ?: RETRY_SECONDS)}s")
                 }
                 error.statusCode in 400..499 -> {
                     // Rejected for good (for example the server already knows): stop retrying, but only when
                     // the stored report is still the rejected one.
                     Log.w(TAG, "Protection report rejected: ${error.statusMessage}")
-                    stateStore.clearPendingProtectionIf(pending)
+                    stateStore.clearPendingProtectionIf(pending.generation)
                 }
                 else -> Log.d(TAG, "Protection report postponed: ${error.statusMessage}")
             }

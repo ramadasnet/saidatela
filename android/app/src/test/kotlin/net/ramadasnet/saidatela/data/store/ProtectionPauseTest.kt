@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import net.ramadasnet.saidatela.data.model.DeviceState
 import net.ramadasnet.saidatela.data.model.ProtectionRequest
@@ -16,7 +17,8 @@ import org.junit.Test
  */
 class ProtectionPauseTest {
 
-    private val stateStore = StateStore(InMemoryDataStore(), CoroutineScope(Dispatchers.Unconfined))
+    private val preferences = InMemoryDataStore()
+    private val stateStore = StateStore(preferences, CoroutineScope(Dispatchers.Unconfined))
 
     private val active = ProtectionState(active = true)
 
@@ -61,5 +63,26 @@ class ProtectionPauseTest {
         stateStore.saveServerState(state(active))
 
         assertEquals(true, stateStore.read()?.protection?.active)
+    }
+
+    @Test
+    fun `clearing a sent pause does not drop a newer identical one`() = runBlocking {
+        stateStore.save(state(active))
+        val first = stateStore.applyLocalProtection(pause, pinReport)
+        val second = stateStore.applyLocalProtection(pause, pinReport)
+        assertNotEquals(first, second)
+
+        stateStore.clearPendingProtectionIf(first)
+
+        assertEquals(pinReport, stateStore.pendingProtection())
+        assertEquals(second, stateStore.peekPendingProtection()?.generation)
+    }
+
+    @Test
+    fun `a protection retry deadline survives a new store over the same data`() = runBlocking {
+        val deadline = 1_700_000_000_000L
+        stateStore.setProtectionRetryAt(deadline)
+        val reloaded = StateStore(preferences, CoroutineScope(Dispatchers.Unconfined))
+        assertEquals(deadline, reloaded.protectionRetryAt())
     }
 }
