@@ -47,6 +47,21 @@ public enum PinHasher {
         return record.rounds < currentRounds
     }
 
+    /// Hashes a new PIN away from the caller's actor. `currentRounds` is large enough to stall the UI
+    /// when it runs on the main actor during setup.
+    public static func makeDetached(pin: String) async -> PinRecord? {
+        return await Task.detached(priority: .userInitiated) {
+            PinHasher.make(pin: pin)
+        }.value
+    }
+
+    /// Verifies a PIN away from the caller's actor, for the same reason as `makeDetached`.
+    public static func verifyDetached(pin: String, record: PinRecord) async -> Bool {
+        return await Task.detached(priority: .userInitiated) {
+            PinHasher.verify(pin: pin, record: record)
+        }.value
+    }
+
     /// Constant time comparison of the PIN against a record.
     public static func verify(pin: String, record: PinRecord) -> Bool {
         guard isValid(pin: pin) else { return false }

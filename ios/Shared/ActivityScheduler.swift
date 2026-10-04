@@ -25,8 +25,10 @@ final class ActivityScheduler {
     // MARK: - Monitoring
 
     /// Applies the monitoring plan derived from a decision, only touching DeviceActivity when something changed
-    /// (or always when `force` is set, e.g. after the app selections changed). Threshold values are stable
-    /// while the shared budget does not move, so the day activity is not restarted needlessly.
+    /// (or always when `force` is set, e.g. after the app selections changed). A threshold is counted usage
+    /// plus remaining allowance, so it stays put while counted usage rises and remaining falls by the same
+    /// amount. Foreground time in this app is outside that counted domain and does move the thresholds,
+    /// which is why a refresh after foreground usage restarts the day activity.
     func update(with decision: PolicyDecision, force: Bool = false) {
         let plan = ActivityPlanner.plan(for: decision)
         let clock = container.familyClock

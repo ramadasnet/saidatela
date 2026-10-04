@@ -51,15 +51,16 @@ final class ProtectionService {
     // MARK: - PIN path
 
     /// Pauses protection with the offline PIN. The re-activation delay is mandatory (10 or 60 minutes).
-    func pause(withPin pin: String, verify: (String) -> Bool, reactivateAfterMinutes: Int) async throws {
+    /// `verify` is async because hashing the PIN happens off the main actor.
+    func pause(withPin pin: String, verify: (String) async -> Bool, reactivateAfterMinutes: Int) async throws {
         guard Self.pinPresets.contains(reactivateAfterMinutes) else { throw ProtectionError.invalidReactivation }
-        guard verify(pin) else { throw ProtectionError.wrongPin }
+        guard await verify(pin) else { throw ProtectionError.wrongPin }
         let now = Date()
         let reactivateAt = now.addingTimeInterval(TimeInterval(reactivateAfterMinutes * 60))
         container.store.localProtection = LocalProtectionOverride(method: "pin", disabledAt: now, reactivateAt: reactivateAt)
         enforcer.enforce()
         scheduler.scheduleReactivation(at: reactivateAt)
-        container.store.enqueue(protectionReport: ProtectionRequest(active: false, method: "pin", reactivateAfterMinutes: reactivateAfterMinutes))
+        try container.store.enqueue(protectionReport: ProtectionRequest(active: false, method: "pin", reactivateAfterMinutes: reactivateAfterMinutes))
         log.info("Protection paused with PIN for \(reactivateAfterMinutes) min")
         await sync.flushQueues()
         NotificationCenter.default.post(name: .saidatelaDidUpdate, object: nil)
@@ -96,7 +97,11 @@ final class ProtectionService {
         container.store.localProtection = nil
         scheduler.cancelReactivation()
         enforcer.enforce()
-        container.store.enqueue(protectionReport: ProtectionRequest(active: true, method: method))
+        do {
+            try container.store.enqueue(protectionReport: ProtectionRequest(active: true, method: method))
+        } catch {
+            log.warning("Could not queue the reactivation report: \(error.localizedDescription)")
+        }
         log.info("Protection re-enabled (\(method))")
         await sync.flushQueues()
         await sync.sync(reason: "reactivate")

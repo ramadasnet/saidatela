@@ -9,6 +9,7 @@ struct ParentGateView: View {
     @State private var unlocked = false
     @State private var pin = ""
     @State private var error: String?
+    @State private var checking = false
 
     var body: some View {
         NavigationStack {
@@ -43,14 +44,14 @@ struct ParentGateView: View {
                 .multilineTextAlignment(.center)
                 .padding()
                 .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
-                .onSubmit(checkPin)
+                .onSubmit { Task { await checkPin() } }
             if let error = error {
                 Text(error).font(.footnote).foregroundStyle(.red)
             }
-            Button("Unlock") { checkPin() }
+            Button("Unlock") { Task { await checkPin() } }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(!model.services.pin.isValid(pin))
+                .disabled(checking || !model.services.pin.isValid(pin))
         }
         .padding(24)
         .frame(maxWidth: 480)
@@ -77,9 +78,12 @@ struct ParentGateView: View {
         return model.decision?.protection.active == false
     }
 
-    /// Verifies the PIN locally.
-    private func checkPin() {
-        if model.services.pin.verify(pin) {
+    /// Verifies the PIN locally. Hashing runs off the main actor, so this waits without freezing the form.
+    private func checkPin() async {
+        guard !checking else { return }
+        checking = true
+        defer { checking = false }
+        if await model.services.pin.verify(pin) {
             unlocked = true
             error = nil
         } else {

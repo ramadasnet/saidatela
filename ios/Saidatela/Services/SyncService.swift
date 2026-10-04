@@ -136,10 +136,14 @@ final class SyncService {
         if revoked && !protectionIncompleteNotified && !wasRevoked {
             container.notifier.post(.protectionIncomplete)
             protectionIncompleteNotified = true
-            container.store.enqueue(event: DeviceEvent(
-                type: .protectionDisabled,
-                data: DeviceEventData(method: "authorization_revoked")
-            ))
+            do {
+                try container.store.enqueue(event: DeviceEvent(
+                    type: .protectionDisabled,
+                    data: DeviceEventData(method: "authorization_revoked")
+                ))
+            } catch {
+                log.warning("Could not queue the authorization event: \(error.localizedDescription)")
+            }
             log.warning("Screen Time authorization is not approved: protection incomplete")
         }
         if !revoked {
@@ -243,13 +247,14 @@ final class SyncService {
         while let report = store.pendingProtectionReports.first {
             do {
                 _ = try await container.api.setProtection(report)
-                store.dequeue(protectionReport: report)
+                _ = try store.dequeue(protectionReport: report)
             } catch APIError.unauthorized {
                 unlink()
                 return
             } catch APIError.rateLimited {
+                // This path is limited on its own. Timeline events still go out on /events.
                 log.warning("Protection reports not sent yet, rate limited")
-                return
+                break
             } catch {
                 log.warning("Protection report not sent yet: \(error.localizedDescription)")
                 break
@@ -262,7 +267,7 @@ final class SyncService {
             let response = try await container.api.sendEvents(events)
             // Event ids survive encode/decode, so exactly the sent batch is removed in one atomic step even
             // when the monitor extension enqueued more events while this batch was in flight.
-            store.removeEvents(withIds: Set(events.map(\.id)))
+            try store.removeEvents(withIds: Set(events.map(\.id)))
             log.info("Sent \(response.accepted) events")
         } catch APIError.unauthorized {
             unlink()

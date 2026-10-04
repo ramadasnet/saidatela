@@ -250,11 +250,13 @@ private struct TimeRequestSection: View {
     private func refreshStatus(reportErrors: Bool) async {
         do {
             let request = try await model.services.container.api.currentTimeRequest()
-            status = request?.status
             if let request = request, request.status != "pending" {
                 model.refresh()
                 await model.services.sync.sync(reason: "time-request-decided")
             }
+            // `.task(id: status)` cancels this work as soon as `status` changes. Assign it after the
+            // sync, or a decided request would drop the pull that brings the extra time onto the device.
+            status = request?.status
         } catch let error as APIError {
             if case .unauthorized = error {
                 model.services.sync.unlink()

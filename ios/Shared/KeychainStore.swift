@@ -38,6 +38,21 @@ final class KeychainStore {
         return result as? Data
     }
 
+    /// What a keychain replace should do after `SecItemUpdate`. A failed update keeps the existing item:
+    /// deleting it and then failing to insert the replacement would drop the PIN or the device token.
+    enum WritePlan: Equatable {
+        case insert
+        case updated
+        case keepExisting
+    }
+
+    /// Maps a `SecItemUpdate` status onto `WritePlan`.
+    static func writePlan(for updateStatus: OSStatus) -> WritePlan {
+        if updateStatus == errSecSuccess { return .updated }
+        if updateStatus == errSecItemNotFound { return .insert }
+        return .keepExisting
+    }
+
     /// Writes (or replaces) raw data for a key. Items are only available after first unlock so background
     /// syncs keep working, and never migrate to another device.
     func set(_ data: Data, for key: Key) {
@@ -46,20 +61,17 @@ final class KeychainStore {
             kSecValueData as String: data
         ]
         let status = SecItemUpdate(query as CFDictionary, updateAttributes as CFDictionary)
-        if status == errSecItemNotFound {
+        switch Self.writePlan(for: status) {
+        case .updated:
+            return
+        case .insert:
             var insert = query
             insert[kSecValueData as String] = data
             insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             let addStatus = SecItemAdd(insert as CFDictionary, nil)
             if addStatus != errSecSuccess { log.error("Keychain add failed for \(key.rawValue): \(addStatus)") }
-        } else if status != errSecSuccess {
-            // SecItemUpdate failed with another error (e.g. legacy item without accessibility attribute), delete and re-add.
-            SecItemDelete(query as CFDictionary)
-            var insert = query
-            insert[kSecValueData as String] = data
-            insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            let addStatus = SecItemAdd(insert as CFDictionary, nil)
-            if addStatus != errSecSuccess { log.error("Keychain update fallback failed for \(key.rawValue): \(addStatus)") }
+        case .keepExisting:
+            log.error("Keychain update failed for \(key.rawValue): \(status); the existing item was kept")
         }
     }
 

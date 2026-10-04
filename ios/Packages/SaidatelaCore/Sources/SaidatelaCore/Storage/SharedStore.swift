@@ -128,12 +128,12 @@ public final class SharedStore: @unchecked Sendable {
     /// Timeline events waiting to be sent.
     public var pendingEvents: [DeviceEvent] {
         get {
-            if let file = eventsFile { return file.read() ?? [] }
+            if let file = eventsFile { return (try? file.read()) ?? [] }
             return read([DeviceEvent].self, .pendingEvents) ?? []
         }
         set {
             if let file = eventsFile {
-                file.write(newValue.isEmpty ? nil : newValue)
+                try? file.write(newValue.isEmpty ? nil : newValue)
                 return
             }
             write(newValue.isEmpty ? nil : newValue, .pendingEvents)
@@ -143,12 +143,12 @@ public final class SharedStore: @unchecked Sendable {
     /// `POST /api/device/protection` calls waiting to be sent.
     public var pendingProtectionReports: [ProtectionRequest] {
         get {
-            if let file = protectionFile { return file.read() ?? [] }
+            if let file = protectionFile { return (try? file.read()) ?? [] }
             return read([ProtectionRequest].self, .pendingProtectionReports) ?? []
         }
         set {
             if let file = protectionFile {
-                file.write(newValue.isEmpty ? nil : newValue)
+                try? file.write(newValue.isEmpty ? nil : newValue)
                 return
             }
             write(newValue.isEmpty ? nil : newValue, .pendingProtectionReports)
@@ -268,10 +268,12 @@ public final class SharedStore: @unchecked Sendable {
 
     // MARK: - Queues
 
-    /// Appends a timeline event to the offline queue (atomically, across processes).
-    public func enqueue(event: DeviceEvent) {
+    /// Appends a timeline event to the offline queue (atomically, across processes). Throws when the
+    /// existing queue cannot be read or the new one cannot be written, so the caller does not treat a
+    /// lost append as stored.
+    public func enqueue(event: DeviceEvent) throws {
         if let file = eventsFile {
-            file.mutate { events in
+            try file.mutate { events in
                 events = (events ?? []) + [event]
             }
             return
@@ -284,9 +286,9 @@ public final class SharedStore: @unchecked Sendable {
     }
 
     /// Appends a protection report to the offline queue (atomically, across processes).
-    public func enqueue(protectionReport: ProtectionRequest) {
+    public func enqueue(protectionReport: ProtectionRequest) throws {
         if let file = protectionFile {
-            file.mutate { reports in
+            try file.mutate { reports in
                 reports = (reports ?? []) + [protectionReport]
             }
             return
@@ -300,9 +302,9 @@ public final class SharedStore: @unchecked Sendable {
 
     /// Removes exactly the events with the given ids (atomically, across processes). Events enqueued
     /// concurrently keep their own ids and survive the removal.
-    public func removeEvents(withIds ids: Set<UUID>) {
+    public func removeEvents(withIds ids: Set<UUID>) throws {
         if let file = eventsFile {
-            file.mutate { events in
+            try file.mutate { events in
                 let remaining = events?.filter { !ids.contains($0.id) }
                 events = (remaining?.isEmpty == true) ? nil : remaining
             }
@@ -316,9 +318,9 @@ public final class SharedStore: @unchecked Sendable {
 
     /// Removes the report at the head of the offline queue when it is still the report that was sent.
     @discardableResult
-    public func dequeue(protectionReport: ProtectionRequest) -> Bool {
+    public func dequeue(protectionReport: ProtectionRequest) throws -> Bool {
         if let file = protectionFile {
-            return file.mutate { reports in
+            return try file.mutate { reports in
                 guard reports?.first == protectionReport else { return false }
                 reports?.removeFirst()
                 if reports?.isEmpty == true { reports = nil }

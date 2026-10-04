@@ -126,7 +126,7 @@ struct UnlockView: View {
         do {
             switch mode {
             case .pin:
-                try await model.services.protection.pause(withPin: pin, verify: { model.services.pin.verify($0) }, reactivateAfterMinutes: pinMinutes)
+                try await model.services.protection.pause(withPin: pin, verify: { await model.services.pin.verify($0) }, reactivateAfterMinutes: pinMinutes)
             case .code:
                 try await model.services.protection.deactivate(withCode: code, reactivateAfterMinutes: codeMinutes)
             }

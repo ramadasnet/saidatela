@@ -49,7 +49,11 @@ final class Enforcer {
         // A local pause timer expired: protection is back, tell the server (queued when offline).
         if decision.protection.expiredOverride {
             store.localProtection = nil
-            store.enqueue(protectionReport: ProtectionRequest(active: true, method: "auto"))
+            do {
+                try store.enqueue(protectionReport: ProtectionRequest(active: true, method: "auto"))
+            } catch {
+                log.warning("Could not queue the protection report: \(error.localizedDescription)")
+            }
             log.info("Local protection pause expired, protection re-enabled")
         }
 
@@ -69,9 +73,10 @@ final class Enforcer {
     }
 
     /// Re-resolves the whole day plan from the cached state and family clock: shields (via `enforce`), the
-    /// DeviceActivity thresholds and the window end notifications. Every trigger goes through this — app
-    /// wake, sync and each DeviceActivity callback — so the plan is always recomputed for the current day,
-    /// even completely offline.
+    /// DeviceActivity thresholds and the window end notifications. Called on app wake, sync, interval
+    /// start and end, interval warnings and reactivation, including offline at the day boundary.
+    /// A usage-threshold callback does not come through here: `recordThreshold` raises the counted ledger
+    /// and re-enforces, and those absolute thresholds stay where they were.
     @discardableResult
     func refreshPlan(now: Date = Date()) -> PolicyDecision? {
         guard let decision = enforce(now: now) else { return nil }

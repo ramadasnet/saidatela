@@ -33,23 +33,23 @@ final class SharedStateTests: XCTestCase {
         let app = SharedStore(suiteName: "SaidatelaCoreTests.app.\(UUID().uuidString)", queueDirectory: directory)
         let monitor = SharedStore(suiteName: "SaidatelaCoreTests.monitor.\(UUID().uuidString)", queueDirectory: directory)
 
-        app.enqueue(event: DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: "Home")))
-        monitor.enqueue(event: DeviceEvent(type: .vpnConnected, data: DeviceEventData(name: "utun3")))
+        try app.enqueue(event: DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: "Home")))
+        try monitor.enqueue(event: DeviceEvent(type: .vpnConnected, data: DeviceEventData(name: "utun3")))
 
         let pending = app.pendingEvents
         XCTAssertEqual(pending.map { $0.type }, [.wifiConnected, .vpnConnected], "read-modify-write must not clobber the other process' items")
         XCTAssertEqual(Set(pending.map { $0.id }).count, 2)
 
         // Flushing removes exactly the sent batch by id, whatever arrives meanwhile.
-        app.removeEvents(withIds: Set(pending.map { $0.id }))
+        try app.removeEvents(withIds: Set(pending.map { $0.id }))
         XCTAssertTrue(app.pendingEvents.isEmpty)
         XCTAssertTrue(monitor.pendingEvents.isEmpty, "both processes see the same queue")
 
         // A concurrent enqueue during the flush survives the removal of the sent batch.
-        app.enqueue(event: DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: "Home")))
+        try app.enqueue(event: DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: "Home")))
         let batch = app.pendingEvents
-        monitor.enqueue(event: DeviceEvent(type: .vpnConnected, data: DeviceEventData(name: "utun3")))
-        app.removeEvents(withIds: Set(batch.map { $0.id }))
+        try monitor.enqueue(event: DeviceEvent(type: .vpnConnected, data: DeviceEventData(name: "utun3")))
+        try app.removeEvents(withIds: Set(batch.map { $0.id }))
         XCTAssertEqual(app.pendingEvents.map { $0.type }, [.vpnConnected], "events added mid-flush are preserved")
     }
 
@@ -63,7 +63,7 @@ final class SharedStateTests: XCTestCase {
         let enqueues = 50
         DispatchQueue.concurrentPerform(iterations: enqueues * 2) { index in
             let store = index % 2 == 0 ? app : monitor
-            store.enqueue(event: DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: "net-\(index)")))
+            try? store.enqueue(event: DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: "net-\(index)")))
         }
         let pending = app.pendingEvents
         XCTAssertEqual(pending.count, enqueues * 2, "every concurrent enqueue must survive")
@@ -117,5 +117,41 @@ final class SharedStateTests: XCTestCase {
         app.register(retryAfterSeconds: 60, for: "/api/device/heartbeat", now: now)
         XCTAssertEqual(monitor.waitSeconds(for: "/api/device/heartbeat", now: now), 60, "the extension honors the app's backoff")
         XCTAssertNil(monitor.waitSeconds(for: "/api/device/protection", now: now), "other paths keep working")
+    }
+
+    func testCorruptQueueIsLeftUntouched() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("saidatela-corrupt-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("events.json")
+        let original = Data("not-json".utf8)
+        try original.write(to: url)
+        let file = CoordinatedFile<[DeviceEvent]>(url: url)
+
+        XCTAssertThrowsError(try file.read()) { error in
+            guard case CoordinatedFileError.unreadable = error else {
+                return XCTFail("expected unreadable, got \(error)")
+            }
+        }
+        XCTAssertThrowsError(try file.mutate { events in
+            events = (events ?? []) + [DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: "Home"))]
+        }) { error in
+            guard case CoordinatedFileError.unreadable = error else {
+                return XCTFail("expected unreadable, got \(error)")
+            }
+        }
+        XCTAssertEqual(try Data(contentsOf: url), original, "an unreadable queue must not be replaced")
+    }
+
+    func testFailedQueueWriteThrows() throws {
+        let blocker = FileManager.default.temporaryDirectory.appendingPathComponent("saidatela-blocker-\(UUID().uuidString)")
+        try Data("not-a-directory".utf8).write(to: blocker)
+        defer { try? FileManager.default.removeItem(at: blocker) }
+        let file = CoordinatedFile<[DeviceEvent]>(url: blocker.appendingPathComponent("events.json"))
+        XCTAssertThrowsError(try file.write([DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: "Home"))])) { error in
+            guard case CoordinatedFileError.persistenceFailed = error else {
+                return XCTFail("expected persistenceFailed, got \(error)")
+            }
+        }
     }
 }
