@@ -28,14 +28,22 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
     private let baseURLProvider: BaseURLProvider
     private let tokenProvider: TokenProvider
     private let userAgent: String
+    /// Shared `429` backoff so every caller honors `Retry-After`.
+    public let rateLimiter: RateLimiter
 
     // MARK: - Init
 
-    public init(session: URLSession = APIClient.defaultSession(), userAgent: String = "Saidatela-iOS", baseURL: @escaping BaseURLProvider, token: @escaping TokenProvider) {
+    public init(session: URLSession = APIClient.defaultSession(), userAgent: String = "Saidatela-iOS", rateLimiter: RateLimiter = RateLimiter(), baseURL: @escaping BaseURLProvider, token: @escaping TokenProvider) {
         self.session = session
         self.baseURLProvider = baseURL
         self.tokenProvider = token
         self.userAgent = userAgent
+        self.rateLimiter = rateLimiter
+    }
+
+    /// Seconds left of the current `429` backoff, nil when requests are allowed.
+    public var retryAfterRemaining: Int? {
+        return rateLimiter.waitSeconds()
     }
 
     /// Session with short timeouts suited for background execution.
@@ -104,7 +112,11 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
     // MARK: - Transport
 
     /// Builds, sends and decodes a request, mapping HTTP errors to `APIError`.
+    /// While a `429` backoff is running no request leaves the device: every caller backs off as one.
     private func send<Body: Encodable, Response: Decodable>(method: String, path: String, body: Body?, authenticated: Bool, expecting: Response.Type) async throws -> Response {
+        if let wait = rateLimiter.waitSeconds() {
+            throw APIError.rateLimited(retryAfterSeconds: wait)
+        }
         guard let base = baseURLProvider() else { throw APIError.invalidBaseURL }
         guard let url = URL(string: path, relativeTo: base)?.absoluteURL else { throw APIError.invalidBaseURL }
 
@@ -133,7 +145,15 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
             throw APIError.network(description: "Not an HTTP response")
         }
 
-        try Self.validate(status: http.statusCode, headers: http.allHeaderFields, data: data)
+        do {
+            try Self.validate(status: http.statusCode, headers: http.allHeaderFields, data: data)
+        } catch let error as APIError {
+            // Remember the Retry-After deadline so the next calls (from any service) wait it out.
+            if case .rateLimited(let retryAfter) = error {
+                rateLimiter.register(retryAfterSeconds: retryAfter)
+            }
+            throw error
+        }
 
         // Empty bodies are tolerated for generic ok responses.
         if data.isEmpty, Response.self == OkResponse.self, let ok = OkResponse(ok: true) as? Response {

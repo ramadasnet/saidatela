@@ -60,6 +60,12 @@ final class SyncService {
     /// Heartbeat (optionally preceded by a state fetch) and full handling of the returned state.
     func sync(reason: String, fetchStateFirst: Bool = false) async {
         guard container.isPaired else { return }
+        if let wait = container.api.retryAfterRemaining {
+            // Honoring a previous 429: nothing is sent until the server's Retry-After elapsed.
+            log.info("Sync (\(reason)) skipped, rate limited for \(wait) more seconds")
+            lastError = APIError.rateLimited(retryAfterSeconds: wait).errorDescription
+            return
+        }
         guard !isSyncing else {
             log.info("Sync (\(reason)) skipped, another sync is running")
             return
@@ -88,6 +94,12 @@ final class SyncService {
         } catch APIError.unauthorized {
             log.warning("Device unlinked by the server (401)")
             unlink()
+        } catch APIError.rateLimited(let retryAfter) {
+            let error = APIError.rateLimited(retryAfterSeconds: retryAfter)
+            lastError = error.errorDescription
+            log.warning("Rate limited, backing off \(retryAfter.map { String($0) } ?? "default")s")
+            // Enforcement keeps working from the cached state.
+            enforcer.enforce()
         } catch {
             lastError = error.localizedDescription
             log.warning("Sync failed: \(error.localizedDescription)")
@@ -152,9 +164,8 @@ final class SyncService {
             scheduler.scheduleReactivation(at: reactivateAt)
         }
 
-        guard let decision = enforcer.enforce() else { return }
-        scheduler.update(with: decision)
-        container.notifier.scheduleWindowAlerts(NotificationPlanner.windowAlerts(decision: decision, clock: clock, now: now))
+        // Shields, thresholds and window alerts are all re-resolved for the current family day.
+        guard enforcer.refreshPlan(now: now) != nil else { return }
         await nextDns.apply(state.config.nextDns)
 
         await handleCommands(state.commands)
@@ -181,7 +192,10 @@ final class SyncService {
                 result = .ok
             case .extraTime:
                 let minutes = command.payload.minutes ?? 0
-                container.notifier.postExtraTime(minutes: minutes)
+                // The server repeats a command until its ack lands: notify only once per command id.
+                if container.store.markCommandHandled(command.id) {
+                    container.notifier.postExtraTime(minutes: minutes)
+                }
                 result = .ok
             case .reactivate:
                 container.store.localProtection = nil
@@ -195,6 +209,10 @@ final class SyncService {
                 try await container.api.acknowledge(commandId: command.id, result)
             } catch APIError.unauthorized {
                 unlink()
+                return
+            } catch APIError.rateLimited {
+                // Backing off: the commands stay pending server side and are acked on the next sync.
+                log.warning("Commands not acked yet, rate limited")
                 return
             } catch {
                 log.warning("Could not ack command \(command.id): \(error.localizedDescription)")
@@ -228,6 +246,9 @@ final class SyncService {
             } catch APIError.unauthorized {
                 unlink()
                 return
+            } catch APIError.rateLimited {
+                log.warning("Protection reports not sent yet, rate limited")
+                return
             } catch {
                 log.warning("Protection report not sent yet: \(error.localizedDescription)")
                 break
@@ -238,11 +259,15 @@ final class SyncService {
         guard !events.isEmpty else { return }
         do {
             let response = try await container.api.sendEvents(events)
+            // Event ids survive encode/decode, so exactly the sent batch is removed even when the monitor
+            // extension enqueued more events while this one was in flight.
             let remaining = store.pendingEvents.filter { pending in !events.contains(where: { $0.id == pending.id }) }
             store.pendingEvents = remaining
             log.info("Sent \(response.accepted) events")
         } catch APIError.unauthorized {
             unlink()
+        } catch APIError.rateLimited {
+            log.warning("Events not sent yet, rate limited")
         } catch {
             log.warning("Events not sent yet: \(error.localizedDescription)")
         }

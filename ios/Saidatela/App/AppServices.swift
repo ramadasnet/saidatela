@@ -29,9 +29,9 @@ final class AppServices {
 
     init(container: SharedContainer = .shared) {
         self.container = container
-        enforcer = Enforcer(container: container)
-        screenTime = ScreenTimeAuthorization()
         scheduler = ActivityScheduler(container: container)
+        enforcer = Enforcer(container: container, scheduler: scheduler)
+        screenTime = ScreenTimeAuthorization()
         network = NetworkMonitor(container: container)
         location = LocationService(settings: container.settings)
         nextDns = NextDnsService(container: container)
@@ -41,6 +41,11 @@ final class AppServices {
         protection = ProtectionService(container: container, enforcer: enforcer, scheduler: scheduler, sync: sync)
         backgroundRefresh = BackgroundRefreshService(settings: container.settings, sync: sync)
         usage = UsageTracker(enforcer: enforcer, sync: sync, interval: container.settings.heartbeatActiveInterval)
+        // Usage thresholds only fire where they were registered: whenever they cross here too, push the
+        // fresh usage to the server right away so the shared budget stays current.
+        enforcer.onUsageCrossed = { [sync] in
+            Task { await sync.sync(reason: "usage-crossed") }
+        }
         push.onToken = { [sync] token in
             Task { await sync.registerPushToken(token) }
         }

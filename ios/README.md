@@ -12,15 +12,16 @@ ios/
 │   ├── App/                        Entry point, AppDelegate (FCM/APNs, BG tasks), AppModel (routing), AppServices
 │   ├── Features/Onboarding/        Pairing (code / QR), permissions, NextDNS instructions, optional PIN
 │   ├── Features/Home/              Child main screen, "Protection incomplete" screen
-│   ├── Features/Blocked/           Blocked screen (5 taps -> PIN / code unlock form)
+│   ├── Features/Blocked/           Blocked screen (5 taps -> PIN / code unlock form, polls time requests)
 │   ├── Features/ParentArea/        PIN or code gate, app selections, permissions checklist, PIN, sync, NextDNS
-│   ├── Services/                   Sync, protection, shields scheduling, location, network, NextDNS, push, BG refresh
+│   ├── Services/                   Sync, protection, usage tracking, location, network, NextDNS, push, BG refresh
 │   └── Resources/                  Info.plist, GoogleService-Info.example.plist
-├── SaidatelaMonitor/              DeviceActivityMonitor extension (intervals + usage thresholds)
+├── SaidatelaTests/                 Unit tests for app level logic (hosted by the app)
+├── SaidatelaMonitor/              DeviceActivityMonitor extension (intervals, usage thresholds, warnings)
 ├── SaidatelaShield/               ShieldConfiguration extension (shield look, reason text, buttons)
-├── SaidatelaShieldAction/         ShieldAction extension ("Parent unlock" flag)
+├── SaidatelaShieldAction/         ShieldAction extension (block / parent unlock flags)
 ├── Shared/                         Code compiled into the app and every extension (Keychain, selections,
-│                                   ShieldApplier, Enforcer, notifications, App Group ids, settings)
+│                                   ShieldApplier, Enforcer, ActivityScheduler, notifications, settings)
 └── Packages/SaidatelaCore/        Pure Swift package: API client, models, PolicyEngine, planners, storage, PIN hashing
     └── Tests/SaidatelaCoreTests/  XCTest unit tests (runs on macOS)
 ```
@@ -52,6 +53,9 @@ swift build
 swift test          # use DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer if `swift` points to the command line tools
 ```
 
+App level logic (blocked screen gesture, routing) is covered by the `SaidatelaTests` target, run with the
+`Saidatela` scheme's test action (`xcodebuild test -scheme Saidatela -destination 'platform=iOS Simulator,name=iPhone 16'`).
+
 Firebase is fetched with Swift Package Manager (`firebase-ios-sdk`, product `FirebaseMessaging`) the first time the project is resolved.
 
 ## Settings (no hard coded environment values)
@@ -67,6 +71,7 @@ Everything environment specific lives in `Config/Settings.xcconfig` and is expos
 | `SAIDATELA_LOCATION_TIMEOUT_SECONDS` | `20`                               | Timeout of the one-shot location fix for `locate` commands.          |
 | `SAIDATELA_LOCATION_THROTTLE_SECONDS`| `600`                              | Minimum interval between opportunistic location reports.             |
 | `SAIDATELA_BG_REFRESH_TASK_ID`       | `net.ramadasnet.saidatela.refresh`| `BGAppRefreshTask` identifier.                                       |
+| `SAIDATELA_APNS_ENVIRONMENT`         | `production` (`development` in Debug) | Value of the `aps-environment` entitlement (push over APNs).     |
 | `SAIDATELA_DEVELOPMENT_TEAM`         | empty                              | Apple team id for automatic signing.                                 |
 
 Override per configuration in `Debug.xcconfig` / `Release.xcconfig` or on the command line: `xcodebuild … SAIDATELA_API_BASE_URL='https:/$()/staging.example.com'` (the `$()` keeps `//` from being read as a comment).
@@ -83,7 +88,7 @@ Capabilities to enable on the App ID (developer portal) and request from Apple:
 | `com.apple.developer.family-controls`                              | all            | Works in development builds right away. **Distribution (TestFlight / App Store) requires the Family Controls entitlement request** at developer.apple.com/contact/request/family-controls-distribution. |
 | `com.apple.security.application-groups`                            | all            | `group.net.ramadasnet.saidatela`.                                                                                                                          |
 | `keychain-access-groups`                                           | all            | Same id as the App Group.                                                                                                                                   |
-| `aps-environment`                                                  | app            | Push (FCM over APNs). Upload the APNs key to Firebase. Use `development` for debug builds.                                                                  |
+| `aps-environment`                                                  | app            | Push (FCM over APNs). Upload the APNs key to Firebase. Value comes from `SAIDATELA_APNS_ENVIRONMENT` (`development` for Debug, `production` for Release). |
 | `com.apple.developer.networking.wifi-info`                         | app            | Access Wi-Fi Information, needed for the SSID in `wifi_connected` events (also needs location permission).                                                  |
 | `com.apple.developer.networking.networkextension` = `dns-settings` | app            | `NEDNSSettingsManager` for the NextDNS DoH profile. **Apple must grant this capability**; remove it from the entitlements until it is approved or signing fails. |
 | Background Modes `fetch`, `remote-notification`                    | app (Info.plist)| Background refresh and silent push delivery hints.                                                                                                        |
@@ -91,9 +96,12 @@ Capabilities to enable on the App ID (developer portal) and request from Apple:
 ## How enforcement works
 
 - `SaidatelaCore.PolicyEngine` implements the precedence list of the device API and outputs a `ShieldPlan` in terms of *selection keys* (`blocked`, `allowAlways`, `counted`, `schedule(id)`). `Shared/ShieldApplier.swift` resolves the keys to the `FamilyActivitySelection`s the parent picked on the device and writes `shield.applications`, `shield.applicationCategories = .all(except:)`, `shield.webDomainCategories`, `appStore.maximumRating = 0` + `denyInAppPurchases`, `application.denyAppRemoval` and `dateAndTime.requireAutomaticDateAndTime` on a named `ManagedSettingsStore`.
-- `Shared/Enforcer.swift` runs the engine against the App Group cache and is called from the app (foreground, timer, background refresh, push) and from the DeviceActivityMonitor extension (window start/end, usage thresholds, re-activation interval), so the device enforces offline and across midnight using the family `timezone`.
-- Usage counting: `ActivityScheduler` registers a repeating 00:00-23:59 activity with three usage thresholds on the "counted" selection minus the always allowed apps: remaining - 15 min, remaining - 5 min and the remaining allowance itself (expressed as absolute usage so thresholds already exceeded fire immediately). Reaching a threshold raises the local `UsageLedger`; the Saidatela app also adds its own foreground time. `usedSecondsToday` in the heartbeat is this best effort estimate.
+- `Shared/Enforcer.swift` runs the engine against the App Group cache and is called from the app (foreground, timer, background refresh, push) and from the DeviceActivityMonitor extension (window start/end, usage thresholds, warnings, re-activation interval). `refreshPlan()` re-resolves the whole day plan — shields, usage thresholds and the 15/5 minute window alerts — from the cached state + family `timezone`, so the device enforces correctly offline and across midnight: every trigger (including `intervalDidStart` at the day boundary) recomputes it instead of keeping yesterday's plan.
+- Usage counting has one definition: `usedSecondsToday` = DeviceActivity counted usage + the Saidatela app's own foreground time (`UsageLedger` keeps the two domains apart). `ActivityScheduler` registers a repeating 00:00-23:59 activity with usage thresholds on the "counted" selection minus the always allowed apps, expressed in the counted domain (`countedSeconds + remaining`, warnings at -15/-5 min) so time-up fires at the shared budget point; thresholds already reached are never registered (their warnings and the time-up shields are applied directly by the engine). Reaching a threshold raises the ledger and triggers a sync (from the monitor extension through `Shared/SyncBridge.swift`, a minimal heartbeat that adopts the returned state), so the cross-device budget stays fresh.
+- Child notifications: allowance and window 15/5-minute warnings fire once per family day (`NotificationFlags`, shared with the monitor warning callbacks), extra time arrives with the `extra_time` command and is posted once per command id even when the ack is retried.
 - Protection pauses: the offline PIN sets a `LocalProtectionOverride` (mandatory 10 / 60 min) and reports `POST /api/device/protection`; the online code calls `POST /api/device/deactivate` (optional 10 / 60 / 1440 min). A one-shot `saidatela.reactivate` activity plus the foreground timer and background refresh bring protection back and send `{active: true, method: "auto"}` (queued while offline).
+- Blocked screens: the system shield stands in for the block screen (its buttons are handled by the ShieldAction extension). "OK" records that a block was hit, "Parent unlock" additionally requests the parent flow; on the next app open the in-app blocked screen is shown, where the secret 5-taps-in-2s gesture reveals the offline PIN / online code form (already revealed after "Parent unlock"). Extra-time requests from the time-up screen poll `GET /api/device/time-requests/current` until the parents decide.
+- Rate limiting: a `429` with `Retry-After` is honored by a shared backoff gate in the `APIClient` — syncs, command acks and queue flushing all wait it out before hitting the network again.
 - Any `401` clears the managed settings, stops monitoring, wipes token / PIN / state / selections and returns to pairing.
 
 ## Screen Time API limitations (by design of iOS)

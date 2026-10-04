@@ -18,7 +18,7 @@ final class SharedContainer {
 
     init(settings: AppSettings = AppSettings()) {
         self.settings = settings
-        let store = SharedStore(suiteName: AppGroup.identifier)
+        let store = SharedStore(suiteName: AppGroup.identifier, queueDirectory: AppGroup.containerURL)
         let keychain = KeychainStore()
         let selections = SelectionStore(store: store)
         self.store = store

@@ -1,8 +1,9 @@
 import SwiftUI
 import SaidatelaCore
 
-/// Full screen "Blocked" view shown while the device is blocked or after the parent tapped "Parent unlock"
-/// on a system shield. Tapping the title 5 times within 2 seconds reveals the parent unlock form.
+/// Full screen "Blocked" view shown while the device is blocked or after the child hit a shield over a blocked
+/// app. Tapping the title 5 times within 2 seconds reveals the parent unlock form; when the shield's
+/// "Parent unlock" button requested it, the form is shown right away.
 struct BlockedView: View {
     @EnvironmentObject private var model: AppModel
     @State private var detector = SecretTapDetector()
@@ -50,7 +51,7 @@ struct BlockedView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
 
-                if model.services.container.store.parentUnlockRequested && !(model.decision?.plan.blocksEverything ?? false) {
+                if showsDismiss && !(model.decision?.plan.blocksEverything ?? false) {
                     Button("OK") { model.dismissBlocked() }
                         .buttonStyle(.bordered)
                         .controlSize(.large)
@@ -62,6 +63,12 @@ struct BlockedView: View {
         }
         .background(Color(.systemBackground))
         .animation(.easeInOut, value: showUnlock)
+        .onAppear {
+            // The shield's "Parent unlock" already revealed the parent flow: show the form directly.
+            if model.services.container.store.parentUnlockRequested {
+                showUnlock = true
+            }
+        }
     }
 
     // MARK: - Sections
@@ -83,6 +90,11 @@ struct BlockedView: View {
     /// Reason for the block: category wide reason, else the explicit app block.
     private var reason: BlockReason {
         return model.decision?.plan.reason ?? .blockedByParents
+    }
+
+    /// True when the screen was opened after a shield interaction and can be closed again.
+    private var showsDismiss: Bool {
+        return model.services.container.store.parentUnlockRequested || model.services.container.store.blockEncountered
     }
 
     /// Counts secret taps on the title.
@@ -153,9 +165,14 @@ private struct TimeRequestSection: View {
                     .foregroundStyle(.red)
             }
         }
-        .task {
-            selectedMinutes = presets.first ?? 0
-            await loadCurrent()
+        // Loads the current request once, then polls while it is pending and stops as soon as it is decided.
+        .task(id: status) {
+            if status == nil {
+                selectedMinutes = presets.first ?? 0
+                await loadCurrent()
+            } else {
+                await pollWhilePending()
+            }
         }
     }
 
@@ -174,18 +191,27 @@ private struct TimeRequestSection: View {
         model.state?.config.extraTimePresets ?? []
     }
 
+    /// Poll interval while waiting for the parents (docs/device-api.md: poll until the request is decided).
+    private static let pollInterval: TimeInterval = 20
+
     /// Restores an already sent request (for example after the app restarted).
     private func loadCurrent() async {
         busy = true
         defer { busy = false }
-        do {
-            status = try await model.services.container.api.currentTimeRequest()?.status
-        } catch let error as APIError {
-            if case .unauthorized = error {
-                model.services.sync.unlink()
+        await refreshStatus(reportErrors: false)
+    }
+
+    /// Polls the pending request until the parents decide; the surrounding `.task` is cancelled when the
+    /// view disappears, and setting `status` stops the loop on a decided request.
+    private func pollWhilePending() async {
+        while !Task.isCancelled, status == "pending" {
+            do {
+                try await Task.sleep(nanoseconds: UInt64(Self.pollInterval * 1_000_000_000))
+            } catch {
+                return
             }
-        } catch {
-            // Offline: the child can still send a fresh request later.
+            guard !Task.isCancelled else { return }
+            await refreshStatus(reportErrors: false)
         }
     }
 
@@ -210,23 +236,34 @@ private struct TimeRequestSection: View {
         }
     }
 
-    /// Polls the latest request of today.
+    /// Manual re-check ("Check again").
     private func refresh() {
         busy = true
         error = nil
         Task {
             defer { busy = false }
-            do {
-                status = try await model.services.container.api.currentTimeRequest()?.status
-            } catch let error as APIError {
-                if case .unauthorized = error {
-                    model.services.sync.unlink()
-                    return
-                }
-                self.error = error.errorDescription
-            } catch {
-                self.error = error.localizedDescription
+            await refreshStatus(reportErrors: true)
+        }
+    }
+
+    /// Fetches the latest request of today; once decided, pulls the extra time / new allowance right away.
+    private func refreshStatus(reportErrors: Bool) async {
+        do {
+            let request = try await model.services.container.api.currentTimeRequest()
+            status = request?.status
+            if let request = request, request.status != "pending" {
+                model.refresh()
+                await model.services.sync.sync(reason: "time-request-decided")
             }
+        } catch let error as APIError {
+            if case .unauthorized = error {
+                model.services.sync.unlink()
+                return
+            }
+            if reportErrors { self.error = error.errorDescription }
+        } catch {
+            // Offline: the child can still send a fresh request later.
+            if reportErrors { self.error = error.localizedDescription }
         }
     }
 }

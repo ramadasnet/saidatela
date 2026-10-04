@@ -13,4 +13,10 @@ enum AppGroup {
     static let urlScheme = "saidatela"
     /// Bundle id of the main app, used by extensions to build deep links.
     static let appBundleId = "net.ramadasnet.saidatela"
+
+    /// App Group container directory: the coordinated queue files live here so the app and the extensions
+    /// can enqueue without clobbering each other. Nil when the group is unavailable (unit tests).
+    static var containerURL: URL? {
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)
+    }
 }

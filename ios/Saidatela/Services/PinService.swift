@@ -33,10 +33,16 @@ final class PinService {
         return true
     }
 
-    /// Verifies a PIN against the stored record.
+    /// Verifies a PIN against the stored record. Records created with the weaker legacy scheme are re-hashed
+    /// with the current one once the PIN was entered correctly (migration on next PIN entry).
     func verify(_ pin: String) -> Bool {
         guard let record = keychain.pinRecord else { return false }
-        return PinHasher.verify(pin: pin, record: record)
+        guard PinHasher.verify(pin: pin, record: record) else { return false }
+        if PinHasher.needsUpgrade(record: record), let upgraded = PinHasher.make(pin: pin) {
+            keychain.pinRecord = upgraded
+            log.info("PIN record upgraded to \(PinHasher.currentRounds) rounds")
+        }
+        return true
     }
 
     /// Removes the PIN.

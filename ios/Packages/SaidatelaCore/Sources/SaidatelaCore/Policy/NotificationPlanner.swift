@@ -115,4 +115,30 @@ public enum NotificationPlanner {
         if at5 > now { result.append(ScheduledNotification(kind: .windowEndsIn5, fireAt: at5)) }
         return result
     }
+
+    /// Marks a once-per-family-day child notification as fired. Returns whether it must be shown now and the
+    /// updated flags. Used by the DeviceActivity warning callbacks (threshold / interval about to be reached),
+    /// which post directly instead of going through `allowanceAlerts`.
+    public static func shouldFire(_ kind: ChildNotification, date: LocalDate, flags: NotificationFlags) -> (fire: Bool, flags: NotificationFlags) {
+        var flags = flags.rolled(to: date)
+        switch kind {
+        case .allowanceBelow15:
+            guard !flags.allowanceBelow15 else { return (false, flags) }
+            flags.allowanceBelow15 = true
+        case .allowanceBelow5:
+            guard !flags.allowanceBelow5 else { return (false, flags) }
+            flags.allowanceBelow5 = true
+            flags.allowanceBelow15 = true
+        case .windowEndsIn15:
+            guard !flags.windowEndsIn15 else { return (false, flags) }
+            flags.windowEndsIn15 = true
+        case .windowEndsIn5:
+            guard !flags.windowEndsIn5 else { return (false, flags) }
+            flags.windowEndsIn5 = true
+        case .extraTime, .protectionIncomplete:
+            // Not once-per-day warnings.
+            return (false, flags)
+        }
+        return (true, flags)
+    }
 }
