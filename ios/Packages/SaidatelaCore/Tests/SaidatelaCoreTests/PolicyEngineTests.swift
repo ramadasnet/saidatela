@@ -131,6 +131,51 @@ final class PolicyEngineTests: XCTestCase {
         XCTAssertEqual(early.plan.reason, .outsideAllowedHours)
     }
 
+    func testAllowAllAppsLiftsExplicitBlocksAndStoreButNotTheWindow() throws {
+        var state = try Fixtures.state()
+        state.allowAllAppsUntil = Fixtures.berlin("2026-09-17", "06:00")
+        let open = decide(state, at: "12:00")
+        XCTAssertEqual(open.plan.categories, .none)
+        XCTAssertTrue(open.plan.applications.isEmpty)
+        XCTAssertFalse(open.plan.storeBlocked)
+        XCTAssertNil(open.activeSchedule)
+
+        let closed = decide(state, at: "22:00")
+        XCTAssertEqual(closed.plan.reason, .outsideAllowedHours)
+    }
+
+    func testAllowAllAppsIgnoresABlockAllSchedule() throws {
+        var state = try Fixtures.state()
+        state.allowance.date = LocalDate(string: "2026-09-20")!
+        state.window = state.config.window(for: .sun)
+        state.allowAllAppsUntil = Fixtures.berlin("2026-09-20", "21:00")
+        let decision = decide(state, at: "20:30", date: "2026-09-20")
+        XCTAssertNil(decision.activeSchedule)
+        XCTAssertEqual(decision.plan.categories, .none)
+    }
+
+    func testAllowAllAppsRestoresCachedRulesAfterTheDeadline() throws {
+        var state = try Fixtures.state()
+        state.allowance.date = LocalDate(string: "2026-09-20")!
+        state.window = state.config.window(for: .sun)
+        state.allowAllAppsUntil = Fixtures.berlin("2026-09-20", "11:00")
+
+        let open = decide(state, at: "10:30", date: "2026-09-20")
+        XCTAssertTrue(open.plan.applications.isEmpty)
+        XCTAssertFalse(open.plan.storeBlocked)
+        XCTAssertNil(open.activeSchedule)
+
+        let restored = decide(state, at: "12:00", date: "2026-09-20")
+        XCTAssertEqual(restored.plan.applications, [.blocked])
+        XCTAssertTrue(restored.plan.storeBlocked)
+        XCTAssertNil(restored.activeSchedule)
+
+        let night = decide(state, at: "20:30", date: "2026-09-20")
+        XCTAssertEqual(night.activeSchedule?.name, "Night")
+        XCTAssertEqual(night.plan.reason, .schedule(name: "Night"))
+        XCTAssertEqual(night.plan.categories, .all(except: []))
+    }
+
     func testStoreBlockFollowsConfig() throws {
         var state = try Fixtures.state()
         state.config.system.storeBlocked = false

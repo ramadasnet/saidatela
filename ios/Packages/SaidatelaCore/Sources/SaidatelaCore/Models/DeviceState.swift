@@ -16,10 +16,13 @@ public struct DeviceState: Codable, Equatable, Sendable {
     public var window: TimeWindow?
     public var config: DeviceConfig
     public var commands: [DeviceCommand]
+    /// When set and still in the future, app blocks, schedules and system blocks are not applied.
+    /// Daily limits and allowed hours still apply.
+    public var allowAllAppsUntil: Date?
 
     // MARK: - Init
 
-    public init(revision: String, serverTime: Date, timezone: String, device: DeviceInfo, protection: ProtectionState, allowance: Allowance, window: TimeWindow?, config: DeviceConfig, commands: [DeviceCommand]) {
+    public init(revision: String, serverTime: Date, timezone: String, device: DeviceInfo, protection: ProtectionState, allowance: Allowance, window: TimeWindow?, config: DeviceConfig, commands: [DeviceCommand], allowAllAppsUntil: Date? = nil) {
         self.revision = revision
         self.serverTime = serverTime
         self.timezone = timezone
@@ -29,12 +32,13 @@ public struct DeviceState: Codable, Equatable, Sendable {
         self.window = window
         self.config = config
         self.commands = commands
+        self.allowAllAppsUntil = allowAllAppsUntil
     }
 
     // MARK: - Codable (tolerant of missing optional collections)
 
     private enum CodingKeys: String, CodingKey {
-        case revision, serverTime, timezone, device, protection, allowance, window, config, commands
+        case revision, serverTime, timezone, device, protection, allowance, window, config, commands, allowAllAppsUntil
     }
 
     public init(from decoder: Decoder) throws {
@@ -48,6 +52,7 @@ public struct DeviceState: Codable, Equatable, Sendable {
         window = try c.decodeIfPresent(TimeWindow.self, forKey: .window)
         config = try c.decode(DeviceConfig.self, forKey: .config)
         commands = try c.decodeIfPresent([DeviceCommand].self, forKey: .commands) ?? []
+        allowAllAppsUntil = try c.decodeIfPresent(Date.self, forKey: .allowAllAppsUntil)
     }
 
     /// Family timezone, falling back to the device timezone when the identifier is unknown.

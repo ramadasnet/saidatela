@@ -8,6 +8,7 @@ import {collections} from "../../data/collections"
 import {expireHoliday} from "../children/config"
 import {schedulesForPlan} from "../family/entitlement"
 import {getUsage} from "../usage/usage"
+import {deviceConfigForState, settleAllowAllApps} from "./allow-apps"
 import {pendingCommands} from "./commands"
 import {enableProtection} from "./protection"
 import {serializeProtection} from "./serialize"
@@ -46,7 +47,8 @@ export async function buildDeviceState(device: DeviceDocument & {_id: ObjectId},
     const now = new Date()
     const today = localDate(now, family.timezone)
     const protection = await settleProtection(device, now)
-    const config = await currentChildConfig(child, today)
+    const allowAllAppsUntil = await settleAllowAllApps(device, now)
+    const config = deviceConfigForState(await currentChildConfig(child, today))
     const day = effectiveDay(config, today)
     const [usage, commands] = await Promise.all([getUsage(child._id, today), pendingCommands(device._id)])
     // The revision must change for everything the client has to react to: child and device
@@ -71,6 +73,7 @@ export async function buildDeviceState(device: DeviceDocument & {_id: ObjectId},
         // Enforce the plan on read: a plan without custom schedules never ships stored schedules,
         // even when a downgrade has not been pruned yet (for example when a webhook was missed).
         config: {...config, schedules: schedulesForPlan(family, config.schedules), extraTimePresets: getSettings().screenTime.extraTimePresets},
-        commands
+        commands,
+        allowAllAppsUntil: allowAllAppsUntil ? allowAllAppsUntil.toISOString() : null
     }
 }

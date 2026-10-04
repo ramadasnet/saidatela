@@ -44,6 +44,7 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(state.commands.count, 1)
         XCTAssertEqual(state.commands[0].type, .locate)
         XCTAssertEqual(state.commands[0].id, "cmd_1")
+        XCTAssertNil(state.allowAllAppsUntil)
     }
 
     func testPairResponseDecodes() throws {

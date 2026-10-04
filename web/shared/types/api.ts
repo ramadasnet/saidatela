@@ -12,6 +12,15 @@ export interface SessionUser {
     isOwner: boolean
 }
 
+// Account preferences for the signed-in parent.
+export interface AccountSummary {
+    id: string
+    email: string
+    displayName?: string
+    mcpEnabled: boolean
+    mcpEndpoint: string
+}
+
 export interface PlanLimits {
     name: string
     parents: number
@@ -72,6 +81,8 @@ export interface DeviceSummary {
     lastLocation?: {latitude: number; longitude: number; accuracyMeters: number; at: string}
     locationRequestedAt?: string
     appsCount: number
+    // ISO instant until which app restrictions are lifted on this device, when still in the future.
+    allowAllAppsUntil?: string
     pairing?: {code: string; qr: string; expiresAt: string}
 }
 
@@ -160,6 +171,9 @@ export interface DeviceState {
     window: ClockWindow | null
     config: DeviceStateConfig
     commands: DeviceCommand[]
+    // When set and still in the future, clients must not apply app blocks, schedules or system app blocks.
+    // Daily limits and allowed hours still apply. Null when the device is under the normal rules.
+    allowAllAppsUntil: string | null
 }
 
 export interface DevicePairResponse {
