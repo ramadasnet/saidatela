@@ -25,18 +25,26 @@ final class PinService {
     }
 
     /// Stores a new PIN, replacing any previous one. Returns false when the format is invalid.
+    /// Hashing runs off the caller's actor.
     @discardableResult
-    func set(_ pin: String) -> Bool {
-        guard let record = PinHasher.make(pin: pin) else { return false }
+    func set(_ pin: String) async -> Bool {
+        guard let record = await PinHasher.makeDetached(pin: pin) else { return false }
         keychain.pinRecord = record
         log.info("PIN configured")
         return true
     }
 
-    /// Verifies a PIN against the stored record.
-    func verify(_ pin: String) -> Bool {
+    /// Verifies a PIN against the stored record. Records created with the weaker legacy scheme are re-hashed
+    /// with the current one once the PIN was entered correctly (migration on next PIN entry).
+    /// Hashing runs off the caller's actor.
+    func verify(_ pin: String) async -> Bool {
         guard let record = keychain.pinRecord else { return false }
-        return PinHasher.verify(pin: pin, record: record)
+        guard await PinHasher.verifyDetached(pin: pin, record: record) else { return false }
+        if PinHasher.needsUpgrade(record: record), let upgraded = await PinHasher.makeDetached(pin: pin) {
+            keychain.pinRecord = upgraded
+            log.info("PIN record upgraded to \(PinHasher.currentRounds) rounds")
+        }
+        return true
     }
 
     /// Removes the PIN.

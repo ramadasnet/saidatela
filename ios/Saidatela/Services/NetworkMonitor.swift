@@ -61,8 +61,12 @@ final class NetworkMonitor {
         let vpnActive = path.status == .satisfied && tunnel != nil
         vpnInfo = VpnInfo(active: vpnActive, name: tunnel?.name)
         if vpnActive && !vpnWasActive {
-            container.store.enqueue(event: DeviceEvent(type: .vpnConnected, data: DeviceEventData(name: tunnel?.name ?? "VPN")))
-            log.info("VPN connected on \(tunnel?.name ?? "?")")
+            do {
+                try container.store.enqueue(event: DeviceEvent(type: .vpnConnected, data: DeviceEventData(name: tunnel?.name ?? "VPN")))
+                log.info("VPN connected on \(tunnel?.name ?? "?")")
+            } catch {
+                log.warning("Could not queue the VPN event: \(error.localizedDescription)")
+            }
         }
         vpnWasActive = vpnActive
 
@@ -82,9 +86,13 @@ final class NetworkMonitor {
             self.networkInfo = NetworkInfo(type: type, ssid: ssid)
             guard let ssid = ssid, !ssid.isEmpty else { return }
             if ssid != self.container.store.lastReportedSSID {
-                self.container.store.lastReportedSSID = ssid
-                self.container.store.enqueue(event: DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: ssid)))
-                self.log.info("Wi-Fi connected to a new network")
+                do {
+                    try self.container.store.enqueue(event: DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: ssid)))
+                    self.container.store.lastReportedSSID = ssid
+                    self.log.info("Wi-Fi connected to a new network")
+                } catch {
+                    self.log.warning("Could not queue the Wi-Fi event: \(error.localizedDescription)")
+                }
             }
         }
     }

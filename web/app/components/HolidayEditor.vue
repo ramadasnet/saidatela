@@ -22,11 +22,16 @@ function toForm() {
     }
 }
 
-const form = ref(toForm())
-watch(
-    () => props.child.updatedAt,
-    () => (form.value = toForm())
-)
+const {form, saved} = useFormSync(toForm)
+
+// Inline validation for the date range, the daily limit and the allowed hours.
+const formError = computed(() => {
+    if (form.value.endDate < form.value.startDate) {
+        return "The end date must be on or after the start date."
+    }
+    const problem = (form.value.limited ? limitError(form.value.hours, form.value.minutes) : "") || (form.value.restricted ? windowError(form.value.start, form.value.end) : "")
+    return problem ? `${problem.charAt(0).toUpperCase()}${problem.slice(1)}` : ""
+})
 
 async function save() {
     const holiday = {
@@ -36,9 +41,11 @@ async function save() {
         dailyLimitMinutes: form.value.limited ? form.value.hours * 60 + form.value.minutes : null,
         window: form.value.restricted ? {start: form.value.start, end: form.value.end} : null
     }
+    const sent = JSON.parse(JSON.stringify(form.value))
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {holiday}}}), "Holiday mode saved.")
     if (updated) {
         children.upsert(updated)
+        saved(sent)
     }
 }
 </script>
@@ -69,7 +76,8 @@ async function save() {
             <span v-else class="muted">Any time</span>
         </div>
         <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy">Save holiday mode</button>
+            <button class="button button-primary" type="submit" :disabled="busy || Boolean(formError)">Save holiday mode</button>
+            <span v-if="formError" class="alert alert-error">{{ formError }}</span>
             <span v-if="success" class="alert alert-success">{{ success }}</span>
             <span v-if="error" class="alert alert-error">{{ error }}</span>
         </div>

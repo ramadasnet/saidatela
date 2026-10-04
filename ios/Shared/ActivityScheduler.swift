@@ -8,6 +8,8 @@ import SaidatelaCore
 /// - `saidatela.day`: 00:00-23:59 repeating interval carrying the usage threshold events,
 /// - `saidatela.window`: today's allowed window (start/end callbacks),
 /// - `saidatela.reactivate`: one-shot interval starting when a protection pause ends.
+/// Lives in `Shared` because the monitor extension re-registers the activities from its own process at the
+/// day boundary (offline rollover), when the cached plan no longer matches the registered thresholds.
 final class ActivityScheduler {
     private let container: SharedContainer
     private let center = DeviceActivityCenter()
@@ -23,7 +25,10 @@ final class ActivityScheduler {
     // MARK: - Monitoring
 
     /// Applies the monitoring plan derived from a decision, only touching DeviceActivity when something changed
-    /// (or always when `force` is set, e.g. after the app selections changed).
+    /// (or always when `force` is set, e.g. after the app selections changed). A threshold is counted usage
+    /// plus remaining allowance, so it stays put while counted usage rises and remaining falls by the same
+    /// amount. Foreground time in this app is outside that counted domain and does move the thresholds,
+    /// which is why a refresh after foreground usage restarts the day activity.
     func update(with decision: PolicyDecision, force: Bool = false) {
         let plan = ActivityPlanner.plan(for: decision)
         let clock = container.familyClock

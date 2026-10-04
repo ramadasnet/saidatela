@@ -11,6 +11,7 @@ import net.ramadasnet.saidatela.data.store.StateStore
 import net.ramadasnet.saidatela.data.store.UsageStore
 import net.ramadasnet.saidatela.data.store.saidatelaDataStore
 import net.ramadasnet.saidatela.domain.PolicyEngine
+import net.ramadasnet.saidatela.service.AndroidEnforcementHost
 import net.ramadasnet.saidatela.service.EnforcementController
 import net.ramadasnet.saidatela.service.ForegroundTracker
 import net.ramadasnet.saidatela.service.SettingsGuard
@@ -64,11 +65,11 @@ object AppGraph {
     val settingsGuard: SettingsGuard by lazy { SettingsGuard(application.getString(R.string.app_name), application.getString(R.string.accessibility_service_label)) }
 
     val usageSession: UsageSession by lazy { UsageSession(usageStore, stateStore) }
-    val enforcement: EnforcementController by lazy { EnforcementController(application, policyEngine, stateStore, usageSession, permissions, inventory) }
+    val enforcement: EnforcementController by lazy { EnforcementController(AndroidEnforcementHost(application, permissions, inventory), policyEngine, stateStore, usageSession) }
 
-    val unlinker: Unlinker by lazy { Unlinker(application, secureStore, stateStore, usageStore, queueStore, notifications, scheduler, enforcement) }
+    val unlinker: Unlinker by lazy { Unlinker(application, secureStore, stateStore, usageSession, queueStore, notifications, scheduler, enforcement) }
     val events: EventReporter by lazy { EventReporter(api, queueStore) { unlinker.unlink("401 on events") } }
-    val protection: ProtectionManager by lazy { ProtectionManager(api, secureStore, stateStore, queueStore, scheduler) { unlinker.unlink("401 on protection") } }
+    val protection: ProtectionManager by lazy { ProtectionManager(api, secureStore, stateStore, scheduler) { unlinker.unlink("401 on protection") } }
     val location: LocationReporter by lazy { LocationReporter(application, api, permissions) }
     val sync: SyncManager by lazy {
         SyncManager(application, api, secureStore, stateStore, queueStore, usageSession, protection, events, notifications, inventory, location, enforcement, deviceInfo, foreground, unlinker) { networkSnapshotProvider() }

@@ -12,6 +12,7 @@ struct PinSetupView: View {
     @State private var pin = ""
     @State private var confirmation = ""
     @State private var error: String?
+    @State private var saving = false
 
     var body: some View {
         ScrollView {
@@ -33,11 +34,11 @@ struct PinSetupView: View {
                     Text(error).font(.footnote).foregroundStyle(.red)
                 }
 
-                Button("Save PIN") { save() }
+                Button("Save PIN") { Task { await save() } }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .frame(maxWidth: .infinity)
-                    .disabled(!model.services.pin.isValid(pin) || pin != confirmation)
+                    .disabled(saving || !model.services.pin.isValid(pin) || pin != confirmation)
 
                 if allowSkip {
                     Button("Skip for now") { onFinished() }
@@ -53,8 +54,9 @@ struct PinSetupView: View {
         .navigationTitle("Offline PIN")
     }
 
-    /// Validates and stores the PIN.
-    private func save() {
+    /// Validates and stores the PIN. Hashing runs off the main actor.
+    private func save() async {
+        guard !saving else { return }
         guard model.services.pin.isValid(pin) else {
             error = "The PIN must have 4 to 8 digits."
             return
@@ -63,7 +65,12 @@ struct PinSetupView: View {
             error = "The PINs do not match."
             return
         }
-        model.services.pin.set(pin)
+        saving = true
+        defer { saving = false }
+        guard await model.services.pin.set(pin) else {
+            error = "The PIN could not be saved."
+            return
+        }
         onFinished()
     }
 }

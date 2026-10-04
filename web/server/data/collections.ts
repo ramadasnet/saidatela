@@ -86,6 +86,27 @@ export async function collections(): Promise<Collections> {
     }
 }
 
+// MongoDB's IndexNotFound (code 27). Anything else, including a timeout or auth error, is real.
+export function isMissingIndexError(error: unknown): boolean {
+    if (!error || typeof error !== "object") {
+        return false
+    }
+    const code = "code" in error ? error.code : undefined
+    const codeName = "codeName" in error ? error.codeName : undefined
+    return code === 27 || codeName === "IndexNotFound"
+}
+
+// Drop an index that may already be gone. Unexpected errors propagate.
+export async function dropIndexIfPresent(drop: () => Promise<unknown>): Promise<void> {
+    try {
+        await drop()
+    } catch (error) {
+        if (!isMissingIndexError(error)) {
+            throw error
+        }
+    }
+}
+
 // Ensure uniqueness, lookup and TTL indexes exist. TTL indexes are best effort because some
 // MongoDB compatible layers do not support them; expired documents are also filtered in queries.
 export async function ensureIndexes(): Promise<void> {
@@ -123,12 +144,19 @@ export async function ensureIndexes(): Promise<void> {
         db.timeRequests.createIndex({tokenHash: 1}, {unique: true}),
         db.timeRequests.createIndex({familyId: 1, childId: 1, date: 1, status: 1}),
         db.timeRequests.createIndex({childId: 1, pendingDate: 1}, {unique: true, sparse: true}),
-        db.deviceCommands.createIndex({deviceId: 1, timeRequestId: 1}, {unique: true, sparse: true}),
+        // Idempotency markers: at most one command per device and request, one event per marker.
+        db.deviceCommands.createIndex({dedupeKey: 1}, {unique: true, sparse: true}),
+        db.events.createIndex({dedupeKey: 1}, {unique: true, sparse: true}),
         db.events.createIndex({familyId: 1, childId: 1, at: -1}),
         db.events.createIndex({deviceId: 1, at: -1}),
         db.notifications.createIndex({familyId: 1, createdAt: -1}),
         db.webhookEvents.createIndex({eventId: 1}, {unique: true})
     ])
+    // Old command uniqueness (deviceId, timeRequestId) collided for commands without a request
+    // id; replaced by the single field dedupeKey index above. A missing index is expected on a
+    // fresh database. Any other drop failure must surface, or startup would report indexes ready
+    // while the old unique index is still rejecting commands that have no request id.
+    await dropIndexIfPresent(() => db.deviceCommands.dropIndex("deviceId_1_timeRequestId_1"))
     await Promise.allSettled([
         db.sessions.createIndex({expiresAt: 1}, {expireAfterSeconds: 0}),
         db.loginTokens.createIndex({expiresAt: 1}, {expireAfterSeconds: 0}),

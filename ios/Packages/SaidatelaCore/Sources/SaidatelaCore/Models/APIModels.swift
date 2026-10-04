@@ -118,7 +118,8 @@ public struct DeviceEventData: Codable, Equatable, Sendable {
     }
 }
 
-/// A single timeline event for `POST /api/device/events`.
+/// A single timeline event. The local `id` round-trips through storage so the offline queue keeps stable
+/// identities across encode/decode (idempotent sends); on the wire the id is never sent, see `EventPayload`.
 public struct DeviceEvent: Codable, Equatable, Identifiable, Sendable {
     /// Local id used to deduplicate the offline queue, never sent to the server.
     public var id: UUID
@@ -134,12 +135,13 @@ public struct DeviceEvent: Codable, Equatable, Identifiable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case type, at, data
+        case id, type, at, data
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = UUID()
+        // Only absent when the event comes from a payload without ids: keep it decodable either way.
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         type = try c.decode(DeviceEventType.self, forKey: .type)
         at = try c.decode(Date.self, forKey: .at)
         data = try c.decodeIfPresent(DeviceEventData.self, forKey: .data) ?? DeviceEventData()
@@ -147,18 +149,44 @@ public struct DeviceEvent: Codable, Equatable, Identifiable, Sendable {
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
         try c.encode(type, forKey: .type)
         try c.encode(at, forKey: .at)
         try c.encode(data, forKey: .data)
     }
 }
 
+/// Wire copy of a timeline event for `POST /api/device/events`: exactly the fields of the contract,
+/// without the local queue id.
+public struct EventPayload: Codable, Equatable, Sendable {
+    public var type: DeviceEventType
+    public var at: Date
+    public var data: DeviceEventData
+
+    public init(type: DeviceEventType, at: Date, data: DeviceEventData) {
+        self.type = type
+        self.at = at
+        self.data = data
+    }
+
+    public init(event: DeviceEvent) {
+        self.type = event.type
+        self.at = event.at
+        self.data = event.data
+    }
+}
+
 /// `POST /api/device/events` body.
 public struct EventsRequest: Codable, Equatable, Sendable {
-    public var events: [DeviceEvent]
+    public var events: [EventPayload]
 
-    public init(events: [DeviceEvent]) {
+    public init(events: [EventPayload]) {
         self.events = events
+    }
+
+    /// Builds the wire body from queued events (their local ids are dropped).
+    public init(events: [DeviceEvent]) {
+        self.events = events.map(EventPayload.init(event:))
     }
 }
 

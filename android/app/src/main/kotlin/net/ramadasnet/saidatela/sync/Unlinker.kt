@@ -10,10 +10,10 @@ import kotlinx.coroutines.sync.withLock
 import net.ramadasnet.saidatela.data.store.QueueStore
 import net.ramadasnet.saidatela.data.store.SecureStore
 import net.ramadasnet.saidatela.data.store.StateStore
-import net.ramadasnet.saidatela.data.store.UsageStore
 import net.ramadasnet.saidatela.service.DnsVpnService
 import net.ramadasnet.saidatela.service.EnforcementController
 import net.ramadasnet.saidatela.service.MonitorService
+import net.ramadasnet.saidatela.service.UsageSession
 import net.ramadasnet.saidatela.system.ChildNotifications
 import net.ramadasnet.saidatela.system.ProtectionScheduler
 import net.ramadasnet.saidatela.ui.MainActivity
@@ -24,7 +24,7 @@ class Unlinker(
     private val context: Context,
     private val secureStore: SecureStore,
     private val stateStore: StateStore,
-    private val usageStore: UsageStore,
+    private val usageSession: UsageSession,
     private val queueStore: QueueStore,
     private val notifications: ChildNotifications,
     private val scheduler: ProtectionScheduler,
@@ -48,7 +48,7 @@ class Unlinker(
 
         secureStore.clearAll()
         stateStore.clear()
-        usageStore.clear()
+        usageSession.resetAfterUnlink()
         queueStore.clear()
         scheduler.cancel()
         WorkScheduler.cancel(context)

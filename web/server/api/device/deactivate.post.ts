@@ -6,6 +6,8 @@ import {assertReactivatePreset, disableProtection} from "../../domain/devices/pr
 import {serializeProtection} from "../../domain/devices/serialize"
 import {hashSecret, normalizeShortCode} from "../../utils/codes"
 import logger from "../../utils/logger"
+import {enforceRateLimit} from "../../utils/rate-limit"
+import {getSettings} from "../../utils/settings"
 
 const bodySchema = z.object({
     code: z.string().min(6).max(20),
@@ -15,6 +17,8 @@ const bodySchema = z.object({
 export default defineEventHandler(async (event) => {
     const {device} = await requireDevice(event)
     const body = await readValidatedBody(event, bodySchema.parse)
+    // Deactivation codes are short secrets: throttle per client IP and per device to slow brute force.
+    enforceRateLimit(event, getSettings().rateLimit.deviceDeactivate, "deviceDeactivate", [`device:${device._id.toHexString()}`])
     // Validate the preset before consuming the one time code.
     assertReactivatePreset("code", body.reactivateAfterMinutes)
     const db = await collections()

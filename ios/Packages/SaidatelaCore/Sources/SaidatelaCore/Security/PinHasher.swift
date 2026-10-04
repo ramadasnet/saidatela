@@ -16,10 +16,15 @@ public struct PinRecord: Codable, Equatable, Sendable {
 }
 
 /// Creates and verifies PIN records.
+///
+/// Records created by this version use `currentRounds` iterations; older records verify against the round
+/// count stored inside them and are re-hashed with the current scheme on the next successful PIN entry
+/// (`PinHasher.needsUpgrade(record:)`).
 public enum PinHasher {
     /// PINs must be 4 to 8 digits.
     public static let allowedLengths = 4...8
-    private static let defaultRounds = 10_000
+    /// Rounds of newly created records (moderately hardened iterated SHA-256).
+    public static let currentRounds = 200_000
 
     /// Validates the PIN format.
     public static func isValid(pin: String) -> Bool {
@@ -33,8 +38,28 @@ public enum PinHasher {
         salt.withUnsafeMutableBytes { buffer in
             for i in 0..<buffer.count { buffer[i] = UInt8.random(in: 0...255) }
         }
-        let hash = digest(pin: pin, salt: salt, rounds: defaultRounds)
-        return PinRecord(salt: salt, hash: hash, rounds: defaultRounds)
+        let hash = digest(pin: pin, salt: salt, rounds: currentRounds)
+        return PinRecord(salt: salt, hash: hash, rounds: currentRounds)
+    }
+
+    /// True when a record was created with a weaker scheme and should be re-hashed after a successful verify.
+    public static func needsUpgrade(record: PinRecord) -> Bool {
+        return record.rounds < currentRounds
+    }
+
+    /// Hashes a new PIN away from the caller's actor. `currentRounds` is large enough to stall the UI
+    /// when it runs on the main actor during setup.
+    public static func makeDetached(pin: String) async -> PinRecord? {
+        return await Task.detached(priority: .userInitiated) {
+            PinHasher.make(pin: pin)
+        }.value
+    }
+
+    /// Verifies a PIN away from the caller's actor, for the same reason as `makeDetached`.
+    public static func verifyDetached(pin: String, record: PinRecord) async -> Bool {
+        return await Task.detached(priority: .userInitiated) {
+            PinHasher.verify(pin: pin, record: record)
+        }.value
     }
 
     /// Constant time comparison of the PIN against a record.

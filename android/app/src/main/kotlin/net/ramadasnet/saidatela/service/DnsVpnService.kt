@@ -39,6 +39,11 @@ class DnsVpnService : VpnService() {
     @Volatile
     private var activeCode: String? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        isServiceAlive = true
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
@@ -51,7 +56,13 @@ class DnsVpnService : VpnService() {
                 val code = intent?.getStringExtra(EXTRA_CODE)?.trim().orEmpty()
                 val request = ++startRequest
                 if (code.isNotEmpty()) {
-                    start(code, startId)
+                    if (isLinked() && !stopRequested) {
+                        start(code, startId)
+                    } else {
+                        // Never (re-)establish the tunnel on an unlinked device or after a stop raced with this start.
+                        shutdown()
+                        stopSelfResult(startId)
+                    }
                 } else if (AppGraph.isInitialized) {
                     recoverPersistedConfiguration(request, startId)
                 } else {
@@ -71,8 +82,12 @@ class DnsVpnService : VpnService() {
     override fun onDestroy() {
         serviceScope.cancel()
         shutdown()
+        isServiceAlive = false
         super.onDestroy()
     }
+
+    /** True while the device is paired (or the graph is not up yet), i.e. the tunnel may exist at all. */
+    private fun isLinked(): Boolean = !AppGraph.isInitialized || AppGraph.secureStore.isPaired
 
     /** Loads the persisted NextDNS configuration before handling a sticky restart. */
     private fun recoverPersistedConfiguration(request: Int, startId: Int) {
@@ -83,7 +98,9 @@ class DnsVpnService : VpnService() {
                 ?.trim()
                 .orEmpty()
             if (request != startRequest) return@launch
-            if (code.isEmpty()) {
+            if (code.isEmpty() || !isLinked() || stopRequested) {
+                // Disabled by the parents or unlinked meanwhile: tear down and refuse to re-establish.
+                shutdown()
                 stopSelfResult(startId)
             } else {
                 start(code, startId)
@@ -197,12 +214,21 @@ class DnsVpnService : VpnService() {
         var isRunning: Boolean = false
             private set
 
+        /** True while the service instance exists (the tunnel may still be starting or stopping). */
+        @Volatile
+        private var isServiceAlive: Boolean = false
+
+        /** True after `stop` until the next `start`: an in flight or new start must not re-establish the tunnel. */
+        @Volatile
+        private var stopRequested: Boolean = false
+
         /** Starts (or reconfigures) the tunnel for a NextDNS configuration code. Requires prior VPN consent. */
         fun start(context: Context, code: String) {
             if (VpnService.prepare(context) != null) {
                 Log.w(TAG, "VPN consent missing, skipping DNS tunnel start")
                 return
             }
+            stopRequested = false
             val intent = Intent(context, DnsVpnService::class.java).putExtra(EXTRA_CODE, code)
             try {
                 context.startService(intent)
@@ -211,14 +237,19 @@ class DnsVpnService : VpnService() {
             }
         }
 
-        /** Stops the tunnel if it is running. */
+        /** Stops the tunnel and blocks any re-establishment until `start` is called again. */
         fun stop(context: Context) {
-            if (!isRunning) return
+            // Set the latch first: a start already queued must not win against this stop.
+            stopRequested = true
+            if (!isRunning && !isServiceAlive) return
             val intent = Intent(context, DnsVpnService::class.java).setAction(ACTION_STOP)
             try {
+                // Always deliver the stop when a service instance exists: `isRunning` is false while the tunnel is
+                // still starting, and a sticky restart must not re-establish it after a disable / unlink.
                 context.startService(intent)
             } catch (error: Exception) {
                 Log.w(TAG, "Could not stop the DNS tunnel: ${error.message}")
+                runCatching { context.stopService(Intent(context, DnsVpnService::class.java)) }
             }
         }
     }

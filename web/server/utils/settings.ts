@@ -35,6 +35,12 @@ const planSchema = z.object({
     stripePriceId: str.default("")
 })
 
+// One rate limit bucket: at most `maxAttempts` requests per key within `windowSeconds`.
+const rateLimitBucketSchema = z.object({
+    maxAttempts: int.min(1),
+    windowSeconds: int.min(1)
+})
+
 // Full settings tree. Keep in sync with settings.json.
 export const settingsSchema = z.object({
     app: z.object({
@@ -69,6 +75,18 @@ export const settingsSchema = z.object({
     security: z.object({
         sessionSecret: str,
         checkOrigin: bool
+    }),
+    // Throttling of abuse-prone endpoints (see docs/device-api.md). Keep in sync with settings.json.
+    rateLimit: z.object({
+        enabled: bool,
+        // Trust X-Forwarded-For for the client IP only behind a proxy that sanitizes it; otherwise the
+        // direct connection address is used so callers cannot rotate IPs by spoofing the header.
+        trustProxy: bool,
+        devicePair: rateLimitBucketSchema,
+        deviceDeactivate: rateLimitBucketSchema,
+        magicLink: rateLimitBucketSchema,
+        codeIssue: rateLimitBucketSchema,
+        timeRequest: rateLimitBucketSchema
     }),
     mail: z.object({
         host: str,

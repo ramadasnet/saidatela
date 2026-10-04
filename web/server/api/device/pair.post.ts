@@ -9,6 +9,8 @@ import {recordEvent} from "../../domain/events/record"
 import {addNotification} from "../../domain/notifications/notify"
 import {generateOpaqueToken, hashSecret, normalizeShortCode} from "../../utils/codes"
 import logger from "../../utils/logger"
+import {enforceRateLimit} from "../../utils/rate-limit"
+import {getSettings} from "../../utils/settings"
 
 const bodySchema = z.object({
     code: z.string().min(6).max(20),
@@ -23,6 +25,8 @@ const bodySchema = z.object({
 export default defineEventHandler(async (event) => {
     const body = await readValidatedBody(event, bodySchema.parse)
     const code = normalizeShortCode(body.code)
+    // Pairing codes are short secrets: throttle per client IP and per code to slow brute force.
+    enforceRateLimit(event, getSettings().rateLimit.devicePair, "devicePair", [`code:${code}`])
     const device = await findDeviceByPairingCode(code)
     if (!device) {
         logger.warn("Device.pair", "Invalid or expired pairing code")
@@ -59,6 +63,9 @@ export default defineEventHandler(async (event) => {
     }
     const [child, family] = await Promise.all([db.children.findOne({_id: device.childId}), db.families.findOne({_id: device.familyId})])
     if (!child || !family) {
+        // The claim above already activated the device: remove it again so no orphaned active device
+        // is left behind when the child or family disappeared between creation and pairing.
+        await db.devices.deleteOne({_id: device._id})
         throw createError({statusCode: 410, statusMessage: "The child for this device no longer exists"})
     }
     await recordEvent(device.familyId, device.childId, {type: "device_paired", deviceId: device._id, data: {name: device.name, platform: device.platform, model: body.model}})

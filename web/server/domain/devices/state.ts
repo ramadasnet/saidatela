@@ -6,6 +6,7 @@ import {localDate} from "~~/shared/time"
 import type {ChildDocument, DeviceDocument, FamilyDocument, ProtectionState} from "~~/shared/types/domain"
 import {collections} from "../../data/collections"
 import {expireHoliday} from "../children/config"
+import {schedulesForPlan} from "../family/entitlement"
 import {getUsage} from "../usage/usage"
 import {deviceConfigForState, settleAllowAllApps} from "./allow-apps"
 import {pendingCommands} from "./commands"
@@ -33,6 +34,14 @@ export async function settleProtection(device: DeviceDocument & {_id: ObjectId},
     return protection
 }
 
+// Revision covering everything a client must react to. The effective config also depends on the
+// family's plan (custom schedules are filtered), so a plan change has to move the revision even
+// when the child and device documents did not.
+export function deviceStateRevision(childUpdatedAt: Date, deviceUpdatedAt: Date, familyUpdatedAt: Date, usageUpdatedAt: Date | undefined, commandCreatedAt: string[]): Date {
+    const commandRevision = commandCreatedAt.reduce((max, createdAt) => Math.max(max, Date.parse(createdAt) || 0), 0)
+    return new Date(Math.max(childUpdatedAt.getTime(), deviceUpdatedAt.getTime(), familyUpdatedAt.getTime(), usageUpdatedAt?.getTime() ?? 0, commandRevision))
+}
+
 // Assemble the complete state for a device.
 export async function buildDeviceState(device: DeviceDocument & {_id: ObjectId}, child: ChildDocument & {_id: ObjectId}, family: FamilyDocument): Promise<DeviceState> {
     const now = new Date()
@@ -42,7 +51,10 @@ export async function buildDeviceState(device: DeviceDocument & {_id: ObjectId},
     const config = deviceConfigForState(await currentChildConfig(child, today))
     const day = effectiveDay(config, today)
     const [usage, commands] = await Promise.all([getUsage(child._id, today), pendingCommands(device._id)])
-    const revision = new Date(Math.max(child.updatedAt.getTime(), device.updatedAt.getTime()))
+    // The revision must change for everything the client has to react to: child and device
+    // configuration and protection (updatedAt), allowance changes of the usage day (extra time or
+    // time used by a sibling device) and newly enqueued commands.
+    const revision = deviceStateRevision(child.updatedAt, device.updatedAt, family.updatedAt, usage.updatedAt, commands.map((command) => command.createdAt))
     return {
         revision: revision.toISOString(),
         serverTime: now.toISOString(),
@@ -58,7 +70,9 @@ export async function buildDeviceState(device: DeviceDocument & {_id: ObjectId},
             holiday: day.holiday
         },
         window: day.window,
-        config: {...config, extraTimePresets: getSettings().screenTime.extraTimePresets},
+        // Enforce the plan on read: a plan without custom schedules never ships stored schedules,
+        // even when a downgrade has not been pruned yet (for example when a webhook was missed).
+        config: {...config, schedules: schedulesForPlan(family, config.schedules), extraTimePresets: getSettings().screenTime.extraTimePresets},
         commands,
         allowAllAppsUntil: allowAllAppsUntil ? allowAllAppsUntil.toISOString() : null
     }

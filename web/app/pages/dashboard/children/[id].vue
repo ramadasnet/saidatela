@@ -33,8 +33,10 @@ const {data: events, refresh: refreshEvents} = await useFetch<TimelineEvent[]>((
 
 const addingDevice = ref(false)
 const {busy, error, run} = useApiAction()
-const settings = ref({name: child.value?.name ?? "", color: child.value?.color ?? "#2f5bea"})
-watch(child, (value) => value && (settings.value = {name: value.name, color: value.color}))
+// Local profile buffer: only follows the store copy while untouched, so the 60s poll cannot reset it mid-typing.
+const {form: settings, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: child.value?.name ?? "", color: child.value?.color ?? ""}))
+// The page component is reused across /dashboard/children/:id. A dirty profile must not follow the route.
+watch(childId, () => resetSettings())
 
 async function reload() {
     const fresh = await $fetch<ChildSummary>(`/api/children/${childId.value}`)
@@ -43,9 +45,12 @@ async function reload() {
 }
 
 async function saveSettings() {
+    // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
+    const sent = JSON.parse(JSON.stringify(settings.value))
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: settings.value}))
     if (updated) {
         children.upsert(updated)
+        settingsSaved(sent)
     }
 }
 
@@ -85,7 +90,7 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
 
         <div v-if="tab === 'time'" class="stack" style="gap: 20px">
-            <TimeRequests :child-id="childId" />
+            <TimeRequests :child-id="childId" @changed="reload" />
             <div class="grid grid-2">
                 <div class="card">
                     <div class="card-header">
@@ -94,7 +99,7 @@ onBeforeUnmount(() => clearInterval(timer))
                     </div>
                     <TimeBudget :today="child.today" />
                     <p class="eyebrow" style="margin: 18px 0 6px">Give extra time</p>
-                    <ExtraTimeButtons :child="child" />
+                    <ExtraTimeButtons :child="child" @changed="reload" />
                 </div>
                 <div class="card">
                     <div class="card-header">
@@ -103,12 +108,12 @@ onBeforeUnmount(() => clearInterval(timer))
                     <UsageChart :days="usage ?? []" />
                 </div>
             </div>
-            <WeekLimitsEditor :child="child" />
+            <WeekLimitsEditor :key="child.id" :child="child" />
         </div>
 
-        <AppPoliciesEditor v-else-if="tab === 'apps'" :child="child" />
-        <SchedulesEditor v-else-if="tab === 'schedules' && family" :child="child" :limits="family.limits" />
-        <HolidayEditor v-else-if="tab === 'holiday'" :child="child" />
+        <AppPoliciesEditor v-else-if="tab === 'apps'" :key="child.id" :child="child" />
+        <SchedulesEditor v-else-if="tab === 'schedules' && family" :key="child.id" :child="child" :limits="family.limits" />
+        <HolidayEditor v-else-if="tab === 'holiday'" :key="child.id" :child="child" />
 
         <div v-else-if="tab === 'devices'" class="stack" style="gap: 20px">
             <div class="row spread">

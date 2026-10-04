@@ -10,6 +10,7 @@ useSeoMeta({title: "Pricing", description: "Free, Plus and Max plans for Saidate
 const config = useRuntimeConfig()
 const auth = useAuthStore()
 const route = useRoute()
+const router = useRouter()
 const plans = config.public.plans as Record<PlanId, PlanLimits>
 const {busy, error, run} = useApiAction()
 
@@ -27,12 +28,17 @@ async function subscribe(plan: PlanId) {
     }
 }
 
-// Continue a checkout the parent started before logging in.
-onMounted(() => {
+// Continue a checkout the parent started before logging in. The query parameter is consumed and
+// cleared once, so navigating back to /pricing?plan=... can never launch a second checkout.
+onMounted(async () => {
     const plan = route.query.plan
-    if (auth.user && (plan === "plus" || plan === "max")) {
-        subscribe(plan)
+    if (!auth.user || (plan !== "plus" && plan !== "max")) {
+        return
     }
+    const query = {...route.query}
+    delete query.plan
+    await router.replace({query})
+    subscribe(plan)
 })
 </script>
 

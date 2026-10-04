@@ -9,19 +9,26 @@ const children = useChildrenStore()
 const {busy, error, success, run} = useApiAction()
 
 const search = ref("")
-const policies = ref<Record<string, AppPolicyOption>>({})
-const system = ref({...props.child.config.system})
-const nextDns = ref({enabled: props.child.config.nextDns?.enabled ?? false, code: props.child.config.nextDns?.code ?? ""})
 const iosOnly = computed(() => props.child.devices.length > 0 && props.child.devices.every((device) => device.platform === "ios"))
 
-// Rebuild the local policy map from the child configuration.
-function reset() {
-    policies.value = Object.fromEntries(props.child.config.apps.map((entry) => [entry.appId, entry.policy]))
-    system.value = {...props.child.config.system}
-    nextDns.value = {enabled: props.child.config.nextDns?.enabled ?? false, code: props.child.config.nextDns?.code ?? ""}
+// Editable copy of the policy map, system blocks and NextDNS settings; follows the child only while untouched.
+function toForm() {
+    return {
+        policies: Object.fromEntries(props.child.config.apps.map((entry) => [entry.appId, entry.policy])) as Record<string, AppPolicyOption>,
+        system: {...props.child.config.system},
+        nextDns: {enabled: props.child.config.nextDns?.enabled ?? false, code: props.child.config.nextDns?.code ?? ""}
+    }
 }
-reset()
-watch(() => props.child.updatedAt, reset)
+const {form, saved} = useFormSync(toForm)
+
+// Apps with no explicit entry use the "Default" policy; the map alone cannot express that.
+function policyOf(appId: string): AppPolicyOption {
+    return form.value.policies[appId] ?? "default"
+}
+
+function setPolicy(appId: string, event: Event) {
+    form.value.policies[appId] = (event.target as HTMLSelectElement).value as AppPolicyOption
+}
 
 // Apps known from the devices plus any app that has a policy but is no longer installed.
 const apps = computed(() => {
@@ -36,15 +43,17 @@ const apps = computed(() => {
 })
 
 async function save() {
-    const entries: AppPolicyEntry[] = Object.entries(policies.value)
+    const entries: AppPolicyEntry[] = Object.entries(form.value.policies)
         .filter(([, policy]) => policy !== "default")
         .map(([appId, policy]) => ({appId, policy: policy as AppPolicyEntry["policy"]}))
+    const sent = JSON.parse(JSON.stringify(form.value))
     const updated = await run(
-        () => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {apps: entries, system: system.value, nextDns: nextDns.value.enabled || nextDns.value.code ? nextDns.value : null}}}),
+        () => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {apps: entries, system: form.value.system, nextDns: form.value.nextDns.enabled || form.value.nextDns.code ? form.value.nextDns : null}}}),
         "App rules saved."
     )
     if (updated) {
         children.upsert(updated)
+        saved(sent)
     }
 }
 </script>
@@ -56,13 +65,13 @@ async function save() {
                 <h3>System apps and DNS</h3>
             </div>
             <div class="stack">
-                <label class="checkbox"><input v-model="system.settingsBlocked" type="checkbox" /> Block the system Settings app <small class="muted">(Android only)</small></label>
-                <label class="checkbox"><input v-model="system.storeBlocked" type="checkbox" /> Block Play Store / App Store</label>
+                <label class="checkbox"><input v-model="form.system.settingsBlocked" type="checkbox" /> Block the system Settings app <small class="muted">(Android only)</small></label>
+                <label class="checkbox"><input v-model="form.system.storeBlocked" type="checkbox" /> Block Play Store / App Store</label>
                 <div class="row" style="margin-top: 8px">
-                    <label class="checkbox"><input v-model="nextDns.enabled" type="checkbox" /> Use NextDNS</label>
-                    <input v-model="nextDns.code" class="input compact" type="text" placeholder="NextDNS configuration ID" :required="nextDns.enabled" maxlength="12" />
+                    <label class="checkbox"><input v-model="form.nextDns.enabled" type="checkbox" /> Use NextDNS</label>
+                    <input v-model="form.nextDns.code" class="input compact" type="text" placeholder="NextDNS configuration ID" :required="form.nextDns.enabled" maxlength="12" />
                     <small class="muted"
-                        >The device will use the encrypted endpoint <span class="mono">https://dns.nextdns.io/{{ nextDns.code || "id" }}</span></small
+                        >The device will use the encrypted endpoint <span class="mono">https://dns.nextdns.io/{{ form.nextDns.code || "id" }}</span></small
                     >
                 </div>
             </div>
@@ -98,7 +107,7 @@ async function save() {
                             <span v-for="platform in app.platforms" :key="platform" class="badge badge-gray" style="margin-right: 4px">{{ platform }}</span>
                         </td>
                         <td>
-                            <select v-model="policies[app.appId]" class="select">
+                            <select class="select" :value="policyOf(app.appId)" @change="setPolicy(app.appId, $event)">
                                 <option value="default">Default</option>
                                 <option value="allow_always">Always allow</option>
                                 <option value="block">Always block</option>

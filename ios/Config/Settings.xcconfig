@@ -21,5 +21,9 @@ SAIDATELA_LOCATION_THROTTLE_SECONDS = 600
 // BGAppRefreshTask identifier (must also be listed in Info.plist BGTaskSchedulerPermittedIdentifiers).
 SAIDATELA_BG_REFRESH_TASK_ID = net.ramadasnet.saidatela.refresh
 
+// APNs environment written into the `aps-environment` entitlement: development profiles only accept
+// "development", App Store / TestFlight builds need "production". Override per configuration below.
+SAIDATELA_APNS_ENVIRONMENT = production
+
 // Apple Developer team used for automatic signing. Empty by default, set it locally or in CI.
 SAIDATELA_DEVELOPMENT_TEAM =

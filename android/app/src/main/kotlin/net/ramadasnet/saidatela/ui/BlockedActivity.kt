@@ -3,6 +3,8 @@ package net.ramadasnet.saidatela.ui
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -28,10 +30,22 @@ class BlockedActivity : ComponentActivity() {
 
     private var reason by mutableStateOf(BlockReason.APP_BLOCKED)
 
+    /** Releases the "keep screen on" flag again so an untouched block screen does not drain the battery. */
+    private val windowHandler = Handler(Looper.getMainLooper())
+    private val keepAwake = KeepAwake(
+        KEEP_SCREEN_ON_MILLIS,
+        { runnable, delay -> windowHandler.postDelayed(runnable, delay) },
+        { runnable -> windowHandler.removeCallbacks(runnable) },
+        { awake ->
+            if (awake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         reason = readReason(intent)
         configureWindow()
+        keepAwake.poke()
 
         // The child must not be able to dismiss the screen with the back gesture.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -69,7 +83,10 @@ class BlockedActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         reason = readReason(intent)
+        // singleTask reuses this activity. Restart the awake window or it expires from the previous opening.
+        keepAwake.poke()
     }
 
     /** Shows the activity over the lock screen and turns the screen on (manifest flags plus runtime API). */
@@ -81,7 +98,18 @@ class BlockedActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** Every interaction restarts the short keep-screen-on window. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        keepAwake.poke()
+    }
+
+    override fun onDestroy() {
+        keepAwake.cancel()
+        windowHandler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     /** Reads the block reason from the intent, defaulting to a generic app block. */
@@ -135,5 +163,8 @@ class BlockedActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_REASON = "reason"
+
+        /** How long the block screen keeps the screen on after the last interaction (battery friendly trade off). */
+        private const val KEEP_SCREEN_ON_MILLIS = 60_000L
     }
 }

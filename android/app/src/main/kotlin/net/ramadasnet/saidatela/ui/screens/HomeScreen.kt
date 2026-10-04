@@ -119,7 +119,7 @@ fun HomeScreen(protectionIncomplete: Boolean, onFixPermissions: () -> Unit, onPa
             hasPin = AppGraph.protection.hasPin,
             onDismiss = { showUnlock = false },
             onVerifyPin = { pin -> AppGraph.protection.verifyPin(pin) },
-            onVerifyCode = { code -> AppGraph.protection.disableWithCode(code, reactivateAfterMinutes = 10) },
+            onVerifyCode = { code, minutes -> AppGraph.protection.disableWithCode(code, reactivateAfterMinutes = minutes) },
             onUnlocked = { method ->
                 showUnlock = false
                 onParentAreaUnlocked(method)

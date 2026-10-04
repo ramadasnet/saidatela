@@ -4,11 +4,14 @@ import {requireAuth} from "../../../domain/auth/session"
 import {requireFamilyDevice} from "../../../domain/children/access"
 import {generateShortCode, hashSecret} from "../../../utils/codes"
 import logger from "../../../utils/logger"
+import {enforceRateLimit} from "../../../utils/rate-limit"
 import {getSettings} from "../../../utils/settings"
 
 export default defineEventHandler(async (event) => {
     const {family, user} = await requireAuth(event)
     const device = await requireFamilyDevice(event, family._id)
+    // One time codes are short secrets: throttle their generation per user and per device.
+    enforceRateLimit(event, getSettings().rateLimit.codeIssue, "codeIssue", [`user:${user._id.toHexString()}`, `device:${device._id.toHexString()}`])
     if (device.status !== "active") {
         throw createError({statusCode: 409, statusMessage: "This device has not been paired yet"})
     }

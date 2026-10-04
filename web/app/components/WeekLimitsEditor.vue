@@ -27,11 +27,19 @@ function toForm(): Record<Weekday, DayForm> {
     ) as Record<Weekday, DayForm>
 }
 
-const form = ref(toForm())
-watch(
-    () => props.child.updatedAt,
-    () => (form.value = toForm())
-)
+const {form, saved} = useFormSync(toForm)
+
+// Inline validation pointing at the offending weekday before anything reaches the server.
+const formError = computed(() => {
+    for (const day of weekdays) {
+        const entry = form.value[day]
+        const problem = (entry.limited ? limitError(entry.hours, entry.minutes) : "") || (entry.restricted ? windowError(entry.start, entry.end) : "")
+        if (problem) {
+            return `${weekdayLabels[day]}: ${problem.charAt(0).toUpperCase()}${problem.slice(1)}`
+        }
+    }
+    return ""
+})
 
 // Copy Monday's values to every other weekday.
 function applyToAll() {
@@ -44,9 +52,11 @@ function applyToAll() {
 async function save() {
     const dailyLimitMinutes = Object.fromEntries(weekdays.map((day) => [day, form.value[day].limited ? form.value[day].hours * 60 + form.value[day].minutes : null])) as Record<Weekday, number | null>
     const windows = Object.fromEntries(weekdays.map((day) => [day, form.value[day].restricted ? ({start: form.value[day].start, end: form.value[day].end} as ClockWindow) : null])) as Record<Weekday, ClockWindow | null>
+    const sent = JSON.parse(JSON.stringify(form.value))
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {dailyLimitMinutes, windows}}}), "Screen time saved. Devices will update within a minute.")
     if (updated) {
         children.upsert(updated)
+        saved(sent)
     }
 }
 </script>
@@ -76,7 +86,8 @@ async function save() {
             </div>
         </div>
         <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy">Save screen time</button>
+            <button class="button button-primary" type="submit" :disabled="busy || Boolean(formError)">Save screen time</button>
+            <span v-if="formError" class="alert alert-error">{{ formError }}</span>
             <span v-if="success" class="alert alert-success">{{ success }}</span>
             <span v-if="error" class="alert alert-error">{{ error }}</span>
         </div>

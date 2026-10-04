@@ -25,16 +25,63 @@ data class ActiveBlock(
 )
 
 /**
+ * Android side effects and lookups used by the [EnforcementController]: own package identity, the blocked screen,
+ * the launcher packages and the required permissions. Abstracted behind an interface so the block lifecycle is unit
+ * testable.
+ */
+interface EnforcementHost {
+    /** Package of the app itself: never blocked nor counted. */
+    val ownPackage: String
+
+    /** Brings up the blocked screen on top of everything. */
+    fun showBlockScreen(reason: BlockReason)
+
+    /** Packages of the installed launchers: never blocked nor counted. */
+    fun launcherPackages(): Set<String>
+
+    /** True when a required permission is missing while protection is active. */
+    fun missingRequired(nextDnsEnabled: Boolean): Boolean
+}
+
+/** Production [EnforcementHost] over the Android APIs (context, permissions and app inventory). */
+class AndroidEnforcementHost(
+    private val context: Context,
+    private val permissions: PermissionChecker,
+    private val inventory: AppInventory
+) : EnforcementHost {
+
+    override val ownPackage: String
+        get() = context.packageName
+
+    override fun showBlockScreen(reason: BlockReason) {
+        val intent = Intent(context, BlockedActivity::class.java)
+            .putExtra(BlockedActivity.EXTRA_REASON, reason.name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        try {
+            context.startActivity(intent)
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not show the blocked screen: ${error.message}")
+        }
+    }
+
+    override fun launcherPackages(): Set<String> = inventory.launcherPackages()
+
+    override fun missingRequired(nextDnsEnabled: Boolean): Boolean = permissions.missingRequired(nextDnsEnabled).isNotEmpty()
+
+    companion object {
+        private const val TAG = "Enforcement"
+    }
+}
+
+/**
  * Glue between the pure PolicyEngine and Android: gathers the inputs (state, usage, permissions, launcher), decides
  * for the foreground package, asks the accessibility service to go home and shows the BlockedActivity.
  */
 class EnforcementController(
-    private val context: Context,
+    private val host: EnforcementHost,
     private val engine: PolicyEngine,
     private val stateStore: StateStore,
-    private val usage: UsageSession,
-    private val permissions: PermissionChecker,
-    private val inventory: AppInventory
+    private val usage: UsageSession
 ) {
     private val mutableActiveBlock = MutableStateFlow<ActiveBlock?>(null)
 
@@ -65,8 +112,7 @@ class EnforcementController(
     /** Evaluates a package with the current state. Without state nothing is enforced. */
     fun evaluate(packageName: String): Decision {
         val state = stateStore.current ?: return Decision.Allow(countsUsage = false)
-        val launchers = launchers()
-        val exempt = packageName == context.packageName || launchers.contains(packageName) || PolicyInput.DEFAULT_EXEMPT_PACKAGES.contains(packageName)
+        val exempt = isExempt(packageName)
 
         // A missing required permission blocks everything except Settings (needed to restore it), the launcher and us.
         if (protectionIncomplete && state.protection.active && !exempt && !PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName)) {
@@ -80,8 +126,8 @@ class EnforcementController(
             packageName = packageName,
             remainingSeconds = allowance?.remainingSeconds,
             window = if (allowance != null) allowance.window else state.window,
-            ownPackage = context.packageName,
-            launcherPackages = launchers
+            ownPackage = host.ownPackage,
+            launcherPackages = launchers()
         )
         return engine.evaluate(input)
     }
@@ -96,7 +142,10 @@ class EnforcementController(
             is Decision.Block -> block(packageName, decision.reason)
             is Decision.Allow -> {
                 val active = mutableActiveBlock.value
-                if (active != null && active.packageName == packageName) {
+                // Lift the block when the blocked package turns allowed again or when the child moved on to an
+                // allowed app, so usage counting continues. Exempt packages (the launcher we were sent to by the
+                // home action, our own block screen, system UI) never lift it.
+                if (active != null && (active.packageName == packageName || !isExempt(packageName))) {
                     mutableActiveBlock.value = null
                 }
             }
@@ -128,7 +177,7 @@ class EnforcementController(
             Log.d(TAG, "Home action failed: ${error.message}")
         }
         if (!recentlyShown) {
-            showBlockedScreen(reason)
+            host.showBlockScreen(reason)
         }
     }
 
@@ -142,24 +191,16 @@ class EnforcementController(
         mutableActiveBlock.value = null
     }
 
-    /** Starts BlockedActivity on top of everything. */
-    private fun showBlockedScreen(reason: BlockReason) {
-        val intent = Intent(context, BlockedActivity::class.java)
-            .putExtra(BlockedActivity.EXTRA_REASON, reason.name)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-        try {
-            context.startActivity(intent)
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not show the blocked screen: ${error.message}")
-        }
-    }
+    /** True when the package is never blocked nor counted (ourselves, the launcher, system UI). */
+    private fun isExempt(packageName: String): Boolean =
+        packageName == host.ownPackage || launchers().contains(packageName) || PolicyInput.DEFAULT_EXEMPT_PACKAGES.contains(packageName)
 
     /** Launcher packages, refreshed every few minutes (the default launcher can change). */
     private fun launchers(): Set<String> {
         val now = System.currentTimeMillis()
         if (launcherPackages.isEmpty() || now - launcherRefreshedAt > LAUNCHER_REFRESH_MILLIS) {
             launcherPackages = try {
-                inventory.launcherPackages()
+                host.launcherPackages()
             } catch (error: Exception) {
                 launcherPackages
             }
@@ -168,11 +209,17 @@ class EnforcementController(
         return launcherPackages
     }
 
-    /** Recomputes the "protection incomplete" flag from the permissions. */
+    /** Recomputes the "protection incomplete" flag from the permissions. A failed check keeps the last known
+     * result instead of clearing the flag: failing open would drop the protection-incomplete block and its
+     * warning exactly when the checks cannot be trusted. */
     fun refreshPermissions(): Boolean {
         val nextDns = stateStore.current?.config?.nextDns
         val nextDnsEnabled = nextDns != null && nextDns.enabled && !nextDns.code.isNullOrBlank()
-        protectionIncomplete = permissions.missingRequired(nextDnsEnabled).isNotEmpty()
+        protectionIncomplete = try {
+            host.missingRequired(nextDnsEnabled)
+        } catch (error: Exception) {
+            protectionIncomplete
+        }
         return protectionIncomplete
     }
 

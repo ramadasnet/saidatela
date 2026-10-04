@@ -1,8 +1,10 @@
 // Accept a batch of timeline events from a device.
 import {z} from "zod"
+import {collections} from "../../data/collections"
 import {requireDevice} from "../../domain/devices/auth"
-import {recordEvents} from "../../domain/events/record"
+import {filterWifiConnections, recordEvents} from "../../domain/events/record"
 import {addNotification} from "../../domain/notifications/notify"
+import {serializeByKey} from "../../utils/device-lock"
 
 // Devices may only report these types; the server derives the others itself.
 const eventSchema = z.object({
@@ -23,18 +25,31 @@ const tamperMethods: Record<string, string> = {
 export default defineEventHandler(async (event) => {
     const {device, family} = await requireDevice(event)
     const body = await readValidatedBody(event, bodySchema.parse)
-    const accepted = await recordEvents(
-        family._id,
-        device.childId,
-        body.events.map((entry) => ({type: entry.type, at: entry.at, data: entry.data, deviceId: device._id}))
-    )
-    // Protection disabled by tampering deserves an immediate parent notification.
-    for (const entry of body.events) {
-        const method = entry.type === "protection_disabled" ? String(entry.data.method ?? "") : ""
-        if (tamperMethods[method]) {
-            await addNotification(family._id, {type: "protection_tampered", title: "Protection tampered", message: `On ${device.name} ${tamperMethods[method]}. Please check the device.`, childId: device.childId, deviceId: device._id})
+    // One batch at a time per device. Concurrent posts would otherwise filter against the same
+    // lastSsid and both insert the same Wi-Fi connection.
+    return serializeByKey(device._id.toHexString(), async () => {
+        const db = await collections()
+        const fresh = await db.devices.findOne({_id: device._id})
+        const currentSsid = fresh?.lastSsid ?? device.lastSsid
+        // Server-side Wi-Fi dedupe: only connecting to a different SSID than the last recorded one is an
+        // event. The batch is processed in order so repeated entries collapse onto the last connection.
+        const {events: reported, lastSsid} = filterWifiConnections(currentSsid, body.events)
+        const accepted = await recordEvents(
+            family._id,
+            device.childId,
+            reported.map((entry) => ({type: entry.type, at: entry.at, data: entry.data, deviceId: device._id}))
+        )
+        if (lastSsid !== currentSsid) {
+            await db.devices.updateOne({_id: device._id}, {$set: {lastSsid: lastSsid ?? "", updatedAt: new Date()}})
         }
-    }
-    setResponseStatus(event, 202)
-    return {accepted}
+        // Protection disabled by tampering deserves an immediate parent notification.
+        for (const entry of reported) {
+            const method = entry.type === "protection_disabled" ? String(entry.data.method ?? "") : ""
+            if (tamperMethods[method]) {
+                await addNotification(family._id, {type: "protection_tampered", title: "Protection tampered", message: `On ${device.name} ${tamperMethods[method]}. Please check the device.`, childId: device.childId, deviceId: device._id})
+            }
+        }
+        setResponseStatus(event, 202)
+        return {accepted}
+    })
 })

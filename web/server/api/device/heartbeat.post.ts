@@ -1,8 +1,9 @@
 // Record usage and device status, then return the current device state.
 import {z} from "zod"
-import {localDate} from "~~/shared/time"
+import {localDate, secondsSinceLocalMidnight} from "~~/shared/time"
 import {collections} from "../../data/collections"
 import {requireDevice} from "../../domain/devices/auth"
+import {applyProtectionReport} from "../../domain/devices/protection"
 import {buildDeviceState} from "../../domain/devices/state"
 import {recordAppUsage} from "../../domain/usage/app-usage"
 import {recordDeviceUsage} from "../../domain/usage/usage"
@@ -31,15 +32,19 @@ export default defineEventHandler(async (event) => {
     const body = await readValidatedBody(event, bodySchema.parse)
     const now = new Date()
     const today = localDate(now, family.timezone)
-    // Only count usage for the current family day; stale reports for other days are ignored.
+    // Only count usage for the current family day; stale reports for other days are ignored. The
+    // report is clamped to the seconds elapsed so far in the family day so a buggy or compromised
+    // device cannot inflate the shared counter and lock the child out on every device.
     if (body.date === today) {
-        await recordDeviceUsage(family._id, child._id, device._id, today, body.usedSecondsToday)
+        await recordDeviceUsage(family._id, child._id, device._id, today, body.usedSecondsToday, secondsSinceLocalMidnight(now, family.timezone))
         if (body.appUsage?.length) {
             await recordAppUsage(family._id, child._id, device._id, today, body.appUsage)
         }
     } else {
         logger.debug("Device.heartbeat", `Device ${device._id.toHexString()}`, `Ignoring usage for ${body.date} (today is ${today})`)
     }
+    // Converge the server side protection view with what the device actually enforces.
+    const protection = body.protection ? await applyProtectionReport(device, body.protection, now) : device.protection
     const db = await collections()
     await db.devices.updateOne(
         {_id: device._id},
@@ -53,5 +58,5 @@ export default defineEventHandler(async (event) => {
             }
         }
     )
-    return buildDeviceState({...device, lastSeenAt: now, pinConfigured: body.pinConfigured ?? device.pinConfigured}, child, family)
+    return buildDeviceState({...device, protection, lastSeenAt: now, pinConfigured: body.pinConfigured ?? device.pinConfigured}, child, family)
 })

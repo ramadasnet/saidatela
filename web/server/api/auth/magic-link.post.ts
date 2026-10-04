@@ -10,6 +10,6 @@ const bodySchema = z.object({
 
 export default defineEventHandler(async (event) => {
     const body = await readValidatedBody(event, bodySchema.parse)
-    await requestMagicLink(body.email, body.redirect, body.invite)
+    await requestMagicLink(event, body.email, body.redirect, body.invite)
     return {sent: true}
 })

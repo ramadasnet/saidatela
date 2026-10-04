@@ -13,10 +13,13 @@ export async function enqueueCommand(device: DeviceDocument & {_id: ObjectId}, t
     if (type !== "extra_time") {
         await db.deviceCommands.deleteMany({deviceId: device._id, type, ackedAt: {$exists: false}})
     }
+    // Commands from an approved time request carry a per-device dedupe key, so retrying an approval
+    // repairs delivery without ever enqueuing the same notification twice.
+    const dedupeKey = timeRequestId ? `${device._id.toHexString()}:${timeRequestId.toHexString()}` : undefined
     try {
-        await db.deviceCommands.insertOne({familyId: device.familyId, deviceId: device._id, type, payload, timeRequestId, createdAt: new Date()})
+        await db.deviceCommands.insertOne({familyId: device.familyId, deviceId: device._id, type, payload, timeRequestId, dedupeKey, createdAt: new Date()})
     } catch (error: unknown) {
-        if (timeRequestId && error && typeof error === "object" && "code" in error && error.code === 11000) {
+        if (dedupeKey && error && typeof error === "object" && "code" in error && error.code === 11000) {
             return
         }
         throw error

@@ -91,11 +91,12 @@ final class AppModel: ObservableObject {
 
     // MARK: - Refresh
 
-    /// Re-reads the shared storage, re-evaluates the policy and recomputes the route.
+    /// Re-reads the shared storage, re-evaluates the policy and recomputes the route. The full day plan
+    /// (thresholds, window alerts) is refreshed too, so an open app self-heals across midnight even offline.
     func refresh() {
         let container = services.container
         state = container.store.deviceState
-        decision = services.enforcer.enforce()
+        decision = services.enforcer.refreshPlan()
         isSyncing = services.sync.isSyncing
         lastSyncError = services.sync.lastError
 
@@ -111,7 +112,10 @@ final class AppModel: ObservableObject {
             route = .protectionIncomplete
             return
         }
-        if container.store.parentUnlockRequested || (decision?.plan.blocksEverything ?? false) {
+        // The blocked screen (with the secret parent gesture) must be reachable for every block kind:
+        // device wide blocks land here directly, single app blocks after the child hit the shield over a
+        // blocked app (recorded by the ShieldAction extension).
+        if container.store.parentUnlockRequested || container.store.blockEncountered || (decision?.plan.blocksEverything ?? false) {
             route = .blocked
             return
         }
@@ -127,9 +131,10 @@ final class AppModel: ObservableObject {
         refresh()
     }
 
-    /// The child closed the in-app blocked screen after a shield "Parent unlock" tap.
+    /// The child closed the in-app blocked screen (after a shield interaction or an unlock).
     func dismissBlocked() {
         services.container.store.parentUnlockRequested = false
+        services.container.store.blockEncountered = false
         refresh()
     }
 

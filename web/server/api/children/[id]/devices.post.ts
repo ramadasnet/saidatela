@@ -7,7 +7,7 @@ import {requireAuth} from "../../../domain/auth/session"
 import {requireChild} from "../../../domain/children/access"
 import {issuePairingCode} from "../../../domain/devices/pairing"
 import {serializeDevice} from "../../../domain/devices/serialize"
-import {assertCanAddDevice} from "../../../domain/family/entitlement"
+import {assertCanAddDevice, enforceDeviceLimit} from "../../../domain/family/entitlement"
 import logger from "../../../utils/logger"
 
 const bodySchema = z.object({
@@ -36,6 +36,9 @@ export default defineEventHandler(async (event) => {
         updatedAt: now
     }
     await db.devices.insertOne(device)
+    // The pre-check cannot see concurrent creates: re-check after the insert and roll back the
+    // excess so the plan limit holds even under a race.
+    await enforceDeviceLimit(family, child._id, device._id)
     const pairing = await issuePairingCode(device._id)
     logger.info("Devices.create", `Device ${device._id.toHexString()}`, `Child ${child._id.toHexString()}`, `User ${user._id.toHexString()}`, body.platform)
     setResponseStatus(event, 201)

@@ -1,6 +1,7 @@
 package net.ramadasnet.saidatela.service
 
 import android.os.SystemClock
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -11,11 +12,12 @@ import net.ramadasnet.saidatela.domain.UsageTracker
 
 /**
  * Runtime owner of the usage counter: keeps the UsageTracker in memory (monotonic clock), rolls the day over at
- * family midnight and persists the counter to the UsageStore.
+ * family midnight and persists the counter to the UsageStore. `clock` is the wall clock (injectable for tests).
  */
 class UsageSession(
     private val usageStore: UsageStore,
-    private val stateStore: StateStore
+    private val stateStore: StateStore,
+    private val clock: () -> Instant = { Instant.now() }
 ) {
     private val mutex = Mutex()
     private val tracker = UsageTracker()
@@ -43,10 +45,15 @@ class UsageSession(
     fun usedSeconds(): Int = tracker.snapshot(SystemClock.elapsedRealtime())
 
     /** Today's date in the family timezone (falls back to the device timezone when no state exists). */
-    fun today(): LocalDate = TimeRules.now(stateStore.current?.timezone).toLocalDate()
+    fun today(): LocalDate = TimeRules.now(stateStore.current?.timezone, clock()).toLocalDate()
 
-    /** Loads the persisted counter, discarding it when it belongs to another day. */
+    /** Loads the persisted counter, discarding it when it belongs to another day. Idempotent: loads only once. */
     suspend fun restore() = mutex.withLock {
+        if (!isRestored) restoreLocked()
+    }
+
+    /** Reads the stored day and initialises the counter. Callers must hold the mutex. */
+    private suspend fun restoreLocked() {
         val stored = usageStore.read()
         val today = TimeRules.formatDate(today())
         date = today
@@ -82,8 +89,9 @@ class UsageSession(
         }
     }
 
-    /** Writes the counter to disk. */
+    /** Writes the counter to disk. Restores first when called before [restore], so an unrestored session can never wipe the stored day. */
     suspend fun persist() = mutex.withLock {
+        if (!isRestored) restoreLocked()
         val seconds = tracker.snapshot(SystemClock.elapsedRealtime())
         usageStore.setUsedSeconds(date, seconds)
         lastPersistedSeconds = seconds
@@ -91,10 +99,24 @@ class UsageSession(
     }
 
     /** Records the sync anchors after a heartbeat that returned an allowance for the current date. */
-    suspend fun markSynced(serverUsedSeconds: Int) {
-        val local = usedSeconds()
+    suspend fun markSynced(serverUsedSeconds: Int) = mutex.withLock {
+        if (!isRestored) restoreLocked()
+        val local = tracker.snapshot(SystemClock.elapsedRealtime())
         usedAtSync = local
         usageStore.markSynced(date, local, serverUsedSeconds)
+    }
+
+    /**
+     * Drops the in-memory counter and clears the stored day. Unlink must do both under this lock: a later
+     * persist would otherwise write the previous child's counter back over the cleared store.
+     */
+    suspend fun resetAfterUnlink() = mutex.withLock {
+        isRestored = false
+        date = ""
+        usedAtSync = 0
+        tracker.reset(0, SystemClock.elapsedRealtime())
+        lastPersistedSeconds = -1
+        usageStore.clear()
     }
 
     /** Resets the counter for a new family day. */

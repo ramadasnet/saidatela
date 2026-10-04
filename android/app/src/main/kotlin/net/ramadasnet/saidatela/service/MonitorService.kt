@@ -22,6 +22,7 @@ import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.BuildConfig
 import net.ramadasnet.saidatela.data.model.DeviceEvent
 import net.ramadasnet.saidatela.data.store.UsageStore
+import net.ramadasnet.saidatela.domain.AllowanceNotices
 import net.ramadasnet.saidatela.domain.Decision
 import net.ramadasnet.saidatela.domain.TimeRules
 import net.ramadasnet.saidatela.system.ChildNotifications
@@ -79,13 +80,15 @@ class MonitorService : LifecycleService() {
             if (isScreenInteractive()) onScreenOn() else onScreenOff()
         }
 
-        // Refresh the block screen and the persistent notification whenever the state changes.
+        // Refresh the block screen and the persistent notification whenever the state changes. Re-checking the
+        // warnings here also delivers them while the screen is off (cross device usage can cross a threshold).
         lifecycleScope.launch {
             graph.stateStore.state.collectLatest { state ->
                 graph.enforcement.refreshActiveBlock()
                 if (state != null) {
                     startAsForeground(state.protection.active)
                     graph.sync.syncDns(state)
+                    checkNotifications()
                 }
             }
         }
@@ -192,7 +195,10 @@ class MonitorService : LifecycleService() {
 
         val locked = isKeyguardLocked()
         val decision = if (foregroundPackage != null && !locked) graph.enforcement.onForeground(foregroundPackage) else null
-        val counts = decision is Decision.Allow && decision.countsUsage && graph.enforcement.activeBlock.value == null
+        // Count whenever the app in front is allowed and consumes allowance. The active block must not gate this:
+        // after any block event the block stays up while exempt packages (launcher, block screen) are in front, and
+        // the child could otherwise use allowed apps for free until the next screen off.
+        val counts = decision is Decision.Allow && decision.countsUsage
         usage.setCounting(counts)
 
         val now = System.currentTimeMillis()
@@ -227,7 +233,7 @@ class MonitorService : LifecycleService() {
         }
     }
 
-    /** Allowance and window warnings (once each per family day). */
+    /** Allowance and window warnings (each threshold once per family day, also when the value jumped past a range). */
     private suspend fun checkNotifications() {
         val state = graph.stateStore.current ?: return
         if (!state.protection.active) return
@@ -236,19 +242,25 @@ class MonitorService : LifecycleService() {
         val store = graph.usageStore
 
         allowance.remainingSeconds?.let { remaining ->
-            if (remaining in 1..(5 * 60)) {
-                if (store.markNotified(date, UsageStore.FLAG_ALLOWANCE_5)) graph.notifications.showAllowanceWarning(fiveMinutes = true)
-            } else if (remaining in 1..(15 * 60)) {
+            // Independent checks: every crossed threshold warns exactly once per day, even when the remaining time
+            // jumped from above 15 min to below 5 min in a single step (most urgent one ends on top).
+            val (warn15, warn5) = AllowanceNotices.crossed(remaining)
+            // Zero is included: a sync that consumes the last of the allowance must still warn while the screen is off.
+            if (warn15) {
                 if (store.markNotified(date, UsageStore.FLAG_ALLOWANCE_15)) graph.notifications.showAllowanceWarning(fiveMinutes = false)
+            }
+            if (warn5) {
+                if (store.markNotified(date, UsageStore.FLAG_ALLOWANCE_5)) graph.notifications.showAllowanceWarning(fiveMinutes = true)
             }
         }
 
         val now = TimeRules.now(state.timezone)
         TimeRules.secondsUntilWindowEnd(allowance.window, now.toLocalTime())?.let { seconds ->
+            if (seconds in 1..(15 * 60)) {
+                if (store.markNotified(date, UsageStore.FLAG_WINDOW_15)) graph.notifications.showWindowWarning(fiveMinutes = false)
+            }
             if (seconds in 1..(5 * 60)) {
                 if (store.markNotified(date, UsageStore.FLAG_WINDOW_5)) graph.notifications.showWindowWarning(fiveMinutes = true)
-            } else if (seconds in 1..(15 * 60)) {
-                if (store.markNotified(date, UsageStore.FLAG_WINDOW_15)) graph.notifications.showWindowWarning(fiveMinutes = false)
             }
         }
     }

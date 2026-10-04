@@ -72,8 +72,22 @@ targets:
             - sdk: NetworkExtension.framework
             - sdk: BackgroundTasks.framework
         scheme:
-            testTargets: []
+            testTargets:
+                - SaidatelaTests
             gatherCoverageData: false
+
+    # Unit tests for app level logic (hosted by the app, runs in the simulator).
+    SaidatelaTests:
+        type: bundle.unit-test
+        platform: iOS
+        sources:
+            - path: SaidatelaTests
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela.tests
+                GENERATE_INFOPLIST_FILE: YES
+        dependencies:
+            - target: Saidatela
 
     # DeviceActivityMonitor extension: interval and usage threshold callbacks.
     SaidatelaMonitor:
@@ -112,6 +126,7 @@ targets:
             - sdk: ManagedSettings.framework
             - sdk: ManagedSettingsUI.framework
             - sdk: FamilyControls.framework
+            - sdk: DeviceActivity.framework
 
     # ShieldAction extension: handles the buttons of the system shield.
     SaidatelaShieldAction:
@@ -130,3 +145,4 @@ targets:
             - package: SaidatelaCore
             - sdk: ManagedSettings.framework
             - sdk: FamilyControls.framework
+            - sdk: DeviceActivity.framework
