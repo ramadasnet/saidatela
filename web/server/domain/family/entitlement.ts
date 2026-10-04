@@ -5,6 +5,7 @@ import type {FamilyDocument, PlanId} from "~~/shared/types/domain"
 import {collections} from "../../data/collections"
 import logger from "../../utils/logger"
 import {getSettings, type PlanSettings} from "../../utils/settings"
+import {deleteChildRecords, deleteDeviceRecords} from "../children/remove"
 import {enqueueForChild} from "../devices/commands"
 
 // Subscription statuses that keep a paid plan active.
@@ -62,30 +63,33 @@ export function schedulesForPlan<T>(family: Pick<FamilyDocument, "plan" | "strip
     return planLimits(family).customSchedules ? schedules : []
 }
 
-// Re-check a just-created child against the plan limit and roll it back when a concurrent create
-// pushed the family over the limit. Earliest created wins, so exactly the excess children are
-// removed instead of racing callers all deleting each other's inserts.
+// Re-check a just-created child against the plan limit and roll back the excess so the plan limit
+// holds even under a race. Earliest created wins. Every row outside the retained set is removed
+// (not just this one): a concurrent create with an earlier createdAt can otherwise displace this
+// child from the kept set and succeed without being deleted.
 export async function enforceChildLimit(family: FamilyDocument & {_id: ObjectId}, childId: ObjectId): Promise<void> {
     const limits = planLimits(family)
     const db = await collections()
-    const keep = await db.children.find({familyId: family._id}).sort({createdAt: 1, _id: 1}).project<{_id: ObjectId}>({_id: 1}).limit(limits.children).toArray()
-    if (keep.some((doc) => doc._id.equals(childId))) {
-        return
+    const all = await db.children.find({familyId: family._id}).sort({createdAt: 1, _id: 1}).project<{_id: ObjectId}>({_id: 1}).toArray()
+    for (const doc of all.slice(limits.children)) {
+        await deleteChildRecords(doc._id)
     }
-    await db.children.deleteOne({_id: childId})
-    throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.children} child${limits.children === 1 ? "" : "ren"}. Upgrade to add more.`})
+    if (!all.slice(0, limits.children).some((doc) => doc._id.equals(childId))) {
+        throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.children} child${limits.children === 1 ? "" : "ren"}. Upgrade to add more.`})
+    }
 }
 
 // Same race guard as enforceChildLimit, for the devices-per-child limit.
 export async function enforceDeviceLimit(family: FamilyDocument & {_id: ObjectId}, childId: ObjectId, deviceId: ObjectId): Promise<void> {
     const limits = planLimits(family)
     const db = await collections()
-    const keep = await db.devices.find({familyId: family._id, childId}).sort({createdAt: 1, _id: 1}).project<{_id: ObjectId}>({_id: 1}).limit(limits.devicesPerChild).toArray()
-    if (keep.some((doc) => doc._id.equals(deviceId))) {
-        return
+    const all = await db.devices.find({familyId: family._id, childId}).sort({createdAt: 1, _id: 1}).project<{_id: ObjectId}>({_id: 1}).toArray()
+    for (const doc of all.slice(limits.devicesPerChild)) {
+        await deleteDeviceRecords(doc._id)
     }
-    await db.devices.deleteOne({_id: deviceId})
-    throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.devicesPerChild} device${limits.devicesPerChild === 1 ? "" : "s"} per child. Upgrade to add more.`})
+    if (!all.slice(0, limits.devicesPerChild).some((doc) => doc._id.equals(deviceId))) {
+        throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.devicesPerChild} device${limits.devicesPerChild === 1 ? "" : "s"} per child. Upgrade to add more.`})
+    }
 }
 
 // Prune stored custom schedules the effective plan no longer entitles (for example after a

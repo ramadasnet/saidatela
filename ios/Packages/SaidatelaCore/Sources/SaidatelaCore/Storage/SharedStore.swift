@@ -155,6 +155,26 @@ public final class SharedStore: @unchecked Sendable {
         }
     }
 
+    /// `429` backoff deadline for a request path, shared across processes so the app and the monitor
+    /// extension honor the same server limit.
+    public func rateLimitDeadline(for path: String) -> Date? {
+        return read(Date.self, forKey: "saidatela.rateLimit.\(path)")
+    }
+
+    /// Persists a `429` backoff deadline for a request path (nil clears it once elapsed).
+    public func setRateLimitDeadline(_ deadline: Date?, for path: String) {
+        write(deadline, forKey: "saidatela.rateLimit.\(path)")
+    }
+
+    /// Drops every persisted backoff deadline (unlink).
+    public func clearRateLimitDeadlines() {
+        lock.lock()
+        defer { lock.unlock() }
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("saidatela.rateLimit.") {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
     /// SSID of the last `wifi_connected` event.
     public var lastReportedSSID: String? {
         get { return read(String.self, .lastReportedSSID) }

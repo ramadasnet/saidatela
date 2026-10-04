@@ -27,8 +27,13 @@ final class SharedContainer {
         self.shields = ShieldApplier(selections: selections)
         self.notifier = LocalNotifier()
         let defaultBase = settings.defaultAPIBaseURL
+        // 429 deadlines live in the App Group store so the app and the monitor extension back off together.
+        let rateLimiter = RateLimiter(
+            persistence: RateLimitPersistence(load: store.rateLimitDeadline(for:), save: { store.setRateLimitDeadline($1, for: $0) }, clear: store.clearRateLimitDeadlines)
+        )
         self.api = APIClient(
             userAgent: "Saidatela-iOS/\(AppSettings.appVersion)",
+            rateLimiter: rateLimiter,
             baseURL: { store.apiBaseURL ?? defaultBase },
             token: { keychain.deviceToken }
         )

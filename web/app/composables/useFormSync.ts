@@ -22,9 +22,10 @@ export function useFormSync<T>(source: () => T) {
         }
     )
 
-    // Mark the current local values as the new baseline after a successful save.
-    function saved() {
-        baseline.value = serialize(form.value)
+    // Mark a successful save. The baseline is the submitted snapshot, not the current form: edits typed
+    // while the save was in flight were never sent, so they stay dirty instead of being marked saved.
+    function saved(sent: T = form.value) {
+        baseline.value = serialize(sent)
     }
 
     return {form, dirty, saved}

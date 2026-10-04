@@ -41,10 +41,11 @@ async function save() {
         dailyLimitMinutes: form.value.limited ? form.value.hours * 60 + form.value.minutes : null,
         window: form.value.restricted ? {start: form.value.start, end: form.value.end} : null
     }
+    const sent = JSON.parse(JSON.stringify(form.value))
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {holiday}}}), "Holiday mode saved.")
     if (updated) {
         children.upsert(updated)
-        saved()
+        saved(sent)
     }
 }
 </script>

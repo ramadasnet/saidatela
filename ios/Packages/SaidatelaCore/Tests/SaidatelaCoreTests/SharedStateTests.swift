@@ -53,6 +53,24 @@ final class SharedStateTests: XCTestCase {
         XCTAssertEqual(app.pendingEvents.map { $0.type }, [.vpnConnected], "events added mid-flush are preserved")
     }
 
+    func testConcurrentEnqueuesLoseNothing() {
+        // Hammer the same queue directory from two stores at once, like the app and the monitor
+        // extension would: an implementation without cross-process coordination drops items here.
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("saidatela-races-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let app = SharedStore(suiteName: "SaidatelaCoreTests.app.\(UUID().uuidString)", queueDirectory: directory)
+        let monitor = SharedStore(suiteName: "SaidatelaCoreTests.monitor.\(UUID().uuidString)", queueDirectory: directory)
+        let enqueues = 50
+        DispatchQueue.concurrentPerform(iterations: enqueues * 2) { index in
+            let store = index % 2 == 0 ? app : monitor
+            store.enqueue(event: DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: "net-\(index)")))
+        }
+        let pending = app.pendingEvents
+        XCTAssertEqual(pending.count, enqueues * 2, "every concurrent enqueue must survive")
+        XCTAssertEqual(Set(pending.map { $0.id }).count, enqueues * 2, "no duplicate ids")
+        XCTAssertEqual(monitor.pendingEvents.count, enqueues * 2, "both processes see the same queue")
+    }
+
     func testCommandsAreHandledOnceEvenWhenRepeated() {
         let defaults = UserDefaults(suiteName: "SaidatelaCoreTests.commands.\(UUID().uuidString)")!
         let store = SharedStore(defaults: defaults)
@@ -86,5 +104,18 @@ final class SharedStateTests: XCTestCase {
         XCTAssertNotNil(limiter.waitSeconds(for: "/api/device/time-request", now: now))
         XCTAssertNil(limiter.waitSeconds(for: "/api/device/protection", now: now), "other paths keep working")
         XCTAssertNil(limiter.waitSeconds(for: "/api/device/heartbeat", now: now), "other paths keep working")
+    }
+
+    func testRateLimiterSharesDeadlinesAcrossProcesses() {
+        // The app and the monitor extension each own a limiter over the same backing: a 429 seen by one
+        // must stop the other from hitting the same path.
+        var persisted: [String: Date] = [:]
+        let persistence = RateLimitPersistence(load: { persisted[$0] }, save: { persisted[$0] = $1 }, clear: { persisted.removeAll() })
+        let app = RateLimiter(persistence: persistence)
+        let monitor = RateLimiter(persistence: persistence)
+        let now = Date()
+        app.register(retryAfterSeconds: 60, for: "/api/device/heartbeat", now: now)
+        XCTAssertEqual(monitor.waitSeconds(for: "/api/device/heartbeat", now: now), 60, "the extension honors the app's backoff")
+        XCTAssertNil(monitor.waitSeconds(for: "/api/device/protection", now: now), "other paths keep working")
     }
 }

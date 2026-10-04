@@ -43,10 +43,12 @@ async function reload() {
 }
 
 async function saveSettings() {
+    // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
+    const sent = JSON.parse(JSON.stringify(settings.value))
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: settings.value}))
     if (updated) {
         children.upsert(updated)
-        settingsSaved()
+        settingsSaved(sent)
     }
 }
 

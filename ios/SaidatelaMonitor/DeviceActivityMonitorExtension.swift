@@ -17,6 +17,11 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
             guard let self = self else { return }
             Task { await self.sync.heartbeat(reason: "usage-threshold") }
         }
+        // A heartbeat answer can grant extra time or change the config: re-resolve the plan at once so
+        // the old shields do not linger until the next DeviceActivity callback.
+        sync.onAdopted = { [weak self] in
+            self?.enforcer.refreshPlan()
+        }
         return enforcer
     }()
     private let log = CoreLog(category: "MonitorExtension")

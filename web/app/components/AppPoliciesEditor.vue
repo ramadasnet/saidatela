@@ -46,13 +46,14 @@ async function save() {
     const entries: AppPolicyEntry[] = Object.entries(form.value.policies)
         .filter(([, policy]) => policy !== "default")
         .map(([appId, policy]) => ({appId, policy: policy as AppPolicyEntry["policy"]}))
+    const sent = JSON.parse(JSON.stringify(form.value))
     const updated = await run(
         () => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {apps: entries, system: form.value.system, nextDns: form.value.nextDns.enabled || form.value.nextDns.code ? form.value.nextDns : null}}}),
         "App rules saved."
     )
     if (updated) {
         children.upsert(updated)
-        saved()
+        saved(sent)
     }
 }
 </script>

@@ -9,6 +9,9 @@ import SaidatelaCore
 final class SyncBridge {
     private let container: SharedContainer
     private let log = CoreLog(category: "SyncBridge")
+    /// Called after a freshly received state is adopted (the owner refreshes enforcement so a granted
+    /// allowance or changed config applies immediately instead of waiting for the next trigger).
+    var onAdopted: (() -> Void)?
 
     // MARK: - Init
 
@@ -18,8 +21,8 @@ final class SyncBridge {
 
     // MARK: - Heartbeat
 
-    /// Sends the current usage and adopts the returned state. Throttled and rate limit aware (429 backoff is
-    /// shared inside the `APIClient`).
+    /// Sends the current usage and adopts the returned state. Throttled and rate limit aware (the 429
+    /// backoff is shared across processes through the App Group store).
     func heartbeat(reason: String) async {
         guard container.isPaired, let state = container.store.deviceState else { return }
         let now = Date()
@@ -61,5 +64,6 @@ final class SyncBridge {
         let clock = FamilyClock(identifier: state.timezone)
         let ledger = (store.usageLedger ?? UsageLedger(date: clock.localDate(now))).rolled(to: clock.localDate(now))
         store.usageLedger = ledger.synced(with: state.allowance)
+        onAdopted?()
     }
 }

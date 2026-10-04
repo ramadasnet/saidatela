@@ -52,10 +52,11 @@ function applyToAll() {
 async function save() {
     const dailyLimitMinutes = Object.fromEntries(weekdays.map((day) => [day, form.value[day].limited ? form.value[day].hours * 60 + form.value[day].minutes : null])) as Record<Weekday, number | null>
     const windows = Object.fromEntries(weekdays.map((day) => [day, form.value[day].restricted ? ({start: form.value[day].start, end: form.value[day].end} as ClockWindow) : null])) as Record<Weekday, ClockWindow | null>
+    const sent = JSON.parse(JSON.stringify(form.value))
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {dailyLimitMinutes, windows}}}), "Screen time saved. Devices will update within a minute.")
     if (updated) {
         children.upsert(updated)
-        saved()
+        saved(sent)
     }
 }
 </script>

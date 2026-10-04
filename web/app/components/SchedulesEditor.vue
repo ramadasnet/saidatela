@@ -39,10 +39,11 @@ function toggleApp(schedule: Schedule, appId: string) {
 
 async function save() {
     const payload = schedules.value.map((schedule) => ({...schedule, id: schedule.id || undefined}))
+    const sent = JSON.parse(JSON.stringify(schedules.value))
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {schedules: payload}}}), "Schedules saved.")
     if (updated) {
         children.upsert(updated)
-        saved()
+        saved(sent)
     }
 }
 </script>
