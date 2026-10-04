@@ -60,7 +60,7 @@ export function normalizeLabel(value: string): string {
         .trim()
         .toLowerCase()
         .replace(/['’]s\b/g, "")
-        .replace(/[^a-z0-9]+/g, " ")
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
         .replace(/\s+/g, " ")
         .trim()
 }

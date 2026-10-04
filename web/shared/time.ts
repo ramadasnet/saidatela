@@ -90,24 +90,65 @@ export function weekdayOfDate(date: string): Weekday {
     return (["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as Weekday[])[index]!
 }
 
+// True when the local clock is the requested HH:MM. Seconds on the request are ignored.
+function sameLocalClock(localClock: string, requested: string): boolean {
+    return localClock === requested.slice(0, 5)
+}
+
+// Pack a wall-clock time as if it were UTC, so two local times can be subtracted.
+function wallTime(year: number, month: number, day: number, hour: number, minute: number, second: number): number {
+    return Date.UTC(year, month - 1, day, hour, minute, second)
+}
+
+// First real instant on a date at or after a clock, used when that clock falls in a DST gap.
+function firstValidLocalInstant(date: string, clock: string, timezone: string, start: Date): Date {
+    const requested = clock.slice(0, 5)
+    const local = localParts(start, timezone)
+    const searchForward = local.date < date || (local.date === date && local.clock < requested)
+    const step = searchForward ? 1000 : -1000
+    const limit = start.getTime() + step * 3 * 60 * 60
+    let cursor = start.getTime()
+    while (searchForward ? cursor < limit : cursor > limit) {
+        cursor += step
+        const parts = localParts(new Date(cursor), timezone)
+        if (searchForward) {
+            if (parts.date === date && parts.clock >= requested) {
+                return new Date(cursor)
+            }
+            if (parts.date > date) {
+                break
+            }
+        } else if (parts.date === date && parts.clock === requested) {
+            return new Date(cursor)
+        }
+    }
+    return start
+}
+
 // Convert a family-local date and clock (HH:MM or HH:MM:SS) into a UTC instant.
+// A clock that does not exist, such as midnight skipped by a spring-forward, becomes the first valid instant on that date.
 export function zonedLocalToUtc(date: string, clock: string, timezone: string): Date {
     const [year, month, day] = date.split("-").map(Number)
     const [hour, minute, second] = clock.split(":").map(Number)
-    const wanted = Date.UTC(year!, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0, second ?? 0)
+    const wanted = wallTime(year!, month ?? 1, day ?? 1, hour ?? 0, minute ?? 0, second ?? 0)
     let guess = wanted
     for (let attempt = 0; attempt < 4; attempt++) {
         const local = localParts(new Date(guess), timezone)
         const [localYear, localMonth, localDay] = local.date.split("-").map(Number)
         const [localHour, localMinute] = local.clock.split(":").map(Number)
-        const seen = Date.UTC(localYear!, (localMonth ?? 1) - 1, localDay ?? 1, localHour ?? 0, localMinute ?? 0, second ?? 0)
+        const seen = wallTime(localYear!, localMonth ?? 1, localDay ?? 1, localHour ?? 0, localMinute ?? 0, second ?? 0)
         const delta = wanted - seen
         if (delta === 0) {
             return new Date(guess)
         }
         guess += delta
     }
-    return new Date(guess)
+    const candidate = new Date(guess)
+    const local = localParts(candidate, timezone)
+    if (local.date === date && sameLocalClock(local.clock, clock)) {
+        return candidate
+    }
+    return firstValidLocalInstant(date, clock, timezone, candidate)
 }
 
 // UTC instant of the next local midnight in the family timezone (the end of the current family day).

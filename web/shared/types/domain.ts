@@ -104,6 +104,8 @@ export interface GeoLocation {
 // Parent account preferences. Missing fields are off.
 export interface UserPreferences {
     mcpEnabled: boolean
+    // Increments each time MCP is turned off, so a session created during that change cannot survive it.
+    mcpGeneration?: number
 }
 
 export interface UserDocument {
@@ -152,6 +154,8 @@ export interface SessionDocument {
     expiresAt: Date
     // Assistant sessions are accepted only by the MCP endpoint. Dashboard logins omit this.
     scope?: "mcp"
+    // Generation copied from the parent when the assistant session was issued.
+    mcpGeneration?: number
 }
 
 export interface LoginTokenDocument {

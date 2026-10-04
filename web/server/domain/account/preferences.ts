@@ -26,11 +26,12 @@ export function serializeAccount(user: UserDocument & {_id: ObjectId}): AccountS
 export async function setMcpEnabled(user: UserDocument & {_id: ObjectId}, mcpEnabled: boolean): Promise<AccountSummary> {
     const db = await collections()
     const now = new Date()
-    await db.users.updateOne({_id: user._id}, {$set: {"preferences.mcpEnabled": mcpEnabled, updatedAt: now}})
     if (!mcpEnabled) {
+        await db.users.updateOne({_id: user._id}, {$set: {"preferences.mcpEnabled": false, updatedAt: now}, $inc: {"preferences.mcpGeneration": 1}})
         const removed = await db.sessions.deleteMany({userId: user._id, scope: "mcp"})
         logger.info("Account.preferences", `User ${user._id.toHexString()}`, `MCP disabled, revoked ${removed.deletedCount} assistant sessions`)
     } else {
+        await db.users.updateOne({_id: user._id}, {$set: {"preferences.mcpEnabled": true, updatedAt: now}})
         logger.info("Account.preferences", `User ${user._id.toHexString()}`, "MCP enabled")
     }
     return serializeAccount({...user, preferences: {...user.preferences, mcpEnabled}, updatedAt: now})

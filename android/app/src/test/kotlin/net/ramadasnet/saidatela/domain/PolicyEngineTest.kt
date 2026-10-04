@@ -166,7 +166,7 @@ class PolicyEngineTest {
     @Test
     fun `allow-all lifts app blocks schedules and the store but not settings`() {
         val schedule = Schedule(id = "s1", name = "Homework", days = listOf("wed"), start = "15:00", end = "17:00", action = Schedule.BLOCK_ALL)
-        val open = state(system = SystemPolicy(settingsBlocked = true, storeBlocked = true), schedules = listOf(schedule)).copy(allowAllAppsUntil = "2026-09-16T20:00:00Z")
+        val open = state(system = SystemPolicy(settingsBlocked = true, storeBlocked = true), schedules = listOf(schedule)).copy(allowAllAppsUntil = "2026-09-16T21:00:00Z")
         assertEquals(Decision.Allow(countsUsage = true), engine.evaluate(input(open, "com.tiktok")))
         assertEquals(Decision.Allow(countsUsage = true), engine.evaluate(input(open, "com.android.vending")))
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), engine.evaluate(input(open, "com.android.settings")))

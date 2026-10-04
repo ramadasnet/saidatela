@@ -21,21 +21,36 @@ export type SessionAccess = {ok: true} | {ok: false; statusCode: 401 | 403; stat
 interface LoadedSession {
     user: UserDocument & {_id: ObjectId}
     scope?: "mcp"
+    mcpGeneration?: number
     tokenHash: string
     fromCookie: boolean
 }
 
+// An assistant session stays valid only while MCP is on and its generation still matches the parent.
+export function assistantSessionMatches(input: {mcpEnabled: boolean; sessionGeneration?: number; userGeneration?: number}): boolean {
+    return input.mcpEnabled && (input.sessionGeneration ?? 0) === (input.userGeneration ?? 0)
+}
+
 // Assistant sessions open only the MCP endpoint, and only while the parent keeps MCP enabled.
 // A dashboard login is unchanged. Disabling MCP revokes assistant sessions and leaves dashboard logins in place.
-export function decideSessionAccess(input: {scope?: "mcp"; audience: SessionAudience; mcpEnabled: boolean}): SessionAccess {
+export function decideSessionAccess(input: {scope?: "mcp"; audience: SessionAudience; mcpEnabled: boolean; sessionGeneration?: number; userGeneration?: number}): SessionAccess {
     if (input.audience === "dashboard") {
         if (input.scope === "mcp") {
             return {ok: false, statusCode: 401, statusMessage: "Authentication required", revoke: false}
         }
         return {ok: true}
     }
+    if (input.scope === "mcp" && !assistantSessionMatches(input)) {
+        const disabled = !input.mcpEnabled
+        return {
+            ok: false,
+            statusCode: 403,
+            statusMessage: disabled ? "MCP access is disabled. Enable it in account preferences." : "This assistant session is no longer valid. Create a new one in account preferences.",
+            revoke: true
+        }
+    }
     if (!input.mcpEnabled) {
-        return {ok: false, statusCode: 403, statusMessage: "MCP access is disabled. Enable it in account preferences.", revoke: input.scope === "mcp"}
+        return {ok: false, statusCode: 403, statusMessage: "MCP access is disabled. Enable it in account preferences.", revoke: false}
     }
     return {ok: true}
 }
@@ -53,15 +68,39 @@ export function readSessionToken(cookieValue: string | undefined, authorizationH
     return match?.[1]
 }
 
-// Store a new session and return its token. Login omits the scope. An assistant session is limited to MCP.
-export async function issueSession(userId: ObjectId, scope?: "mcp"): Promise<{token: string; expiresAt: Date}> {
+// Store a dashboard session and return its token. Assistant sessions use issueAssistantSession.
+export async function issueSession(userId: ObjectId): Promise<{token: string; expiresAt: Date}> {
     const settings = getSettings().auth
     const token = generateOpaqueToken(32)
     const now = new Date()
     const expiresAt = new Date(now.getTime() + settings.sessionDays * 24 * 60 * 60 * 1000)
     const db = await collections()
-    await db.sessions.insertOne({userId, tokenHash: hashSecret(token), createdAt: now, expiresAt, ...(scope ? {scope} : {})})
-    logger.info("Session.create", `User ${userId.toHexString()}`, scope === "mcp" ? "Assistant session" : "Dashboard session")
+    await db.sessions.insertOne({userId, tokenHash: hashSecret(token), createdAt: now, expiresAt})
+    logger.info("Session.create", `User ${userId.toHexString()}`, "Dashboard session")
+    return {token, expiresAt}
+}
+
+// Issue an assistant session bound to the parent's current MCP generation.
+// If MCP is turned off before the insert is confirmed, the new token is deleted.
+export async function issueAssistantSession(userId: ObjectId): Promise<{token: string; expiresAt: Date}> {
+    const settings = getSettings().auth
+    const db = await collections()
+    const current = await db.users.findOne({_id: userId})
+    if (!current || !isMcpEnabled(current)) {
+        throw createError({statusCode: 403, statusMessage: "Enable MCP in account preferences before connecting an assistant."})
+    }
+    const generation = current.preferences?.mcpGeneration ?? 0
+    const token = generateOpaqueToken(32)
+    const now = new Date()
+    const expiresAt = new Date(now.getTime() + settings.sessionDays * 24 * 60 * 60 * 1000)
+    const inserted = await db.sessions.insertOne({userId, tokenHash: hashSecret(token), createdAt: now, expiresAt, scope: "mcp", mcpGeneration: generation})
+    const confirmed = await db.users.findOne({_id: userId})
+    if (!confirmed || !assistantSessionMatches({mcpEnabled: isMcpEnabled(confirmed), sessionGeneration: generation, userGeneration: confirmed.preferences?.mcpGeneration})) {
+        await db.sessions.deleteOne({_id: inserted.insertedId})
+        logger.info("Session.create", `User ${userId.toHexString()}`, "Assistant session discarded because MCP was turned off")
+        throw createError({statusCode: 403, statusMessage: "Enable MCP in account preferences before connecting an assistant."})
+    }
+    logger.info("Session.create", `User ${userId.toHexString()}`, "Assistant session")
     return {token, expiresAt}
 }
 
@@ -102,7 +141,7 @@ async function loadSession(event: H3Event): Promise<LoadedSession | null> {
     if (!user) {
         return null
     }
-    return {user, scope: session.scope, tokenHash: session.tokenHash, fromCookie: Boolean(cookie)}
+    return {user, scope: session.scope, mcpGeneration: session.mcpGeneration, tokenHash: session.tokenHash, fromCookie: Boolean(cookie)}
 }
 
 // Drop an assistant cookie so the dashboard does not keep presenting a token it cannot use.
@@ -130,7 +169,7 @@ export async function requireSession(event: H3Event, audience: SessionAudience):
     if (!loaded) {
         throw createError({statusCode: 401, statusMessage: "Authentication required"})
     }
-    const decision = decideSessionAccess({scope: loaded.scope, audience, mcpEnabled: isMcpEnabled(loaded.user)})
+    const decision = decideSessionAccess({scope: loaded.scope, audience, mcpEnabled: isMcpEnabled(loaded.user), sessionGeneration: loaded.mcpGeneration, userGeneration: loaded.user.preferences?.mcpGeneration})
     if (!decision.ok) {
         if (decision.revoke) {
             const db = await collections()

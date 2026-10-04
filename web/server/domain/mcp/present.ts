@@ -84,7 +84,7 @@ export async function commitAppsBlocked(appIds: string[], read: () => Promise<Co
             throw new McpToolError("This child no longer exists")
         }
         const next = withAppsBlocked(current.config, appIds)
-        const now = new Date()
+        const now = new Date(Math.max(Date.now(), current.updatedAt.getTime() + 1))
         if (await write(next, current.updatedAt, now)) {
             return next
         }

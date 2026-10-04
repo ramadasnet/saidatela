@@ -1,10 +1,12 @@
 // MCP protocol, name resolution, usage summaries and the account preference gate.
 import {describe, expect, test} from "bun:test"
 import {isMcpEnabled} from "../server/domain/account/preferences"
-import {decideSessionAccess, readSessionToken} from "../server/domain/auth/session"
+import {assistantSessionMatches, decideSessionAccess, readSessionToken} from "../server/domain/auth/session"
+import {appUsageLookupIndex} from "../server/data/collections"
+import {deviceConfigForState, nextAllowAllDeadline} from "../server/domain/devices/allow-apps"
 import {McpToolError} from "../server/domain/mcp/errors"
 import {appBlockedEventData, appsAllowedEventData, commitAppsBlocked, describeAppUsage, describeScreenTime, screenTimeByDevice, screenTimeDays, withAppsBlocked} from "../server/domain/mcp/present"
-import {handleMcpBody, handleMcpMessage} from "../server/domain/mcp/protocol"
+import {handleMcpBody, handleMcpMessage, isJsonContentType} from "../server/domain/mcp/protocol"
 import {normalizeLabel, resolveApps, resolveNamed, resolveUsageRange} from "../server/domain/mcp/resolve"
 import {mcpTools} from "../server/domain/mcp/tools"
 import {sumAppUsage} from "../server/domain/usage/app-usage"
@@ -36,6 +38,19 @@ describe("session token", () => {
         expect(decideSessionAccess({audience: "mcp", mcpEnabled: true})).toEqual({ok: true})
         expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: false})).toMatchObject({ok: false, statusCode: 403, revoke: true})
         expect(decideSessionAccess({audience: "mcp", mcpEnabled: false})).toMatchObject({ok: false, statusCode: 403, revoke: false})
+        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true, sessionGeneration: 0, userGeneration: 1})).toMatchObject({ok: false, statusCode: 403, revoke: true})
+        expect(assistantSessionMatches({mcpEnabled: true, sessionGeneration: 2, userGeneration: 2})).toBe(true)
+        expect(assistantSessionMatches({mcpEnabled: true, sessionGeneration: 0, userGeneration: 1})).toBe(false)
+        expect(assistantSessionMatches({mcpEnabled: false, sessionGeneration: 1, userGeneration: 1})).toBe(false)
+    })
+
+    test("accepts JSON content types without regard to case or charset", () => {
+        expect(isJsonContentType("application/json")).toBe(true)
+        expect(isJsonContentType("Application/JSON")).toBe(true)
+        expect(isJsonContentType("application/json; charset=utf-8")).toBe(true)
+        expect(isJsonContentType("text/plain")).toBe(false)
+        expect(isJsonContentType("application/jsonstuff")).toBe(false)
+        expect(isJsonContentType(undefined)).toBe(false)
     })
 })
 
@@ -49,6 +64,8 @@ describe("names", () => {
         expect(resolveNamed(children, "joe", "child").id).toBe("joe")
         expect(resolveNamed(children, "Jo", "child").id).toBe("joe")
         expect(resolveNamed([{id: "tablet", name: "Jane's tablet"}], "tablet", "device").name).toBe("Jane's tablet")
+        expect(resolveNamed([{id: "tanaka", name: "田中"}], "田中", "child").id).toBe("tanaka")
+        expect(resolveNamed([{id: "sofia", name: "София"}], "софия", "child").id).toBe("sofia")
         expect(() => resolveNamed([...children, {id: "joey", name: "Joey"}], "Jo", "child")).toThrow(/more than one child/)
         expect(() => resolveNamed(children, "Sam", "child")).toThrow(/Known children: Joe, Anna/)
         expect(() =>
@@ -99,12 +116,14 @@ describe("usage text", () => {
             {date: "2026-09-14", devices: {phone: 3600, tablet: 1800}},
             {date: "2026-09-16", devices: {phone: 600}}
         ]
-        const days = screenTimeDays(stored, "2026-09-14", "2026-09-16")
-        expect(days).toEqual([
+        const days = screenTimeDays(stored, "2026-09-14", "2026-09-20")
+        expect(days.slice(0, 3)).toEqual([
             {date: "2026-09-14", usedSeconds: 5400},
             {date: "2026-09-15", usedSeconds: 0},
             {date: "2026-09-16", usedSeconds: 600}
         ])
+        expect(days).toHaveLength(7)
+        expect(days[6]).toEqual({date: "2026-09-20", usedSeconds: 0})
         const byDevice = screenTimeByDevice(
             stored,
             new Map([
@@ -118,6 +137,7 @@ describe("usage text", () => {
         ])
         const text = describeScreenTime("Joe", {from: "2026-09-14", to: "2026-09-20", label: "2026-09-14 to 2026-09-20"}, days, byDevice)
         expect(text).toContain("Joe used 1h 40m of screen time from 2026-09-14 to 2026-09-20.")
+        expect(text).toContain("- 2026-09-20: 0m")
         expect(text).toContain("Pixel")
     })
 
@@ -174,11 +194,49 @@ describe("actions", () => {
             {appId: "com.google.android.youtube", policy: "block"}
         ])
         expect(stored.config.apps).toEqual(next.apps)
+        expect(stored.updatedAt.getTime()).toBeGreaterThan(new Date("2026-01-01T00:00:01.000Z").getTime())
     })
 
-    test("allow-all records the deadline and leaves the stored rules in place", () => {
+    test("a block writes a timestamp later than the one it read", async () => {
+        const future = new Date(Date.now() + 60_000)
+        let stored = {config: defaultChildConfig(120, {start: "08:00", end: "21:00"}), updatedAt: future}
+        await commitAppsBlocked(
+            ["com.whatsapp"],
+            async () => stored,
+            async (config, expectedUpdatedAt, now) => {
+                expect(now.getTime()).toBe(expectedUpdatedAt.getTime() + 1)
+                stored = {config, updatedAt: now}
+                return true
+            }
+        )
+        expect(stored.updatedAt.getTime()).toBe(future.getTime() + 1)
+    })
+
+    test("allow-all keeps the stored rules, including the Settings block", () => {
+        const current = {
+            ...defaultChildConfig(120, {start: "08:00", end: "21:00"}),
+            apps: [
+                {appId: "com.whatsapp", policy: "allow_always" as const},
+                {appId: "com.google.android.youtube", policy: "block" as const}
+            ],
+            system: {settingsBlocked: true, storeBlocked: true},
+            schedules: [{id: "sch_1", name: "Night", days: ["sun" as const], start: "20:00", end: "21:00", action: "block_all" as const, apps: []}]
+        }
+        expect(deviceConfigForState(current)).toBe(current)
+        expect(current.system.settingsBlocked).toBe(true)
+        expect(current.schedules).toHaveLength(1)
+        expect(current.apps).toHaveLength(2)
         const until = new Date("2026-09-17T22:00:00.000Z")
         expect(appsAllowedEventData(until, "Pat")).toEqual({until: until.toISOString(), by: "Pat", source: "mcp"})
+        const now = new Date("2026-09-16T18:00:00.000Z")
+        const newer = new Date("2026-09-17T22:00:00.000Z")
+        expect(nextAllowAllDeadline(true, newer, now)).toBeNull()
+        expect(nextAllowAllDeadline(false, newer, now)).toBe(newer)
+        expect(nextAllowAllDeadline(false, new Date("2026-09-16T12:00:00.000Z"), now)).toBeNull()
+    })
+
+    test("app usage lookup index filters by app before the date range", () => {
+        expect(Object.keys(appUsageLookupIndex)).toEqual(["childId", "appId", "date"])
     })
 })
 
@@ -200,6 +258,11 @@ describe("MCP protocol", () => {
             throw new McpToolError('No child named "". Known childs: Joe')
         })
         expect(failed && "result" in failed ? failed.result : null).toMatchObject({isError: true})
+        const leaked = await handleMcpMessage({jsonrpc: "2.0", id: 9, method: "tools/call", params: {name: "get_screen_time", arguments: {child: "Joe"}}}, tools, async () => {
+            throw new Error("MongoServerError: connection refused at 10.0.0.8")
+        })
+        expect(leaked && "error" in leaked ? leaked.error.message : "").toBe("Internal error")
+        expect(JSON.stringify(leaked)).not.toContain("10.0.0.8")
     })
 
     test("unknown tools and notifications", async () => {

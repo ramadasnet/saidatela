@@ -19,7 +19,11 @@ import type {
     WebhookEventDocument
 } from "~~/shared/types/domain"
 import {getDatabase} from "../utils/database"
+import logger from "../utils/logger"
 import {getSettings} from "../utils/settings"
+
+// Equality fields come before the date range so a per-app lookup does not scan every app in the period.
+export const appUsageLookupIndex = {childId: 1, appId: 1, date: 1}
 
 const collectionNames = {
     users: "users",
@@ -88,6 +92,14 @@ export async function ensureIndexes(): Promise<void> {
     const db = await collections()
     const retention = getSettings().devices
     const day = 60 * 60 * 24
+    try {
+        const names = (await db.appUsage.indexes()).map((index) => index.name)
+        if (names.includes("childId_1_date_1_appId_1")) {
+            await db.appUsage.dropIndex("childId_1_date_1_appId_1")
+        }
+    } catch (error) {
+        logger.warn("Database.indexes", "Could not replace the app usage lookup index", error)
+    }
     await Promise.all([
         db.users.createIndex({email: 1}, {unique: true}),
         db.users.createIndex({familyId: 1}),
@@ -105,7 +117,7 @@ export async function ensureIndexes(): Promise<void> {
         db.devices.createIndex({pairingCodeHash: 1}, {sparse: true}),
         db.usageDays.createIndex({childId: 1, date: 1}, {unique: true}),
         db.appUsage.createIndex({childId: 1, deviceId: 1, date: 1, appId: 1}, {unique: true}),
-        db.appUsage.createIndex({childId: 1, date: 1, appId: 1}),
+        db.appUsage.createIndex(appUsageLookupIndex),
         db.deviceCommands.createIndex({deviceId: 1, ackedAt: 1, createdAt: 1}),
         db.deactivationCodes.createIndex({deviceId: 1, codeHash: 1}),
         db.timeRequests.createIndex({tokenHash: 1}, {unique: true}),

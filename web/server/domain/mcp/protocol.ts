@@ -1,6 +1,13 @@
 // JSON-RPC dispatch for the stateless MCP endpoint.
 import {z} from "zod"
+import logger from "../../utils/logger"
 import {McpRpcError, McpToolError} from "./errors"
+
+// Media types are case-insensitive. A charset parameter does not change the type.
+export function isJsonContentType(header: string | undefined): boolean {
+    const mediaType = (header ?? "").split(";", 1)[0]?.trim().toLowerCase() ?? ""
+    return mediaType === "application/json"
+}
 
 export const mcpProtocolVersions = ["2025-06-18", "2025-03-26", "2024-11-05"]
 export const mcpProtocolVersion = "2025-06-18"
@@ -75,8 +82,8 @@ export async function handleMcpMessage(message: unknown, tools: McpToolDefinitio
         if (error instanceof McpRpcError) {
             return rpcError(request.id, error.code, error.message)
         }
-        const messageText = error instanceof Error ? error.message : "Internal error"
-        return rpcError(request.id, -32603, messageText)
+        logger.error("Mcp.dispatch", "Unexpected MCP failure", error)
+        return rpcError(request.id, -32603, "Internal error")
     }
 }
 

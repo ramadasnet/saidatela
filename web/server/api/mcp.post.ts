@@ -1,12 +1,11 @@
 // Model Context Protocol endpoint. Authenticated with the parent session and refused unless MCP is enabled.
 import {requireMcp} from "../domain/mcp/auth"
-import {handleMcpBody} from "../domain/mcp/protocol"
+import {handleMcpBody, isJsonContentType} from "../domain/mcp/protocol"
 import {callMcpTool, mcpTools} from "../domain/mcp/tools"
 
 export default defineEventHandler(async (event) => {
     const context = await requireMcp(event)
-    const contentType = getHeader(event, "content-type") ?? ""
-    if (!contentType.includes("application/json")) {
+    if (!isJsonContentType(getHeader(event, "content-type"))) {
         throw createError({statusCode: 415, statusMessage: "Content-Type must be application/json"})
     }
     let body: unknown
