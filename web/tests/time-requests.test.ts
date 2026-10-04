@@ -4,7 +4,7 @@ import {describe, expect, test} from "bun:test"
 process.env.SAIDATELA_security_sessionSecret = "test-secret"
 
 const {timeRequestAlert, timeRequestEmail} = await import("../server/domain/mail/templates")
-const {planTimeRequestDecision} = await import("../server/domain/time-requests/requests")
+const {planTimeRequestDecision, timeRequestExpiryClause} = await import("../server/domain/time-requests/requests")
 const {parseSettings} = await import("../server/utils/settings")
 const {readFileSync} = await import("node:fs")
 const path = (await import("node:path")).default
@@ -76,6 +76,13 @@ describe("decision state machine", () => {
     test("requests expire at the family day rollover", () => {
         const plan = planTimeRequestDecision(request("pending", {date: "2026-09-15"}), "approve", now, today)
         expect(plan).toMatchObject({action: "expire", redirect: "expired"})
+    })
+
+    test("a timezone change that leaves a future request date still expires it", () => {
+        const plan = planTimeRequestDecision(request("pending", {date: "2026-09-17"}), "approve", now, today)
+        expect(plan).toMatchObject({action: "expire", redirect: "expired"})
+        // The stored filter has to match that future date. `$lt` would not, and the decision loop would spin.
+        expect(timeRequestExpiryClause(today, now)).toEqual({$or: [{expiresAt: {$lte: now}}, {date: {$ne: today}}]})
     })
 
     test("already expired requests are left alone", () => {

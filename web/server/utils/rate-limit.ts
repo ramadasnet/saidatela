@@ -37,9 +37,16 @@ export function consumeRateLimit(bucket: RateLimitBucket, keys: string[], now = 
     for (const key of keys) {
         let window = windows.get(key)
         if (!window || window.resetAt <= now) {
+            // Replacing an expired key does not grow the map. A brand new key is refused while the
+            // cap is still full of live windows, so those quotas keep running.
+            if (!window && windows.size >= maxWindows) {
+                pruneExpiredWindows(now)
+                if (windows.size >= maxWindows) {
+                    return {allowed: false, remaining: 0, retryAfterSeconds: bucket.windowSeconds}
+                }
+            }
             window = {count: 0, resetAt: now + bucket.windowSeconds * 1000}
             windows.set(key, window)
-            pruneWindows(now)
         }
         if (window.count >= bucket.maxAttempts) {
             return {allowed: false, remaining: 0, retryAfterSeconds: Math.max(1, Math.ceil((window.resetAt - now) / 1000))}
@@ -52,23 +59,13 @@ export function consumeRateLimit(bucket: RateLimitBucket, keys: string[], now = 
     return {allowed: true, remaining: bucket.maxAttempts - active[0]!.count, retryAfterSeconds: 0}
 }
 
-// Drop expired windows when the map grows too large (called lazily, O(size) at most). A burst of
-// distinct keys within a single window can still pass the cap, so evict the oldest entries (Map
-// iterates in insertion order) to keep memory use bounded.
-function pruneWindows(now: number): void {
-    if (windows.size <= maxWindows) {
-        return
-    }
+// Drop expired windows. Live windows are never evicted: dropping one would hand that IP, email or
+// code a fresh quota before its window ended. Callers refuse new keys once the map is full instead.
+function pruneExpiredWindows(now: number): void {
     for (const [key, window] of windows) {
         if (window.resetAt <= now) {
             windows.delete(key)
         }
-    }
-    for (const key of windows.keys()) {
-        if (windows.size <= maxWindows) {
-            break
-        }
-        windows.delete(key)
     }
 }
 

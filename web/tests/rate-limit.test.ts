@@ -81,15 +81,18 @@ describe("consumeRateLimit", () => {
         expect(consumeRateLimit(bucket, ["ip:c", "email:y"], now).allowed).toBe(false)
     })
 
-    test("evicts the oldest live entries once the map passes its cap", () => {
+    test("keeps live quotas when the map is full instead of evicting them", () => {
         const bucket = {maxAttempts: 1, windowSeconds: 3600}
         const now = 1_000_000
-        // Far more distinct keys than the 10_000 entry cap, all inside one window.
-        for (let i = 0; i < 10_050; i++) {
+        for (let i = 0; i < 10_000; i++) {
             expect(consumeRateLimit(bucket, [`burst:${i}`], now).allowed).toBe(true)
         }
-        // The earliest keys were evicted, so they start over instead of staying denied.
-        expect(consumeRateLimit(bucket, ["burst:0"], now).allowed).toBe(true)
+        // New keys are refused while every stored window is still live.
+        expect(consumeRateLimit(bucket, ["burst:overflow"], now).allowed).toBe(false)
+        // The first key was not evicted, so its exhausted quota still holds.
+        expect(consumeRateLimit(bucket, ["burst:0"], now).allowed).toBe(false)
+        // Once those windows expire, the map accepts keys again.
+        expect(consumeRateLimit(bucket, ["burst:later"], now + 3600 * 1000).allowed).toBe(true)
     })
 })
 

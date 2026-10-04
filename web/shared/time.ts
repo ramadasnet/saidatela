@@ -36,16 +36,28 @@ export function localDate(date: Date, timezone: string): string {
     return localParts(date, timezone).date
 }
 
-// Seconds elapsed since local midnight in the given timezone. Used to bound reported screen time:
-// a device cannot have used more seconds than the day has actually lasted so far.
-export function secondsSinceLocalMidnight(date: Date, timezone: string): number {
+// The instant's wall clock in `timezone`, read as a UTC timestamp (hour 24 rolls into the next day).
+function wallClockAsUtc(date: Date, timezone: string): number {
     const parts = Object.fromEntries(
         formatter(timezone)
             .formatToParts(date)
             .map((part) => [part.type, part.value])
     )
-    const hour = parts.hour === "24" ? "00" : parts.hour
-    return Number(hour) * 3600 + Number(parts.minute) * 60 + Number(parts.second)
+    return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second))
+}
+
+// Seconds elapsed since local midnight in the given timezone. This is the real duration from the
+// start of the local date, not the wall-clock reading: a spring-forward day has one hour less and a
+// fall-back day one hour more, and reported screen time is bounded by the time that actually passed.
+export function secondsSinceLocalMidnight(date: Date, timezone: string): number {
+    const [year, month, day] = localParts(date, timezone).date.split("-").map(Number)
+    let midnight = Date.UTC(year!, month! - 1, day!)
+    // Two passes settle the offset when midnight and `date` sit on different sides of a DST change.
+    for (let pass = 0; pass < 2; pass++) {
+        const offset = wallClockAsUtc(new Date(midnight), timezone) - midnight
+        midnight = Date.UTC(year!, month! - 1, day!) - offset
+    }
+    return Math.max(0, Math.round((date.getTime() - midnight) / 1000))
 }
 
 // Validate an IANA timezone name.

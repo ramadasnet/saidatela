@@ -19,9 +19,16 @@ beforeEach(() => {
     resetRateLimits()
 })
 
+const originalRateLimitEnabled = process.env.SAIDATELA_rateLimit_enabled
+
 afterAll(() => {
-    // Do not leak the proxy flag into other test files sharing this process.
+    // Do not leak this file's settings into other test files sharing this process.
     delete process.env.SAIDATELA_rateLimit_trustProxy
+    if (originalRateLimitEnabled === undefined) {
+        delete process.env.SAIDATELA_rateLimit_enabled
+    } else {
+        process.env.SAIDATELA_rateLimit_enabled = originalRateLimitEnabled
+    }
     resetSettings()
     resetRateLimits()
 })

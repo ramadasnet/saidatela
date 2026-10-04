@@ -18,16 +18,33 @@ export function assertReactivatePreset(method: ProtectionMethod, minutes: number
     }
 }
 
+// A pause the server already recorded for this method. Android reports the same PIN unlock on the
+// heartbeat and again on POST /api/device/protection; applying it twice would duplicate the timeline
+// event and the parent notification and would reset `reactivateAt`.
+export function planProtectionDisable(current: ProtectionState, method: ProtectionMethod, reactivateAfterMinutes: number | undefined, now: Date): {apply: boolean; protection: ProtectionState} {
+    if (!current.active && current.disabledBy === method) {
+        return {apply: false, protection: current}
+    }
+    return {
+        apply: true,
+        protection: {
+            active: false,
+            disabledAt: now,
+            disabledBy: method,
+            reactivateAt: reactivateAfterMinutes ? new Date(now.getTime() + reactivateAfterMinutes * 60 * 1000) : null
+        }
+    }
+}
+
 // Pause protection on a device and record the timeline event (and the parent notification for PIN unlocks).
 export async function disableProtection(device: DeviceDocument & {_id: ObjectId}, method: ProtectionMethod, reactivateAfterMinutes: number | undefined): Promise<ProtectionState> {
     assertReactivatePreset(method, reactivateAfterMinutes)
     const now = new Date()
-    const protection: ProtectionState = {
-        active: false,
-        disabledAt: now,
-        disabledBy: method,
-        reactivateAt: reactivateAfterMinutes ? new Date(now.getTime() + reactivateAfterMinutes * 60 * 1000) : null
+    const plan = planProtectionDisable(device.protection, method, reactivateAfterMinutes, now)
+    if (!plan.apply) {
+        return plan.protection
     }
+    const protection = plan.protection
     const db = await collections()
     await db.devices.updateOne({_id: device._id}, {$set: {protection, updatedAt: now}})
     await recordEvent(device.familyId, device.childId, {type: "protection_disabled", deviceId: device._id, data: {method, reactivateAt: protection.reactivateAt?.toISOString() ?? null}})

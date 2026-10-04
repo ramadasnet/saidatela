@@ -3,7 +3,7 @@ import {describe, expect, test} from "bun:test"
 
 process.env.SAIDATELA_security_sessionSecret = "test-secret"
 
-const {clampUsageReport} = await import("../server/domain/usage/usage")
+const {clampUsageReport, projectDeviceUsage} = await import("../server/domain/usage/usage")
 const {secondsSinceLocalMidnight} = await import("../shared/time")
 
 describe("clampUsageReport", () => {
@@ -37,5 +37,28 @@ describe("secondsSinceLocalMidnight", () => {
         // Same instant in Berlin summer time (UTC+2): 12:30:15 local.
         expect(secondsSinceLocalMidnight(new Date("2026-09-16T10:30:15Z"), "Europe/Berlin")).toBe(12 * 3600 + 30 * 60 + 15)
         expect(secondsSinceLocalMidnight(new Date("2026-09-16T00:00:00Z"), "UTC")).toBe(0)
+    })
+
+    test("uses elapsed time across a daylight saving transition", () => {
+        // New York springs forward on 2026-03-08 at 02:00. 07:00Z is 03:00 EDT, two real hours after midnight.
+        expect(secondsSinceLocalMidnight(new Date("2026-03-08T07:00:00Z"), "America/New_York")).toBe(2 * 3600)
+        // New York falls back on 2026-11-01 at 02:00 EDT. 06:30Z is 01:30 EST, two and a half real hours after midnight.
+        expect(secondsSinceLocalMidnight(new Date("2026-11-01T06:30:00Z"), "America/New_York")).toBe(2 * 3600 + 30 * 60)
+    })
+})
+
+describe("projectDeviceUsage", () => {
+    test("overlapping reports do not subtract the same excess twice", () => {
+        const start = {phone: 100, tablet: 100}
+        const elapsed = 150
+        const fromPhone = projectDeviceUsage(start, "phone", 100, elapsed)
+        const fromTablet = projectDeviceUsage(start, "tablet", 100, elapsed)
+        const sum = (devices: Record<string, number>) => Object.values(devices).reduce((total, seconds) => total + seconds, 0)
+        expect(sum(fromPhone)).toBe(elapsed)
+        expect(sum(fromTablet)).toBe(elapsed)
+        // The second heartbeat must observe the first correction. Replaying both against the original snapshot would undershoot.
+        const sequential = projectDeviceUsage(fromPhone, "tablet", 100, elapsed)
+        expect(sum(sequential)).toBe(elapsed)
+        expect(sequential.phone).toBe(fromPhone.phone)
     })
 })

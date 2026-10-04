@@ -40,6 +40,13 @@ describe("filterWifiConnections", () => {
         expect(lastSsid).toBe("Cafe")
     })
 
+    test("leading or trailing spaces stay part of the SSID", () => {
+        const {events, lastSsid} = filterWifiConnections("Home", [wifi(" Home ")])
+        expect(events).toHaveLength(1)
+        expect(events[0]?.data.ssid).toBe(" Home ")
+        expect(lastSsid).toBe(" Home ")
+    })
+
     test("events without a usable SSID cannot be compared and always pass", () => {
         const {events, lastSsid} = filterWifiConnections("Home", [wifi(""), wifi(null), wifi(42)])
         expect(events).toHaveLength(3)

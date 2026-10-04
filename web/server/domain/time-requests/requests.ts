@@ -37,7 +37,14 @@ export async function currentTimeRequest(childId: ObjectId, date: string): Promi
 // family day rolled over past its date, so no reader ever sees a stale "pending" row.
 export async function expirePendingTimeRequests(scope: {familyId?: ObjectId; childId?: ObjectId; date?: string}, familyToday: string, now = new Date()): Promise<void> {
     const db = await collections()
-    await db.timeRequests.updateMany({...scope, status: "pending", $or: [{expiresAt: {$lte: now}}, {date: {$lt: familyToday}}]}, {$set: {status: "expired" as TimeRequestStatus}, $unset: {pendingDate: ""}})
+    await db.timeRequests.updateMany({...scope, status: "pending", ...timeRequestExpiryClause(familyToday, now)}, {$set: {status: "expired" as TimeRequestStatus}, $unset: {pendingDate: ""}})
+}
+
+// Pending requests whose TTL passed, or whose family date is no longer today (including a date left
+// in the future by a timezone change). `$ne` matches both sides; `$lt` would leave future dates
+// pending and the decision loop would never exit.
+export function timeRequestExpiryClause(familyToday: string, now: Date): {$or: Array<Record<string, unknown>>} {
+    return {$or: [{expiresAt: {$lte: now}}, {date: {$ne: familyToday}}]}
 }
 
 // Pure decision planner for a click on a request: what should happen given the stored state.
@@ -160,7 +167,7 @@ export async function decideTimeRequest(request: TimeRequestDocument & {_id: Obj
     for (;;) {
         const plan = planTimeRequestDecision(current, decision, now, familyToday)
         if (plan.action === "expire") {
-            const expired = await db.timeRequests.updateOne({_id: current._id, status: "pending", $or: [{expiresAt: {$lte: now}}, {date: {$lt: familyToday}}]}, {$set: {status: "expired" as TimeRequestStatus}, $unset: {pendingDate: ""}})
+            const expired = await db.timeRequests.updateOne({_id: current._id, status: "pending", ...timeRequestExpiryClause(familyToday, now)}, {$set: {status: "expired" as TimeRequestStatus}, $unset: {pendingDate: ""}})
             if (expired.matchedCount > 0) {
                 return {request: {...current, status: "expired" as TimeRequestStatus}, redirect: "expired", decidedNow: false}
             }

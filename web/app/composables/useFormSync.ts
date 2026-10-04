@@ -1,7 +1,7 @@
 // Keep an editable copy of remote data that only follows the source while it is untouched,
 // so background refreshes (60s polls, server-side bumps like holiday auto-disable) never
 // discard edits the user is still typing.
-import type {Ref} from "vue"
+import {computed, ref, watch, type Ref} from "vue"
 
 export function useFormSync<T>(source: () => T) {
     // Plain JSON snapshots: every form here holds serialisable values only.
@@ -28,5 +28,13 @@ export function useFormSync<T>(source: () => T) {
         baseline.value = serialize(sent)
     }
 
-    return {form, dirty, saved}
+    // Drop local edits and show whatever `source` returns now. Used when the edited entity changes
+    // (another child) so a dirty form cannot be saved onto the new one.
+    function reset() {
+        const serialized = serialize(source())
+        form.value = JSON.parse(serialized) as T
+        baseline.value = serialized
+    }
+
+    return {form, dirty, saved, reset}
 }

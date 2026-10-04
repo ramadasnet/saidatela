@@ -34,7 +34,9 @@ const {data: events, refresh: refreshEvents} = await useFetch<TimelineEvent[]>((
 const addingDevice = ref(false)
 const {busy, error, run} = useApiAction()
 // Local profile buffer: only follows the store copy while untouched, so the 60s poll cannot reset it mid-typing.
-const {form: settings, saved: settingsSaved} = useFormSync(() => ({name: child.value?.name ?? "", color: child.value?.color ?? ""}))
+const {form: settings, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: child.value?.name ?? "", color: child.value?.color ?? ""}))
+// The page component is reused across /dashboard/children/:id. A dirty profile must not follow the route.
+watch(childId, () => resetSettings())
 
 async function reload() {
     const fresh = await $fetch<ChildSummary>(`/api/children/${childId.value}`)
@@ -106,12 +108,12 @@ onBeforeUnmount(() => clearInterval(timer))
                     <UsageChart :days="usage ?? []" />
                 </div>
             </div>
-            <WeekLimitsEditor :child="child" />
+            <WeekLimitsEditor :key="child.id" :child="child" />
         </div>
 
-        <AppPoliciesEditor v-else-if="tab === 'apps'" :child="child" />
-        <SchedulesEditor v-else-if="tab === 'schedules' && family" :child="child" :limits="family.limits" />
-        <HolidayEditor v-else-if="tab === 'holiday'" :child="child" />
+        <AppPoliciesEditor v-else-if="tab === 'apps'" :key="child.id" :child="child" />
+        <SchedulesEditor v-else-if="tab === 'schedules' && family" :key="child.id" :child="child" :limits="family.limits" />
+        <HolidayEditor v-else-if="tab === 'holiday'" :key="child.id" :child="child" />
 
         <div v-else-if="tab === 'devices'" class="stack" style="gap: 20px">
             <div class="row spread">

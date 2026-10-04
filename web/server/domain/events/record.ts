@@ -60,7 +60,8 @@ export function filterWifiConnections<T extends {type: string; data: Record<stri
             kept.push(entry)
             continue
         }
-        const reported = typeof entry.data.ssid === "string" ? entry.data.ssid.trim() : ""
+        // Keep the SSID exactly as reported. Trimming would merge distinct networks such as "Home" and " Home ".
+        const reported = typeof entry.data.ssid === "string" ? entry.data.ssid : ""
         if (!reported || reported !== ssid) {
             ssid = reported || ssid
             kept.push(entry)

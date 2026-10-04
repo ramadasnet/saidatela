@@ -34,7 +34,8 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 // Children power the side navigation: a failed load must not take the whole dashboard down.
-const childrenFailed = ref(false)
+// The flag lives in the payload so a server failure and a client retry cannot disagree during hydration.
+const childrenFailed = useState("dashboard-children-failed", () => false)
 async function loadChildren() {
     try {
         await children.load()
@@ -43,12 +44,12 @@ async function loadChildren() {
         childrenFailed.value = true
     }
 }
-if (auth.user) {
+if (import.meta.server && auth.user) {
     await loadChildren()
 }
-// Retry on the client when the server-side load failed.
+// Retry only after hydration, so a client success cannot erase the warning the server already rendered.
 onMounted(() => {
-    if (auth.user && !children.loaded) {
+    if (auth.user && (!children.loaded || childrenFailed.value)) {
         loadChildren()
     }
 })
