@@ -41,6 +41,11 @@ export default defineNuxtConfig({
             iosStoreUrl: settings.app.iosStoreUrl,
             mapboxToken: settings.mapbox.token,
             mapboxStyle: settings.mapbox.style,
+            // Environment specific UI defaults; overridable per deployment with NUXT_PUBLIC_MAPBOX_DEFAULT_CENTER
+            // and NUXT_PUBLIC_TIMEZONE_FALLBACKS without a rebuild (promoting them to SetMeUp keys needs the
+            // settings schema in server/utils/settings.ts).
+            mapboxDefaultCenter: [13.405, 52.52],
+            timezoneFallbacks: ["UTC", "Europe/Berlin", "Europe/Lisbon", "America/New_York"],
             stripePublishableKey: settings.stripe.publishableKey,
             plans: publicPlans,
             extraTimePresets: settings.screenTime.extraTimePresets,

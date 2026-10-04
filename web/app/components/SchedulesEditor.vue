@@ -8,11 +8,22 @@ const props = defineProps<{child: ChildSummary; limits: PlanLimits}>()
 const children = useChildrenStore()
 const {busy, error, success, run} = useApiAction()
 
-const schedules = ref<Schedule[]>(props.child.config.schedules.map((schedule) => ({...schedule, days: [...schedule.days], apps: [...schedule.apps]})))
-watch(
-    () => props.child.updatedAt,
-    () => (schedules.value = props.child.config.schedules.map((schedule) => ({...schedule, days: [...schedule.days], apps: [...schedule.apps]})))
-)
+const {form: schedules, saved} = useFormSync(() => props.child.config.schedules.map((schedule) => ({...schedule, days: [...schedule.days], apps: [...schedule.apps]})))
+
+// Inline validation naming the offending schedule before anything reaches the server.
+const formError = computed(() => {
+    for (const schedule of schedules.value) {
+        const label = schedule.name.trim() || "Schedule"
+        if (!schedule.days.length) {
+            return `${label}: select at least one weekday.`
+        }
+        const problem = windowError(schedule.start, schedule.end)
+        if (problem) {
+            return `${label}: ${problem.charAt(0).toUpperCase()}${problem.slice(1)}`
+        }
+    }
+    return ""
+})
 
 function add() {
     schedules.value.push({id: "", name: "New schedule", days: ["mon", "tue", "wed", "thu", "fri"], start: "15:00", end: "17:00", action: "allow_only", apps: []})
@@ -31,6 +42,7 @@ async function save() {
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {schedules: payload}}}), "Schedules saved.")
     if (updated) {
         children.upsert(updated)
+        saved()
     }
 }
 </script>
@@ -74,7 +86,8 @@ async function save() {
             </div>
         </div>
         <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy || (!limits.customSchedules && schedules.length > 0)">Save schedules</button>
+            <button class="button button-primary" type="submit" :disabled="busy || Boolean(formError) || (!limits.customSchedules && schedules.length > 0)">Save schedules</button>
+            <span v-if="formError" class="alert alert-error">{{ formError }}</span>
             <span v-if="success" class="alert alert-success">{{ success }}</span>
             <span v-if="error" class="alert alert-error">{{ error }}</span>
         </div>

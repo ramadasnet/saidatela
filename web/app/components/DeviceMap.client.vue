@@ -12,6 +12,20 @@ let markers: mapboxgl.Marker[] = []
 
 const located = computed(() => props.devices.filter((device) => device.lastLocation))
 
+// Popup content built from DOM text nodes: device and child names are user input and must never be parsed as HTML.
+function popupFor(device: DeviceSummary): mapboxgl.Popup {
+    const location = device.lastLocation!
+    const content = document.createElement("div")
+    const name = document.createElement("strong")
+    name.textContent = device.name
+    const child = document.createElement("div")
+    child.textContent = props.names[device.childId] || ""
+    const meta = document.createElement("small")
+    meta.textContent = `${formatDateTime(location.at)} · ±${Math.round(location.accuracyMeters)} m`
+    content.append(name, document.createElement("br"), child, document.createElement("br"), meta)
+    return new mapboxgl.Popup({offset: 20}).setDOMContent(content)
+}
+
 // Place markers and fit the viewport around them.
 function render() {
     if (!map) {
@@ -26,10 +40,11 @@ function render() {
     for (const device of located.value) {
         const location = device.lastLocation!
         const element = document.createElement("div")
-        element.style.cssText = `width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.3);background:${props.colors[device.childId] || "#2f5bea"};display:grid;place-items:center;color:#fff;font-weight:900;font-size:12px`
+        element.style.cssText = "width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.3);display:grid;place-items:center;color:#fff;font-weight:900;font-size:12px"
+        // Set through a style property so the child colour can never inject extra CSS.
+        element.style.backgroundColor = props.colors[device.childId] || "#2f5bea"
         element.textContent = initials(props.names[device.childId] || device.name)
-        const popup = new mapboxgl.Popup({offset: 20}).setHTML(`<strong>${device.name}</strong><br/>${props.names[device.childId] || ""}<br/><small>${formatDateTime(location.at)} · ±${Math.round(location.accuracyMeters)} m</small>`)
-        markers.push(new mapboxgl.Marker({element}).setLngLat([location.longitude, location.latitude]).setPopup(popup).addTo(map))
+        markers.push(new mapboxgl.Marker({element}).setLngLat([location.longitude, location.latitude]).setPopup(popupFor(device)).addTo(map))
         bounds.extend([location.longitude, location.latitude])
     }
     if (located.value.length === 1) {
@@ -44,7 +59,8 @@ onMounted(() => {
         return
     }
     mapboxgl.accessToken = config.public.mapboxToken
-    map = new mapboxgl.Map({container: container.value, style: config.public.mapboxStyle, center: [13.405, 52.52], zoom: 3})
+    const [longitude, latitude] = config.public.mapboxDefaultCenter as [number, number]
+    map = new mapboxgl.Map({container: container.value, style: config.public.mapboxStyle, center: [longitude, latitude], zoom: 3})
     map.addControl(new mapboxgl.NavigationControl())
     map.on("load", render)
 })

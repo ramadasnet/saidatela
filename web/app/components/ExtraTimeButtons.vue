@@ -4,6 +4,7 @@ import {Plus} from "lucide-vue-next"
 import type {ChildSummary} from "~~/shared/types/api"
 
 const props = defineProps<{child: ChildSummary}>()
+const emit = defineEmits<{changed: []}>()
 const config = useRuntimeConfig()
 const children = useChildrenStore()
 const {busy, error, success, run} = useApiAction()
@@ -13,6 +14,7 @@ async function grant(minutes: number) {
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}/extra-time`, {method: "POST", body: {minutes}}), `Added ${minutes} minutes for today.`)
     if (updated) {
         children.upsert(updated)
+        emit("changed")
     }
 }
 </script>

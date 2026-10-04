@@ -14,6 +14,7 @@
                 </NuxtLink>
             </nav>
             <main class="dashboard-main">
+                <p v-if="childrenFailed" class="alert alert-warn" style="margin-bottom: 20px" role="status">Could not load your children. <button class="button" type="button" style="margin-left: 12px" @click="loadChildren">Retry</button></p>
                 <p v-if="timeRequestBanner" class="alert" :class="`alert-${timeRequestBanner.tone}`" style="margin-bottom: 20px" role="status">
                     {{ timeRequestBanner.message }}
                     <button class="button" type="button" style="margin-left: 12px" @click="dismissTimeRequestBanner">Dismiss</button>
@@ -32,9 +33,25 @@ const children = useChildrenStore()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-if (auth.user) {
-    await children.load()
+// Children power the side navigation: a failed load must not take the whole dashboard down.
+const childrenFailed = ref(false)
+async function loadChildren() {
+    try {
+        await children.load()
+        childrenFailed.value = false
+    } catch {
+        childrenFailed.value = true
+    }
 }
+if (auth.user) {
+    await loadChildren()
+}
+// Retry on the client when the server-side load failed.
+onMounted(() => {
+    if (auth.user && !children.loaded) {
+        loadChildren()
+    }
+})
 
 // Banner for one-click email decisions (?timeRequest=approved / already-approved / ...).
 // Mirrors timeRequestAlert() in server/domain/mail/templates.ts (kept local so no server code ships to the browser).

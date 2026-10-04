@@ -16,7 +16,8 @@ const settings = ref({name: family.value?.name ?? "", timezone: family.value?.ti
 const inviteEmail = ref("")
 const inviteLink = ref("")
 const {busy, error, success, run} = useApiAction()
-const timezones = (typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["UTC", "Europe/Berlin", "Europe/Lisbon", "America/New_York"]) as string[]
+// Full IANA list when the browser supports it, otherwise the configurable fallback shortlist.
+const timezones = (typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : config.public.timezoneFallbacks) as string[]
 
 async function saveSettings() {
     const updated = await run(() => $fetch<FamilySummary>("/api/family", {method: "PATCH", body: settings.value}), "Family settings saved.")

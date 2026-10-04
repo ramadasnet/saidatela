@@ -33,8 +33,8 @@ const {data: events, refresh: refreshEvents} = await useFetch<TimelineEvent[]>((
 
 const addingDevice = ref(false)
 const {busy, error, run} = useApiAction()
-const settings = ref({name: child.value?.name ?? "", color: child.value?.color ?? "#2f5bea"})
-watch(child, (value) => value && (settings.value = {name: value.name, color: value.color}))
+// Local profile buffer: only follows the store copy while untouched, so the 60s poll cannot reset it mid-typing.
+const {form: settings, saved: settingsSaved} = useFormSync(() => ({name: child.value?.name ?? "", color: child.value?.color ?? ""}))
 
 async function reload() {
     const fresh = await $fetch<ChildSummary>(`/api/children/${childId.value}`)
@@ -46,6 +46,7 @@ async function saveSettings() {
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: settings.value}))
     if (updated) {
         children.upsert(updated)
+        settingsSaved()
     }
 }
 
@@ -85,7 +86,7 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
 
         <div v-if="tab === 'time'" class="stack" style="gap: 20px">
-            <TimeRequests :child-id="childId" />
+            <TimeRequests :child-id="childId" @changed="reload" />
             <div class="grid grid-2">
                 <div class="card">
                     <div class="card-header">
@@ -94,7 +95,7 @@ onBeforeUnmount(() => clearInterval(timer))
                     </div>
                     <TimeBudget :today="child.today" />
                     <p class="eyebrow" style="margin: 18px 0 6px">Give extra time</p>
-                    <ExtraTimeButtons :child="child" />
+                    <ExtraTimeButtons :child="child" @changed="reload" />
                 </div>
                 <div class="card">
                     <div class="card-header">

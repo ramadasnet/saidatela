@@ -2,21 +2,30 @@
 // Pending extra-time requests from the block screen, with one-click approve / deny.
 // A request can only be decided once: the server answers 409 when the other parent was first.
 import {Check, X} from "lucide-vue-next"
-import type {TimeRequestSummary} from "~~/shared/types/api"
+import type {ChildSummary, TimeRequestSummary} from "~~/shared/types/api"
 
 const props = defineProps<{childId?: string}>()
+const emit = defineEmits<{changed: []}>()
+const children = useChildrenStore()
 const {busy, error, success, run} = useApiAction()
 
 const query = computed(() => (props.childId ? `?childId=${props.childId}&status=pending` : "?status=pending"))
 const {data, refresh} = await useFetch<TimeRequestSummary[]>(() => `/api/time-requests${query.value}`, {default: () => [], server: false, lazy: true})
 
+// Pull the fresh child so the time budget reflects the decision before the next poll.
+async function refreshChild(childId: string) {
+    try {
+        children.upsert(await api<ChildSummary>(`/api/children/${childId}`))
+    } catch {
+        // Best effort only: the regular 60s refresh picks the budget up otherwise.
+    }
+}
+
 async function decide(request: TimeRequestSummary, action: "approve" | "deny") {
-    const updated = await run(
-        () => api<TimeRequestSummary>(`/api/time-requests/${request.id}/${action}`, {method: "POST"}),
-        action === "approve" ? `Approved ${request.minutes} minutes.` : "Request denied."
-    )
+    const updated = await run(() => api<TimeRequestSummary>(`/api/time-requests/${request.id}/${action}`, {method: "POST"}), action === "approve" ? `Approved ${request.minutes} minutes.` : "Request denied.")
     if (updated) {
-        await refresh()
+        await Promise.all([refresh(), refreshChild(request.childId)])
+        emit("changed")
     }
 }
 
