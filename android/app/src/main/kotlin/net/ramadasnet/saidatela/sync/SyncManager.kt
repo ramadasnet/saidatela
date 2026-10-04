@@ -155,20 +155,26 @@ class SyncManager(
     }
 
     /**
-     * Handles each pending command and queues its acknowledgement. A command whose effects already ran (its id is
-     * remembered) is only re-acknowledged, so a re-sent command never duplicates notifications or location reports.
+     * Handles each pending command and queues its acknowledgement. The effects run before the command is
+     * marked as handled: a crash in between leaves the command unmarked, so the server resends it and the
+     * effects run again. That is the safe direction — every effect is safe to repeat (`extra_time` is
+     * deduplicated server side; `locate`, `reactivate` and `sync` are idempotent) — while the reverse order
+     * could lose a `reactivate` or `locate` command entirely. An already handled command (its id is
+     * remembered because only the acknowledgement was lost) is only re-acknowledged.
      */
     private suspend fun handleCommands(commands: List<DeviceCommand>) {
         for (command in commands) {
-            val ack = if (queueStore.markCommandHandled(command.id)) {
-                try {
+            val ack = if (queueStore.isCommandHandled(command.id)) {
+                // Already handled earlier and only the acknowledgement was lost: do not repeat the effects.
+                CommandAckRequest(result = "ok")
+            } else {
+                val result = try {
                     handleCommand(command)
                 } catch (error: Exception) {
                     CommandAckRequest(result = "failed", error = error.message ?: error.javaClass.simpleName)
                 }
-            } else {
-                // Already handled earlier and only the acknowledgement was lost: do not repeat the effects.
-                CommandAckRequest(result = "ok")
+                queueStore.markCommandHandled(command.id)
+                result
             }
             queueStore.enqueueAck(PendingCommandAck(commandId = command.id, result = ack.result, error = ack.error))
         }

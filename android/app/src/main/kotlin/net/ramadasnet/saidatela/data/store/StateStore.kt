@@ -101,6 +101,26 @@ class StateStore(
         dataStore.edit { prefs -> prefs.remove(KEY_PENDING_PROTECTION) }
     }
 
+    /**
+     * Removes the pending protection report only when it is still the one that was sent. A parent pausing or
+     * resuming protection while the report is in flight replaces the stored report, and that newer report must
+     * survive instead of being deleted unsent.
+     */
+    suspend fun clearPendingProtectionIf(sent: ProtectionRequest) {
+        dataStore.edit { prefs ->
+            val current = prefs[KEY_PENDING_PROTECTION]?.let {
+                try {
+                    AppJson.decodeFromString(ProtectionRequest.serializer(), it)
+                } catch (ignored: Exception) {
+                    null
+                }
+            }
+            if (current == sent) {
+                prefs.remove(KEY_PENDING_PROTECTION)
+            }
+        }
+    }
+
     /** Reads the current onboarding step. */
     suspend fun readOnboardingStep(): String = dataStore.data.first()[KEY_ONBOARDING] ?: STEP_PERMISSIONS
 

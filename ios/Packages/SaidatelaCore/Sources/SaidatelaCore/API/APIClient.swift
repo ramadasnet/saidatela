@@ -41,9 +41,9 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
         self.rateLimiter = rateLimiter
     }
 
-    /// Seconds left of the current `429` backoff, nil when requests are allowed.
-    public var retryAfterRemaining: Int? {
-        return rateLimiter.waitSeconds()
+    /// Seconds left of the current `429` backoff for a request path, nil when requests are allowed.
+    public func retryAfterRemaining(forPath path: String) -> Int? {
+        return rateLimiter.waitSeconds(for: path)
     }
 
     /// Session with short timeouts suited for background execution.
@@ -112,9 +112,10 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
     // MARK: - Transport
 
     /// Builds, sends and decodes a request, mapping HTTP errors to `APIError`.
-    /// While a `429` backoff is running no request leaves the device: every caller backs off as one.
+    /// While a `429` backoff is running for this path no request to it leaves the device: the backoff is
+    /// scoped per path so a throttled endpoint never delays the others.
     private func send<Body: Encodable, Response: Decodable>(method: String, path: String, body: Body?, authenticated: Bool, expecting: Response.Type) async throws -> Response {
-        if let wait = rateLimiter.waitSeconds() {
+        if let wait = rateLimiter.waitSeconds(for: path) {
             throw APIError.rateLimited(retryAfterSeconds: wait)
         }
         guard let base = baseURLProvider() else { throw APIError.invalidBaseURL }
@@ -148,9 +149,9 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
         do {
             try Self.validate(status: http.statusCode, headers: http.allHeaderFields, data: data)
         } catch let error as APIError {
-            // Remember the Retry-After deadline so the next calls (from any service) wait it out.
+            // Remember the Retry-After deadline for this path so the next calls to it wait it out.
             if case .rateLimited(let retryAfter) = error {
-                rateLimiter.register(retryAfterSeconds: retryAfter)
+                rateLimiter.register(retryAfterSeconds: retryAfter, for: path)
             }
             throw error
         }

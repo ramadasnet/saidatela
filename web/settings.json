@@ -53,6 +53,8 @@
         // In-memory request throttling (per process) for abuse-prone endpoints. When a bucket is
         // exceeded the API answers 429 with a Retry-After header, as documented in docs/device-api.md.
         "enabled": true,
+        // Only honor X-Forwarded-For for the client IP behind a proxy that sanitizes it.
+        "trustProxy": false,
         // POST /api/device/pair, keyed per client IP and per pairing code.
         "devicePair": {"maxAttempts": 10, "windowSeconds": 300},
         // POST /api/device/deactivate, keyed per client IP and per device.

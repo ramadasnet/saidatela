@@ -60,8 +60,9 @@ final class SyncService {
     /// Heartbeat (optionally preceded by a state fetch) and full handling of the returned state.
     func sync(reason: String, fetchStateFirst: Bool = false) async {
         guard container.isPaired else { return }
-        if let wait = container.api.retryAfterRemaining {
-            // Honoring a previous 429: nothing is sent until the server's Retry-After elapsed.
+        if let wait = container.api.retryAfterRemaining(forPath: "/api/device/heartbeat") {
+            // Honoring a previous 429 on the heartbeat: the sync is skipped, while other paths (protection
+            // reports, acks) keep their own independent backoffs inside APIClient.
             log.info("Sync (\(reason)) skipped, rate limited for \(wait) more seconds")
             lastError = APIError.rateLimited(retryAfterSeconds: wait).errorDescription
             return
@@ -259,10 +260,9 @@ final class SyncService {
         guard !events.isEmpty else { return }
         do {
             let response = try await container.api.sendEvents(events)
-            // Event ids survive encode/decode, so exactly the sent batch is removed even when the monitor
-            // extension enqueued more events while this one was in flight.
-            let remaining = store.pendingEvents.filter { pending in !events.contains(where: { $0.id == pending.id }) }
-            store.pendingEvents = remaining
+            // Event ids survive encode/decode, so exactly the sent batch is removed in one atomic step even
+            // when the monitor extension enqueued more events while this batch was in flight.
+            store.removeEvents(withIds: Set(events.map(\.id)))
             log.info("Sent \(response.accepted) events")
         } catch APIError.unauthorized {
             unlink()

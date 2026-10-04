@@ -3,7 +3,7 @@ import {beforeEach, describe, expect, test} from "bun:test"
 
 // enforceRateLimit uses the h3 utilities Nitro auto-imports at runtime; stub them for the tests.
 const responseHeaders: Record<string, unknown> = {}
-;(globalThis as Record<string, unknown>).getRequestIP = (event: {ip?: string}) => event?.ip ?? "unknown"
+;(globalThis as Record<string, unknown>).getRequestIP = (event: {ip?: string; forwardedFor?: string}, options?: {xForwardedFor?: boolean}) => (options?.xForwardedFor ? (event?.forwardedFor ?? event?.ip) : event?.ip) ?? "unknown"
 ;(globalThis as Record<string, unknown>).setResponseHeader = (_event: unknown, name: string, value: unknown) => {
     responseHeaders[name.toLowerCase()] = value
 }
@@ -80,6 +80,17 @@ describe("consumeRateLimit", () => {
         expect(consumeRateLimit(bucket, ["ip:c", "email:y"], now).allowed).toBe(true)
         expect(consumeRateLimit(bucket, ["ip:c", "email:y"], now).allowed).toBe(false)
     })
+
+    test("evicts the oldest live entries once the map passes its cap", () => {
+        const bucket = {maxAttempts: 1, windowSeconds: 3600}
+        const now = 1_000_000
+        // Far more distinct keys than the 10_000 entry cap, all inside one window.
+        for (let i = 0; i < 10_050; i++) {
+            expect(consumeRateLimit(bucket, [`burst:${i}`], now).allowed).toBe(true)
+        }
+        // The earliest keys were evicted, so they start over instead of staying denied.
+        expect(consumeRateLimit(bucket, ["burst:0"], now).allowed).toBe(true)
+    })
 })
 
 describe("enforceRateLimit", () => {
@@ -114,12 +125,28 @@ describe("enforceRateLimit", () => {
         // That IP was not burned by the denial: another target still goes through.
         enforceRateLimit({ip: "203.0.113.7"} as never, bucket, "test", ["email:other@example.com"])
     })
+
+    test("ignores X-Forwarded-For unless a trusted proxy is configured", () => {
+        const bucket = {maxAttempts: 1, windowSeconds: 60}
+        enforceRateLimit({ip: "10.0.0.1", forwardedFor: "203.0.113.9"} as never, bucket, "test")
+        // Same spoofed header but a different connection is a different caller by default.
+        enforceRateLimit({ip: "10.0.0.2", forwardedFor: "203.0.113.9"} as never, bucket, "test")
+        // Same connection reuses its bucket regardless of the header it sends.
+        let denied = false
+        try {
+            enforceRateLimit({ip: "10.0.0.1", forwardedFor: "203.0.113.10"} as never, bucket, "test")
+        } catch {
+            denied = true
+        }
+        expect(denied).toBe(true)
+    })
 })
 
 describe("settings", () => {
     test("the default settings file defines every rate limit bucket", () => {
         const settings = parseSettings(loadJson("settings.json"))
         expect(settings.rateLimit.enabled).toBe(true)
+        expect(settings.rateLimit.trustProxy).toBe(false)
         for (const bucket of [settings.rateLimit.devicePair, settings.rateLimit.deviceDeactivate, settings.rateLimit.magicLink, settings.rateLimit.codeIssue, settings.rateLimit.timeRequest]) {
             expect(bucket.maxAttempts).toBeGreaterThan(0)
             expect(bucket.windowSeconds).toBeGreaterThan(0)

@@ -52,7 +52,9 @@ export function consumeRateLimit(bucket: RateLimitBucket, keys: string[], now = 
     return {allowed: true, remaining: bucket.maxAttempts - active[0]!.count, retryAfterSeconds: 0}
 }
 
-// Drop expired windows when the map grows too large (called lazily, O(size) at most).
+// Drop expired windows when the map grows too large (called lazily, O(size) at most). A burst of
+// distinct keys within a single window can still pass the cap, so evict the oldest entries (Map
+// iterates in insertion order) to keep memory use bounded.
 function pruneWindows(now: number): void {
     if (windows.size <= maxWindows) {
         return
@@ -61,6 +63,12 @@ function pruneWindows(now: number): void {
         if (window.resetAt <= now) {
             windows.delete(key)
         }
+    }
+    for (const key of windows.keys()) {
+        if (windows.size <= maxWindows) {
+            break
+        }
+        windows.delete(key)
     }
 }
 
@@ -77,7 +85,7 @@ export function enforceRateLimit(event: H3Event, bucket: RateLimitBucket, scope:
     if (!settings.rateLimit.enabled) {
         return
     }
-    const ip = getRequestIP(event, {xForwardedFor: true}) || "unknown"
+    const ip = (settings.rateLimit.trustProxy ? getRequestIP(event, {xForwardedFor: true}) : getRequestIP(event)) || "unknown"
     const result = consumeRateLimit(bucket, [`${scope}:ip:${ip}`, ...keys.map((key) => `${scope}:${key}`)])
     if (!result.allowed) {
         setResponseHeader(event, "Retry-After", result.retryAfterSeconds)

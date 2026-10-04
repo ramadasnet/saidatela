@@ -278,6 +278,22 @@ public final class SharedStore: @unchecked Sendable {
         writeLocked(reports, .pendingProtectionReports)
     }
 
+    /// Removes exactly the events with the given ids (atomically, across processes). Events enqueued
+    /// concurrently keep their own ids and survive the removal.
+    public func removeEvents(withIds ids: Set<UUID>) {
+        if let file = eventsFile {
+            file.mutate { events in
+                let remaining = events?.filter { !ids.contains($0.id) }
+                events = (remaining?.isEmpty == true) ? nil : remaining
+            }
+            return
+        }
+        lock.lock()
+        defer { lock.unlock() }
+        let remaining = (readLocked([DeviceEvent].self, .pendingEvents) ?? []).filter { !ids.contains($0.id) }
+        writeLocked(remaining.isEmpty ? nil : remaining, .pendingEvents)
+    }
+
     /// Removes the report at the head of the offline queue when it is still the report that was sent.
     @discardableResult
     public func dequeue(protectionReport: ProtectionRequest) -> Bool {

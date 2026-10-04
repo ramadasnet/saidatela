@@ -79,6 +79,9 @@ export const settingsSchema = z.object({
     // Throttling of abuse-prone endpoints (see docs/device-api.md). Keep in sync with settings.json.
     rateLimit: z.object({
         enabled: bool,
+        // Trust X-Forwarded-For for the client IP only behind a proxy that sanitizes it; otherwise the
+        // direct connection address is used so callers cannot rotate IPs by spoofing the header.
+        trustProxy: bool,
         devicePair: rateLimitBucketSchema,
         deviceDeactivate: rateLimitBucketSchema,
         magicLink: rateLimitBucketSchema,

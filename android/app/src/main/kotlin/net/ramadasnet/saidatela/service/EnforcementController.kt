@@ -209,14 +209,16 @@ class EnforcementController(
         return launcherPackages
     }
 
-    /** Recomputes the "protection incomplete" flag from the permissions. */
+    /** Recomputes the "protection incomplete" flag from the permissions. A failed check keeps the last known
+     * result instead of clearing the flag: failing open would drop the protection-incomplete block and its
+     * warning exactly when the checks cannot be trusted. */
     fun refreshPermissions(): Boolean {
         val nextDns = stateStore.current?.config?.nextDns
         val nextDnsEnabled = nextDns != null && nextDns.enabled && !nextDns.code.isNullOrBlank()
         protectionIncomplete = try {
             host.missingRequired(nextDnsEnabled)
         } catch (error: Exception) {
-            false
+            protectionIncomplete
         }
         return protectionIncomplete
     }

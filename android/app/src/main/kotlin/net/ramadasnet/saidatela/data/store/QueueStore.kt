@@ -59,6 +59,12 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /** Whether a command's effects already ran (a re-sent command is only re-acknowledged). */
+    suspend fun isCommandHandled(commandId: String): Boolean {
+        val handled = decodeIds(dataStore.data.first()[KEY_HANDLED_COMMANDS])
+        return handled.contains(commandId)
+    }
+
     /**
      * Marks a command as executed. Returns true only the first time, so a command the server re-sends (because the
      * acknowledgement was lost) gets acknowledged again without repeating its effects.

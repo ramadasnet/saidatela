@@ -135,7 +135,7 @@ class ProtectionManager(
         val pending = stateStore.pendingProtection() ?: return
         try {
             api.reportProtection(pending)
-            stateStore.clearPendingProtection()
+            stateStore.clearPendingProtectionIf(pending)
             nextAttemptAt = 0L
         } catch (error: ApiException) {
             when {
@@ -146,9 +146,10 @@ class ProtectionManager(
                     Log.d(TAG, "Protection report rate limited, retrying in ${(error.retryAfterSeconds ?: RETRY_SECONDS)}s")
                 }
                 error.statusCode in 400..499 -> {
-                    // Rejected for good (for example the server already knows): stop retrying.
+                    // Rejected for good (for example the server already knows): stop retrying, but only when
+                    // the stored report is still the rejected one.
                     Log.w(TAG, "Protection report rejected: ${error.statusMessage}")
-                    stateStore.clearPendingProtection()
+                    stateStore.clearPendingProtectionIf(pending)
                 }
                 else -> Log.d(TAG, "Protection report postponed: ${error.statusMessage}")
             }

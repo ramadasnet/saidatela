@@ -17,7 +17,7 @@ Contract between the child apps (Android, iOS) and the Saidatela web server. Thi
 
 ## Rate limits
 
-Abuse-prone endpoints are throttled per client IP and per target (pairing code, deactivation code, device, child or email address) and answer `429` with a `Retry-After` header (seconds) when exceeded. The limits are configured server side (`rateLimit` settings) and cover `POST /api/device/pair`, `POST /api/device/deactivate`, `POST /api/device/time-request`, `POST /api/auth/magic-link` and the dashboard one-time code endpoints. Clients must treat `429` like any other back-off signal and retry only after the header's delay.
+Abuse-prone endpoints are throttled per client IP and per target (pairing code, deactivation code, device, child or email address) and answer `429` with a `Retry-After` header (seconds) when exceeded. The limits are configured server side (`rateLimit` settings) and cover `POST /api/device/pair`, `POST /api/device/deactivate`, `POST /api/device/time-request`, `POST /api/auth/magic-link` and the dashboard one-time code endpoints. Clients must treat `429` like any other back-off signal and retry only after the header's delay. By default the client IP is the direct connection address; `X-Forwarded-For` is only honored when `rateLimit.trustProxy` is enabled (deployments behind a sanitizing proxy).
 
 ## Pairing
 
