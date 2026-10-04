@@ -67,11 +67,13 @@ Or use the `Dockerfile`. Provide the secrets through `settings.secret.json` or `
 
 ## Parent API
 
-All routes require the session cookie unless noted. Responses are JSON.
+All routes require the parent session unless noted. The dashboard sends it as a cookie. `POST /api/mcp` accepts that cookie or `Authorization: Bearer`. A session created for an assistant is accepted only by that endpoint, and turning MCP off revokes it. Responses are JSON.
 
 | Route                                                                                                                                                          | Purpose                                                              |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `GET /api/me`                                                                                                                                                  | Current parent (public)                                              |
+| `GET/PATCH /api/account` · `POST /api/account/agent-session`                                                                                                   | Account preferences (MCP opt-in) and an MCP-only assistant session   |
+| `POST /api/mcp`                                                                                                                                                | MCP tools for the signed-in parent. Refused unless MCP is enabled    |
 | `GET /api/auth/{google,microsoft}` · `POST /api/auth/magic-link` · `POST /api/auth/logout`                                                                     | Authentication                                                       |
 | `GET/PATCH /api/family` · `POST /api/family/invites` · `DELETE /api/family/invites/:id` · `POST /api/family/invites/accept` · `DELETE /api/family/members/:id` | Family and linked parents                                            |
 | `GET/POST /api/children` · `GET/PATCH/DELETE /api/children/:id`                                                                                                | Children and their configuration (`config` accepts partial sections) |

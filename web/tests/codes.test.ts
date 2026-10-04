@@ -18,7 +18,9 @@ describe("short codes", () => {
         expect(normalizeShortCode(" abcd-efgh jk ")).toBe("ABCDEFGHJK")
     })
 
-    test("hashes are deterministic and comparable", () => {
+    test("hashes are deterministic and comparable", async () => {
+        const {resetSettings} = await import("../server/utils/settings")
+        resetSettings()
         expect(hashSecret("ABC")).toBe(hashSecret("ABC"))
         expect(hashSecret("ABC")).not.toBe(hashSecret("ABD"))
         expect(hashesMatch(hashSecret("ABC"), hashSecret("ABC"))).toBe(true)

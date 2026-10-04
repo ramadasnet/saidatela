@@ -9,7 +9,20 @@ export type ScheduleAction = "allow_only" | "block_all"
 export type ProtectionMethod = "pin" | "code"
 export type AuthProvider = "google" | "microsoft"
 export type DeviceCommandType = "locate" | "sync" | "extra_time" | "reactivate"
-export type EventType = "app_installed" | "wifi_connected" | "vpn_connected" | "protection_disabled" | "protection_enabled" | "extra_time" | "device_paired" | "device_removed" | "location_updated" | "time_requested" | "time_request_decided"
+export type EventType =
+    | "app_installed"
+    | "wifi_connected"
+    | "vpn_connected"
+    | "protection_disabled"
+    | "protection_enabled"
+    | "extra_time"
+    | "device_paired"
+    | "device_removed"
+    | "location_updated"
+    | "time_requested"
+    | "time_request_decided"
+    | "app_blocked"
+    | "apps_allowed"
 export type NotificationType = "protection_disabled_pin" | "protection_tampered" | "device_paired" | "plan_changed" | "member_joined" | "time_requested" | "time_request_decided"
 export type TimeRequestStatus = "pending" | "approved" | "denied" | "expired"
 
@@ -88,6 +101,13 @@ export interface GeoLocation {
 
 // ---- MongoDB documents ----
 
+// Parent account preferences. Missing fields are off.
+export interface UserPreferences {
+    mcpEnabled: boolean
+    // Increments each time MCP is turned off, so a session created during that change cannot survive it.
+    mcpGeneration?: number
+}
+
 export interface UserDocument {
     _id?: ObjectId
     email: string
@@ -95,6 +115,7 @@ export interface UserDocument {
     avatarUrl?: string
     familyId: ObjectId
     providers: {provider: AuthProvider; externalId: string}[]
+    preferences?: UserPreferences
     createdAt: Date
     updatedAt: Date
     lastLoginAt?: Date
@@ -131,6 +152,10 @@ export interface SessionDocument {
     tokenHash: string
     createdAt: Date
     expiresAt: Date
+    // Assistant sessions are accepted only by the MCP endpoint. Dashboard logins omit this.
+    scope?: "mcp"
+    // Generation copied from the parent when the assistant session was issued.
+    mcpGeneration?: number
 }
 
 export interface LoginTokenDocument {
@@ -198,6 +223,8 @@ export interface DeviceDocument {
     apps: InstalledApp[]
     appsSyncedAt?: Date
     pairedAt?: Date
+    // While this instant is still in the future, app blocks, schedules and system blocks are lifted on this device only.
+    allowAllAppsUntil?: Date | null
     createdAt: Date
     updatedAt: Date
 }
@@ -212,6 +239,18 @@ export interface UsageDayDocument {
     extraMinutes: number
     // Request ids already included in `extraMinutes`, preventing approval retries from granting twice.
     extraTimeRequestIds?: Record<string, true>
+    updatedAt: Date
+}
+
+// Running per-app total for one device on one local date. App ids contain dots, so they are a field, not a map key.
+export interface AppUsageDocument {
+    _id?: ObjectId
+    familyId: ObjectId
+    childId: ObjectId
+    deviceId: ObjectId
+    date: string
+    appId: string
+    usedSeconds: number
     updatedAt: Date
 }
 

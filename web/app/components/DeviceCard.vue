@@ -89,6 +89,10 @@ async function remove() {
             <span>{{ device.pinConfigured ? "Offline PIN set" : "No offline PIN" }}</span>
             <span>{{ device.appsCount }} apps</span>
         </div>
+        <p v-if="device.allowAllAppsUntil" class="alert alert-info" style="margin: 0">
+            All apps are allowed on this device until {{ formatDateTime(device.allowAllAppsUntil) }}. Settings stays blocked. Daily screen time and allowed hours still apply, and the other rules return when this time passes, even if the device is
+            offline.
+        </p>
         <p v-if="!device.protection.active" class="alert alert-warn" style="margin: 0">
             Paused with {{ device.protection.disabledBy === "pin" ? "the offline PIN" : "an online code" }} {{ timeAgo(device.protection.disabledAt) }}.
             <template v-if="device.protection.reactivateAt">Resumes automatically at {{ formatDateTime(device.protection.reactivateAt) }}.</template>

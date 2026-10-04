@@ -73,6 +73,7 @@ export async function findOrCreateUser(identity: LoginIdentity): Promise<UserDoc
         avatarUrl: identity.avatarUrl,
         familyId,
         providers: identity.provider ? [identity.provider] : [],
+        preferences: {mcpEnabled: false},
         createdAt: now,
         updatedAt: now
     }

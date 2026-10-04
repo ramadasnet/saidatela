@@ -1,6 +1,8 @@
 package net.ramadasnet.saidatela.domain
 
+import java.time.Instant
 import java.time.ZonedDateTime
+import java.time.format.DateTimeParseException
 import net.ramadasnet.saidatela.data.model.AppPolicy
 import net.ramadasnet.saidatela.data.model.DeviceState
 import net.ramadasnet.saidatela.data.model.Schedule
@@ -64,8 +66,19 @@ data class PolicyInput(
  * Pure decision engine implementing the enforcement precedence of docs/device-api.md:
  * 1. protection disabled -> nothing, 2. outside window -> block all, 3. block_all schedule, 4. app policy block,
  * 5. allow_only schedule, 6. settings / store blocks, 7. allowance exhausted, 8. allowed.
+ * While allowAllAppsUntil is still ahead, steps 3-5 and the store block are skipped. Settings, the window and the daily limit stay.
  */
 class PolicyEngine {
+
+    /** True only while the allow-all instant is still in the future. A missing or unparseable value is inactive. */
+    private fun allowAllAppsActive(state: DeviceState, now: ZonedDateTime): Boolean {
+        val until = state.allowAllAppsUntil ?: return false
+        return try {
+            Instant.parse(until).isAfter(now.toInstant())
+        } catch (_: DateTimeParseException) {
+            false
+        }
+    }
 
     /** Evaluates the foreground package. */
     fun evaluate(input: PolicyInput): Decision {
@@ -89,15 +102,16 @@ class PolicyEngine {
             return Decision.Block(BlockReason.OUTSIDE_WINDOW)
         }
 
-        val schedules = TimeRules.activeSchedules(state.config, input.now)
+        val allowAllApps = allowAllAppsActive(state, input.now)
+        val schedules = if (allowAllApps) emptyList() else TimeRules.activeSchedules(state.config, input.now)
 
         // 3. A block_all schedule is active.
         if (schedules.any { it.action == Schedule.BLOCK_ALL }) {
             return Decision.Block(BlockReason.SCHEDULE)
         }
 
-        // 4. App explicitly blocked by the parents.
-        if (policy == AppPolicy.BLOCK) {
+        // 4. App explicitly blocked by the parents. An open allow-all window lifts this until the deadline.
+        if (!allowAllApps && policy == AppPolicy.BLOCK) {
             return Decision.Block(BlockReason.APP_BLOCKED)
         }
 
@@ -107,11 +121,11 @@ class PolicyEngine {
             return Decision.Block(BlockReason.SCHEDULE)
         }
 
-        // 6. System apps.
+        // 6. System apps. Settings stays blocked during allow-all. The store does not.
         if (state.config.system.settingsBlocked && input.settingsPackages.contains(pkg)) {
             return Decision.Block(BlockReason.SETTINGS_BLOCKED)
         }
-        if (state.config.system.storeBlocked && input.storePackages.contains(pkg)) {
+        if (!allowAllApps && state.config.system.storeBlocked && input.storePackages.contains(pkg)) {
             return Decision.Block(BlockReason.STORE_BLOCKED)
         }
 
@@ -128,7 +142,7 @@ class PolicyEngine {
     fun isDeviceBlocked(state: DeviceState, now: ZonedDateTime, window: TimeWindow?): BlockReason? {
         if (!state.protection.active) return null
         if (!TimeRules.isInsideWindow(window, now.toLocalTime())) return BlockReason.OUTSIDE_WINDOW
-        if (TimeRules.activeSchedules(state.config, now).any { it.action == Schedule.BLOCK_ALL }) return BlockReason.SCHEDULE
+        if (!allowAllAppsActive(state, now) && TimeRules.activeSchedules(state.config, now).any { it.action == Schedule.BLOCK_ALL }) return BlockReason.SCHEDULE
         return null
     }
 }

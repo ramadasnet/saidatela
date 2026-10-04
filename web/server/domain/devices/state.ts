@@ -7,6 +7,7 @@ import type {ChildDocument, DeviceDocument, FamilyDocument, ProtectionState} fro
 import {collections} from "../../data/collections"
 import {expireHoliday} from "../children/config"
 import {getUsage} from "../usage/usage"
+import {deviceConfigForState, settleAllowAllApps} from "./allow-apps"
 import {pendingCommands} from "./commands"
 import {enableProtection} from "./protection"
 import {serializeProtection} from "./serialize"
@@ -37,7 +38,8 @@ export async function buildDeviceState(device: DeviceDocument & {_id: ObjectId},
     const now = new Date()
     const today = localDate(now, family.timezone)
     const protection = await settleProtection(device, now)
-    const config = await currentChildConfig(child, today)
+    const allowAllAppsUntil = await settleAllowAllApps(device, now)
+    const config = deviceConfigForState(await currentChildConfig(child, today))
     const day = effectiveDay(config, today)
     const [usage, commands] = await Promise.all([getUsage(child._id, today), pendingCommands(device._id)])
     const revision = new Date(Math.max(child.updatedAt.getTime(), device.updatedAt.getTime()))
@@ -57,6 +59,7 @@ export async function buildDeviceState(device: DeviceDocument & {_id: ObjectId},
         },
         window: day.window,
         config: {...config, extraTimePresets: getSettings().screenTime.extraTimePresets},
-        commands
+        commands,
+        allowAllAppsUntil: allowAllAppsUntil ? allowAllAppsUntil.toISOString() : null
     }
 }

@@ -4,6 +4,7 @@ import {localDate} from "~~/shared/time"
 import {collections} from "../../data/collections"
 import {requireDevice} from "../../domain/devices/auth"
 import {buildDeviceState} from "../../domain/devices/state"
+import {recordAppUsage} from "../../domain/usage/app-usage"
 import {recordDeviceUsage} from "../../domain/usage/usage"
 import logger from "../../utils/logger"
 
@@ -17,7 +18,12 @@ const bodySchema = z.object({
     protection: z.object({active: z.boolean(), reactivateAt: z.string().nullable().optional()}).optional(),
     pinConfigured: z.boolean().optional(),
     appVersion: z.string().max(40).optional(),
-    osVersion: z.string().max(40).optional()
+    osVersion: z.string().max(40).optional(),
+    // Running per-app totals for this device and date, same max semantics as usedSecondsToday.
+    appUsage: z
+        .array(z.object({appId: z.string().trim().min(1).max(200), usedSeconds: z.number().min(0).max(86_400)}))
+        .max(500)
+        .optional()
 })
 
 export default defineEventHandler(async (event) => {
@@ -28,6 +34,9 @@ export default defineEventHandler(async (event) => {
     // Only count usage for the current family day; stale reports for other days are ignored.
     if (body.date === today) {
         await recordDeviceUsage(family._id, child._id, device._id, today, body.usedSecondsToday)
+        if (body.appUsage?.length) {
+            await recordAppUsage(family._id, child._id, device._id, today, body.appUsage)
+        }
     } else {
         logger.debug("Device.heartbeat", `Device ${device._id.toHexString()}`, `Ignoring usage for ${body.date} (today is ${today})`)
     }

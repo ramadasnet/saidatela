@@ -14,7 +14,9 @@ data class DeviceState(
     val allowance: Allowance = Allowance(),
     val window: TimeWindow? = null,
     val config: DeviceConfig = DeviceConfig(),
-    val commands: List<DeviceCommand> = emptyList()
+    val commands: List<DeviceCommand> = emptyList(),
+    /** ISO instant until which app blocks, schedules and the store block are lifted. Settings stays blocked. Null when inactive. */
+    val allowAllAppsUntil: String? = null
 )
 
 /** Identity of the device and the child it belongs to. */
