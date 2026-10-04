@@ -131,4 +131,4 @@ Saidatela uses the legacy Device Admin API plus an accessibility service, not De
 
 ## Verification status
 
-The code was written and reviewed without an Android SDK at hand: it has not been compiled or run on a device yet. Before the first release, run the unit tests and the debug build, and exercise on real devices: accessibility bouncing on stock Android and Samsung One UI, the blocked screen over the lock screen, alarm based reactivation with the app killed, the DNS tunnel with IPv6 networks, and FCM delivery in Doze.
+The unit tests (`./gradlew :app:testDebugUnitTest`) and the debug build pass, but the app has not been run on a device yet. Before the first release, exercise on real devices: accessibility bouncing on stock Android and Samsung One UI, the blocked screen over the lock screen, alarm based reactivation with the app killed, the DNS tunnel with IPv6 networks, and FCM delivery in Doze.

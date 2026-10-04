@@ -32,6 +32,7 @@ class NetworkMonitor(
     private val onVpnConnected: (name: String) -> Unit
 ) {
     private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val vpnNames = VpnNameResolver(context)
     private val mutableSnapshot = MutableStateFlow(NetworkSnapshot())
 
     /** Latest connectivity snapshot. */
@@ -123,11 +124,12 @@ class NetworkMonitor(
         }
         // When our own tunnel is up it accounts for one VPN network; anything beyond that is a third party VPN.
         val thirdParty = if (ownTunnel) vpnNetworks.size > 1 else vpnNetworks.isNotEmpty()
-        val name = if (thirdParty) VPN_NAME else null
+        // Resolve the VPN app name at runtime (owner UID -> app label), falling back to the generic "VPN" name.
+        val name = if (thirdParty) vpnNames.resolve(vpnNetworks) ?: VPN_NAME else null
         mutableSnapshot.value = mutableSnapshot.value.copy(vpnActive = thirdParty, vpnName = name)
 
         if (thirdParty && !thirdPartyVpnActive) {
-            onVpnConnected(VPN_NAME)
+            onVpnConnected(name ?: VPN_NAME)
         }
         thirdPartyVpnActive = thirdParty
     }

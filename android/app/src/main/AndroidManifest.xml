@@ -39,6 +39,13 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <!-- Lets the VPN name resolver look up third party VPN apps (package visibility filtering on Android 11+). -->
+    <queries>
+        <intent>
+            <action android:name="android.net.VpnService" />
+        </intent>
+    </queries>
+
     <application
         android:name=".SaidatelaApp"
         android:allowBackup="false"

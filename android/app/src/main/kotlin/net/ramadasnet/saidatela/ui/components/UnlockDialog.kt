@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,18 +33,20 @@ enum class UnlockMethod {
 
 /**
  * Dialog asking for the offline PIN or an online deactivation code. `onVerifyPin` runs locally; `onVerifyCode`
- * talks to the server and may fail with a message.
+ * talks to the server and may fail with a message. The code path offers the auto reactivation presets of
+ * REQUIREMENTS.md (10 min, 1 hour, 24 hours, never) like the blocked screen.
  */
 @Composable
 fun UnlockDialog(
     hasPin: Boolean,
     onDismiss: () -> Unit,
     onVerifyPin: (String) -> Boolean,
-    onVerifyCode: suspend (String) -> Result<Unit>,
+    onVerifyCode: suspend (code: String, reactivateAfterMinutes: Int?) -> Result<Unit>,
     onUnlocked: (UnlockMethod) -> Unit
 ) {
     var usePin by remember { mutableStateOf(hasPin) }
     var value by remember { mutableStateOf("") }
+    var minutes by remember { mutableStateOf<Int?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -74,11 +77,20 @@ fun UnlockDialog(
                         value = value,
                         onValueChange = { value = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(10); error = null },
                         label = { Text("Deactivation code") },
-                        supportingText = { Text("Generate it in the parents dashboard. Protection pauses for 10 minutes while the parent area is open.") },
+                        supportingText = { Text("Generate it in the parents dashboard. Protection pauses while the parent area is open.") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Text("Resume protection automatically after:", style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = minutes == 10, onClick = { minutes = 10 }, label = { Text("10 min") })
+                        FilterChip(selected = minutes == 60, onClick = { minutes = 60 }, label = { Text("1 h") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = minutes == 1440, onClick = { minutes = 1440 }, label = { Text("24 h") })
+                        FilterChip(selected = minutes == null, onClick = { minutes = null }, label = { Text("Never") })
+                    }
                 }
                 ErrorText(error)
             }
@@ -92,7 +104,7 @@ fun UnlockDialog(
                     } else {
                         busy = true
                         scope.launch {
-                            val result = onVerifyCode(value)
+                            val result = onVerifyCode(value, minutes)
                             busy = false
                             if (result.isSuccess) onUnlocked(UnlockMethod.CODE) else error = result.exceptionOrNull()?.message ?: "Invalid code"
                         }

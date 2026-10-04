@@ -15,6 +15,7 @@ import net.ramadasnet.saidatela.data.model.DeviceCommand
 import net.ramadasnet.saidatela.data.model.DeviceState
 import net.ramadasnet.saidatela.data.model.HeartbeatRequest
 import net.ramadasnet.saidatela.data.model.NetworkInfo
+import net.ramadasnet.saidatela.data.model.PendingCommandAck
 import net.ramadasnet.saidatela.data.model.ProtectionReport
 import net.ramadasnet.saidatela.data.model.PushTokenRequest
 import net.ramadasnet.saidatela.data.model.VpnInfo
@@ -58,6 +59,10 @@ class SyncManager(
     @Volatile
     private var lastHeartbeatAt: Long = 0L
 
+    /** Earliest time the persisted command acks are delivered again (429 rate limiting). */
+    @Volatile
+    private var nextAckAttemptAt: Long = 0L
+
     /** Time of the last successful heartbeat (epoch millis). */
     val lastSuccessfulHeartbeat: Long
         get() = lastHeartbeatAt
@@ -92,6 +97,7 @@ class SyncManager(
 
                 // Drain the queues while we know the network works.
                 protection.flushPending()
+                flushAcks()
                 events.flush()
                 true
             } catch (error: ApiException) {
@@ -120,14 +126,12 @@ class SyncManager(
     }
 
     /**
-     * Stores a server state: keeps the local protection while a report is pending, syncs the reactivation alarm,
-     * anchors the usage counters, starts / stops the DNS tunnel and processes the commands.
+     * Stores a server state: keeps the local protection while a report is pending (merged atomically in the store),
+     * syncs the reactivation alarm, anchors the usage counters, starts / stops the DNS tunnel and processes the
+     * commands.
      */
     suspend fun applyState(server: DeviceState) {
-        val cached = stateStore.read()
-        val pendingProtection = queueStore.pendingProtection()
-        val merged = if (pendingProtection != null && cached != null) server.copy(protection = cached.protection, commands = server.commands) else server
-        stateStore.save(merged.copy(commands = emptyList()))
+        val merged = stateStore.saveServerState(server.copy(commands = emptyList()))
         protection.syncAlarm(merged.protection)
 
         if (merged.allowance.date == usage.date) {
@@ -150,22 +154,58 @@ class SyncManager(
         }
     }
 
-    /** Handles and acknowledges each pending command. */
+    /**
+     * Handles each pending command and queues its acknowledgement. A command whose effects already ran (its id is
+     * remembered) is only re-acknowledged, so a re-sent command never duplicates notifications or location reports.
+     */
     private suspend fun handleCommands(commands: List<DeviceCommand>) {
         for (command in commands) {
-            val ack = try {
-                handleCommand(command)
-            } catch (error: Exception) {
-                CommandAckRequest(result = "failed", error = error.message ?: error.javaClass.simpleName)
+            val ack = if (queueStore.markCommandHandled(command.id)) {
+                try {
+                    handleCommand(command)
+                } catch (error: Exception) {
+                    CommandAckRequest(result = "failed", error = error.message ?: error.javaClass.simpleName)
+                }
+            } else {
+                // Already handled earlier and only the acknowledgement was lost: do not repeat the effects.
+                CommandAckRequest(result = "ok")
             }
+            queueStore.enqueueAck(PendingCommandAck(commandId = command.id, result = ack.result, error = ack.error))
+        }
+        flushAcks()
+    }
+
+    /** Delivers the persisted command acknowledgements (retried across restarts). Honors 429 + Retry-After. */
+    suspend fun flushAcks() {
+        if (System.currentTimeMillis() < nextAckAttemptAt) return
+        for (pending in queueStore.pendingAcks()) {
             try {
-                api.ackCommand(command.id, ack)
+                api.ackCommand(pending.commandId, CommandAckRequest(pending.result, pending.error))
+                queueStore.removeAck(pending.commandId)
             } catch (error: ApiException) {
-                handleApiError(error, "ack")
+                when {
+                    error.isUnauthorized -> {
+                        handleApiError(error, "ack")
+                        return
+                    }
+                    error.statusCode == 429 -> {
+                        // Rate limited: honor Retry-After and stop the batch.
+                        nextAckAttemptAt = System.currentTimeMillis() + (error.retryAfterSeconds ?: ACK_RETRY_SECONDS) * 1000L
+                        return
+                    }
+                    error.statusCode in 400..499 -> {
+                        // Rejected for good: the server will re-send the command if the ack still matters.
+                        Log.w(TAG, "Ack rejected for ${pending.commandId}: ${error.statusMessage}")
+                        queueStore.removeAck(pending.commandId)
+                    }
+                    else -> return // Keep the queue for a later heartbeat.
+                }
             } catch (error: Exception) {
-                Log.d(TAG, "Ack failed for ${command.id}: ${error.message}")
+                Log.d(TAG, "Ack failed for ${pending.commandId}: ${error.message}")
+                return // Keep the queue for a later heartbeat.
             }
         }
+        nextAckAttemptAt = 0L
     }
 
     /** Executes one command and returns its acknowledgement. */
@@ -245,5 +285,6 @@ class SyncManager(
     companion object {
         private const val TAG = "SyncManager"
         private const val HEARTBEAT_DEBOUNCE_MILLIS = 3_000L
+        private const val ACK_RETRY_SECONDS = 60
     }
 }

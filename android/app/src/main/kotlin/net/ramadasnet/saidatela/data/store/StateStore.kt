@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import net.ramadasnet.saidatela.data.api.AppJson
 import net.ramadasnet.saidatela.data.model.DeviceState
+import net.ramadasnet.saidatela.data.model.ProtectionRequest
 import net.ramadasnet.saidatela.data.model.ProtectionState
 
 /**
@@ -47,10 +48,57 @@ class StateStore(
         }
     }
 
+    /**
+     * Stores a state coming from the server, keeping the local protection while a protection report is pending so
+     * a heartbeat response that predates a local pause / resume can never overwrite it. The merge happens inside a
+     * single atomic write. Returns the stored state.
+     */
+    suspend fun saveServerState(server: DeviceState): DeviceState {
+        var stored = server
+        dataStore.edit { prefs ->
+            val pending = prefs[KEY_PENDING_PROTECTION]
+            val cached = prefs[KEY_STATE]?.let { decode(it) }
+            stored = if (pending != null && cached != null) server.copy(protection = cached.protection) else server
+            prefs[KEY_STATE] = AppJson.encodeToString(DeviceState.serializer(), stored)
+            prefs[KEY_STATE_SAVED_AT] = System.currentTimeMillis()
+        }
+        return stored
+    }
+
     /** Updates only the protection part of the cached state (local PIN deactivation / reactivation). */
     suspend fun updateProtection(protection: ProtectionState) {
         val existing = read() ?: return
         save(existing.copy(protection = protection))
+    }
+
+    /**
+     * Applies a local protection change (PIN pause / resume) together with its pending server report in one atomic
+     * write. Writing both together makes the pause + pending flag atomic w.r.t. [saveServerState]: a concurrent
+     * heartbeat can never replace the pause with the older server state before the report exists.
+     */
+    suspend fun applyLocalProtection(protection: ProtectionState, pending: ProtectionRequest) {
+        dataStore.edit { prefs ->
+            val existing = prefs[KEY_STATE]?.let { decode(it) }
+            if (existing != null) {
+                prefs[KEY_STATE] = AppJson.encodeToString(DeviceState.serializer(), existing.copy(protection = protection))
+                prefs[KEY_STATE_SAVED_AT] = System.currentTimeMillis()
+            }
+            prefs[KEY_PENDING_PROTECTION] = AppJson.encodeToString(ProtectionRequest.serializer(), pending)
+        }
+    }
+
+    /** Pending POST /api/device/protection body that could not be delivered yet. */
+    suspend fun pendingProtection(): ProtectionRequest? = dataStore.data.first()[KEY_PENDING_PROTECTION]?.let {
+        try {
+            AppJson.decodeFromString(ProtectionRequest.serializer(), it)
+        } catch (ignored: Exception) {
+            null
+        }
+    }
+
+    /** Removes the pending protection report after the server accepted it. */
+    suspend fun clearPendingProtection() {
+        dataStore.edit { prefs -> prefs.remove(KEY_PENDING_PROTECTION) }
     }
 
     /** Reads the current onboarding step. */
@@ -70,6 +118,7 @@ class StateStore(
             prefs.remove(KEY_STATE)
             prefs.remove(KEY_STATE_SAVED_AT)
             prefs.remove(KEY_ONBOARDING)
+            prefs.remove(KEY_PENDING_PROTECTION)
         }
     }
 
@@ -88,5 +137,8 @@ class StateStore(
         private val KEY_STATE = stringPreferencesKey("state_json")
         private val KEY_STATE_SAVED_AT = longPreferencesKey("state_saved_at")
         private val KEY_ONBOARDING = stringPreferencesKey("onboarding_step")
+
+        // Kept next to the cached state so a local pause and its pending report are written in one atomic edit.
+        private val KEY_PENDING_PROTECTION = stringPreferencesKey("queue_pending_protection")
     }
 }

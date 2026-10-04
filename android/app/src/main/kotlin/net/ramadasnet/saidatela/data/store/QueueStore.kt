@@ -7,17 +7,20 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import net.ramadasnet.saidatela.data.api.AppJson
 import net.ramadasnet.saidatela.data.model.DeviceEvent
-import net.ramadasnet.saidatela.data.model.ProtectionRequest
+import net.ramadasnet.saidatela.data.model.PendingCommandAck
 
 /**
- * Offline queues and sync bookkeeping: timeline events waiting to be sent, a pending protection report,
- * the last reported wifi SSID, the installed apps signature and throttling timestamps.
+ * Offline queues and sync bookkeeping: timeline events and command acknowledgements waiting to be sent, the last
+ * reported wifi SSID, already handled command ids, the installed apps signature and throttling timestamps.
  */
 class QueueStore(private val dataStore: DataStore<Preferences>) {
 
     private val eventsSerializer = ListSerializer(DeviceEvent.serializer())
+    private val acksSerializer = ListSerializer(PendingCommandAck.serializer())
+    private val idsSerializer = ListSerializer(String.serializer())
 
     /** Appends an event to the offline queue. */
     suspend fun enqueueEvent(event: DeviceEvent) {
@@ -38,24 +41,38 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    /** Pending POST /api/device/protection body that could not be delivered yet. */
-    suspend fun pendingProtection(): ProtectionRequest? = dataStore.data.first()[KEY_PENDING_PROTECTION]?.let {
-        try {
-            AppJson.decodeFromString(ProtectionRequest.serializer(), it)
-        } catch (ignored: Exception) {
-            null
+    /** Appends a command acknowledgement to the delivery queue (retried until the server accepts it). */
+    suspend fun enqueueAck(ack: PendingCommandAck) {
+        dataStore.edit { prefs ->
+            val acks = decodeAcks(prefs[KEY_ACKS]).filterNot { it.commandId == ack.commandId } + ack
+            prefs[KEY_ACKS] = AppJson.encodeToString(acksSerializer, acks.takeLast(MAX_ACKS))
         }
     }
 
-    /** Stores (or clears with null) the pending protection report. Only the latest one matters. */
-    suspend fun setPendingProtection(request: ProtectionRequest?) {
+    /** Returns the command acknowledgements waiting for delivery. */
+    suspend fun pendingAcks(): List<PendingCommandAck> = decodeAcks(dataStore.data.first()[KEY_ACKS])
+
+    /** Removes the acknowledgement of a command after the server accepted it (or rejected it for good). */
+    suspend fun removeAck(commandId: String) {
         dataStore.edit { prefs ->
-            if (request == null) {
-                prefs.remove(KEY_PENDING_PROTECTION)
-            } else {
-                prefs[KEY_PENDING_PROTECTION] = AppJson.encodeToString(ProtectionRequest.serializer(), request)
+            prefs[KEY_ACKS] = AppJson.encodeToString(acksSerializer, decodeAcks(prefs[KEY_ACKS]).filterNot { it.commandId == commandId })
+        }
+    }
+
+    /**
+     * Marks a command as executed. Returns true only the first time, so a command the server re-sends (because the
+     * acknowledgement was lost) gets acknowledged again without repeating its effects.
+     */
+    suspend fun markCommandHandled(commandId: String): Boolean {
+        var firstTime = false
+        dataStore.edit { prefs ->
+            val handled = decodeIds(prefs[KEY_HANDLED_COMMANDS])
+            if (!handled.contains(commandId)) {
+                firstTime = true
+                prefs[KEY_HANDLED_COMMANDS] = AppJson.encodeToString(idsSerializer, (handled + commandId).takeLast(MAX_HANDLED_COMMANDS))
             }
         }
+        return firstTime
     }
 
     /** Last wifi SSID reported as a timeline event. */
@@ -100,7 +117,8 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
     suspend fun clear() {
         dataStore.edit { prefs ->
             prefs.remove(KEY_EVENTS)
-            prefs.remove(KEY_PENDING_PROTECTION)
+            prefs.remove(KEY_ACKS)
+            prefs.remove(KEY_HANDLED_COMMANDS)
             prefs.remove(KEY_LAST_SSID)
             prefs.remove(KEY_APPS_SIGNATURE)
             prefs.remove(KEY_APPS_SYNCED_AT)
@@ -120,11 +138,36 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /** Decodes the stored ack list, tolerating corrupted content. */
+    private fun decodeAcks(raw: String?): List<PendingCommandAck> = if (raw.isNullOrBlank()) {
+        emptyList()
+    } else {
+        try {
+            AppJson.decodeFromString(acksSerializer, raw)
+        } catch (ignored: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Decodes the stored handled command id list, tolerating corrupted content. */
+    private fun decodeIds(raw: String?): List<String> = if (raw.isNullOrBlank()) {
+        emptyList()
+    } else {
+        try {
+            AppJson.decodeFromString(idsSerializer, raw)
+        } catch (ignored: Exception) {
+            emptyList()
+        }
+    }
+
     companion object {
         private const val MAX_EVENTS = 500
+        private const val MAX_ACKS = 100
+        private const val MAX_HANDLED_COMMANDS = 100
 
         private val KEY_EVENTS = stringPreferencesKey("queue_events")
-        private val KEY_PENDING_PROTECTION = stringPreferencesKey("queue_pending_protection")
+        private val KEY_ACKS = stringPreferencesKey("queue_command_acks")
+        private val KEY_HANDLED_COMMANDS = stringPreferencesKey("queue_handled_commands")
         private val KEY_LAST_SSID = stringPreferencesKey("queue_last_ssid")
         private val KEY_APPS_SIGNATURE = stringPreferencesKey("queue_apps_signature")
         private val KEY_APPS_SYNCED_AT = longPreferencesKey("queue_apps_synced_at")

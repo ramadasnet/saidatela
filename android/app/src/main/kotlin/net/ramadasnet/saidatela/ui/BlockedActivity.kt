@@ -3,6 +3,8 @@ package net.ramadasnet.saidatela.ui
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -28,10 +30,15 @@ class BlockedActivity : ComponentActivity() {
 
     private var reason by mutableStateOf(BlockReason.APP_BLOCKED)
 
+    /** Releases the "keep screen on" flag again so an untouched block screen does not drain the battery. */
+    private val windowHandler = Handler(Looper.getMainLooper())
+    private val releaseKeepScreenOn = Runnable { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         reason = readReason(intent)
         configureWindow()
+        keepScreenOnBriefly()
 
         // The child must not be able to dismiss the screen with the back gesture.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -81,7 +88,24 @@ class BlockedActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
+    }
+
+    /** Keeps the screen on only for a limited window after user interaction (typing the PIN / code), not all night. */
+    private fun keepScreenOnBriefly() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        windowHandler.removeCallbacks(releaseKeepScreenOn)
+        windowHandler.postDelayed(releaseKeepScreenOn, KEEP_SCREEN_ON_MILLIS)
+    }
+
+    /** Every interaction restarts the short keep-screen-on window. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        keepScreenOnBriefly()
+    }
+
+    override fun onDestroy() {
+        windowHandler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     /** Reads the block reason from the intent, defaulting to a generic app block. */
@@ -135,5 +159,8 @@ class BlockedActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_REASON = "reason"
+
+        /** How long the block screen keeps the screen on after the last interaction (battery friendly trade off). */
+        private const val KEEP_SCREEN_ON_MILLIS = 60_000L
     }
 }

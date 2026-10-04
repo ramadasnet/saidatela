@@ -16,6 +16,7 @@ class HeartbeatWorker(context: Context, params: WorkerParameters) : CoroutineWor
         AppGraph.protection.reactivateIfDue()
         val ok = AppGraph.sync.heartbeat(reason)
         AppGraph.sync.syncApps(force = false)
+        AppGraph.sync.flushAcks()
         AppGraph.events.flush()
         AppGraph.protection.flushPending()
 

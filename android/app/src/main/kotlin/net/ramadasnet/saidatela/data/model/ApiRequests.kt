@@ -149,6 +149,14 @@ data class CommandAckRequest(
     val error: String? = null
 )
 
+/** A command acknowledgement waiting for delivery (persisted so a lost ack is retried instead of dropped). */
+@Serializable
+data class PendingCommandAck(
+    val commandId: String,
+    val result: String,
+    val error: String? = null
+)
+
 /** Body of POST /api/device/time-request (extra-time request from the block screen). */
 @Serializable
 data class TimeRequestBody(

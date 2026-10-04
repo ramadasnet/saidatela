@@ -9,7 +9,6 @@ import net.ramadasnet.saidatela.data.api.DeviceApi
 import net.ramadasnet.saidatela.data.model.DeactivateRequest
 import net.ramadasnet.saidatela.data.model.ProtectionRequest
 import net.ramadasnet.saidatela.data.model.ProtectionState
-import net.ramadasnet.saidatela.data.store.QueueStore
 import net.ramadasnet.saidatela.data.store.SecureStore
 import net.ramadasnet.saidatela.data.store.StateStore
 import net.ramadasnet.saidatela.domain.PinHasher
@@ -19,17 +18,21 @@ import net.ramadasnet.saidatela.system.ProtectionScheduler
 /**
  * Pauses and resumes protection following docs/device-api.md "Deactivation": offline PIN (reported through
  * POST /api/device/protection, queued when offline) and online code (POST /api/device/deactivate). Also owns the
- * reactivation alarm.
+ * reactivation alarm. The local pause and its pending server report are written atomically (see StateStore) so a
+ * concurrent heartbeat can never lose the pause.
  */
 class ProtectionManager(
     private val api: DeviceApi,
     private val secureStore: SecureStore,
     private val stateStore: StateStore,
-    private val queueStore: QueueStore,
     private val scheduler: ProtectionScheduler,
     private val onUnauthorized: suspend () -> Unit
 ) {
     private val mutableChanges = MutableStateFlow(0L)
+
+    /** Earliest time a pending protection report is retried again (429 rate limiting). */
+    @Volatile
+    private var nextAttemptAt = 0L
 
     /** Emits whenever the local protection state changes (UI and enforcement refresh). */
     val changes: StateFlow<Long> = mutableChanges
@@ -68,10 +71,12 @@ class ProtectionManager(
 
         val now = Instant.now()
         val reactivateAt = now.plusSeconds(reactivateAfterMinutes * 60L)
-        applyLocal(ProtectionState(active = false, disabledAt = now.toString(), disabledBy = "pin", reactivateAt = reactivateAt.toString()))
-
-        val request = ProtectionRequest(active = false, method = "pin", reactivateAfterMinutes = reactivateAfterMinutes)
-        queueStore.setPendingProtection(request)
+        // The pause and the pending report land in one atomic write: a concurrent applyState can neither miss the
+        // report nor overwrite the pause with the older server state.
+        applyLocal(
+            ProtectionState(active = false, disabledAt = now.toString(), disabledBy = "pin", reactivateAt = reactivateAt.toString()),
+            ProtectionRequest(active = false, method = "pin", reactivateAfterMinutes = reactivateAfterMinutes)
+        )
         flushPending()
         return Result.success(Unit)
     }
@@ -88,7 +93,13 @@ class ProtectionManager(
             Result.success(Unit)
         } catch (error: ApiException) {
             if (error.isUnauthorized) onUnauthorized()
-            Result.failure(error)
+            // Friendly messages for the unlock dialogs (the server also rate limits deactivate with 429 + Retry-After).
+            val message = when (error.statusCode) {
+                403, 404 -> "Invalid or expired code"
+                429 -> "Too many attempts, please wait a moment"
+                else -> error.statusMessage
+            }
+            Result.failure(IllegalStateException(message))
         } catch (error: Exception) {
             Result.failure(error)
         }
@@ -101,8 +112,10 @@ class ProtectionManager(
             scheduler.cancel()
             return
         }
-        applyLocal(ProtectionState(active = true, disabledAt = null, disabledBy = null, reactivateAt = null))
-        queueStore.setPendingProtection(ProtectionRequest(active = true, method = method))
+        applyLocal(
+            ProtectionState(active = true, disabledAt = null, disabledBy = null, reactivateAt = null),
+            ProtectionRequest(active = true, method = method)
+        )
         flushPending()
     }
 
@@ -116,28 +129,41 @@ class ProtectionManager(
         }
     }
 
-    /** Sends the pending protection report, keeping it queued on network failures. */
+    /** Sends the pending protection report, keeping it queued on network failures and rate limits (429). */
     suspend fun flushPending() {
-        val pending = queueStore.pendingProtection() ?: return
+        if (System.currentTimeMillis() < nextAttemptAt) return
+        val pending = stateStore.pendingProtection() ?: return
         try {
             api.reportProtection(pending)
-            queueStore.setPendingProtection(null)
+            stateStore.clearPendingProtection()
+            nextAttemptAt = 0L
         } catch (error: ApiException) {
-            if (error.isUnauthorized) {
-                onUnauthorized()
-            } else if (error.statusCode in 400..499) {
-                // Rejected for good (for example the server already knows): stop retrying.
-                Log.w(TAG, "Protection report rejected: ${error.statusMessage}")
-                queueStore.setPendingProtection(null)
+            when {
+                error.isUnauthorized -> onUnauthorized()
+                error.statusCode == 429 -> {
+                    // Rate limited: honor Retry-After and keep the report queued.
+                    nextAttemptAt = System.currentTimeMillis() + (error.retryAfterSeconds ?: RETRY_SECONDS) * 1000L
+                    Log.d(TAG, "Protection report rate limited, retrying in ${(error.retryAfterSeconds ?: RETRY_SECONDS)}s")
+                }
+                error.statusCode in 400..499 -> {
+                    // Rejected for good (for example the server already knows): stop retrying.
+                    Log.w(TAG, "Protection report rejected: ${error.statusMessage}")
+                    stateStore.clearPendingProtection()
+                }
+                else -> Log.d(TAG, "Protection report postponed: ${error.statusMessage}")
             }
         } catch (error: Exception) {
             Log.d(TAG, "Protection report postponed: ${error.message}")
         }
     }
 
-    /** Applies a protection state locally: cached state, alarm and change notification. */
-    suspend fun applyLocal(protection: ProtectionState) {
-        stateStore.updateProtection(protection)
+    /** Applies a protection state locally: cached state, pending report (when any), alarm and change notification. */
+    suspend fun applyLocal(protection: ProtectionState, pending: ProtectionRequest? = null) {
+        if (pending != null) {
+            stateStore.applyLocalProtection(protection, pending)
+        } else {
+            stateStore.updateProtection(protection)
+        }
         syncAlarm(protection)
         mutableChanges.value = System.currentTimeMillis()
     }
@@ -150,5 +176,6 @@ class ProtectionManager(
 
     companion object {
         private const val TAG = "ProtectionManager"
+        private const val RETRY_SECONDS = 60
     }
 }

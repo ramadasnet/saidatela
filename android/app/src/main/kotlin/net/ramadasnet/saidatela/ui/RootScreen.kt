@@ -85,7 +85,8 @@ fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: ()
             val method = parentArea
             parentArea = null
             AppGraph.settingsGuard.revokeGrace()
-            // Unlocking with an online code paused protection for 10 minutes: resume it when the parent leaves.
+            // Unlocking with an online code paused protection: resume it when the parent leaves (the code's auto
+            // reactivation time is only the safety net if the parent area is left open).
             if (method == UnlockMethod.CODE.name) {
                 scope.launch { AppGraph.protection.reactivate("manual") }
             }
