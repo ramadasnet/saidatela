@@ -30,6 +30,45 @@ export async function recordEvent(familyId: ObjectId, childId: ObjectId, input: 
     await recordEvents(familyId, childId, [input])
 }
 
+// Record an event at most once for a dedupe key. A sparse unique index on `dedupeKey` rejects the
+// duplicates, so retries after a failure can repair the timeline without ever writing the event
+// twice. Returns whether this call wrote the event.
+export async function recordEventOnce(familyId: ObjectId, childId: ObjectId, input: EventInput, dedupeKey: string): Promise<boolean> {
+    const db = await collections()
+    const now = new Date()
+    try {
+        await db.events.insertOne({familyId, childId, deviceId: input.deviceId, type: input.type, data: input.data ?? {}, at: input.at ?? now, createdAt: now, dedupeKey})
+    } catch (error: unknown) {
+        if (error && typeof error === "object" && "code" in error && error.code === 11000) {
+            return false
+        }
+        throw error
+    }
+    logger.info("Events.record", `Child ${childId.toHexString()}`, input.type)
+    return true
+}
+
+// Server-side Wi-Fi dedupe (docs/device-api.md): only a connection to a different SSID than the
+// device's last recorded one becomes a timeline event; reconnecting to the same network does not.
+// Events without a usable SSID cannot be compared and always pass. The returned `lastSsid` is the
+// SSID to persist on the device record after the batch is stored.
+export function filterWifiConnections<T extends {type: string; data: Record<string, unknown>}>(lastSsid: string | null | undefined, events: T[]): {events: T[]; lastSsid: string | null | undefined} {
+    let ssid = lastSsid
+    const kept: T[] = []
+    for (const entry of events) {
+        if (entry.type !== "wifi_connected") {
+            kept.push(entry)
+            continue
+        }
+        const reported = typeof entry.data.ssid === "string" ? entry.data.ssid.trim() : ""
+        if (!reported || reported !== ssid) {
+            ssid = reported || ssid
+            kept.push(entry)
+        }
+    }
+    return {events: kept, lastSsid: ssid}
+}
+
 // Serialize events with the device names resolved.
 export async function serializeEvents(events: EventDocument[]): Promise<TimelineEvent[]> {
     const db = await collections()

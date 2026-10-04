@@ -3,6 +3,7 @@ import type {H3Event} from "h3"
 import {collections} from "../../data/collections"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
+import {enforceRateLimit} from "../../utils/rate-limit"
 import {getSettings} from "../../utils/settings"
 import {acceptInvite, findOrCreateUser} from "../family/account"
 import {isMailConfigured, sendMail} from "../mail/send"
@@ -10,12 +11,14 @@ import {magicLinkEmail} from "../mail/templates"
 import {createSession, normalizeRedirect} from "./session"
 
 // Create a login token and email the link. Always responds the same way to avoid leaking accounts.
-export async function requestMagicLink(email: string, redirect: unknown, inviteToken?: string): Promise<void> {
+// Requests are throttled per client IP and per target address to prevent email bombing.
+export async function requestMagicLink(event: H3Event, email: string, redirect: unknown, inviteToken?: string): Promise<void> {
+    const normalized = email.trim().toLowerCase()
+    enforceRateLimit(event, getSettings().rateLimit.magicLink, "magicLink", [`email:${normalized}`])
     if (!isMailConfigured()) {
         throw createError({statusCode: 503, statusMessage: "Email login is not configured"})
     }
     const settings = getSettings()
-    const normalized = email.trim().toLowerCase()
     const token = generateOpaqueToken(32)
     const now = new Date()
     const db = await collections()

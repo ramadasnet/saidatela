@@ -105,13 +105,18 @@ export async function ensureIndexes(): Promise<void> {
         db.timeRequests.createIndex({tokenHash: 1}, {unique: true}),
         db.timeRequests.createIndex({familyId: 1, childId: 1, date: 1, status: 1}),
         db.timeRequests.createIndex({childId: 1, pendingDate: 1}, {unique: true, sparse: true}),
-        db.deviceCommands.createIndex({deviceId: 1, timeRequestId: 1}, {unique: true, sparse: true}),
+        // Idempotency markers: at most one command per device and request, one event per marker.
+        db.deviceCommands.createIndex({dedupeKey: 1}, {unique: true, sparse: true}),
+        db.events.createIndex({dedupeKey: 1}, {unique: true, sparse: true}),
         db.events.createIndex({familyId: 1, childId: 1, at: -1}),
         db.events.createIndex({deviceId: 1, at: -1}),
         db.notifications.createIndex({familyId: 1, createdAt: -1}),
         db.webhookEvents.createIndex({eventId: 1}, {unique: true})
     ])
     await Promise.allSettled([
+        // Old command uniqueness (deviceId, timeRequestId) collided for commands without a request
+        // id; replaced by the single field dedupeKey index above. Drop it when it still exists.
+        db.deviceCommands.dropIndex("deviceId_1_timeRequestId_1"),
         db.sessions.createIndex({expiresAt: 1}, {expireAfterSeconds: 0}),
         db.loginTokens.createIndex({expiresAt: 1}, {expireAfterSeconds: 0}),
         db.oauthTransactions.createIndex({expiresAt: 1}, {expireAfterSeconds: 0}),

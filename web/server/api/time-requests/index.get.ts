@@ -1,13 +1,17 @@
 // Pending and recent extra-time requests for the parents dashboard.
 import {ObjectId} from "mongodb"
 import type {TimeRequestStatus} from "~~/shared/types/domain"
+import {localDate} from "~~/shared/time"
 import {collections} from "../../data/collections"
 import {requireAuth} from "../../domain/auth/session"
-import {serializeTimeRequests} from "../../domain/time-requests/requests"
+import {expirePendingTimeRequests, serializeTimeRequests} from "../../domain/time-requests/requests"
 
 export default defineEventHandler(async (event) => {
     const {family} = await requireAuth(event)
     const db = await collections()
+    // Deterministic expiry on read: sweep elapsed and day-rolled-over requests so the listing never
+    // shows a stale "pending" row.
+    await expirePendingTimeRequests({familyId: family._id}, localDate(new Date(), family.timezone))
     const query = getQuery(event)
     const filter: {familyId: ObjectId; childId?: ObjectId; status?: TimeRequestStatus} = {familyId: family._id}
     if (typeof query.childId === "string" && query.childId) {

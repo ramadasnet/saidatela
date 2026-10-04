@@ -56,3 +56,40 @@ export async function enableProtection(device: DeviceDocument & {_id: ObjectId},
     logger.info("Protection.enable", `Device ${device._id.toHexString()}`, method)
     return protection
 }
+
+// Apply the protection state a device reports in its heartbeat (docs/device-api.md). The device is
+// authoritative about what it is actually enforcing: an offline PIN unlock may never reach
+// /api/device/protection, so the server converges to the reported state here. Real transitions reuse
+// the normal protection semantics, so timeline events and parent notifications are recorded once.
+export async function applyProtectionReport(device: DeviceDocument & {_id: ObjectId}, report: {active: boolean; reactivateAt?: string | null}, now = new Date()): Promise<ProtectionState> {
+    const current = device.protection
+    if (report.active) {
+        if (current.active) {
+            return current
+        }
+        // Protection resumed on the device: a passed auto reactivation timer, else a manual resume.
+        const method = current.reactivateAt && current.reactivateAt.getTime() <= now.getTime() ? "auto" : "manual"
+        return enableProtection(device, method)
+    }
+    if (!current.active) {
+        // Already paused: the server owns the reactivation timer, keep it.
+        return current
+    }
+    // The device enforces a pause the server does not know about. Online code pauses always go
+    // through /api/device/deactivate, so this is an offline PIN unlock (possibly never delivered).
+    const reported = report.reactivateAt ? new Date(report.reactivateAt) : null
+    const reactivateAt = reported && !Number.isNaN(reported.getTime()) ? reported : null
+    const protection: ProtectionState = {active: false, disabledAt: now, disabledBy: "pin", reactivateAt}
+    const db = await collections()
+    await db.devices.updateOne({_id: device._id}, {$set: {protection, updatedAt: now}})
+    await recordEvent(device.familyId, device.childId, {type: "protection_disabled", deviceId: device._id, data: {method: "pin", reactivateAt: protection.reactivateAt?.toISOString() ?? null}})
+    await addNotification(device.familyId, {
+        type: "protection_disabled_pin",
+        title: "Device unblocked with PIN",
+        message: `${device.name} was unblocked with the offline PIN.${reactivateAt ? ` Protection resumes automatically at ${reactivateAt.toISOString()}.` : ""}`,
+        childId: device.childId,
+        deviceId: device._id
+    })
+    logger.info("Protection.report", `Device ${device._id.toHexString()}`, "pin", "Paused as reported by the device")
+    return protection
+}

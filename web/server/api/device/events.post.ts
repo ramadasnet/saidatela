@@ -1,7 +1,8 @@
 // Accept a batch of timeline events from a device.
 import {z} from "zod"
+import {collections} from "../../data/collections"
 import {requireDevice} from "../../domain/devices/auth"
-import {recordEvents} from "../../domain/events/record"
+import {filterWifiConnections, recordEvents} from "../../domain/events/record"
 import {addNotification} from "../../domain/notifications/notify"
 
 // Devices may only report these types; the server derives the others itself.
@@ -23,13 +24,20 @@ const tamperMethods: Record<string, string> = {
 export default defineEventHandler(async (event) => {
     const {device, family} = await requireDevice(event)
     const body = await readValidatedBody(event, bodySchema.parse)
+    // Server-side Wi-Fi dedupe: only connecting to a different SSID than the last recorded one is an
+    // event. The batch is processed in order so repeated entries collapse onto the last connection.
+    const {events: reported, lastSsid} = filterWifiConnections(device.lastSsid, body.events)
     const accepted = await recordEvents(
         family._id,
         device.childId,
-        body.events.map((entry) => ({type: entry.type, at: entry.at, data: entry.data, deviceId: device._id}))
+        reported.map((entry) => ({type: entry.type, at: entry.at, data: entry.data, deviceId: device._id}))
     )
+    if (lastSsid !== device.lastSsid) {
+        const db = await collections()
+        await db.devices.updateOne({_id: device._id}, {$set: {lastSsid: lastSsid ?? "", updatedAt: new Date()}})
+    }
     // Protection disabled by tampering deserves an immediate parent notification.
-    for (const entry of body.events) {
+    for (const entry of reported) {
         const method = entry.type === "protection_disabled" ? String(entry.data.method ?? "") : ""
         if (tamperMethods[method]) {
             await addNotification(family._id, {type: "protection_tampered", title: "Protection tampered", message: `On ${device.name} ${tamperMethods[method]}. Please check the device.`, childId: device.childId, deviceId: device._id})

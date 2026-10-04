@@ -36,6 +36,18 @@ export function localDate(date: Date, timezone: string): string {
     return localParts(date, timezone).date
 }
 
+// Seconds elapsed since local midnight in the given timezone. Used to bound reported screen time:
+// a device cannot have used more seconds than the day has actually lasted so far.
+export function secondsSinceLocalMidnight(date: Date, timezone: string): number {
+    const parts = Object.fromEntries(
+        formatter(timezone)
+            .formatToParts(date)
+            .map((part) => [part.type, part.value])
+    )
+    const hour = parts.hour === "24" ? "00" : parts.hour
+    return Number(hour) * 3600 + Number(parts.minute) * 60 + Number(parts.second)
+}
+
 // Validate an IANA timezone name.
 export function isValidTimezone(timezone: string): boolean {
     try {

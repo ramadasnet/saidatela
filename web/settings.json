@@ -49,6 +49,21 @@
         // Enforce the Origin check on state mutations.
         "checkOrigin": true
     },
+    "rateLimit": {
+        // In-memory request throttling (per process) for abuse-prone endpoints. When a bucket is
+        // exceeded the API answers 429 with a Retry-After header, as documented in docs/device-api.md.
+        "enabled": true,
+        // POST /api/device/pair, keyed per client IP and per pairing code.
+        "devicePair": {"maxAttempts": 10, "windowSeconds": 300},
+        // POST /api/device/deactivate, keyed per client IP and per device.
+        "deviceDeactivate": {"maxAttempts": 10, "windowSeconds": 300},
+        // POST /api/auth/magic-link, keyed per client IP and per target email (prevents email bombing).
+        "magicLink": {"maxAttempts": 5, "windowSeconds": 900},
+        // Dashboard one time code generation (pairing / deactivation codes), keyed per user and per device.
+        "codeIssue": {"maxAttempts": 10, "windowSeconds": 300},
+        // POST /api/device/time-request, keyed per client IP and per child.
+        "timeRequest": {"maxAttempts": 6, "windowSeconds": 3600}
+    },
     "mail": {
         "host": "",
         "port": 587,

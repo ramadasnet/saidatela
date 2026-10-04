@@ -4,7 +4,7 @@ import {defaultChildConfig} from "~~/shared/screen-time"
 import {collections} from "../../data/collections"
 import {requireAuth} from "../../domain/auth/session"
 import {serializeChild} from "../../domain/children/serialize"
-import {assertCanAddChild} from "../../domain/family/entitlement"
+import {assertCanAddChild, enforceChildLimit} from "../../domain/family/entitlement"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 
@@ -24,6 +24,9 @@ export default defineEventHandler(async (event) => {
     const now = new Date()
     const db = await collections()
     const result = await db.children.insertOne({familyId: family._id, name: body.name, color: body.color, config: defaultChildConfig(screenTime.defaultDailyLimitMinutes, screenTime.defaultWindow), createdAt: now, updatedAt: now})
+    // The pre-check cannot see concurrent creates: re-check after the insert and roll back the
+    // excess so the plan limit holds even under a race.
+    await enforceChildLimit(family, result.insertedId)
     logger.info("Children.create", `Child ${result.insertedId.toHexString()}`, `Family ${family._id.toHexString()}`, `User ${user._id.toHexString()}`)
     setResponseStatus(event, 201)
     return serializeChild({_id: result.insertedId, familyId: family._id, name: body.name, color: body.color, config: defaultChildConfig(screenTime.defaultDailyLimitMinutes, screenTime.defaultWindow), createdAt: now, updatedAt: now}, family)

@@ -6,6 +6,7 @@ import {collections} from "../../data/collections"
 import logger from "../../utils/logger"
 import {getSettings, requireSetting} from "../../utils/settings"
 import {addNotification} from "../notifications/notify"
+import {pruneCustomSchedules} from "../family/entitlement"
 
 let client: Stripe | undefined
 
@@ -110,6 +111,9 @@ export async function applySubscription(subscription: Stripe.Subscription): Prom
     if (family.plan !== nextPlan) {
         await addNotification(family._id!, {type: "plan_changed", title: "Plan updated", message: `Your family is now on the ${getSettings().plans[nextPlan].name} plan.`})
     }
+    // Entitlements can shrink on downgrade or subscription end: prune what the new effective plan
+    // no longer allows (custom schedules) so nothing keeps being enforced without entitlement.
+    await pruneCustomSchedules({...family, plan: nextPlan, stripeSubscriptionStatus: subscription.status})
     logger.info("Billing.applySubscription", `Family ${family._id!.toHexString()}`, `Plan ${nextPlan}`, `Status ${subscription.status}`)
 }
 

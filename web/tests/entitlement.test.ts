@@ -1,6 +1,10 @@
-// Plan resolution from the Stripe subscription status.
+// Plan resolution from the Stripe subscription status and schedule entitlement enforcement.
 import {describe, expect, test} from "bun:test"
-import {effectivePlan, planLimits} from "../server/domain/family/entitlement"
+
+// Entitlement errors go through Nitro's auto-imported createError; stub it for the unit tests.
+;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string}) => Object.assign(new Error(options.statusMessage), options)
+
+const {assertCustomSchedules, effectivePlan, planLimits, schedulesForPlan} = await import("../server/domain/family/entitlement")
 
 describe("effectivePlan", () => {
     test("paid plans need an active subscription", () => {
@@ -15,5 +19,37 @@ describe("effectivePlan", () => {
         expect(planLimits({plan: "free"})).toMatchObject({parents: 1, children: 1, devicesPerChild: 1, customSchedules: false})
         expect(planLimits({plan: "plus", stripeSubscriptionStatus: "active"})).toMatchObject({parents: 2, children: 2, devicesPerChild: 2, customSchedules: true, priceEur: 39})
         expect(planLimits({plan: "max", stripeSubscriptionStatus: "active"})).toMatchObject({parents: 3, children: 5, devicesPerChild: 5, priceEur: 69})
+    })
+})
+
+describe("custom schedules", () => {
+    const schedules = [
+        {id: "sch_1", name: "Homework"},
+        {id: "sch_2", name: "Night"}
+    ]
+
+    test("a downgrade drops stored schedules from enforcement", () => {
+        expect(schedulesForPlan({plan: "free"}, schedules)).toEqual([])
+        // An ended subscription downgrades the effective plan too.
+        expect(schedulesForPlan({plan: "plus", stripeSubscriptionStatus: "canceled"}, schedules)).toEqual([])
+        expect(schedulesForPlan({plan: "max", stripeSubscriptionStatus: "incomplete_expired"}, schedules)).toEqual([])
+    })
+
+    test("entitled plans keep their schedules", () => {
+        expect(schedulesForPlan({plan: "plus", stripeSubscriptionStatus: "active"}, schedules)).toEqual(schedules)
+        expect(schedulesForPlan({plan: "max", stripeSubscriptionStatus: "active"}, schedules)).toEqual(schedules)
+    })
+
+    test("saving schedules without entitlement is rejected", () => {
+        let error: {statusCode?: number; statusMessage?: string} | undefined
+        try {
+            assertCustomSchedules({plan: "free"}, schedules.length)
+        } catch (thrown) {
+            error = thrown as {statusCode?: number; statusMessage?: string}
+        }
+        expect(error?.statusCode).toBe(403)
+        expect(error?.statusMessage).toMatch(/custom schedules/i)
+        expect(() => assertCustomSchedules({plan: "plus", stripeSubscriptionStatus: "active"}, schedules.length)).not.toThrow()
+        expect(() => assertCustomSchedules({plan: "free"}, 0)).not.toThrow()
     })
 })

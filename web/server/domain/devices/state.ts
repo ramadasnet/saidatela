@@ -6,6 +6,7 @@ import {localDate} from "~~/shared/time"
 import type {ChildDocument, DeviceDocument, FamilyDocument, ProtectionState} from "~~/shared/types/domain"
 import {collections} from "../../data/collections"
 import {expireHoliday} from "../children/config"
+import {schedulesForPlan} from "../family/entitlement"
 import {getUsage} from "../usage/usage"
 import {pendingCommands} from "./commands"
 import {enableProtection} from "./protection"
@@ -40,7 +41,11 @@ export async function buildDeviceState(device: DeviceDocument & {_id: ObjectId},
     const config = await currentChildConfig(child, today)
     const day = effectiveDay(config, today)
     const [usage, commands] = await Promise.all([getUsage(child._id, today), pendingCommands(device._id)])
-    const revision = new Date(Math.max(child.updatedAt.getTime(), device.updatedAt.getTime()))
+    // The revision must change for everything the client has to react to: child and device
+    // configuration and protection (updatedAt), allowance changes of the usage day (extra time or
+    // time used by a sibling device) and newly enqueued commands.
+    const commandRevision = commands.reduce((max, command) => Math.max(max, Date.parse(command.createdAt)), 0)
+    const revision = new Date(Math.max(child.updatedAt.getTime(), device.updatedAt.getTime(), usage.updatedAt?.getTime() ?? 0, commandRevision))
     return {
         revision: revision.toISOString(),
         serverTime: now.toISOString(),
@@ -56,7 +61,9 @@ export async function buildDeviceState(device: DeviceDocument & {_id: ObjectId},
             holiday: day.holiday
         },
         window: day.window,
-        config: {...config, extraTimePresets: getSettings().screenTime.extraTimePresets},
+        // Enforce the plan on read: a plan without custom schedules never ships stored schedules,
+        // even when a downgrade has not been pruned yet (for example when a webhook was missed).
+        config: {...config, schedules: schedulesForPlan(family, config.schedules), extraTimePresets: getSettings().screenTime.extraTimePresets},
         commands
     }
 }

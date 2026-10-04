@@ -15,6 +15,10 @@ Contract between the child apps (Android, iOS) and the Saidatela web server. Thi
     - `409` on pairing means the code was already used.
     - `429` means the client should back off (retry after the `Retry-After` header, in seconds).
 
+## Rate limits
+
+Abuse-prone endpoints are throttled per client IP and per target (pairing code, deactivation code, device, child or email address) and answer `429` with a `Retry-After` header (seconds) when exceeded. The limits are configured server side (`rateLimit` settings) and cover `POST /api/device/pair`, `POST /api/device/deactivate`, `POST /api/device/time-request`, `POST /api/auth/magic-link` and the dashboard one-time code endpoints. Clients must treat `429` like any other back-off signal and retry only after the header's delay.
+
 ## Pairing
 
 The parent creates a device in the dashboard and receives a 10 character code (uppercase letters and digits, without `0 O 1 I`), valid for a limited time (default 30 minutes, configurable server side). The dashboard also renders it as a QR code with this payload:
@@ -169,7 +173,7 @@ Send every 60 seconds while the screen is on, at least every 15 minutes while id
 }
 ```
 
-`usedSecondsToday` is the total this device has counted for `date`, not a delta. The server keeps the maximum value reported per device per day and sums all devices of the child. When the family day rolls over the client resets its counter to `0` and starts sending the new `date`. Response `200`: the full [device state](#device-state).
+`usedSecondsToday` is the total this device has counted for `date`, not a delta. The server keeps the maximum value reported per device per day and sums all devices of the child. Reports are clamped to the seconds that have actually elapsed in the family day so a single faulty report can never advance the day total beyond a plausible maximum. When the family day rolls over the client resets its counter to `0` and starts sending the new `date`. The `protection` field is the state the device is actually enforcing and is applied to the server side protection state (it converges for example after an offline PIN unlock whose `POST /api/device/protection` call never arrived). Response `200`: the full [device state](#device-state).
 
 ## Events
 
@@ -190,7 +194,7 @@ Batch of timeline events, sent as they happen (or queued while offline). Body:
 
 Rules:
 
-- `wifi_connected`: only when connecting to a **different** SSID than the last one reported. Reconnecting to the same network does not produce a new event.
+- `wifi_connected`: only when connecting to a **different** SSID than the last one reported. Reconnecting to the same network does not produce a new event. The server enforces this too (against the last SSID it recorded for the device), so duplicate entries in a queued batch are dropped.
 - `vpn_connected`: whenever a VPN other than Saidatela's own DNS tunnel becomes active.
 - `protection_disabled` / `protection_enabled`: the server records these itself when it handles `/api/device/deactivate` and `/api/device/protection`, so clients must **not** send them for PIN, code, auto or manual transitions. Clients only send `protection_disabled` for **tampering** they detect, with `data.method` set to `device_admin_removed` (Android device administrator deactivated), `accessibility_disabled` (Android accessibility service turned off) or `authorization_revoked` (iOS Screen Time authorization revoked). The server notifies the parents dashboard for these.
 - `app_installed` events are generated **by the server** when `PUT /api/device/apps` reports an app that was not in the previous list. Clients must not send them.
@@ -294,7 +298,8 @@ Clicking a link decides the request **exactly once** (atomic `pending` → `appr
 redirects to `/dashboard?timeRequest=<outcome>` where the dashboard shows a banner. Outcomes are
 `approved`, `denied`, `already-approved`, `already-denied`, `expired` and `invalid`: the second parent
 clicking later only sees "already approved/denied". Approving grants the minutes through the normal
-extra-time path (`extra_time` event + `extra_time` command); denying only records `time_request_decided`.
+extra-time path (`extra_time` event + `extra_time` command), each emitted **exactly once** even when
+the approval is retried; denying only records `time_request_decided`.
 Requests expire after `screenTime.timeRequestExpiryMinutes` (default 180) and at the family day rollover.
 
 ### `GET /api/device/time-requests/current`

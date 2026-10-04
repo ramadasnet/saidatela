@@ -223,6 +223,9 @@ export interface DeviceCommandDocument {
     payload: Record<string, unknown>
     // Present for commands resulting from an approved time request, making retries idempotent per device.
     timeRequestId?: ObjectId
+    // Idempotency marker (`<deviceId>:<timeRequestId>`) enforced by a sparse unique index, so an
+    // approval retry can repair command delivery without ever enqueuing a duplicate.
+    dedupeKey?: string
     createdAt: Date
     ackedAt?: Date
     result?: string
@@ -268,6 +271,9 @@ export interface EventDocument {
     data: Record<string, unknown>
     at: Date
     createdAt: Date
+    // Idempotency marker enforced by a sparse unique index, used where an event must be emitted
+    // exactly once across retries (for example the extra_time event of an approved time request).
+    dedupeKey?: string
 }
 
 export interface NotificationDocument {
