@@ -25,7 +25,8 @@
         "localPath": "data/saidatela.sqlite",
         "accountId": "",
         "databaseId": "",
-        "apiToken": ""
+        "apiToken": "",
+        "purgeIntervalMinutes": 60
     },
     "auth": {
         "sessionCookie": "saidatela_session",

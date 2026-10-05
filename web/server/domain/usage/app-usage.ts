@@ -31,8 +31,7 @@ export async function recordAppUsage(familyId: string, childId: string, deviceId
     if (apps.length === 0) {
         return
     }
-    const now = new Date()
-    await Promise.all(apps.map((app) => upsertAppUsage(familyId, childId, deviceId, date, app.appId, Math.max(0, Math.floor(app.usedSeconds)), now)))
+    await upsertAppUsage(familyId, childId, deviceId, date, apps, new Date())
     logger.debug("Usage.app", `Device ${deviceId}`, date, `${apps.length} apps`)
 }
 

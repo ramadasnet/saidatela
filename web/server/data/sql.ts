@@ -14,6 +14,11 @@ export interface SqlResult<T> {
     changes: number
 }
 
+export interface SqlStatement {
+    sql: string
+    params?: SqlValue[]
+}
+
 // Raised when an insert or update violates a UNIQUE constraint. Callers treat it like a duplicate-key race.
 export class UniqueViolationError extends Error {
     readonly code = "UNIQUE"
@@ -63,10 +68,20 @@ function remoteSettings(database: Settings["database"]): RemoteD1 | null {
     return {accountId, databaseId, apiToken}
 }
 
+// Production is APP_ENV when set, otherwise NODE_ENV. Development and tests stay on the local file.
+export function isProductionEnvironment(): boolean {
+    return (process.env.APP_ENV || process.env.NODE_ENV || "development") === "production"
+}
+
 // True when a local file or remote D1 credentials are configured.
 export function isDatabaseConfigured(): boolean {
     const database = getSettings().database
     return Boolean(database.localPath || database.accountId || database.databaseId || database.apiToken)
+}
+
+// SELECT and RETURNING produce rows. Other statements only report how many rows changed.
+function statementReadsRows(statement: string): boolean {
+    return /^\s*(select|pragma|explain)\b/i.test(statement) || /\breturning\b/i.test(statement)
 }
 
 async function connect(): Promise<void> {
@@ -75,6 +90,8 @@ async function connect(): Promise<void> {
     if (remoteConfig) {
         remote = remoteConfig
         logger.info("Database.connect", `D1 database ${remoteConfig.databaseId}`)
+    } else if (isProductionEnvironment()) {
+        throw new MissingSettingError("database.accountId, database.databaseId and database.apiToken")
     } else if (database.localPath) {
         const file = path.isAbsolute(database.localPath) ? database.localPath : path.resolve(process.cwd(), database.localPath)
         mkdirSync(path.dirname(file), {recursive: true})
@@ -137,16 +154,78 @@ async function runRemote<T>(statement: string, params: SqlValue[]): Promise<SqlR
     return {rows: first?.results ?? [], changes: first?.meta?.changes ?? 0}
 }
 
+function runLocal<T>(statement: string, params: SqlValue[]): SqlResult<T> {
+    if (!local) {
+        throw new Error("Database is not connected")
+    }
+    const prepared = local.query(statement)
+    if (statementReadsRows(statement)) {
+        const rows = prepared.all(...params) as T[]
+        // RETURNING yields one row per affected row. A plain read changes nothing.
+        const changes = /\breturning\b/i.test(statement) ? rows.length : 0
+        return {rows, changes}
+    }
+    // Bun reports the changed-row count on the statement result, not on the database.
+    const result = prepared.run(...params)
+    return {rows: [], changes: Number(result.changes)}
+}
+
 async function run<T>(statement: string, params: SqlValue[] = []): Promise<SqlResult<T>> {
     try {
         if (remote) {
             return await runRemote<T>(statement, params)
         }
+        return runLocal<T>(statement, params)
+    } catch (error) {
+        asUniqueViolation(error)
+    }
+}
+
+function remoteResults<T>(body: D1Response<T>): SqlResult<T>[] {
+    return (body.result ?? []).map((entry) => ({rows: entry.results ?? [], changes: entry.meta?.changes ?? 0}))
+}
+
+async function runRemoteBatch(statements: SqlStatement[]): Promise<SqlResult<unknown>[]> {
+    const target = remote
+    if (!target) {
+        throw new Error("D1 is not connected")
+    }
+    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${target.accountId}/d1/database/${target.databaseId}/query`, {
+        method: "POST",
+        headers: {Authorization: `Bearer ${target.apiToken}`, "Content-Type": "application/json"},
+        body: JSON.stringify({batch: statements.map((statement) => ({sql: statement.sql, params: statement.params ?? []}))})
+    })
+    const body = (await response.json().catch(() => ({}))) as D1Response<unknown>
+    if (!response.ok || body.success === false || body.result?.some((entry) => entry.success === false)) {
+        const message =
+            body.errors
+                ?.map((error) => error.message)
+                .filter(Boolean)
+                .join("; ") || `D1 query failed (${response.status})`
+        asUniqueViolation(new Error(message))
+    }
+    return remoteResults(body)
+}
+
+// Run several statements in one transaction. Remote D1 receives them as a single batch request.
+export async function batch(statements: SqlStatement[]): Promise<void> {
+    if (statements.length === 0) {
+        return
+    }
+    await ready()
+    try {
+        if (remote) {
+            await runRemoteBatch(statements)
+            return
+        }
         if (!local) {
             throw new Error("Database is not connected")
         }
-        const rows = local.query(statement).all(...params) as T[]
-        return {rows, changes: local.changes}
+        local.transaction(() => {
+            for (const statement of statements) {
+                runLocal(statement.sql, statement.params ?? [])
+            }
+        })()
     } catch (error) {
         asUniqueViolation(error)
     }

@@ -26,7 +26,7 @@ Key groups:
 | Group                          | Purpose                                                                                   |
 | ------------------------------ | ----------------------------------------------------------------------------------------- |
 | `app`                          | Name, public URL, support email, Chatbase embed URL, default family timezone, store links |
-| `database`                     | Local SQLite path, or Cloudflare account id, D1 database id and API token                 |
+| `database`                     | Local SQLite path (development), D1 account id, database id and API token, purge interval |
 | `auth`                         | Session cookie, magic link and invite lifetimes, Google and Microsoft OAuth clients       |
 | `security.sessionSecret`       | HMAC secret for sessions, pairing codes, deactivation codes and magic links (required)    |
 | `mail`                         | SMTP for magic links and invitations                                                      |
@@ -54,7 +54,7 @@ bun run build
 NODE_ENV=production bun run start   # .output/server/index.mjs
 ```
 
-Or use the `Dockerfile`. Provide the secrets through `settings.secret.json` or `SAIDATELA_*` variables. Stripe webhooks point to `<app.url>/api/webhooks/stripe` and must subscribe to `checkout.session.completed` and `customer.subscription.*`.
+Or use the `Dockerfile`. Production requires `SAIDATELA_database_accountId`, `SAIDATELA_database_databaseId` and `SAIDATELA_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Stripe webhooks point to `<app.url>/api/webhooks/stripe` and must subscribe to `checkout.session.completed` and `customer.subscription.*`.
 
 ## Layout
 

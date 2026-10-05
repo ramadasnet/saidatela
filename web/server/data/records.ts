@@ -54,7 +54,7 @@ import {
     type UsageDayRow,
     type UserRow
 } from "./rows"
-import {execute, one, query, type SqlValue} from "./sql"
+import {batch, execute, one, query, type SqlValue} from "./sql"
 
 interface CountRow {
     count: number
@@ -573,10 +573,19 @@ export async function grantRequestMinutes(familyId: string, childId: string, dat
     return result.rows.length > 0
 }
 
-export async function upsertAppUsage(familyId: string, childId: string, deviceId: string, date: string, appId: string, usedSeconds: number, now: Date): Promise<void> {
-    await execute(
-        `INSERT INTO app_usage (id, family_id, child_id, device_id, date, app_id, used_seconds, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(child_id, device_id, date, app_id) DO UPDATE SET used_seconds = MAX(app_usage.used_seconds, excluded.used_seconds), updated_at = excluded.updated_at`,
-        [createId(), familyId, childId, deviceId, date, appId, usedSeconds, iso(now)]
+const appUsageUpsert = `INSERT INTO app_usage (id, family_id, child_id, device_id, date, app_id, used_seconds, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(child_id, device_id, date, app_id) DO UPDATE SET used_seconds = MAX(app_usage.used_seconds, excluded.used_seconds), updated_at = excluded.updated_at`
+
+// Keep the maximum reported total for each app in one transaction, including a remote D1 batch.
+export async function upsertAppUsage(familyId: string, childId: string, deviceId: string, date: string, apps: {appId: string; usedSeconds: number}[], now: Date): Promise<void> {
+    if (apps.length === 0) {
+        return
+    }
+    const at = iso(now)
+    await batch(
+        apps.map((app) => ({
+            sql: appUsageUpsert,
+            params: [createId(), familyId, childId, deviceId, date, app.appId, Math.max(0, Math.floor(app.usedSeconds)), at]
+        }))
     )
 }
 

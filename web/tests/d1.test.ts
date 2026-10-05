@@ -1,11 +1,11 @@
 // D1 SQL behavior that the screen-time and time-request flows depend on.
 import {afterAll, beforeAll, describe, expect, test} from "bun:test"
-import {mkdtempSync, rmSync} from "node:fs"
+import {existsSync, mkdtempSync, rmSync} from "node:fs"
 import {tmpdir} from "node:os"
 import path from "node:path"
 import {createId} from "../server/data/ids"
-import {findUserByProvider, getDevice, grantRequestMinutes, insertChild, insertDevice, insertFamily, insertTimeRequest, insertUser, updateUserProfile} from "../server/data/records"
-import {closeDatabase, isUniqueViolation} from "../server/data/sql"
+import {compareAndSetChildConfig, findUserByProvider, getDevice, grantRequestMinutes, insertChild, insertDevice, insertFamily, insertTimeRequest, insertUser, listAppUsage, updateUserProfile, upsertAppUsage} from "../server/data/records"
+import {closeDatabase, execute, isUniqueViolation, pingDatabase} from "../server/data/sql"
 import {resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
 
@@ -101,5 +101,51 @@ describe("D1 constraints", () => {
         expect(duplicate).toBe(true)
         expect(await grantRequestMinutes(familyId, childId, "2026-10-04", 15, requestId, now)).toBe(true)
         expect(await grantRequestMinutes(familyId, childId, "2026-10-04", 15, requestId, now)).toBe(false)
+        expect(await execute(`UPDATE children SET color = ? WHERE id = ?`, ["#112233", childId])).toBe(1)
+        expect(await compareAndSetChildConfig(childId, now, config, new Date())).toBe(true)
+        await upsertAppUsage(
+            familyId,
+            childId,
+            deviceId,
+            "2026-10-04",
+            [
+                {appId: "a", usedSeconds: 10},
+                {appId: "b", usedSeconds: 4}
+            ],
+            now
+        )
+        await upsertAppUsage(
+            familyId,
+            childId,
+            deviceId,
+            "2026-10-04",
+            [
+                {appId: "a", usedSeconds: 3},
+                {appId: "b", usedSeconds: 9}
+            ],
+            now
+        )
+        const usage = await listAppUsage(childId, ["a", "b"], "2026-10-04", "2026-10-04")
+        expect(usage.map((row) => row.usedSeconds).sort((left, right) => left - right)).toEqual([9, 10])
+    })
+
+    test("production does not create a local database file", async () => {
+        const file = path.join(dir, "prod.sqlite")
+        process.env.APP_ENV = "production"
+        process.env.SAIDATELA_database_localPath = file
+        process.env.SAIDATELA_database_accountId = ""
+        process.env.SAIDATELA_database_databaseId = ""
+        process.env.SAIDATELA_database_apiToken = ""
+        resetSettings()
+        await closeDatabase()
+        try {
+            await expect(pingDatabase()).rejects.toThrow("database.accountId")
+            expect(existsSync(file)).toBe(false)
+        } finally {
+            delete process.env.APP_ENV
+            process.env.SAIDATELA_database_localPath = path.join(dir, "test.sqlite")
+            resetSettings()
+            await closeDatabase()
+        }
     })
 })

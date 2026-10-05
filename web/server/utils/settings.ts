@@ -58,11 +58,13 @@ export const settingsSchema = z.object({
         level: z.enum(["debug", "info", "warn", "error"])
     }),
     database: z.object({
-        // SQLite file used when remote D1 credentials are absent. Relative paths resolve from the working directory.
+        // SQLite file used outside production when remote D1 credentials are absent. Relative paths resolve from the working directory.
         localPath: str,
         accountId: str,
         databaseId: str,
-        apiToken: str
+        apiToken: str,
+        // How often expired rows are deleted. Reads already ignore them; this only bounds storage.
+        purgeIntervalMinutes: int.min(1)
     }),
     auth: z.object({
         sessionCookie: str.pipe(z.string().min(1)),
