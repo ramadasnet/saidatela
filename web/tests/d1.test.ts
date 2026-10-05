@@ -4,12 +4,27 @@ import {existsSync, mkdtempSync, rmSync} from "node:fs"
 import {tmpdir} from "node:os"
 import path from "node:path"
 import {createId} from "../server/data/ids"
-import {compareAndSetChildConfig, findUserByProvider, getDevice, grantRequestMinutes, insertChild, insertDevice, insertFamily, insertTimeRequest, insertUser, listAppUsage, updateUserProfile, upsertAppUsage} from "../server/data/records"
+import {
+    compareAndSetChildConfig,
+    deleteUsageByChild,
+    findUserByProvider,
+    getDevice,
+    grantRequestMinutes,
+    insertChild,
+    insertDevice,
+    insertFamily,
+    insertTimeRequest,
+    insertUser,
+    listAppUsage,
+    updateUserProfile,
+    upsertAppUsage
+} from "../server/data/records"
 import {closeDatabase, execute, isUniqueViolation, pingDatabase} from "../server/data/sql"
 import {resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
 
 const dir = mkdtempSync(path.join(tmpdir(), "saidatela-d1-"))
+const previousAppEnv = process.env.APP_ENV
 
 const config: ChildConfig = {
     dailyLimitMinutes: {mon: 60, tue: 60, wed: 60, thu: 60, fri: 60, sat: 60, sun: 60},
@@ -22,6 +37,7 @@ const config: ChildConfig = {
 }
 
 beforeAll(async () => {
+    delete process.env.APP_ENV
     process.env.SAIDATELA_database_localPath = path.join(dir, "test.sqlite")
     process.env.SAIDATELA_database_accountId = ""
     process.env.SAIDATELA_database_databaseId = ""
@@ -32,6 +48,11 @@ beforeAll(async () => {
 
 afterAll(async () => {
     await closeDatabase()
+    if (previousAppEnv === undefined) {
+        delete process.env.APP_ENV
+    } else {
+        process.env.APP_ENV = previousAppEnv
+    }
     resetSettings()
     rmSync(dir, {recursive: true, force: true})
 })
@@ -127,6 +148,18 @@ describe("D1 constraints", () => {
         )
         const usage = await listAppUsage(childId, ["a", "b"], "2026-10-04", "2026-10-04")
         expect(usage.map((row) => row.usedSeconds).sort((left, right) => left - right)).toEqual([9, 10])
+        const many = Array.from({length: 20}, (_, index) => ({appId: `app-${index}`, usedSeconds: index + 1}))
+        await upsertAppUsage(familyId, childId, deviceId, "2026-10-04", many, now)
+        expect(
+            await listAppUsage(
+                childId,
+                many.map((app) => app.appId),
+                "2026-10-04",
+                "2026-10-04"
+            )
+        ).toHaveLength(20)
+        await deleteUsageByChild(childId)
+        expect(await listAppUsage(childId, ["a", "b"], "2026-10-04", "2026-10-04")).toEqual([])
     })
 
     test("production does not create a local database file", async () => {

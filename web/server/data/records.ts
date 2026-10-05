@@ -599,6 +599,7 @@ export async function listAppUsage(childId: string, appIds: string[], from: stri
 
 export async function deleteUsageByChild(childId: string): Promise<void> {
     await execute(`DELETE FROM usage_days WHERE child_id = ?`, [childId])
+    await execute(`DELETE FROM app_usage WHERE child_id = ?`, [childId])
 }
 
 // ---- Commands and deactivation codes ----
@@ -757,18 +758,19 @@ export async function deleteTimeRequestsByChild(childId: string): Promise<void> 
 
 // ---- Events, notifications, webhooks ----
 
+const eventInsert = `INSERT INTO events (id, family_id, child_id, device_id, type, data, at, created_at, dedupe_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+
+function eventParams(event: Doc<EventDocument>): SqlValue[] {
+    return [event._id, event.familyId, event.childId, event.deviceId ?? null, event.type, jsonText(event.data), iso(event.at), iso(event.createdAt), event.dedupeKey ?? null]
+}
+
 export async function insertEvent(event: Doc<EventDocument>): Promise<void> {
-    await execute(`INSERT INTO events (id, family_id, child_id, device_id, type, data, at, created_at, dedupe_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
-        event._id,
-        event.familyId,
-        event.childId,
-        event.deviceId ?? null,
-        event.type,
-        jsonText(event.data),
-        iso(event.at),
-        iso(event.createdAt),
-        event.dedupeKey ?? null
-    ])
+    await execute(eventInsert, eventParams(event))
+}
+
+// Insert many events in one transaction. Callers can pass the full device batch instead of one round trip per row.
+export async function insertEvents(events: Doc<EventDocument>[]): Promise<void> {
+    await batch(events.map((event) => ({sql: eventInsert, params: eventParams(event)})))
 }
 
 export async function listEvents(filter: {childId: string; deviceId?: string; before?: Date}, limit: number): Promise<Doc<EventDocument>[]> {

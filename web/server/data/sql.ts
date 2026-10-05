@@ -181,48 +181,68 @@ async function run<T>(statement: string, params: SqlValue[] = []): Promise<SqlRe
     }
 }
 
-function remoteResults<T>(body: D1Response<T>): SqlResult<T>[] {
-    return (body.result ?? []).map((entry) => ({rows: entry.results ?? [], changes: entry.meta?.changes ?? 0}))
+// D1 accepts at most 100 bound parameters on a single `{sql, params}` query.
+const maxBoundParameters = 100
+
+// Collapse consecutive identical inserts into multi-row statements that stay within D1's parameter limit.
+// The HTTP query API takes `{sql, params}`; a `{batch: ...}` body is not a reliable way to send parameters.
+export function packStatements(statements: SqlStatement[]): SqlStatement[] {
+    const packed: SqlStatement[] = []
+    let index = 0
+    while (index < statements.length) {
+        const current = statements[index]
+        if (!current) {
+            break
+        }
+        const width = current.params?.length ?? 0
+        const values = current.sql.match(/VALUES\s*(\((?:\?(?:,\s*)?)*\))/i)
+        const canPack = width > 0 && width <= maxBoundParameters && values && (current.sql.match(/VALUES/gi) ?? []).length === 1
+        if (!canPack || !values) {
+            packed.push(current)
+            index++
+            continue
+        }
+        const rowsPerStatement = Math.floor(maxBoundParameters / width)
+        const group: SqlStatement[] = [current]
+        let next = index + 1
+        while (next < statements.length && group.length < rowsPerStatement) {
+            const candidate = statements[next]
+            if (!candidate || candidate.sql !== current.sql || (candidate.params?.length ?? 0) !== width) {
+                break
+            }
+            group.push(candidate)
+            next++
+        }
+        if (group.length === 1) {
+            packed.push(current)
+        } else {
+            const tuple = values[1]
+            packed.push({sql: current.sql.replace(values[0], `VALUES ${group.map(() => tuple).join(", ")}`), params: group.flatMap((statement) => statement.params ?? [])})
+        }
+        index = next
+    }
+    return packed
 }
 
-async function runRemoteBatch(statements: SqlStatement[]): Promise<SqlResult<unknown>[]> {
-    const target = remote
-    if (!target) {
-        throw new Error("D1 is not connected")
-    }
-    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${target.accountId}/d1/database/${target.databaseId}/query`, {
-        method: "POST",
-        headers: {Authorization: `Bearer ${target.apiToken}`, "Content-Type": "application/json"},
-        body: JSON.stringify({batch: statements.map((statement) => ({sql: statement.sql, params: statement.params ?? []}))})
-    })
-    const body = (await response.json().catch(() => ({}))) as D1Response<unknown>
-    if (!response.ok || body.success === false || body.result?.some((entry) => entry.success === false)) {
-        const message =
-            body.errors
-                ?.map((error) => error.message)
-                .filter(Boolean)
-                .join("; ") || `D1 query failed (${response.status})`
-        asUniqueViolation(new Error(message))
-    }
-    return remoteResults(body)
-}
-
-// Run several statements in one transaction. Remote D1 receives them as a single batch request.
+// Run several statements together. Locally they share one transaction. Remotely each packed statement uses the single-query payload.
 export async function batch(statements: SqlStatement[]): Promise<void> {
     if (statements.length === 0) {
         return
     }
     await ready()
     try {
+        const packed = packStatements(statements)
         if (remote) {
-            await runRemoteBatch(statements)
+            for (const statement of packed) {
+                await runRemote(statement.sql, statement.params ?? [])
+            }
             return
         }
         if (!local) {
             throw new Error("Database is not connected")
         }
         local.transaction(() => {
-            for (const statement of statements) {
+            for (const statement of packed) {
                 runLocal(statement.sql, statement.params ?? [])
             }
         })()

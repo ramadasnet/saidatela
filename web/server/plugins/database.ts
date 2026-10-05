@@ -9,7 +9,11 @@ export default defineNitroPlugin(async (nitroApp) => {
         logger.info("Database.init", "Ensuring D1 schema")
         try {
             await ensureSchema()
-            await purgeExpired()
+            try {
+                await purgeExpired()
+            } catch (error) {
+                logger.error("Database.purge", error, "Failed to purge expired rows")
+            }
             const intervalMs = getSettings().database.purgeIntervalMinutes * 60 * 1000
             timer = setInterval(() => {
                 purgeExpired().catch((error: unknown) => logger.error("Database.purge", error, "Failed to purge expired rows"))

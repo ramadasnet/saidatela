@@ -136,6 +136,8 @@ export const schemaStatements = [
         UNIQUE (child_id, device_id, date, app_id)
     )`,
     `CREATE INDEX IF NOT EXISTS app_usage_lookup ON app_usage (${appUsageLookupColumns.join(", ")})`,
+    `CREATE INDEX IF NOT EXISTS usage_days_updated ON usage_days (updated_at)`,
+    `CREATE INDEX IF NOT EXISTS app_usage_updated ON app_usage (updated_at)`,
     `CREATE TABLE IF NOT EXISTS device_commands (
         id TEXT PRIMARY KEY,
         family_id TEXT NOT NULL,
@@ -150,6 +152,7 @@ export const schemaStatements = [
         error TEXT
     )`,
     `CREATE INDEX IF NOT EXISTS device_commands_pending ON device_commands (device_id, acked_at, created_at)`,
+    `CREATE INDEX IF NOT EXISTS device_commands_created ON device_commands (created_at)`,
     `CREATE TABLE IF NOT EXISTS deactivation_codes (
         id TEXT PRIMARY KEY,
         family_id TEXT NOT NULL,
@@ -192,6 +195,7 @@ export const schemaStatements = [
     )`,
     `CREATE INDEX IF NOT EXISTS events_child ON events (family_id, child_id, at)`,
     `CREATE INDEX IF NOT EXISTS events_device ON events (device_id, at)`,
+    `CREATE INDEX IF NOT EXISTS events_at ON events (at)`,
     `CREATE TABLE IF NOT EXISTS notifications (
         id TEXT PRIMARY KEY,
         family_id TEXT NOT NULL,
@@ -204,6 +208,7 @@ export const schemaStatements = [
         read_at TEXT
     )`,
     `CREATE INDEX IF NOT EXISTS notifications_family ON notifications (family_id, created_at)`,
+    `CREATE INDEX IF NOT EXISTS notifications_created ON notifications (created_at)`,
     `CREATE TABLE IF NOT EXISTS webhook_events (
         id TEXT PRIMARY KEY,
         event_id TEXT NOT NULL UNIQUE,

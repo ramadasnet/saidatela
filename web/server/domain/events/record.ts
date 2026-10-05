@@ -3,7 +3,7 @@ import type {TimelineEvent} from "~~/shared/types/api"
 import type {EventDocument, EventType} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
-import {deviceNames, insertEvent, listEvents} from "../../data/records"
+import {deviceNames, insertEvent, insertEvents, listEvents} from "../../data/records"
 import {isUniqueViolation} from "../../data/sql"
 import logger from "../../utils/logger"
 
@@ -21,9 +21,7 @@ export async function recordEvents(familyId: string, childId: string, inputs: Ev
     }
     const now = new Date()
     const documents: Doc<EventDocument>[] = inputs.map((input) => ({_id: createId(), familyId, childId, deviceId: input.deviceId, type: input.type, data: input.data ?? {}, at: input.at ?? now, createdAt: now}))
-    for (const document of documents) {
-        await insertEvent(document)
-    }
+    await insertEvents(documents)
     logger.info("Events.record", `Child ${childId}`, documents.map((document) => document.type).join(", "))
     return documents.length
 }

@@ -7,9 +7,14 @@ export function createId(): string {
     return crypto.randomUUID()
 }
 
-// Whether a value is a UUID primary key.
+// Whether a value is a UUID primary key. Case is ignored; stored ids are lowercase.
 export function isId(value: unknown): value is string {
     return typeof value === "string" && uuidPattern.test(value)
+}
+
+// Stored ids are lowercase. Callers must compare against this form because SQLite equality is case-sensitive.
+export function canonicalId(value: string): string {
+    return value.toLowerCase()
 }
 
 // JSON path for an object key. Quoted so hyphens in UUIDs stay one path component.

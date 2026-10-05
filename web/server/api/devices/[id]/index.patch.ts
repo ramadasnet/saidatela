@@ -22,8 +22,8 @@ export default defineEventHandler(async (event) => {
     if (body.name) {
         update.name = body.name
     }
-    if (body.childId && body.childId !== device.childId) {
-        const childId = parseId(body.childId, "child")
+    const childId = body.childId ? parseId(body.childId, "child") : undefined
+    if (childId && childId !== device.childId) {
         const child = await getChildInFamily(childId, family._id)
         if (!child) {
             throw createError({statusCode: 404, statusMessage: "Child not found"})
