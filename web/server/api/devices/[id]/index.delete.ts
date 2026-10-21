@@ -15,6 +15,6 @@ export default defineEventHandler(async (event) => {
         // Wake the app so it discovers the 401 quickly.
         event.waitUntil(pushToDevice(device, {type: "sync"}))
     }
-    logger.info("Devices.delete", `Device ${device._id.toHexString()}`, `User ${user._id.toHexString()}`)
+    logger.info("Devices.delete", `Device ${device._id}`, `User ${user._id}`)
     return {ok: true}
 })

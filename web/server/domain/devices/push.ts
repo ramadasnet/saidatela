@@ -89,13 +89,13 @@ export async function pushToDevice(device: Pick<DeviceDocument, "_id" | "pushTok
             body: JSON.stringify(message)
         })
         if (!response.ok) {
-            logger.warn("Push.send", `Device ${device._id?.toHexString()}`, `FCM returned status ${response.status}`, await response.text())
+            logger.warn("Push.send", `Device ${device._id}`, `FCM returned status ${response.status}`, await response.text())
             return false
         }
-        logger.info("Push.send", `Device ${device._id?.toHexString()}`, data.type)
+        logger.info("Push.send", `Device ${device._id}`, data.type)
         return true
     } catch (error) {
-        logger.error("Push.send", `Device ${device._id?.toHexString()}`, error)
+        logger.error("Push.send", `Device ${device._id}`, error)
         return false
     }
 }

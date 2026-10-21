@@ -8,6 +8,6 @@ export default defineEventHandler(async (event) => {
     const {family, user} = await requireAuth(event)
     const child = await requireChild(event, family._id)
     const removedDevices = await deleteChildRecords(child._id)
-    logger.info("Children.delete", `Child ${child._id.toHexString()}`, `User ${user._id.toHexString()}`, `${removedDevices} devices removed`)
+    logger.info("Children.delete", `Child ${child._id}`, `User ${user._id}`, `${removedDevices} devices removed`)
     return {ok: true}
 })

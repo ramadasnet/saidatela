@@ -1,6 +1,6 @@
 // Update a child's name, color or any section of its configuration, then notify the child's devices.
 import {z} from "zod"
-import {collections} from "../../../data/collections"
+import {updateChild} from "../../../data/records"
 import {requireAuth} from "../../../domain/auth/session"
 import {requireChild} from "../../../domain/children/access"
 import {applyConfigPatch, childConfigPatchSchema} from "../../../domain/children/config"
@@ -27,9 +27,8 @@ export default defineEventHandler(async (event) => {
         assertCustomSchedules(family, config.schedules.length)
     }
     const now = new Date()
-    const db = await collections()
-    await db.children.updateOne({_id: child._id}, {$set: {...(body.name ? {name: body.name} : {}), ...(body.color ? {color: body.color} : {}), config, updatedAt: now}})
-    logger.info("Children.update", `Child ${child._id.toHexString()}`, `User ${user._id.toHexString()}`, [...(body.name ? ["name"] : []), ...(body.color ? ["color"] : []), ...Object.keys(body.config ?? {})].join(", "))
+    await updateChild(child._id, {name: body.name, color: body.color, config, updatedAt: now})
+    logger.info("Children.update", `Child ${child._id}`, `User ${user._id}`, [...(body.name ? ["name"] : []), ...(body.color ? ["color"] : []), ...Object.keys(body.config ?? {})].join(", "))
     if (body.config) {
         event.waitUntil(enqueueForChild(child._id, "sync"))
     }

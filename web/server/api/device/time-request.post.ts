@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
     const {child, device, family} = await requireDevice(event)
     const body = await readValidatedBody(event, bodySchema.parse)
     // Creating a request emails every parent: throttle per client IP and per child.
-    enforceRateLimit(event, getSettings().rateLimit.timeRequest, "timeRequest", [`child:${child._id.toHexString()}`])
+    enforceRateLimit(event, getSettings().rateLimit.timeRequest, "timeRequest", [`child:${child._id}`])
     const {request, created} = await createTimeRequest(family, child, device, body.minutes)
     const [summary] = await serializeTimeRequests([request])
     setResponseStatus(event, created ? 201 : 200)

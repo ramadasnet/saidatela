@@ -7,8 +7,7 @@
         "level": "debug"
     },
     "database": {
-        "uri": "mongodb://localhost:27017/saidatela",
-        "name": "saidatela"
+        "localPath": "data/saidatela.sqlite"
     },
     "security": {
         "sessionSecret": "development-only-secret-change-me",

@@ -9,5 +9,9 @@
     },
     "security": {
         "checkOrigin": true
+    },
+    // Production must use Cloudflare D1. An empty local path keeps the process from writing a SQLite file into the container.
+    "database": {
+        "localPath": ""
     }
 }

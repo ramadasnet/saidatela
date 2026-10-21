@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
     const {family, user} = await requireAuth(event)
     const device = await requireFamilyDevice(event, family._id)
     // One time codes are short secrets: throttle their generation per user and per device.
-    enforceRateLimit(event, getSettings().rateLimit.codeIssue, "codeIssue", [`user:${user._id.toHexString()}`, `device:${device._id.toHexString()}`])
+    enforceRateLimit(event, getSettings().rateLimit.codeIssue, "codeIssue", [`user:${user._id}`, `device:${device._id}`])
     if (device.status !== "pending") {
         throw createError({statusCode: 409, statusMessage: "This device is already paired"})
     }

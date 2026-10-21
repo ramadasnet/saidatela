@@ -21,11 +21,11 @@ describe("parseSettings", () => {
 
     test("coerces string values coming from environment variables", () => {
         const raw = loadJson("settings.json") as Record<string, Record<string, unknown>>
-        raw.database!.maxPoolSize = "7"
+        raw.auth!.sessionDays = "14"
         raw.logging!.json = "true"
         raw.screenTime!.extraTimePresets = "10,20"
         const settings = parseSettings(raw)
-        expect(settings.database.maxPoolSize).toBe(7)
+        expect(settings.auth.sessionDays).toBe(14)
         expect(settings.logging.json).toBe(true)
         expect(settings.screenTime.extraTimePresets).toEqual([10, 20])
     })

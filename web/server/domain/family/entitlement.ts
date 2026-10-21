@@ -1,8 +1,8 @@
 // Resolve plan limits for a family and enforce them before creating children, devices and schedules.
-import type {ObjectId} from "mongodb"
 import type {PlanLimits} from "~~/shared/types/api"
 import type {FamilyDocument, PlanId} from "~~/shared/types/domain"
-import {collections} from "../../data/collections"
+import type {Doc} from "~~/shared/types/domain"
+import {clearSchedules, countChildren, countDevices, listChildIds, listChildrenWithSchedules, listDeviceIds} from "../../data/records"
 import logger from "../../utils/logger"
 import {getSettings, type PlanSettings} from "../../utils/settings"
 import {deleteChildRecords, deleteDeviceRecords} from "../children/remove"
@@ -31,20 +31,18 @@ export function planLimits(family: Pick<FamilyDocument, "plan" | "stripeSubscrip
 }
 
 // Fail when the family already has as many children as the plan allows.
-export async function assertCanAddChild(family: FamilyDocument & {_id: ObjectId}): Promise<void> {
+export async function assertCanAddChild(family: Doc<FamilyDocument>): Promise<void> {
     const limits = planLimits(family)
-    const db = await collections()
-    const count = await db.children.countDocuments({familyId: family._id})
+    const count = await countChildren(family._id)
     if (count >= limits.children) {
         throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.children} child${limits.children === 1 ? "" : "ren"}. Upgrade to add more.`})
     }
 }
 
 // Fail when the child already has as many devices as the plan allows.
-export async function assertCanAddDevice(family: FamilyDocument & {_id: ObjectId}, childId: ObjectId): Promise<void> {
+export async function assertCanAddDevice(family: Doc<FamilyDocument>, childId: string): Promise<void> {
     const limits = planLimits(family)
-    const db = await collections()
-    const count = await db.devices.countDocuments({familyId: family._id, childId})
+    const count = await countDevices(family._id, childId)
     if (count >= limits.devicesPerChild) {
         throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.devicesPerChild} device${limits.devicesPerChild === 1 ? "" : "s"} per child. Upgrade to add more.`})
     }
@@ -67,48 +65,41 @@ export function schedulesForPlan<T>(family: Pick<FamilyDocument, "plan" | "strip
 // holds even under a race. Earliest created wins. Every row outside the retained set is removed
 // (not just this one): a concurrent create with an earlier createdAt can otherwise displace this
 // child from the kept set and succeed without being deleted.
-export async function enforceChildLimit(family: FamilyDocument & {_id: ObjectId}, childId: ObjectId): Promise<void> {
+export async function enforceChildLimit(family: Doc<FamilyDocument>, childId: string): Promise<void> {
     const limits = planLimits(family)
-    const db = await collections()
-    const all = await db.children.find({familyId: family._id}).sort({createdAt: 1, _id: 1}).project<{_id: ObjectId}>({_id: 1}).toArray()
-    for (const doc of all.slice(limits.children)) {
-        await deleteChildRecords(doc._id)
+    const all = await listChildIds(family._id)
+    for (const id of all.slice(limits.children)) {
+        await deleteChildRecords(id)
     }
-    if (!all.slice(0, limits.children).some((doc) => doc._id.equals(childId))) {
+    if (!all.slice(0, limits.children).some((id) => id === childId)) {
         throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.children} child${limits.children === 1 ? "" : "ren"}. Upgrade to add more.`})
     }
 }
 
 // Same race guard as enforceChildLimit, for the devices-per-child limit.
-export async function enforceDeviceLimit(family: FamilyDocument & {_id: ObjectId}, childId: ObjectId, deviceId: ObjectId): Promise<void> {
+export async function enforceDeviceLimit(family: Doc<FamilyDocument>, childId: string, deviceId: string): Promise<void> {
     const limits = planLimits(family)
-    const db = await collections()
-    const all = await db.devices.find({familyId: family._id, childId}).sort({createdAt: 1, _id: 1}).project<{_id: ObjectId}>({_id: 1}).toArray()
-    for (const doc of all.slice(limits.devicesPerChild)) {
-        await deleteDeviceRecords(doc._id)
+    const all = await listDeviceIds(family._id, childId)
+    for (const id of all.slice(limits.devicesPerChild)) {
+        await deleteDeviceRecords(id)
     }
-    if (!all.slice(0, limits.devicesPerChild).some((doc) => doc._id.equals(deviceId))) {
+    if (!all.slice(0, limits.devicesPerChild).some((id) => id === deviceId)) {
         throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.devicesPerChild} device${limits.devicesPerChild === 1 ? "" : "s"} per child. Upgrade to add more.`})
     }
 }
 
 // Prune stored custom schedules the effective plan no longer entitles (for example after a
 // downgrade or an ended subscription) and sync the child's devices. Returns the pruned child ids.
-export async function pruneCustomSchedules(family: FamilyDocument & {_id: ObjectId}): Promise<ObjectId[]> {
+export async function pruneCustomSchedules(family: Doc<FamilyDocument>): Promise<string[]> {
     if (planLimits(family).customSchedules) {
         return []
     }
-    const db = await collections()
-    const children = await db.children
-        .find({familyId: family._id, "config.schedules.0": {$exists: true}})
-        .project<{_id: ObjectId}>({_id: 1})
-        .toArray()
+    const children = await listChildrenWithSchedules(family._id)
     if (!children.length) {
         return []
     }
-    const now = new Date()
-    await db.children.updateMany({familyId: family._id}, {$set: {"config.schedules": [], updatedAt: now}})
-    await Promise.all(children.map((child) => enqueueForChild(child._id, "sync")))
-    logger.info("Entitlement.pruneSchedules", `Family ${family._id.toHexString()}`, `${children.length} children updated`)
-    return children.map((child) => child._id)
+    await clearSchedules(family._id, new Date())
+    await Promise.all(children.map((childId) => enqueueForChild(childId, "sync")))
+    logger.info("Entitlement.pruneSchedules", `Family ${family._id}`, `${children.length} children updated`)
+    return children
 }

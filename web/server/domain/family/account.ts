@@ -1,7 +1,27 @@
 // Create parent accounts and families, and handle invitations between linked parents.
-import {ObjectId} from "mongodb"
 import type {AuthProvider, FamilyDocument, UserDocument} from "~~/shared/types/domain"
-import {collections} from "../../data/collections"
+import type {Doc} from "~~/shared/types/domain"
+import {createId} from "../../data/ids"
+import {
+    countChildren,
+    countPendingInvites,
+    countUsers,
+    deleteInvite,
+    deleteInvitesForEmail,
+    deleteOwnedFamily,
+    deleteSessionsForUser,
+    findFamilyMemberByEmail,
+    findUserByEmail,
+    findUserByProvider,
+    findUserInFamily,
+    getFamily,
+    getInviteByTokenHash,
+    insertFamily,
+    insertInvite,
+    insertUser,
+    setUserFamily,
+    updateUserProfile
+} from "../../data/records"
 import {hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
@@ -25,48 +45,30 @@ export function identityFromProfile(provider: AuthProvider, profile: OAuthProfil
 }
 
 // Create a new family owned by a user id (the user document is inserted afterwards).
-async function createFamily(ownerUserId: ObjectId, name: string): Promise<ObjectId> {
-    const db = await collections()
+async function createFamily(ownerUserId: string, name: string): Promise<string> {
     const now = new Date()
-    const result = await db.families.insertOne({
-        name,
-        ownerUserId,
-        timezone: getSettings().app.defaultTimezone,
-        plan: "free",
-        createdAt: now,
-        updatedAt: now
-    })
-    logger.info("Family.create", `Family ${result.insertedId.toHexString()}`, `Owner ${ownerUserId.toHexString()}`)
-    return result.insertedId
+    const id = createId()
+    await insertFamily({_id: id, name, ownerUserId, timezone: getSettings().app.defaultTimezone, plan: "free", createdAt: now, updatedAt: now})
+    logger.info("Family.create", `Family ${id}`, `Owner ${ownerUserId}`)
+    return id
 }
 
 // Find the user by provider id or email, or create a user with a brand new family.
-export async function findOrCreateUser(identity: LoginIdentity): Promise<UserDocument & {_id: ObjectId}> {
-    const db = await collections()
+export async function findOrCreateUser(identity: LoginIdentity): Promise<Doc<UserDocument>> {
     const now = new Date()
-    const byProvider = identity.provider ? await db.users.findOne({providers: {$elemMatch: identity.provider}}) : null
-    const existing = byProvider ?? (await db.users.findOne({email: identity.email}))
+    const byProvider = identity.provider ? await findUserByProvider(identity.provider.provider, identity.provider.externalId) : null
+    const existing = byProvider ?? (await findUserByEmail(identity.email))
     if (existing) {
         const providers = existing.providers ?? []
         const addProvider = identity.provider && !providers.some((entry) => entry.provider === identity.provider!.provider && entry.externalId === identity.provider!.externalId)
-        await db.users.updateOne(
-            {_id: existing._id},
-            {
-                $set: {
-                    displayName: identity.displayName || existing.displayName,
-                    avatarUrl: identity.avatarUrl || existing.avatarUrl,
-                    updatedAt: now
-                },
-                ...(addProvider ? {$push: {providers: identity.provider!}} : {})
-            }
-        )
-        logger.info("Account.login", `User ${existing._id!.toHexString()}`, identity.provider?.provider ?? "magic-link")
-        return existing as UserDocument & {_id: ObjectId}
+        await updateUserProfile(existing._id, identity.displayName || existing.displayName || null, identity.avatarUrl || existing.avatarUrl || null, addProvider && identity.provider ? JSON.stringify(identity.provider) : null, now)
+        logger.info("Account.login", `User ${existing._id}`, identity.provider?.provider ?? "magic-link")
+        return existing
     }
-    const userId = new ObjectId()
+    const userId = createId()
     const familyName = identity.displayName ? `${identity.displayName.split(" ")[0]}'s family` : "My family"
     const familyId = await createFamily(userId, familyName)
-    const user: UserDocument = {
+    const user: Doc<UserDocument> = {
         _id: userId,
         email: identity.email,
         displayName: identity.displayName,
@@ -77,85 +79,75 @@ export async function findOrCreateUser(identity: LoginIdentity): Promise<UserDoc
         createdAt: now,
         updatedAt: now
     }
-    await db.users.insertOne(user)
-    logger.info("Account.create", `User ${userId.toHexString()}`, `Family ${familyId.toHexString()}`, identity.provider?.provider ?? "magic-link")
-    return user as UserDocument & {_id: ObjectId}
+    await insertUser(user)
+    logger.info("Account.create", `User ${userId}`, `Family ${familyId}`, identity.provider?.provider ?? "magic-link")
+    return user
 }
 
 // Invite another parent by email. Enforces the plan limit on linked parent accounts.
-export async function createInvite(family: FamilyDocument & {_id: ObjectId}, invitedBy: ObjectId, email: string, token: string): Promise<void> {
-    const db = await collections()
+export async function createInvite(family: Doc<FamilyDocument>, invitedBy: string, email: string, token: string): Promise<void> {
     const normalized = email.trim().toLowerCase()
     const limits = planLimits(family)
     const now = new Date()
-    const [members, pending] = await Promise.all([db.users.countDocuments({familyId: family._id}), db.familyInvites.countDocuments({familyId: family._id, expiresAt: {$gt: now}})])
+    const [members, pending] = await Promise.all([countUsers(family._id), countPendingInvites(family._id, now)])
     if (members + pending >= limits.parents) {
         throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.parents} parent account${limits.parents === 1 ? "" : "s"}`})
     }
-    const alreadyMember = await db.users.findOne({email: normalized, familyId: family._id})
+    const alreadyMember = await findFamilyMemberByEmail(normalized, family._id)
     if (alreadyMember) {
         throw createError({statusCode: 409, statusMessage: "This parent is already part of your family"})
     }
-    await db.familyInvites.deleteMany({familyId: family._id, email: normalized})
-    await db.familyInvites.insertOne({
-        familyId: family._id,
-        email: normalized,
-        tokenHash: hashSecret(token),
-        invitedByUserId: invitedBy,
-        createdAt: now,
-        expiresAt: new Date(now.getTime() + getSettings().auth.inviteDays * 24 * 60 * 60 * 1000)
-    })
-    logger.info("Family.invite", `Family ${family._id.toHexString()}`, `Invited ${normalized}`)
+    await deleteInvitesForEmail(family._id, normalized)
+    await insertInvite({_id: createId(), familyId: family._id, email: normalized, tokenHash: hashSecret(token), invitedByUserId: invitedBy, createdAt: now, expiresAt: new Date(now.getTime() + getSettings().auth.inviteDays * 24 * 60 * 60 * 1000)})
+    logger.info("Family.invite", `Family ${family._id}`, `Invited ${normalized}`)
 }
 
 // Move an authenticated user into the family that invited them.
-export async function acceptInvite(user: UserDocument & {_id: ObjectId}, token: string): Promise<ObjectId> {
-    const db = await collections()
-    const invite = await db.familyInvites.findOne({tokenHash: hashSecret(token), expiresAt: {$gt: new Date()}})
+export async function acceptInvite(user: Doc<UserDocument>, token: string): Promise<string> {
+    const invite = await getInviteByTokenHash(hashSecret(token), new Date())
     if (!invite) {
         throw createError({statusCode: 400, statusMessage: "This invitation is invalid or has expired"})
     }
     if (invite.email !== user.email) {
         throw createError({statusCode: 403, statusMessage: `This invitation was sent to ${invite.email}`})
     }
-    if (invite.familyId.equals(user.familyId)) {
-        await db.familyInvites.deleteOne({_id: invite._id})
+    if (invite.familyId === user.familyId) {
+        await deleteInvite(invite._id)
         return invite.familyId
     }
-    const target = await db.families.findOne({_id: invite.familyId})
+    const target = await getFamily(invite.familyId)
     if (!target) {
         throw createError({statusCode: 400, statusMessage: "The inviting family no longer exists"})
     }
-    const members = await db.users.countDocuments({familyId: target._id})
+    const members = await countUsers(target._id)
     if (members >= planLimits(target).parents) {
         throw createError({statusCode: 403, statusMessage: "The inviting family has reached its parent account limit"})
     }
     // The user can only leave a family that has nothing in it, otherwise data would be orphaned.
-    const [ownFamilyMembers, ownChildren] = await Promise.all([db.users.countDocuments({familyId: user.familyId}), db.children.countDocuments({familyId: user.familyId})])
+    const [ownFamilyMembers, ownChildren] = await Promise.all([countUsers(user.familyId), countChildren(user.familyId)])
     if (ownFamilyMembers > 1 || ownChildren > 0) {
         throw createError({statusCode: 409, statusMessage: "Remove your children and other parents from your current family before joining another one"})
     }
     const now = new Date()
-    await db.users.updateOne({_id: user._id}, {$set: {familyId: target._id, updatedAt: now}})
-    await db.families.deleteOne({_id: user.familyId, ownerUserId: user._id})
-    await db.familyInvites.deleteOne({_id: invite._id})
-    await addNotification(target._id!, {type: "member_joined", title: "Parent joined", message: `${user.displayName || user.email} joined your family`})
-    logger.info("Family.acceptInvite", `User ${user._id.toHexString()}`, `Joined family ${target._id!.toHexString()}`)
-    return target._id!
+    await setUserFamily(user._id, target._id, now)
+    await deleteOwnedFamily(user.familyId, user._id)
+    await deleteInvite(invite._id)
+    await addNotification(target._id, {type: "member_joined", title: "Parent joined", message: `${user.displayName || user.email} joined your family`})
+    logger.info("Family.acceptInvite", `User ${user._id}`, `Joined family ${target._id}`)
+    return target._id
 }
 
 // Remove a linked parent from the family and give them an empty family of their own.
-export async function removeMember(family: FamilyDocument & {_id: ObjectId}, memberId: ObjectId): Promise<void> {
-    const db = await collections()
-    if (family.ownerUserId.equals(memberId)) {
+export async function removeMember(family: Doc<FamilyDocument>, memberId: string): Promise<void> {
+    if (family.ownerUserId === memberId) {
         throw createError({statusCode: 400, statusMessage: "The family owner cannot be removed"})
     }
-    const member = await db.users.findOne({_id: memberId, familyId: family._id})
+    const member = await findUserInFamily(memberId, family._id)
     if (!member) {
         throw createError({statusCode: 404, statusMessage: "Parent not found in this family"})
     }
     const familyId = await createFamily(memberId, member.displayName ? `${member.displayName.split(" ")[0]}'s family` : "My family")
-    await db.users.updateOne({_id: memberId}, {$set: {familyId, updatedAt: new Date()}})
-    await db.sessions.deleteMany({userId: memberId})
-    logger.info("Family.removeMember", `Family ${family._id.toHexString()}`, `Removed ${memberId.toHexString()}`)
+    await setUserFamily(memberId, familyId, new Date())
+    await deleteSessionsForUser(memberId)
+    logger.info("Family.removeMember", `Family ${family._id}`, `Removed ${memberId}`)
 }

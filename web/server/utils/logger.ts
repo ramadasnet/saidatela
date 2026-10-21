@@ -12,7 +12,7 @@ logger.setOptions({
     levels: levelsFrom(settings.logging.level),
     preprocessors: ["friendlyErrors", "maskSecrets"],
     preprocessorOptions: {
-        maskedFields: ["authorization", "clientSecret", "sessionSecret", "secretKey", "webhookSecret", "password", "deviceToken", "tokenHash", "codeHash", "pushToken", "token", "code", "pin", "private_key", "serviceAccount"]
+        maskedFields: ["authorization", "clientSecret", "sessionSecret", "secretKey", "webhookSecret", "password", "deviceToken", "tokenHash", "codeHash", "pushToken", "token", "apiToken", "code", "pin", "private_key", "serviceAccount"]
     },
     uncaughtExceptions: true,
     unhandledRejections: true

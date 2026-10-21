@@ -81,8 +81,8 @@ describe("decision state machine", () => {
     test("a timezone change that leaves a future request date still expires it", () => {
         const plan = planTimeRequestDecision(request("pending", {date: "2026-09-17"}), "approve", now, today)
         expect(plan).toMatchObject({action: "expire", redirect: "expired"})
-        // The stored filter has to match that future date. `$lt` would not, and the decision loop would spin.
-        expect(timeRequestExpiryClause(today, now)).toEqual({$or: [{expiresAt: {$lte: now}}, {date: {$ne: today}}]})
+        // The stored filter has to match that future date. A less-than comparison would not, and the decision loop would spin.
+        expect(timeRequestExpiryClause(today, now)).toEqual({expiresAtLte: now, dateNot: today})
     })
 
     test("already expired requests are left alone", () => {

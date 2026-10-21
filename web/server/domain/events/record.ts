@@ -1,50 +1,50 @@
 // Persist timeline events and expose them to the dashboard.
-import type {ObjectId} from "mongodb"
 import type {TimelineEvent} from "~~/shared/types/api"
 import type {EventDocument, EventType} from "~~/shared/types/domain"
-import {collections} from "../../data/collections"
+import type {Doc} from "~~/shared/types/domain"
+import {createId} from "../../data/ids"
+import {deviceNames, insertEvent, insertEvents, listEvents} from "../../data/records"
+import {isUniqueViolation} from "../../data/sql"
 import logger from "../../utils/logger"
 
 export interface EventInput {
     type: EventType
     data?: Record<string, unknown>
     at?: Date
-    deviceId?: ObjectId
+    deviceId?: string
 }
 
 // Store one or more events for a child.
-export async function recordEvents(familyId: ObjectId, childId: ObjectId, inputs: EventInput[]): Promise<number> {
+export async function recordEvents(familyId: string, childId: string, inputs: EventInput[]): Promise<number> {
     if (inputs.length === 0) {
         return 0
     }
-    const db = await collections()
     const now = new Date()
-    const documents: EventDocument[] = inputs.map((input) => ({familyId, childId, deviceId: input.deviceId, type: input.type, data: input.data ?? {}, at: input.at ?? now, createdAt: now}))
-    await db.events.insertMany(documents)
-    logger.info("Events.record", `Child ${childId.toHexString()}`, documents.map((document) => document.type).join(", "))
+    const documents: Doc<EventDocument>[] = inputs.map((input) => ({_id: createId(), familyId, childId, deviceId: input.deviceId, type: input.type, data: input.data ?? {}, at: input.at ?? now, createdAt: now}))
+    await insertEvents(documents)
+    logger.info("Events.record", `Child ${childId}`, documents.map((document) => document.type).join(", "))
     return documents.length
 }
 
 // Convenience wrapper for a single event.
-export async function recordEvent(familyId: ObjectId, childId: ObjectId, input: EventInput): Promise<void> {
+export async function recordEvent(familyId: string, childId: string, input: EventInput): Promise<void> {
     await recordEvents(familyId, childId, [input])
 }
 
-// Record an event at most once for a dedupe key. A sparse unique index on `dedupeKey` rejects the
+// Record an event at most once for a dedupe key. A unique constraint on `dedupe_key` rejects the
 // duplicates, so retries after a failure can repair the timeline without ever writing the event
 // twice. Returns whether this call wrote the event.
-export async function recordEventOnce(familyId: ObjectId, childId: ObjectId, input: EventInput, dedupeKey: string): Promise<boolean> {
-    const db = await collections()
+export async function recordEventOnce(familyId: string, childId: string, input: EventInput, dedupeKey: string): Promise<boolean> {
     const now = new Date()
     try {
-        await db.events.insertOne({familyId, childId, deviceId: input.deviceId, type: input.type, data: input.data ?? {}, at: input.at ?? now, createdAt: now, dedupeKey})
+        await insertEvent({_id: createId(), familyId, childId, deviceId: input.deviceId, type: input.type, data: input.data ?? {}, at: input.at ?? now, createdAt: now, dedupeKey})
     } catch (error: unknown) {
-        if (error && typeof error === "object" && "code" in error && error.code === 11000) {
+        if (isUniqueViolation(error)) {
             return false
         }
         throw error
     }
-    logger.info("Events.record", `Child ${childId.toHexString()}`, input.type)
+    logger.info("Events.record", `Child ${childId}`, input.type)
     return true
 }
 
@@ -72,20 +72,14 @@ export function filterWifiConnections<T extends {type: string; data: Record<stri
 
 // Serialize events with the device names resolved.
 export async function serializeEvents(events: EventDocument[]): Promise<TimelineEvent[]> {
-    const db = await collections()
-    const deviceIds = [...new Set(events.filter((event) => event.deviceId).map((event) => event.deviceId!.toHexString()))]
-    const devices = deviceIds.length
-        ? await db.devices
-              .find({_id: {$in: events.filter((event) => event.deviceId).map((event) => event.deviceId!)}})
-              .project<{_id: ObjectId; name: string}>({name: 1})
-              .toArray()
-        : []
-    const names = new Map(devices.map((device) => [device._id.toHexString(), device.name]))
+    const deviceIds = [...new Set(events.filter((event) => event.deviceId).map((event) => event.deviceId!))]
+    const devices = await deviceNames(deviceIds)
+    const names = new Map(devices.map((device) => [device.id, device.name]))
     return events.map((event) => ({
-        id: event._id!.toHexString(),
-        childId: event.childId.toHexString(),
-        deviceId: event.deviceId?.toHexString(),
-        deviceName: event.deviceId ? names.get(event.deviceId.toHexString()) : undefined,
+        id: event._id!,
+        childId: event.childId,
+        deviceId: event.deviceId,
+        deviceName: event.deviceId ? names.get(event.deviceId) : undefined,
         type: event.type,
         data: event.data,
         at: event.at.toISOString()

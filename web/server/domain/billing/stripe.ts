@@ -1,8 +1,10 @@
 // Stripe integration: yearly subscriptions for the Plus and Max plans.
 import Stripe from "stripe"
-import {ObjectId} from "mongodb"
 import type {FamilyDocument, PlanId, UserDocument} from "~~/shared/types/domain"
-import {collections} from "../../data/collections"
+import type {Doc} from "~~/shared/types/domain"
+import {isId} from "../../data/ids"
+import {findFamilyByStripeCustomer, getFamily, insertWebhookEvent, updateFamily} from "../../data/records"
+import {isUniqueViolation} from "../../data/sql"
 import logger from "../../utils/logger"
 import {getSettings, requireSetting} from "../../utils/settings"
 import {addNotification} from "../notifications/notify"
@@ -40,19 +42,18 @@ export function planForPrice(priceId: string | undefined): PlanId | null {
 }
 
 // Find or create the Stripe customer for a family.
-async function customerFor(family: FamilyDocument & {_id: ObjectId}, owner: UserDocument): Promise<string> {
+async function customerFor(family: Doc<FamilyDocument>, owner: UserDocument): Promise<string> {
     if (family.stripeCustomerId) {
         return family.stripeCustomerId
     }
-    const customer = await stripe().customers.create({email: owner.email, name: owner.displayName, metadata: {familyId: family._id.toHexString()}})
-    const db = await collections()
-    await db.families.updateOne({_id: family._id}, {$set: {stripeCustomerId: customer.id, updatedAt: new Date()}})
-    logger.info("Billing.customer", `Family ${family._id.toHexString()}`, `Customer ${customer.id}`)
+    const customer = await stripe().customers.create({email: owner.email, name: owner.displayName, metadata: {familyId: family._id}})
+    await updateFamily(family._id, {stripeCustomerId: customer.id, updatedAt: new Date()})
+    logger.info("Billing.customer", `Family ${family._id}`, `Customer ${customer.id}`)
     return customer.id
 }
 
 // Create a Checkout session for a paid plan.
-export async function createCheckoutSession(family: FamilyDocument & {_id: ObjectId}, owner: UserDocument, plan: Exclude<PlanId, "free">): Promise<string> {
+export async function createCheckoutSession(family: Doc<FamilyDocument>, owner: UserDocument, plan: Exclude<PlanId, "free">): Promise<string> {
     const settings = getSettings()
     const priceId = requireSetting(settings.plans[plan].stripePriceId, `plans.${plan}.stripePriceId`)
     const customer = await customerFor(family, owner)
@@ -63,15 +64,15 @@ export async function createCheckoutSession(family: FamilyDocument & {_id: Objec
         allow_promotion_codes: true,
         success_url: `${settings.app.url}/dashboard/family?checkout=success`,
         cancel_url: `${settings.app.url}/pricing?checkout=cancelled`,
-        subscription_data: {metadata: {familyId: family._id.toHexString(), plan}},
-        metadata: {familyId: family._id.toHexString(), plan}
+        subscription_data: {metadata: {familyId: family._id, plan}},
+        metadata: {familyId: family._id, plan}
     })
-    logger.info("Billing.checkout", `Family ${family._id.toHexString()}`, plan, `Session ${session.id}`)
+    logger.info("Billing.checkout", `Family ${family._id}`, plan, `Session ${session.id}`)
     return session.url!
 }
 
 // Create a Customer Portal session so the owner can manage or cancel the subscription.
-export async function createPortalSession(family: FamilyDocument & {_id: ObjectId}): Promise<string> {
+export async function createPortalSession(family: Doc<FamilyDocument>): Promise<string> {
     if (!family.stripeCustomerId) {
         throw createError({statusCode: 400, statusMessage: "This family has no billing account yet"})
     }
@@ -81,10 +82,9 @@ export async function createPortalSession(family: FamilyDocument & {_id: ObjectI
 
 // Persist the plan and subscription status from a Stripe subscription object.
 export async function applySubscription(subscription: Stripe.Subscription): Promise<void> {
-    const db = await collections()
     const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id
-    const familyIdHex = subscription.metadata?.familyId
-    const family = (familyIdHex && ObjectId.isValid(familyIdHex) && (await db.families.findOne({_id: new ObjectId(familyIdHex)}))) || (await db.families.findOne({stripeCustomerId: customerId}))
+    const familyId = subscription.metadata?.familyId
+    const family = (familyId && isId(familyId) && (await getFamily(familyId))) || (await findFamilyByStripeCustomer(customerId))
     if (!family) {
         logger.warn("Billing.applySubscription", `Customer ${customerId}`, "No family for this subscription")
         return
@@ -94,27 +94,22 @@ export async function applySubscription(subscription: Stripe.Subscription): Prom
     const ended = ["canceled", "unpaid", "incomplete_expired"].includes(subscription.status)
     const nextPlan: PlanId = ended || !plan ? "free" : plan
     const periodEnd = subscription.items.data[0]?.current_period_end
-    await db.families.updateOne(
-        {_id: family._id},
-        {
-            $set: {
-                plan: nextPlan,
-                stripeCustomerId: customerId,
-                stripeSubscriptionId: subscription.id,
-                stripeSubscriptionStatus: subscription.status,
-                stripePriceId: priceId,
-                planPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : undefined,
-                updatedAt: new Date()
-            }
-        }
-    )
+    await updateFamily(family._id, {
+        plan: nextPlan,
+        stripeCustomerId: customerId,
+        stripeSubscriptionId: subscription.id,
+        stripeSubscriptionStatus: subscription.status,
+        stripePriceId: priceId ?? null,
+        ...(periodEnd ? {planPeriodEnd: new Date(periodEnd * 1000)} : {}),
+        updatedAt: new Date()
+    })
     if (family.plan !== nextPlan) {
-        await addNotification(family._id!, {type: "plan_changed", title: "Plan updated", message: `Your family is now on the ${getSettings().plans[nextPlan].name} plan.`})
+        await addNotification(family._id, {type: "plan_changed", title: "Plan updated", message: `Your family is now on the ${getSettings().plans[nextPlan].name} plan.`})
     }
     // Entitlements can shrink on downgrade or subscription end: prune what the new effective plan
     // no longer allows (custom schedules) so nothing keeps being enforced without entitlement.
     await pruneCustomSchedules({...family, plan: nextPlan, stripeSubscriptionStatus: subscription.status})
-    logger.info("Billing.applySubscription", `Family ${family._id!.toHexString()}`, `Plan ${nextPlan}`, `Status ${subscription.status}`)
+    logger.info("Billing.applySubscription", `Family ${family._id}`, `Plan ${nextPlan}`, `Status ${subscription.status}`)
 }
 
 // Verify and process a webhook event exactly once.
@@ -127,11 +122,10 @@ export async function handleWebhook(rawBody: string, signature: string): Promise
         logger.warn("Billing.webhook", "Invalid signature", error)
         throw createError({statusCode: 400, statusMessage: "Invalid webhook signature"})
     }
-    const db = await collections()
     try {
-        await db.webhookEvents.insertOne({eventId: event.id, processedAt: new Date()})
+        await insertWebhookEvent(event.id, new Date())
     } catch (error) {
-        if (error && typeof error === "object" && "code" in error && error.code === 11000) {
+        if (isUniqueViolation(error)) {
             logger.info("Billing.webhook", `Event ${event.id}`, "Already processed")
             return
         }

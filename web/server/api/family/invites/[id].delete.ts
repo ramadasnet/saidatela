@@ -1,13 +1,12 @@
 // Cancel a pending invitation.
-import {collections} from "../../../data/collections"
+import {deleteFamilyInvite} from "../../../data/records"
 import {requireOwner} from "../../../domain/auth/session"
-import {routeObjectId} from "../../../utils/object-id"
+import {routeId} from "../../../utils/object-id"
 
 export default defineEventHandler(async (event) => {
     const {family} = await requireOwner(event)
-    const db = await collections()
-    const result = await db.familyInvites.deleteOne({_id: routeObjectId(event, "id", "invite"), familyId: family._id})
-    if (!result.deletedCount) {
+    const deleted = await deleteFamilyInvite(routeId(event, "id", "invite"), family._id)
+    if (!deleted) {
         throw createError({statusCode: 404, statusMessage: "Invitation not found"})
     }
     return {ok: true}

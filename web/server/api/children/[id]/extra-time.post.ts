@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
     const today = localDate(new Date(), family.timezone)
     await addExtraTime(family._id, child._id, today, body.minutes)
     await recordEvent(family._id, child._id, {type: "extra_time", data: {minutes: body.minutes, by: user.displayName || user.email}})
-    logger.info("Children.extraTime", `Child ${child._id.toHexString()}`, `User ${user._id.toHexString()}`, `${body.minutes} minutes`)
+    logger.info("Children.extraTime", `Child ${child._id}`, `User ${user._id}`, `${body.minutes} minutes`)
     event.waitUntil(enqueueForChild(child._id, "extra_time", {minutes: body.minutes}))
     return serializeChild(child, family)
 })

@@ -1,6 +1,6 @@
 {
     "name": "@saidatela/web",
-    "version": "26.395.10945",
+    "version": "26.407.12232",
     "type": "module",
     "private": true,
     "scripts": {
@@ -19,7 +19,6 @@
         "anyhow": "^3.4.0",
         "lucide-vue-next": "^1.0.0",
         "mapbox-gl": "^3.15.0",
-        "mongodb": "^7.6.0",
         "nodemailer": "^10.0.10",
         "nuxt": "^4.5.2",
         "pinia": "^4.0.3",

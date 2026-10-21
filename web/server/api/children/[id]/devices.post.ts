@@ -1,8 +1,9 @@
 // Register a device for a child and return its pairing code and QR.
-import {ObjectId} from "mongodb"
 import {z} from "zod"
 import type {DeviceDocument} from "~~/shared/types/domain"
-import {collections} from "../../../data/collections"
+import type {Doc} from "~~/shared/types/domain"
+import {createId} from "../../../data/ids"
+import {insertDevice} from "../../../data/records"
 import {requireAuth} from "../../../domain/auth/session"
 import {requireChild} from "../../../domain/children/access"
 import {issuePairingCode} from "../../../domain/devices/pairing"
@@ -21,9 +22,8 @@ export default defineEventHandler(async (event) => {
     const body = await readValidatedBody(event, bodySchema.parse)
     await assertCanAddDevice(family, child._id)
     const now = new Date()
-    const db = await collections()
-    const device: DeviceDocument & {_id: ObjectId} = {
-        _id: new ObjectId(),
+    const device: Doc<DeviceDocument> = {
+        _id: createId(),
         familyId: family._id,
         childId: child._id,
         name: body.name,
@@ -35,12 +35,12 @@ export default defineEventHandler(async (event) => {
         createdAt: now,
         updatedAt: now
     }
-    await db.devices.insertOne(device)
+    await insertDevice(device)
     // The pre-check cannot see concurrent creates: re-check after the insert and roll back the
     // excess so the plan limit holds even under a race.
     await enforceDeviceLimit(family, child._id, device._id)
     const pairing = await issuePairingCode(device._id)
-    logger.info("Devices.create", `Device ${device._id.toHexString()}`, `Child ${child._id.toHexString()}`, `User ${user._id.toHexString()}`, body.platform)
+    logger.info("Devices.create", `Device ${device._id}`, `Child ${child._id}`, `User ${user._id}`, body.platform)
     setResponseStatus(event, 201)
     return serializeDevice(device, pairing)
 })

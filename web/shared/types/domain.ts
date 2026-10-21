@@ -1,5 +1,7 @@
 // Domain types shared by the server, the dashboard and the device API.
-import type {ObjectId} from "mongodb"
+
+// A stored document. Identifiers are UUID strings.
+export type Doc<T> = T & {_id: string}
 
 export type Platform = "android" | "ios"
 export type PlanId = "free" | "plus" | "max"
@@ -99,7 +101,7 @@ export interface GeoLocation {
     at: Date
 }
 
-// ---- MongoDB documents ----
+// ---- Stored documents ----
 
 // Parent account preferences. Missing fields are off.
 export interface UserPreferences {
@@ -109,11 +111,11 @@ export interface UserPreferences {
 }
 
 export interface UserDocument {
-    _id?: ObjectId
+    _id?: string
     email: string
     displayName?: string
     avatarUrl?: string
-    familyId: ObjectId
+    familyId: string
     providers: {provider: AuthProvider; externalId: string}[]
     preferences?: UserPreferences
     createdAt: Date
@@ -122,9 +124,9 @@ export interface UserDocument {
 }
 
 export interface FamilyDocument {
-    _id?: ObjectId
+    _id?: string
     name: string
-    ownerUserId: ObjectId
+    ownerUserId: string
     timezone: string
     plan: PlanId
     stripeCustomerId?: string
@@ -137,18 +139,18 @@ export interface FamilyDocument {
 }
 
 export interface FamilyInviteDocument {
-    _id?: ObjectId
-    familyId: ObjectId
+    _id?: string
+    familyId: string
     email: string
     tokenHash: string
-    invitedByUserId: ObjectId
+    invitedByUserId: string
     createdAt: Date
     expiresAt: Date
 }
 
 export interface SessionDocument {
-    _id?: ObjectId
-    userId: ObjectId
+    _id?: string
+    userId: string
     tokenHash: string
     createdAt: Date
     expiresAt: Date
@@ -159,7 +161,7 @@ export interface SessionDocument {
 }
 
 export interface LoginTokenDocument {
-    _id?: ObjectId
+    _id?: string
     email: string
     tokenHash: string
     redirect?: string
@@ -169,7 +171,7 @@ export interface LoginTokenDocument {
 }
 
 export interface OAuthTransactionDocument {
-    _id?: ObjectId
+    _id?: string
     stateHash: string
     provider: AuthProvider
     codeVerifier: string
@@ -181,8 +183,8 @@ export interface OAuthTransactionDocument {
 }
 
 export interface ChildDocument {
-    _id?: ObjectId
-    familyId: ObjectId
+    _id?: string
+    familyId: string
     name: string
     color: string
     config: ChildConfig
@@ -199,9 +201,9 @@ export interface DeviceHeartbeatInfo {
 }
 
 export interface DeviceDocument {
-    _id?: ObjectId
-    familyId: ObjectId
-    childId: ObjectId
+    _id?: string
+    familyId: string
+    childId: string
     name: string
     platform: Platform
     model?: string
@@ -231,9 +233,9 @@ export interface DeviceDocument {
 
 // Aggregated usage for one child on one local date. `devices` maps device id to used seconds.
 export interface UsageDayDocument {
-    _id?: ObjectId
-    familyId: ObjectId
-    childId: ObjectId
+    _id?: string
+    familyId: string
+    childId: string
     date: string
     devices: Record<string, number>
     extraMinutes: number
@@ -244,10 +246,10 @@ export interface UsageDayDocument {
 
 // Running per-app total for one device on one local date. App ids contain dots, so they are a field, not a map key.
 export interface AppUsageDocument {
-    _id?: ObjectId
-    familyId: ObjectId
-    childId: ObjectId
-    deviceId: ObjectId
+    _id?: string
+    familyId: string
+    childId: string
+    deviceId: string
     date: string
     appId: string
     usedSeconds: number
@@ -255,13 +257,13 @@ export interface AppUsageDocument {
 }
 
 export interface DeviceCommandDocument {
-    _id?: ObjectId
-    familyId: ObjectId
-    deviceId: ObjectId
+    _id?: string
+    familyId: string
+    deviceId: string
     type: DeviceCommandType
     payload: Record<string, unknown>
     // Present for commands resulting from an approved time request, making retries idempotent per device.
-    timeRequestId?: ObjectId
+    timeRequestId?: string
     // Idempotency marker (`<deviceId>:<timeRequestId>`) enforced by a sparse unique index, so an
     // approval retry can repair command delivery without ever enqueuing a duplicate.
     dedupeKey?: string
@@ -272,11 +274,11 @@ export interface DeviceCommandDocument {
 }
 
 export interface DeactivationCodeDocument {
-    _id?: ObjectId
-    familyId: ObjectId
-    deviceId: ObjectId
+    _id?: string
+    familyId: string
+    deviceId: string
     codeHash: string
-    createdByUserId: ObjectId
+    createdByUserId: string
     createdAt: Date
     expiresAt: Date
     usedAt?: Date
@@ -284,10 +286,10 @@ export interface DeactivationCodeDocument {
 
 // A child's request for more screen time, decided once by a parent via email link or dashboard.
 export interface TimeRequestDocument {
-    _id?: ObjectId
-    familyId: ObjectId
-    childId: ObjectId
-    deviceId: ObjectId
+    _id?: string
+    familyId: string
+    childId: string
+    deviceId: string
     date: string
     minutes: number
     status: TimeRequestStatus
@@ -298,14 +300,14 @@ export interface TimeRequestDocument {
     createdAt: Date
     expiresAt: Date
     decidedAt?: Date
-    decidedByUserId?: ObjectId
+    decidedByUserId?: string
 }
 
 export interface EventDocument {
-    _id?: ObjectId
-    familyId: ObjectId
-    childId: ObjectId
-    deviceId?: ObjectId
+    _id?: string
+    familyId: string
+    childId: string
+    deviceId?: string
     type: EventType
     data: Record<string, unknown>
     at: Date
@@ -316,19 +318,19 @@ export interface EventDocument {
 }
 
 export interface NotificationDocument {
-    _id?: ObjectId
-    familyId: ObjectId
+    _id?: string
+    familyId: string
     type: NotificationType
     title: string
     message: string
-    childId?: ObjectId
-    deviceId?: ObjectId
+    childId?: string
+    deviceId?: string
     createdAt: Date
     readAt?: Date
 }
 
 export interface WebhookEventDocument {
-    _id?: ObjectId
+    _id?: string
     eventId: string
     processedAt: Date
 }

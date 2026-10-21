@@ -5,7 +5,7 @@ Nuxt 4 application running on Bun: public website, parents dashboard, parent API
 ## Stack
 
 - TypeScript, Nuxt 4, Vue 3, Pinia, running with Bun (Nitro `bun` preset).
-- MongoDB API: works with MongoDB, Cloud Firestore with MongoDB compatibility and Amazon DocumentDB. Data stays portable between them.
+- Cloudflare D1 (SQLite). Local development uses a SQLite file; production uses the D1 HTTP API when account, database and API token are set.
 - Logging with [anyhow](https://github.com/igoramadas/anyhow), settings with [setmeup](https://github.com/igoramadas/setmeup).
 - Stripe for yearly subscriptions, Firebase Cloud Messaging (HTTP v1) for push hints to devices, Mapbox GL for the device map.
 
@@ -17,7 +17,7 @@ Nothing is hard coded. SetMeUp loads, in order:
 2. `settings.<env>.json` - `settings.development.json` / `settings.production.json`, where `env` is `APP_ENV` if set, otherwise `NODE_ENV`.
 3. `settings.local.json` - optional, gitignored, personal overrides.
 4. `settings.secret.json` - gitignored credentials, see `settings.secret.example.json`.
-5. Environment variables prefixed with `SAIDATELA_`, one underscore per level: `SAIDATELA_database_uri`, `SAIDATELA_auth_google_clientId`, `SAIDATELA_stripe_secretKey`, `SAIDATELA_plans_plus_stripePriceId`.
+5. Environment variables prefixed with `SAIDATELA_`, one underscore per level: `SAIDATELA_database_localPath`, `SAIDATELA_database_apiToken`, `SAIDATELA_auth_google_clientId`, `SAIDATELA_stripe_secretKey`, `SAIDATELA_plans_plus_stripePriceId`.
 
 The tree is validated with a zod schema in `server/utils/settings.ts` at startup. Set `SAIDATELA_SETTINGS_DIR` when the settings files do not live in the working directory. Public values needed by the browser (app name, prices, Mapbox token, login providers) are derived from the same settings in `nuxt.config.ts`.
 
@@ -26,7 +26,7 @@ Key groups:
 | Group                          | Purpose                                                                                   |
 | ------------------------------ | ----------------------------------------------------------------------------------------- |
 | `app`                          | Name, public URL, support email, Chatbase embed URL, default family timezone, store links |
-| `database`                     | MongoDB URI, database name, pool sizes                                                    |
+| `database`                     | Local SQLite path (development), D1 account id, database id and API token, purge interval |
 | `auth`                         | Session cookie, magic link and invite lifetimes, Google and Microsoft OAuth clients       |
 | `security.sessionSecret`       | HMAC secret for sessions, pairing codes, deactivation codes and magic links (required)    |
 | `mail`                         | SMTP for magic links and invitations                                                      |
@@ -39,7 +39,7 @@ Key groups:
 
 ```bash
 bun install
-# MongoDB on localhost:27017 (settings.development.json), or point SAIDATELA_database_uri elsewhere
+# SQLite at data/saidatela.sqlite, or set SAIDATELA_database_accountId, SAIDATELA_database_databaseId and SAIDATELA_database_apiToken
 bun run dev            # http://localhost:3010
 bun run typecheck
 bun test
@@ -54,14 +54,14 @@ bun run build
 NODE_ENV=production bun run start   # .output/server/index.mjs
 ```
 
-Or use the `Dockerfile`. Provide the secrets through `settings.secret.json` or `SAIDATELA_*` variables. Stripe webhooks point to `<app.url>/api/webhooks/stripe` and must subscribe to `checkout.session.completed` and `customer.subscription.*`.
+Or use the `Dockerfile`. Production requires `SAIDATELA_database_accountId`, `SAIDATELA_database_databaseId` and `SAIDATELA_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Stripe webhooks point to `<app.url>/api/webhooks/stripe` and must subscribe to `checkout.session.completed` and `customer.subscription.*`.
 
 ## Layout
 
 - `app/` - pages, layouts, components, stores (Pinia) and composables of the dashboard and the public site.
 - `server/api/` - HTTP routes. `server/api/device/` is the device API described in `../docs/device-api.md`.
 - `server/domain/` - business logic: auth, family and plans, children configuration, devices (pairing, state, protection, commands, push), usage, events, billing, mail.
-- `server/data/collections.ts` - typed collections and indexes.
+- `server/data/` - D1 schema, SQL access and row mapping.
 - `shared/` - types and pure rules (time zones, effective daily limits, holiday mode, schedules) shared by server, client and tests.
 - `tests/` - `bun test` unit tests.
 

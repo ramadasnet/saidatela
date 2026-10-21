@@ -1,9 +1,9 @@
 // MCP tools a parent can ask an assistant to run against their family.
 import {z} from "zod"
-import type {ObjectId} from "mongodb"
 import {localDate, startOfNextLocalDay} from "~~/shared/time"
 import type {ChildDocument, DeviceDocument} from "~~/shared/types/domain"
-import {collections} from "../../data/collections"
+import type {Doc} from "~~/shared/types/domain"
+import {compareAndSetChildConfig, getChild, listChildren, listDevicesByChild, updateDevice} from "../../data/records"
 import type {AuthContext} from "../auth/session"
 import {mergeInstalledApps} from "../children/serialize"
 import {enqueueCommand, enqueueForChild} from "../devices/commands"
@@ -112,7 +112,7 @@ export const mcpTools: McpToolDefinition[] = [
 
 // Run one tool for the signed-in parent. Failures become tool errors the assistant can explain.
 export async function callMcpTool(context: AuthContext, name: string, args: Record<string, unknown>): Promise<string> {
-    logger.info("Mcp.tool", `User ${context.user._id.toHexString()}`, name)
+    logger.info("Mcp.tool", `User ${context.user._id}`, name)
     if (name === "get_screen_time") {
         return screenTime(context, parse(screenTimeSchema, args))
     }
@@ -143,26 +143,24 @@ function parentLabel(context: AuthContext): string {
 }
 
 // Load the children of the signed-in family.
-async function familyChildren(familyId: ObjectId): Promise<(ChildDocument & {_id: ObjectId})[]> {
-    const db = await collections()
-    return db.children.find({familyId}).toArray() as Promise<(ChildDocument & {_id: ObjectId})[]>
+async function familyChildren(familyId: string): Promise<Doc<ChildDocument>[]> {
+    return listChildren(familyId)
 }
 
 // Load the devices of one child.
-async function childDevices(childId: ObjectId): Promise<(DeviceDocument & {_id: ObjectId})[]> {
-    const db = await collections()
-    return db.devices.find({childId}).toArray() as Promise<(DeviceDocument & {_id: ObjectId})[]>
+async function childDevices(childId: string): Promise<Doc<DeviceDocument>[]> {
+    return listDevicesByChild(childId)
 }
 
 // Find a child by the name the parent used.
-async function namedChild(context: AuthContext, name: string): Promise<ChildDocument & {_id: ObjectId}> {
+async function namedChild(context: AuthContext, name: string): Promise<Doc<ChildDocument>> {
     const children = await familyChildren(context.family._id)
     const match = resolveNamed(
-        children.map((child) => ({id: child._id.toHexString(), name: child.name})),
+        children.map((child) => ({id: child._id, name: child.name})),
         name,
         "child"
     )
-    return children.find((child) => child._id.toHexString() === match.id)!
+    return children.find((child) => child._id === match.id)!
 }
 
 // Screen time for a child over the requested range.
@@ -171,7 +169,7 @@ async function screenTime(context: AuthContext, args: z.infer<typeof screenTimeS
     const today = localDate(new Date(), context.family.timezone)
     const range = resolveUsageRange(today, args)
     const [stored, devices] = await Promise.all([getUsageRange(child._id, range.from, range.to), childDevices(child._id)])
-    const names = new Map(devices.map((device) => [device._id.toHexString(), device.name]))
+    const names = new Map(devices.map((device) => [device._id, device.name]))
     return describeScreenTime(child.name, range, screenTimeDays(stored, range.from, range.to), screenTimeByDevice(stored, names))
 }
 
@@ -191,20 +189,16 @@ async function blockApp(context: AuthContext, args: z.infer<typeof blockAppSchem
     const child = await namedChild(context, args.child)
     const devices = await childDevices(child._id)
     const resolved = resolveApps(mergeInstalledApps(devices), args.app)
-    const db = await collections()
     await commitAppsBlocked(
         resolved.appIds,
         async () => {
-            const fresh = await db.children.findOne({_id: child._id})
+            const fresh = await getChild(child._id)
             if (!fresh) {
                 return null
             }
             return {config: fresh.config, updatedAt: fresh.updatedAt}
         },
-        async (config, expectedUpdatedAt, now) => {
-            const result = await db.children.updateOne({_id: child._id, updatedAt: expectedUpdatedAt}, {$set: {config, updatedAt: now}})
-            return result.matchedCount === 1
-        }
+        async (config, expectedUpdatedAt, now) => compareAndSetChildConfig(child._id, expectedUpdatedAt, config, now)
     )
     const by = parentLabel(context)
     const data = appBlockedEventData(resolved.label, resolved.appIds, by)
@@ -227,15 +221,14 @@ async function allowAllApps(context: AuthContext, args: z.infer<typeof allowAllS
     const child = await namedChild(context, args.child)
     const devices = await childDevices(child._id)
     const match = resolveNamed(
-        devices.map((device) => ({id: device._id.toHexString(), name: device.name})),
+        devices.map((device) => ({id: device._id, name: device.name})),
         args.device,
         "device"
     )
-    const device = devices.find((entry) => entry._id.toHexString() === match.id)!
+    const device = devices.find((entry) => entry._id === match.id)!
     const until = startOfNextLocalDay(new Date(), context.family.timezone)
     const now = new Date()
-    const db = await collections()
-    await db.devices.updateOne({_id: device._id}, {$set: {allowAllAppsUntil: until, updatedAt: now}})
+    await updateDevice(device._id, {allowAllAppsUntil: until, updatedAt: now})
     const by = parentLabel(context)
     await recordEvent(context.family._id, child._id, {type: "apps_allowed", deviceId: device._id, data: appsAllowedEventData(until, by)})
     if (device.status === "active") {
