@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Support page embedding the Chatbase chat app.
+// Support page embedding the ChatLab chat app.
 useSeoMeta({title: "Support", description: "Get help with Saidatela."})
 const config = useRuntimeConfig()
 </script>
@@ -11,7 +11,7 @@ const config = useRuntimeConfig()
             <h1 style="font-size: clamp(2rem, 4vw, 3rem)">How can we help?</h1>
             <p>Ask our assistant anything about setting up devices, plans or the rules you can configure. If it cannot help, it will point you to us.</p>
         </div>
-        <iframe v-if="config.public.chatbaseEmbedUrl" class="support-frame" :src="config.public.chatbaseEmbedUrl" title="Saidatela support chat" allow="clipboard-write" />
+        <iframe v-if="config.public.chatlabEmbedUrl" class="support-frame" :src="config.public.chatlabEmbedUrl" title="Saidatela support chat" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="clipboard-write" />
         <div v-else class="card">
             <h3>Contact us</h3>
             <p class="muted">

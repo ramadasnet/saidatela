@@ -36,7 +36,7 @@ export default defineNuxtConfig({
             appName: settings.app.name,
             siteUrl: settings.app.url,
             supportEmail: settings.app.supportEmail,
-            chatbaseEmbedUrl: settings.app.chatbaseEmbedUrl,
+            chatlabEmbedUrl: settings.app.chatlabEmbedUrl,
             androidStoreUrl: settings.app.androidStoreUrl,
             iosStoreUrl: settings.app.iosStoreUrl,
             mapboxToken: settings.mapbox.token,

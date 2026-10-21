@@ -8,8 +8,8 @@
         "name": "Saidatela",
         "url": "http://localhost:3010",
         "supportEmail": "support@saidatela.app",
-        // Chatbase (or any other) chat app URL rendered inside an iframe on the support page.
-        "chatbaseEmbedUrl": "",
+        // ChatLab chat iframe URL (https://api.chatlab.com/aichat/iframe?apiKey=...) rendered on the support page.
+        "chatlabEmbedUrl": "",
         // Default timezone assigned to new families.
         "defaultTimezone": "Europe/Berlin",
         // Public stores where the child apps are published (empty hides the badge).
