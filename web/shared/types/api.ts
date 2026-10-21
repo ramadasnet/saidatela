@@ -56,7 +56,8 @@ export interface FamilySummary {
     promoEndsAt?: string
     members: FamilyMember[]
     invites: FamilyInvite[]
-    usage: {children: number; parents: number}
+    // devicesOverLimit is set when a child has more paired devices than the plan covers.
+    usage: {children: number; parents: number; devicesOverLimit: boolean}
 }
 
 export interface ProtectionSummary {

@@ -110,7 +110,7 @@ async function portal() {
                 <p v-if="family.promoEndsAt" class="alert alert-info" style="margin-top: 14px">
                     {{ family.limits.name }} is free until {{ formatDateTime(family.promoEndsAt) }} while we test {{ config.public.appName }}. Subscribe before then to keep it, otherwise your family moves to the {{ plans.free.name }} plan.
                 </p>
-                <p v-if="family.usage.children > family.limits.children" class="alert alert-error" style="margin-top: 14px">
+                <p v-if="family.usage.children > family.limits.children || family.usage.devicesOverLimit" class="alert alert-error" style="margin-top: 14px">
                     Your plan protects only the first {{ family.limits.children }} child{{ family.limits.children === 1 ? "" : "ren" }} and {{ family.limits.devicesPerChild }} device{{ family.limits.devicesPerChild === 1 ? "" : "s" }} per child. The
                     other devices enforce nothing until you upgrade.
                 </p>

@@ -16,6 +16,7 @@ export const schemaStatements = [
         stripe_price_id TEXT,
         plan_period_end TEXT,
         promo_expired_at TEXT,
+        promo_expiry_claimed_at TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     )`,
@@ -222,6 +223,7 @@ export const schemaStatements = [
 // Columns added after a table was first created. CREATE TABLE IF NOT EXISTS skips existing tables, so these are added when missing.
 export const addedColumns = [
     {table: "families", column: "promo_expired_at", definition: "TEXT"},
+    {table: "families", column: "promo_expiry_claimed_at", definition: "TEXT"},
     {table: "login_tokens", column: "timezone", definition: "TEXT"},
     {table: "oauth_transactions", column: "timezone", definition: "TEXT"}
 ] as const

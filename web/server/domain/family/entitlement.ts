@@ -1,16 +1,17 @@
 // Resolve plan limits for a family and enforce them before creating children, devices and schedules.
-import {isPlanAtLeast} from "~~/shared/plans"
+import {isPlanAtLeast, planIds} from "~~/shared/plans"
 import type {PlanLimits} from "~~/shared/types/api"
 import type {FamilyDocument, PlanId} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
-import {clearSchedules, countChildren, countDevices, listActiveDeviceChildIds, listChildIds, listChildrenWithSchedules, listDeviceIds} from "../../data/records"
+import {clearSchedulesIfUnentitled, countChildren, countDevices, listActiveDeviceChildIds, listChildIds, listChildrenWithSchedules, listDeviceIds} from "../../data/records"
 import logger from "../../utils/logger"
 import {getSettings, type PlanSettings} from "../../utils/settings"
 import {deleteChildRecords, deleteDeviceRecords} from "../children/remove"
 import {enqueueForChild} from "../devices/commands"
 
-// Subscription statuses that keep a paid plan active.
-const activeStatuses = new Set(["active", "trialing", "past_due"])
+// Subscription statuses that keep a paid plan active. The schedule prune SQL must use this same list.
+const activeSubscriptionStatuses = ["active", "trialing", "past_due"] as const
+const activeStatuses = new Set<string>(activeSubscriptionStatuses)
 
 // Plan granted to every family by the free promo while it runs, otherwise null.
 export function promoPlan(now = new Date()): PlanId | null {
@@ -109,18 +110,35 @@ export async function enforceDeviceLimit(family: Doc<FamilyDocument>, childId: s
     }
 }
 
-// Prune stored custom schedules the effective plan no longer entitles (for example after a
-// downgrade or an ended subscription) and sync the child's devices. Returns the pruned child ids.
+// Delete stored schedules when the current family row is not on a paid plan that includes them, then sync.
+// The delete checks that row in the same statement as the write. Returns the pruned child ids.
+async function pruneStoredSchedules(familyId: string): Promise<string[]> {
+    const children = await listChildrenWithSchedules(familyId)
+    if (!children.length) {
+        return []
+    }
+    const plans = planIds.filter((id) => getSettings().plans[id].customSchedules)
+    const cleared = await clearSchedulesIfUnentitled(familyId, plans, activeSubscriptionStatuses, new Date())
+    if (!cleared) {
+        return []
+    }
+    await Promise.all(children.map((childId) => enqueueForChild(childId, "sync")))
+    logger.info("Entitlement.pruneSchedules", `Family ${familyId}`, `${children.length} children updated`)
+    return children
+}
+
+// Prune stored custom schedules the effective plan no longer entitles (for example after a downgrade
+// or an ended subscription) and sync the child's devices. Returns the pruned child ids. While the
+// promo is running, planLimits still grants schedules and this returns before the delete.
 export async function pruneCustomSchedules(family: Doc<FamilyDocument>): Promise<string[]> {
     if (planLimits(family).customSchedules) {
         return []
     }
-    const children = await listChildrenWithSchedules(family._id)
-    if (!children.length) {
-        return []
-    }
-    await clearSchedules(family._id, new Date())
-    await Promise.all(children.map((childId) => enqueueForChild(childId, "sync")))
-    logger.info("Entitlement.pruneSchedules", `Family ${family._id}`, `${children.length} children updated`)
-    return children
+    return pruneStoredSchedules(family._id)
+}
+
+// Same prune, without trusting a family snapshot. Promo expiry uses this after the promo ended,
+// when a subscription can have changed since the family was loaded.
+export async function pruneSchedulesUnlessSubscribed(familyId: string): Promise<string[]> {
+    return pruneStoredSchedules(familyId)
 }
