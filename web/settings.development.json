@@ -1,7 +1,7 @@
 {
     // Local development overrides.
     "app": {
-        "url": "http://localhost:3010"
+        "url": "https://dev.saidatela.com"
     },
     "logging": {
         "level": "debug"

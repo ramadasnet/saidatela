@@ -41,9 +41,12 @@ Key groups:
 bun install
 # SQLite at data/saidatela.sqlite, or set SAIDATELA_database_accountId, SAIDATELA_database_databaseId and SAIDATELA_database_apiToken
 bun run dev            # http://localhost:3010
+make dev               # same, plus the Cloudflare Tunnel for app.url
 bun run typecheck
 bun test
 ```
+
+`make dev` runs the `saidatela-dev` Cloudflare Tunnel with the credentials in `.cloudflared/credentials.json` (not committed). It generates `.cloudflared/config.yml` from `app.url`: the `app.url` host routes to port 3010, and the same host with an `-admin` suffix on the first label routes to port 3011 (reserved for the future admin). Both hostnames need a DNS route to the tunnel (`cloudflared tunnel route dns saidatela-dev <host>`).
 
 Login providers appear on `/login` only when configured (Google or Microsoft client id, or the SMTP password for magic links). OAuth callback URLs are `<app.url>/api/auth/google/callback` and `<app.url>/api/auth/microsoft/callback`.
 
