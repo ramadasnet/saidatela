@@ -1,6 +1,6 @@
 # Saidatela
 
-Protect your child devices! Saidatela is a parental control platform: native child apps for Android and iOS paired with a parents dashboard on the web. It replaces Qustodio and Xbox Family Settings style controls with one screen time budget per child shared across all of their devices.
+Protect your child devices! Saidatela is a parental control platform: native child apps for Android and iOS paired with a parents dashboard on the web.
 
 ## Repository layout
 
@@ -22,7 +22,7 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 - Holiday mode with its own limits between two dates, disabled automatically afterwards.
 - Location requests shown on a map, and a timeline of app installs, Wi-Fi networks, VPNs, protection pauses and extra time.
 - Offline PIN and online one time codes to pause protection, with mandatory auto reactivation for PIN unlocks and a dashboard notification.
-- Plans: Free (1 parent, 1 child, 1 device, no custom schedules), Plus (2 parents, 2 children, 2 devices per child, 39 EUR/year), Max (3 parents, 5 children, 5 devices per child, 69 EUR/year), billed through Stripe.
+- Plans: Free (1 parent, 1 child, 1 device, no custom schedules), Plus (2 parents, 2 children, 2 devices per child, 39 EUR/year), Max (3 parents, 10 children, 10 devices per child, 59 EUR/year), billed through Stripe.
 
 ## Quick start
 

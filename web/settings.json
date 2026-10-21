@@ -114,10 +114,10 @@
         "max": {
             "name": "Max",
             "parents": 3,
-            "children": 5,
-            "devicesPerChild": 5,
+            "children": 10,
+            "devicesPerChild": 10,
             "customSchedules": true,
-            "priceEur": 69,
+            "priceEur": 59,
             "stripePriceId": ""
         }
     },

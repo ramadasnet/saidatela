@@ -14,7 +14,7 @@ describe("parseSettings", () => {
     test("the default settings file is valid", () => {
         const settings = parseSettings(loadJson("settings.json"))
         expect(settings.plans.plus.priceEur).toBe(39)
-        expect(settings.plans.max.priceEur).toBe(69)
+        expect(settings.plans.max.priceEur).toBe(59)
         expect(settings.plans.free.customSchedules).toBe(false)
         expect(settings.screenTime.extraTimePresets).toEqual([10, 20, 30, 45, 60])
     })

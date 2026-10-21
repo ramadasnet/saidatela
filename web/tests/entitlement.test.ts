@@ -18,7 +18,7 @@ describe("effectivePlan", () => {
     test("limits follow the settings", () => {
         expect(planLimits({plan: "free"})).toMatchObject({parents: 1, children: 1, devicesPerChild: 1, customSchedules: false})
         expect(planLimits({plan: "plus", stripeSubscriptionStatus: "active"})).toMatchObject({parents: 2, children: 2, devicesPerChild: 2, customSchedules: true, priceEur: 39})
-        expect(planLimits({plan: "max", stripeSubscriptionStatus: "active"})).toMatchObject({parents: 3, children: 5, devicesPerChild: 5, priceEur: 69})
+        expect(planLimits({plan: "max", stripeSubscriptionStatus: "active"})).toMatchObject({parents: 3, children: 10, devicesPerChild: 10, priceEur: 59})
     })
 })
 
