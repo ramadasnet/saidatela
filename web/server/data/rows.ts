@@ -210,6 +210,7 @@ export interface LoginTokenRow {
     token_hash: string
     redirect: string | null
     invite_token: string | null
+    timezone: string | null
     created_at: string
     expires_at: string
 }
@@ -222,6 +223,9 @@ export function loginTokenFromRow(row: LoginTokenRow): Doc<LoginTokenDocument> {
     if (row.invite_token) {
         token.inviteToken = row.invite_token
     }
+    if (row.timezone) {
+        token.timezone = row.timezone
+    }
     return token
 }
 
@@ -233,6 +237,7 @@ export interface OAuthTransactionRow {
     nonce: string | null
     redirect: string | null
     invite_token: string | null
+    timezone: string | null
     created_at: string
     expires_at: string
 }
@@ -247,6 +252,9 @@ export function oauthFromRow(row: OAuthTransactionRow): Doc<OAuthTransactionDocu
     }
     if (row.invite_token) {
         transaction.inviteToken = row.invite_token
+    }
+    if (row.timezone) {
+        transaction.timezone = row.timezone
     }
     return transaction
 }

@@ -25,7 +25,7 @@ Key groups:
 
 | Group                          | Purpose                                                                                   |
 | ------------------------------ | ----------------------------------------------------------------------------------------- |
-| `app`                          | Name, public URL, support email, ChatLab embed URL, default family timezone, store links  |
+| `app`                          | Name, public URL, support email, ChatLab embed URL, store links                           |
 | `database`                     | Local SQLite path (development), D1 account id, database id and API token, purge interval |
 | `auth`                         | Session cookie, magic link and invite lifetimes, Google and Microsoft OAuth clients       |
 | `security.sessionSecret`       | HMAC secret for sessions, pairing codes, deactivation codes and magic links (required)    |

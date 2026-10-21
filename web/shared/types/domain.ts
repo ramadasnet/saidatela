@@ -166,6 +166,7 @@ export interface LoginTokenDocument {
     tokenHash: string
     redirect?: string
     inviteToken?: string
+    timezone?: string
     createdAt: Date
     expiresAt: Date
 }
@@ -178,6 +179,7 @@ export interface OAuthTransactionDocument {
     nonce?: string
     redirect?: string
     inviteToken?: string
+    timezone?: string
     createdAt: Date
     expiresAt: Date
 }

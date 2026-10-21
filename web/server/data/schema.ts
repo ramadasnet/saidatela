@@ -57,6 +57,7 @@ export const schemaStatements = [
         token_hash TEXT NOT NULL UNIQUE,
         redirect TEXT,
         invite_token TEXT,
+        timezone TEXT,
         created_at TEXT NOT NULL,
         expires_at TEXT NOT NULL
     )`,
@@ -68,6 +69,7 @@ export const schemaStatements = [
         nonce TEXT,
         redirect TEXT,
         invite_token TEXT,
+        timezone TEXT,
         created_at TEXT NOT NULL,
         expires_at TEXT NOT NULL
     )`,
@@ -215,3 +217,9 @@ export const schemaStatements = [
         processed_at TEXT NOT NULL
     )`
 ]
+
+// Columns added after a table was first created. CREATE TABLE IF NOT EXISTS skips existing tables, so these are added when missing.
+export const addedColumns = [
+    {table: "login_tokens", column: "timezone", definition: "TEXT"},
+    {table: "oauth_transactions", column: "timezone", definition: "TEXT"}
+] as const

@@ -10,8 +10,6 @@
         "supportEmail": "support@saidatela.app",
         // ChatLab chat iframe URL (https://api.chatlab.com/aichat/iframe?apiKey=...) rendered on the support page.
         "chatlabEmbedUrl": "",
-        // Default timezone assigned to new families.
-        "defaultTimezone": "Europe/Berlin",
         // Public stores where the child apps are published (empty hides the badge).
         "androidStoreUrl": "",
         "iosStoreUrl": ""

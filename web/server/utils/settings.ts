@@ -48,7 +48,6 @@ export const settingsSchema = z.object({
         url: z.url().transform((value) => new URL(value).origin),
         supportEmail: str,
         chatlabEmbedUrl: str,
-        defaultTimezone: str,
         androidStoreUrl: str,
         iosStoreUrl: str
     }),

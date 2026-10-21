@@ -317,12 +317,13 @@ export async function deleteLoginTokens(email: string): Promise<void> {
 }
 
 export async function insertLoginToken(token: Doc<LoginTokenDocument>): Promise<void> {
-    await execute(`INSERT INTO login_tokens (id, email, token_hash, redirect, invite_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)`, [
+    await execute(`INSERT INTO login_tokens (id, email, token_hash, redirect, invite_token, timezone, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [
         token._id,
         token.email,
         token.tokenHash,
         token.redirect ?? null,
         token.inviteToken ?? null,
+        token.timezone ?? null,
         iso(token.createdAt),
         iso(token.expiresAt)
     ])
@@ -334,7 +335,7 @@ export async function consumeLoginToken(tokenHash: string, now: Date): Promise<D
 }
 
 export async function insertOAuthTransaction(transaction: Doc<OAuthTransactionDocument>): Promise<void> {
-    await execute(`INSERT INTO oauth_transactions (id, state_hash, provider, code_verifier, nonce, redirect, invite_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+    await execute(`INSERT INTO oauth_transactions (id, state_hash, provider, code_verifier, nonce, redirect, invite_token, timezone, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
         transaction._id,
         transaction.stateHash,
         transaction.provider,
@@ -342,6 +343,7 @@ export async function insertOAuthTransaction(transaction: Doc<OAuthTransactionDo
         transaction.nonce ?? null,
         transaction.redirect ?? null,
         transaction.inviteToken ?? null,
+        transaction.timezone ?? null,
         iso(transaction.createdAt),
         iso(transaction.expiresAt)
     ])

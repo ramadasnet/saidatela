@@ -1,4 +1,6 @@
 // Create parent accounts and families, and handle invitations between linked parents.
+import type {H3Event} from "h3"
+import {isValidTimezone} from "~~/shared/time"
 import type {AuthProvider, FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
@@ -44,17 +46,23 @@ export function identityFromProfile(provider: AuthProvider, profile: OAuthProfil
     return {email: profile.email.trim().toLowerCase(), displayName: profile.displayName, avatarUrl: profile.avatarUrl, provider: {provider, externalId: profile.id}}
 }
 
+// Timezone for a new family: the browser's zone, else Cloudflare's IP based `cf-timezone` header, else UTC.
+export function signupTimezone(event: H3Event, browserTimezone?: string): string {
+    const candidates = [browserTimezone, getHeader(event, "cf-timezone")]
+    return candidates.find((zone): zone is string => !!zone && isValidTimezone(zone)) ?? "UTC"
+}
+
 // Create a new family owned by a user id (the user document is inserted afterwards).
-async function createFamily(ownerUserId: string, name: string): Promise<string> {
+async function createFamily(ownerUserId: string, name: string, timezone: string): Promise<string> {
     const now = new Date()
     const id = createId()
-    await insertFamily({_id: id, name, ownerUserId, timezone: getSettings().app.defaultTimezone, plan: "free", createdAt: now, updatedAt: now})
+    await insertFamily({_id: id, name, ownerUserId, timezone, plan: "free", createdAt: now, updatedAt: now})
     logger.info("Family.create", `Family ${id}`, `Owner ${ownerUserId}`)
     return id
 }
 
-// Find the user by provider id or email, or create a user with a brand new family.
-export async function findOrCreateUser(identity: LoginIdentity): Promise<Doc<UserDocument>> {
+// Find the user by provider id or email, or create a user with a brand new family in `timezone`.
+export async function findOrCreateUser(identity: LoginIdentity, timezone: string): Promise<Doc<UserDocument>> {
     const now = new Date()
     const byProvider = identity.provider ? await findUserByProvider(identity.provider.provider, identity.provider.externalId) : null
     const existing = byProvider ?? (await findUserByEmail(identity.email))
@@ -67,7 +75,7 @@ export async function findOrCreateUser(identity: LoginIdentity): Promise<Doc<Use
     }
     const userId = createId()
     const familyName = identity.displayName ? `${identity.displayName.split(" ")[0]}'s family` : "My family"
-    const familyId = await createFamily(userId, familyName)
+    const familyId = await createFamily(userId, familyName, timezone)
     const user: Doc<UserDocument> = {
         _id: userId,
         email: identity.email,
@@ -146,7 +154,7 @@ export async function removeMember(family: Doc<FamilyDocument>, memberId: string
     if (!member) {
         throw createError({statusCode: 404, statusMessage: "Parent not found in this family"})
     }
-    const familyId = await createFamily(memberId, member.displayName ? `${member.displayName.split(" ")[0]}'s family` : "My family")
+    const familyId = await createFamily(memberId, member.displayName ? `${member.displayName.split(" ")[0]}'s family` : "My family", family.timezone)
     await setUserFamily(memberId, familyId, new Date())
     await deleteSessionsForUser(memberId)
     logger.info("Family.removeMember", `Family ${family._id}`, `Removed ${memberId}`)
