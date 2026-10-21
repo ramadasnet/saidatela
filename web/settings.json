@@ -65,10 +65,11 @@
         "timeRequest": {"maxAttempts": 6, "windowSeconds": 3600}
     },
     "mail": {
-        "host": "",
-        "port": 587,
-        "secure": false,
-        "user": "",
+        // Cloudflare Email Service SMTP: set only the password (a Cloudflare API token with email sending permission).
+        "host": "smtp.mx.cloudflare.net",
+        "port": 465,
+        "secure": true,
+        "user": "api_token",
         "password": "",
         "from": "Saidatela <no-reply@saidatela.app>"
     },

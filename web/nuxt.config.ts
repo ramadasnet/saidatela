@@ -53,7 +53,7 @@ export default defineNuxtConfig({
             offlineAfterMinutes: settings.devices.offlineAfterMinutes,
             googleLogin: Boolean(settings.auth.google.clientId),
             microsoftLogin: Boolean(settings.auth.microsoft.clientId),
-            magicLinkLogin: Boolean(settings.mail.host)
+            magicLinkLogin: Boolean(settings.mail.host && (settings.mail.password || !settings.mail.user))
         }
     },
     typescript: {

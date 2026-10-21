@@ -29,7 +29,7 @@ Key groups:
 | `database`                     | Local SQLite path (development), D1 account id, database id and API token, purge interval |
 | `auth`                         | Session cookie, magic link and invite lifetimes, Google and Microsoft OAuth clients       |
 | `security.sessionSecret`       | HMAC secret for sessions, pairing codes, deactivation codes and magic links (required)    |
-| `mail`                         | SMTP for magic links and invitations                                                      |
+| `mail`                         | SMTP for magic links and invitations (Cloudflare by default, only `password` is required) |
 | `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention               |
 | `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                       |
 | `plans`                        | Limits and prices for Free, Plus and Max, plus the Stripe price ids                       |
@@ -45,7 +45,7 @@ bun run typecheck
 bun test
 ```
 
-Login providers appear on `/login` only when configured (Google or Microsoft client id, or SMTP for magic links). OAuth callback URLs are `<app.url>/api/auth/google/callback` and `<app.url>/api/auth/microsoft/callback`.
+Login providers appear on `/login` only when configured (Google or Microsoft client id, or the SMTP password for magic links). OAuth callback URLs are `<app.url>/api/auth/google/callback` and `<app.url>/api/auth/microsoft/callback`.
 
 ## Production
 

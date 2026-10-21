@@ -78,7 +78,7 @@ async function sendLink() {
                         <p v-if="error" class="alert alert-error">{{ error }}</p>
                     </form>
                 </template>
-                <p v-if="!config.public.googleLogin && !config.public.microsoftLogin && !config.public.magicLinkLogin" class="alert alert-warn">No login method is configured yet. Set the Google or Microsoft client ids, or the SMTP settings.</p>
+                <p v-if="!config.public.googleLogin && !config.public.microsoftLogin && !config.public.magicLinkLogin" class="alert alert-warn">No login method is configured yet. Set the Google or Microsoft client ids, or the SMTP password.</p>
             </section>
         </div>
     </div>
