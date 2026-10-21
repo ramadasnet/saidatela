@@ -5,6 +5,25 @@ import {describe, expect, test} from "bun:test"
 ;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string}) => Object.assign(new Error(options.statusMessage), options)
 
 const {assertCustomSchedules, effectivePlan, planLimits, schedulesForPlan} = await import("../server/domain/family/entitlement")
+const {getSettings} = await import("../server/utils/settings")
+
+// The free promo would lift every plan, so these tests run with it switched off unless they set it.
+getSettings().promo.endsAt = ""
+
+describe("free promo", () => {
+    test("lifts lower plans until it ends, then requires a subscription", () => {
+        getSettings().promo.endsAt = "2027-01-02T23:59:59+01:00"
+        const during = new Date("2027-01-02T22:00:00Z")
+        const after = new Date("2027-01-02T23:00:00Z")
+        expect(effectivePlan({plan: "free"}, during)).toBe("plus")
+        expect(effectivePlan({plan: "plus", stripeSubscriptionStatus: "canceled"}, during)).toBe("plus")
+        expect(effectivePlan({plan: "max", stripeSubscriptionStatus: "active"}, during)).toBe("max")
+        expect(effectivePlan({plan: "free"}, after)).toBe("free")
+        expect(effectivePlan({plan: "plus", stripeSubscriptionStatus: "canceled"}, after)).toBe("free")
+        expect(effectivePlan({plan: "plus", stripeSubscriptionStatus: "active"}, after)).toBe("plus")
+        getSettings().promo.endsAt = ""
+    })
+})
 
 describe("effectivePlan", () => {
     test("paid plans need an active subscription", () => {
@@ -12,6 +31,7 @@ describe("effectivePlan", () => {
         expect(effectivePlan({plan: "max", stripeSubscriptionStatus: "trialing"})).toBe("max")
         expect(effectivePlan({plan: "max", stripeSubscriptionStatus: "past_due"})).toBe("max")
         expect(effectivePlan({plan: "max", stripeSubscriptionStatus: "canceled"})).toBe("free")
+        expect(effectivePlan({plan: "plus"})).toBe("free")
         expect(effectivePlan({plan: "free"})).toBe("free")
     })
 

@@ -1,8 +1,9 @@
 // Resolve plan limits for a family and enforce them before creating children, devices and schedules.
+import {isPlanAtLeast} from "~~/shared/plans"
 import type {PlanLimits} from "~~/shared/types/api"
 import type {FamilyDocument, PlanId} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
-import {clearSchedules, countChildren, countDevices, listChildIds, listChildrenWithSchedules, listDeviceIds} from "../../data/records"
+import {clearSchedules, countChildren, countDevices, listActiveDeviceChildIds, listChildIds, listChildrenWithSchedules, listDeviceIds} from "../../data/records"
 import logger from "../../utils/logger"
 import {getSettings, type PlanSettings} from "../../utils/settings"
 import {deleteChildRecords, deleteDeviceRecords} from "../children/remove"
@@ -11,12 +12,22 @@ import {enqueueForChild} from "../devices/commands"
 // Subscription statuses that keep a paid plan active.
 const activeStatuses = new Set(["active", "trialing", "past_due"])
 
-// Effective plan: paid plans require an active Stripe subscription.
-export function effectivePlan(family: Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus">): PlanId {
-    if (family.plan === "free") {
-        return "free"
-    }
-    return !family.stripeSubscriptionStatus || activeStatuses.has(family.stripeSubscriptionStatus) ? family.plan : "free"
+// Plan granted to every family by the free promo while it runs, otherwise null.
+export function promoPlan(now = new Date()): PlanId | null {
+    const {plan, endsAt} = getSettings().promo
+    return endsAt && now.getTime() < Date.parse(endsAt) ? plan : null
+}
+
+// Paid plan: paid plans require an active Stripe subscription.
+export function paidPlan(family: Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus">): PlanId {
+    return family.stripeSubscriptionStatus && activeStatuses.has(family.stripeSubscriptionStatus) ? family.plan : "free"
+}
+
+// Effective plan: the paid plan, raised to the promo plan while the promo runs.
+export function effectivePlan(family: Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus">, now = new Date()): PlanId {
+    const paid = paidPlan(family)
+    const promo = promoPlan(now)
+    return promo && !isPlanAtLeast(paid, promo) ? promo : paid
 }
 
 // Plan settings for a family.
@@ -59,6 +70,16 @@ export function assertCustomSchedules(family: Pick<FamilyDocument, "plan" | "str
 // still stored on the child. Pure, so device state building can enforce it deterministically.
 export function schedulesForPlan<T>(family: Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus">, schedules: T[]): T[] {
     return planLimits(family).customSchedules ? schedules : []
+}
+
+// Whether the plan covers a device: the first `devicesPerChild` paired devices of each of the first
+// `children` children, earliest created first. Devices outside it keep pairing but enforce nothing.
+export async function isDeviceEntitled(family: Doc<FamilyDocument>, deviceId: string): Promise<boolean> {
+    const limits = planLimits(family)
+    const children = (await listChildIds(family._id)).slice(0, limits.children)
+    const devices = await listActiveDeviceChildIds(family._id, children)
+    const device = devices.find((entry) => entry.id === deviceId)
+    return !!device && devices.filter((entry) => entry.childId === device.childId).indexOf(device) < limits.devicesPerChild
 }
 
 // Re-check a just-created child against the plan limit and roll back the excess so the plan limit

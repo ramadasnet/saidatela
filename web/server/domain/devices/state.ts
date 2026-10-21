@@ -2,17 +2,28 @@
 import type {DeviceState} from "~~/shared/types/api"
 import {effectiveDay, remainingSeconds} from "~~/shared/screen-time"
 import {localDate} from "~~/shared/time"
-import type {ChildDocument, DeviceDocument, FamilyDocument, ProtectionState} from "~~/shared/types/domain"
+import {weekdays, type ChildConfig, type ChildDocument, type DeviceDocument, type FamilyDocument, type ProtectionState} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {disableHoliday} from "../../data/records"
 import {expireHoliday} from "../children/config"
-import {schedulesForPlan} from "../family/entitlement"
+import {isDeviceEntitled, schedulesForPlan} from "../family/entitlement"
 import {getUsage} from "../usage/usage"
 import {deviceConfigForState, settleAllowAllApps} from "./allow-apps"
 import {pendingCommands} from "./commands"
 import {enableProtection} from "./protection"
 import {serializeProtection} from "./serialize"
 import {getSettings} from "../../utils/settings"
+
+// Configuration that restricts nothing, sent to devices the family's plan does not cover.
+const unrestrictedConfig: ChildConfig = {
+    dailyLimitMinutes: Object.fromEntries(weekdays.map((day) => [day, null])) as ChildConfig["dailyLimitMinutes"],
+    windows: Object.fromEntries(weekdays.map((day) => [day, null])) as ChildConfig["windows"],
+    holiday: null,
+    apps: [],
+    system: {settingsBlocked: false, storeBlocked: false},
+    nextDns: null,
+    schedules: []
+}
 
 // Return the child's configuration, switching holiday mode off when it expired.
 export async function currentChildConfig(child: Doc<ChildDocument>, today: string) {
@@ -42,12 +53,12 @@ export function deviceStateRevision(childUpdatedAt: Date, deviceUpdatedAt: Date,
 }
 
 // Assemble the complete state for a device.
-export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<ChildDocument>, family: FamilyDocument): Promise<DeviceState> {
+export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<ChildDocument>, family: Doc<FamilyDocument>): Promise<DeviceState> {
     const now = new Date()
     const today = localDate(now, family.timezone)
     const protection = await settleProtection(device, now)
     const allowAllAppsUntil = await settleAllowAllApps(device, now)
-    const config = deviceConfigForState(await currentChildConfig(child, today))
+    const config = deviceConfigForState((await isDeviceEntitled(family, device._id)) ? await currentChildConfig(child, today) : unrestrictedConfig)
     const day = effectiveDay(config, today)
     const [usage, commands] = await Promise.all([getUsage(child._id, today), pendingCommands(device._id)])
     // The revision must change for everything the client has to react to: child and device

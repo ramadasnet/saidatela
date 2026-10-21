@@ -48,6 +48,7 @@ export default defineNuxtConfig({
             timezoneFallbacks: ["UTC", "Europe/Berlin", "Europe/Lisbon", "America/New_York"],
             stripePublishableKey: settings.stripe.publishableKey,
             plans: publicPlans,
+            promo: settings.promo,
             extraTimePresets: settings.screenTime.extraTimePresets,
             screenTimeDefaults: {dailyLimitMinutes: settings.screenTime.defaultDailyLimitMinutes, window: settings.screenTime.defaultWindow},
             offlineAfterMinutes: settings.devices.offlineAfterMinutes,

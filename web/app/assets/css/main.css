@@ -628,7 +628,8 @@ main {
     background: var(--blue);
     color: var(--white);
     font-weight: 900;
-    margin-bottom: 12px;
+    margin: 0 12px 12px 0;
+    vertical-align: middle;
 }
 .plans {
     display: grid;

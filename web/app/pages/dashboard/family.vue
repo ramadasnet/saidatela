@@ -107,6 +107,13 @@ async function portal() {
                         ><small>Devices per child</small>
                     </div>
                 </div>
+                <p v-if="family.promoEndsAt" class="alert alert-info" style="margin-top: 14px">
+                    {{ family.limits.name }} is free until {{ formatDateTime(family.promoEndsAt) }} while we test {{ config.public.appName }}. Subscribe before then to keep it, otherwise your family moves to the {{ plans.free.name }} plan.
+                </p>
+                <p v-if="family.usage.children > family.limits.children" class="alert alert-error" style="margin-top: 14px">
+                    Your plan protects only the first {{ family.limits.children }} child{{ family.limits.children === 1 ? "" : "ren" }} and {{ family.limits.devicesPerChild }} device{{ family.limits.devicesPerChild === 1 ? "" : "s" }} per child. The
+                    other devices enforce nothing until you upgrade.
+                </p>
                 <p v-if="family.subscriptionStatus" class="muted" style="margin-top: 14px; font-size: 0.9rem">
                     Subscription {{ family.subscriptionStatus }}<template v-if="family.planPeriodEnd">, renews or ends {{ formatDateTime(family.planPeriodEnd) }}</template
                     >.
@@ -114,8 +121,8 @@ async function portal() {
                 <div v-if="auth.user?.isOwner" class="form-actions">
                     <button v-if="family.subscriptionStatus" class="button" type="button" :disabled="busy" @click="portal"><CreditCard :size="16" /> Manage billing</button>
                     <template v-for="(plan, id) in plans" :key="id">
-                        <button v-if="id !== 'free' && id !== family.plan" class="button button-primary" type="button" :disabled="busy" @click="checkout(id as PlanId)">
-                            {{ family.plan === "free" ? "Upgrade" : "Switch" }} to {{ plan.name }} · {{ plan.priceEur }} €/year
+                        <button v-if="id !== 'free' && (id !== family.plan || family.promoEndsAt)" class="button button-primary" type="button" :disabled="busy" @click="checkout(id as PlanId)">
+                            {{ family.promoEndsAt ? "Subscribe" : family.plan === "free" ? "Upgrade" : "Switch" }} to {{ plan.name }} · {{ plan.priceEur }} €/year
                         </button>
                     </template>
                 </div>

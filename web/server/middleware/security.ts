@@ -2,8 +2,8 @@
 import {getSettings} from "../utils/settings"
 
 const mutationMethods = new Set(["POST", "PUT", "PATCH", "DELETE"])
-// Device API and webhooks are called by non-browser clients and are authenticated by other means.
-const externalRoutes = ["/api/device/", "/api/webhooks/", "/api/mcp"]
+// Device API, webhooks and jobs are called by non-browser clients and are authenticated by other means.
+const externalRoutes = ["/api/device/", "/api/webhooks/", "/api/mcp", "/api/jobs"]
 
 // Protect browser-originated mutations while allowing signed external callbacks.
 export default defineEventHandler((event) => {

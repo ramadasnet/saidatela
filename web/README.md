@@ -33,6 +33,8 @@ Key groups:
 | `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention               |
 | `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                       |
 | `plans`                        | Limits and prices for Free, Plus and Max, plus the Stripe price ids                       |
+| `promo`                        | Plan given for free to every family until `endsAt` (empty disables it)                    |
+| `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                               |
 | `stripe`, `firebase`, `mapbox` | Third party credentials                                                                   |
 
 ## Development
@@ -58,6 +60,20 @@ NODE_ENV=production bun run start   # .output/server/index.mjs
 ```
 
 Or use the `Dockerfile`. Production requires `SAIDATELA_database_accountId`, `SAIDATELA_database_databaseId` and `SAIDATELA_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Stripe webhooks point to `<app.url>/api/webhooks/stripe` and must subscribe to `checkout.session.completed` and `customer.subscription.*`.
+
+## Scheduled jobs
+
+A Cloudflare Worker (`cron/`) has one cron trigger per distinct expression in `jobs.schedules`. Each trigger calls `POST <app.url>/api/jobs` with `{"cron": "<expression>"}` and the `jobs.secret` bearer token, and the app starts every job scheduled with that expression in the background.
+
+- Change a schedule: edit `jobs.schedules.<job>` (cron, UTC, empty disables), then run `make cron-deploy` (`APP_ENV` defaults to `production`). It deploys the Worker with the triggers, `APP_URL` and `JOBS_SECRET` taken from the settings. Triggers edited on the Cloudflare dashboard must use the same expression as the setting, and are replaced by the next deploy.
+- Run a job by hand: `curl -X POST <app.url>/api/jobs -H "Authorization: Bearer <jobs.secret>" -H "Content-Type: application/json" -d '{"job": "promoExpiry"}'`.
+- Add a job: write it in `server/domain/jobs/`, register it in `server/domain/jobs/index.ts` and give it a schedule.
+
+| Job           | Purpose                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `promoExpiry` | After `promo.endsAt`, moves families without a subscription back to Free: prunes schedules, syncs devices and notifies the parents once. |
+
+Plan limits are also enforced on read: devices beyond the plan (first children and first paired devices, earliest created) receive a state that restricts nothing.
 
 ## Layout
 

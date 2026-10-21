@@ -239,6 +239,18 @@ export async function deleteOwnedFamily(id: string, ownerUserId: string): Promis
     await execute(`DELETE FROM families WHERE id = ? AND owner_user_id = ?`, [id, ownerUserId])
 }
 
+// Families created before the promo ended that the promoExpiry job has not processed for that end yet.
+export async function listFamiliesPendingPromoExpiry(endsAt: Date): Promise<Doc<FamilyDocument>[]> {
+    const result = await query<FamilyRow>(`SELECT * FROM families WHERE created_at < ? AND (promo_expired_at IS NULL OR promo_expired_at != ?)`, [iso(endsAt), iso(endsAt)])
+    return result.rows.map(familyFromRow)
+}
+
+// Mark the promo end as processed for a family. Returns false when another run already claimed it.
+export async function claimPromoExpiry(id: string, endsAt: Date, now: Date): Promise<boolean> {
+    const changes = await execute(`UPDATE families SET promo_expired_at = ?, updated_at = ? WHERE id = ? AND (promo_expired_at IS NULL OR promo_expired_at != ?)`, [iso(endsAt), iso(now), id, iso(endsAt)])
+    return changes === 1
+}
+
 // ---- Invites, sessions, login tokens, oauth ----
 
 export async function countPendingInvites(familyId: string, now: Date): Promise<number> {
@@ -482,6 +494,20 @@ export async function listActiveDevicesByChild(childId: string): Promise<Doc<Dev
 export async function listDevicesByFamily(familyId: string): Promise<Doc<DeviceDocument>[]> {
     const result = await query<DeviceRow>(`SELECT * FROM devices WHERE family_id = ? ORDER BY created_at ASC`, [familyId])
     return result.rows.map(deviceFromRow)
+}
+
+export async function listActiveDevicesByFamily(familyId: string): Promise<Doc<DeviceDocument>[]> {
+    const result = await query<DeviceRow>(`SELECT * FROM devices WHERE family_id = ? AND status = 'active'`, [familyId])
+    return result.rows.map(deviceFromRow)
+}
+
+// Active devices of the given children, earliest created first.
+export async function listActiveDeviceChildIds(familyId: string, childIds: string[]): Promise<{id: string; childId: string}[]> {
+    if (!childIds.length) {
+        return []
+    }
+    const result = await query<{id: string; child_id: string}>(`SELECT id, child_id FROM devices WHERE family_id = ? AND status = 'active' AND child_id IN (${placeholders(childIds)}) ORDER BY created_at ASC, id ASC`, [familyId, ...childIds])
+    return result.rows.map((row) => ({id: row.id, childId: row.child_id}))
 }
 
 export async function listDeviceIds(familyId: string, childId: string): Promise<string[]> {

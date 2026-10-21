@@ -120,6 +120,16 @@ export const settingsSchema = z.object({
         plus: planSchema,
         max: planSchema
     }),
+    // Free paid plan for every family until `endsAt` (ISO instant with offset). Empty disables it.
+    promo: z.object({
+        plan: z.enum(["plus", "max"]),
+        endsAt: str.pipe(z.union([z.literal(""), z.iso.datetime({offset: true})]))
+    }),
+    // Scheduled jobs triggered by the Cloudflare cron Worker (web/cron) through POST /api/jobs.
+    jobs: z.object({
+        secret: str,
+        schedules: z.record(z.string(), str)
+    }),
     stripe: z.object({
         secretKey: str,
         publishableKey: str,

@@ -134,6 +134,8 @@ export interface FamilyDocument {
     stripeSubscriptionStatus?: string
     stripePriceId?: string
     planPeriodEnd?: Date
+    // End of the free promo already processed for this family by the promoExpiry job.
+    promoExpiredAt?: Date
     createdAt: Date
     updatedAt: Date
 }

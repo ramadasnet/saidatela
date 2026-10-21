@@ -136,6 +136,7 @@ export interface FamilyRow {
     stripe_subscription_status: string | null
     stripe_price_id: string | null
     plan_period_end: string | null
+    promo_expired_at: string | null
     created_at: string
     updated_at: string
 }
@@ -165,6 +166,10 @@ export function familyFromRow(row: FamilyRow): Doc<FamilyDocument> {
     const planPeriodEnd = dateOrUndefined(row.plan_period_end)
     if (planPeriodEnd) {
         family.planPeriodEnd = planPeriodEnd
+    }
+    const promoExpiredAt = dateOrUndefined(row.promo_expired_at)
+    if (promoExpiredAt) {
+        family.promoExpiredAt = promoExpiredAt
     }
     return family
 }
