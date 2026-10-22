@@ -37,8 +37,14 @@
         },
         "microsoft": {
             "clientId": "",
-            "clientSecret": "",
-            "tenant": "common"
+            "clientSecret": ""
+        },
+        // Sign in with Apple: clientId is the Services ID, privateKey the .p8 key contents or a path to the file.
+        "apple": {
+            "clientId": "",
+            "teamId": "",
+            "keyId": "",
+            "privateKey": ""
         }
     },
     "security": {

@@ -758,6 +758,9 @@ main {
 .provider-microsoft {
     background: #0078d4;
 }
+.provider-apple {
+    background: #000;
+}
 .divider {
     display: flex;
     align-items: center;

@@ -3,7 +3,8 @@ import {getSettings} from "../utils/settings"
 
 const mutationMethods = new Set(["POST", "PUT", "PATCH", "DELETE"])
 // Device API, webhooks and jobs are called by non-browser clients and are authenticated by other means.
-const externalRoutes = ["/api/device/", "/api/webhooks/", "/api/mcp", "/api/jobs"]
+// Apple posts its login callback cross-site; the single use OAuth state authenticates it.
+const externalRoutes = ["/api/device/", "/api/webhooks/", "/api/mcp", "/api/jobs", "/api/auth/apple/callback"]
 
 // Protect browser-originated mutations while allowing signed external callbacks.
 export default defineEventHandler((event) => {
