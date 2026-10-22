@@ -25,14 +25,16 @@ Key groups:
 
 | Group                          | Purpose                                                                                   |
 | ------------------------------ | ----------------------------------------------------------------------------------------- |
-| `app`                          | Name, public URL, support email, Chatbase embed URL, default family timezone, store links |
+| `app`                          | Name, public URL, support email, ChatLab embed URL, store links                           |
 | `database`                     | Local SQLite path (development), D1 account id, database id and API token, purge interval |
 | `auth`                         | Session cookie, magic link and invite lifetimes, Google and Microsoft OAuth clients       |
 | `security.sessionSecret`       | HMAC secret for sessions, pairing codes, deactivation codes and magic links (required)    |
-| `mail`                         | SMTP for magic links and invitations                                                      |
+| `mail`                         | SMTP for magic links and invitations (Cloudflare by default, only `password` is required) |
 | `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention               |
 | `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                       |
 | `plans`                        | Limits and prices for Free, Plus and Max, plus the Stripe price ids                       |
+| `promo`                        | Plan given for free to every family until `endsAt` (empty disables it)                    |
+| `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                               |
 | `stripe`, `firebase`, `mapbox` | Third party credentials                                                                   |
 
 ## Development
@@ -41,11 +43,14 @@ Key groups:
 bun install
 # SQLite at data/saidatela.sqlite, or set SAIDATELA_database_accountId, SAIDATELA_database_databaseId and SAIDATELA_database_apiToken
 bun run dev            # http://localhost:3010
+make dev               # same, plus the Cloudflare Tunnel for app.url
 bun run typecheck
 bun test
 ```
 
-Login providers appear on `/login` only when configured (Google or Microsoft client id, or SMTP for magic links). OAuth callback URLs are `<app.url>/api/auth/google/callback` and `<app.url>/api/auth/microsoft/callback`.
+`make dev` runs the `saidatela-dev` Cloudflare Tunnel with the credentials in `.cloudflared/credentials.json` (not committed). It generates `.cloudflared/config.yml` from `app.url`: the `app.url` host routes to port 3010, and the same host with an `-admin` suffix on the first label routes to port 3011 (reserved for the future admin). Both hostnames need a DNS route to the tunnel (`cloudflared tunnel route dns saidatela-dev <host>`).
+
+Login providers appear on `/login` only when configured (Google or Microsoft client id, or the SMTP password for magic links). OAuth callback URLs are `<app.url>/api/auth/google/callback` and `<app.url>/api/auth/microsoft/callback`.
 
 ## Production
 
@@ -55,6 +60,20 @@ NODE_ENV=production bun run start   # .output/server/index.mjs
 ```
 
 Or use the `Dockerfile`. Production requires `SAIDATELA_database_accountId`, `SAIDATELA_database_databaseId` and `SAIDATELA_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Stripe webhooks point to `<app.url>/api/webhooks/stripe` and must subscribe to `checkout.session.completed` and `customer.subscription.*`.
+
+## Scheduled jobs
+
+A Cloudflare Worker (`cron/`) has one cron trigger per distinct expression in `jobs.schedules`. Each trigger calls `POST <app.url>/api/jobs` with `{"cron": "<expression>"}` and the `jobs.secret` bearer token, and the app starts every job scheduled with that expression in the background.
+
+- Change a schedule: edit `jobs.schedules.<job>` (cron, UTC, empty disables), then run `make cron-deploy` (`APP_ENV` defaults to `production`). It deploys the Worker with the triggers, `APP_URL` and `JOBS_SECRET` taken from the settings. Triggers edited on the Cloudflare dashboard must use the same expression as the setting, and are replaced by the next deploy.
+- Run a job by hand: `curl -X POST <app.url>/api/jobs -H "Authorization: Bearer <jobs.secret>" -H "Content-Type: application/json" -d '{"job": "promoExpiry"}'`.
+- Add a job: write it in `server/domain/jobs/`, register it in `server/domain/jobs/index.ts` and give it a schedule.
+
+| Job           | Purpose                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `promoExpiry` | After `promo.endsAt`, moves families without a subscription back to Free: prunes schedules, syncs devices and notifies the parents once. |
+
+Plan limits are also enforced on read: devices beyond the plan (first children and first paired devices, earliest created) receive a state that restricts nothing.
 
 ## Layout
 

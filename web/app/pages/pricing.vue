@@ -12,6 +12,8 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const plans = config.public.plans as Record<PlanId, PlanLimits>
+const promo = config.public.promo as {plan: Exclude<PlanId, "free">; endsAt: string}
+const promoActive = !!promo.endsAt && Date.parse(promo.endsAt) > Date.now()
 const {busy, error, run} = useApiAction()
 
 // Start checkout for a paid plan, sending guests to the login page first.
@@ -50,6 +52,11 @@ onMounted(async () => {
             <p>Start free with one child and one device. Upgrade when the family grows. Paid plans are billed yearly through Stripe and can be cancelled at any time.</p>
         </div>
         <p v-if="route.query.checkout === 'cancelled'" class="alert alert-info" style="margin-bottom: 20px">Checkout was cancelled, nothing was charged.</p>
+        <ClientOnly>
+            <p v-if="promoActive" class="alert alert-success" style="margin-bottom: 20px">
+                {{ plans[promo.plan].name }} is free for every family until {{ formatDateTime(promo.endsAt) }} while we test {{ config.public.appName }}. No payment needed, just sign up.
+            </p>
+        </ClientOnly>
         <p v-if="error" class="alert alert-error" style="margin-bottom: 20px">{{ error }}</p>
         <div class="plans">
             <article v-for="(plan, id) in plans" :key="id" class="plan" :class="{featured: id === 'plus'}">

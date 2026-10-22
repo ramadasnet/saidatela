@@ -56,9 +56,9 @@ The website must be developed with the following requirements:
 
 - Free: for a single user account (parent), a single child and 1 device only. In this plan parents cannot set custom schedules.
 - Plus: for 2 linked parent accounts, up to two child, 2 devices per child.
-- Max: for 3 linked parent accounts, up to 5 child, 5 devices per child.
+- Max: for 3 linked parent accounts, up to 10 children, 10 devices per child.
 
-Plus will cost 39 EUR per year, Max will cost 69 EUR per year.
+Plus will cost 39 EUR per year, Max will cost 59 EUR per year.
 
 ### Billing
 

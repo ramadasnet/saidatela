@@ -1,0 +1,10 @@
+{
+    // Cloudflare cron Worker for the scheduled jobs. Deploy with `make cron-deploy` from web/: the name suffix,
+    // APP_URL, the JOBS_SECRET secret and the cron triggers all come from the app settings.
+    "name": "saidatela-cron",
+    "main": "worker.ts",
+    "compatibility_date": "2026-10-01",
+    "workers_dev": false,
+    "observability": {"enabled": true},
+    "triggers": {"crons": []}
+}

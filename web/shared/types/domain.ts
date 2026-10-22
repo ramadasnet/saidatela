@@ -134,6 +134,8 @@ export interface FamilyDocument {
     stripeSubscriptionStatus?: string
     stripePriceId?: string
     planPeriodEnd?: Date
+    // End of the free promo already processed for this family by the promoExpiry job.
+    promoExpiredAt?: Date
     createdAt: Date
     updatedAt: Date
 }
@@ -166,6 +168,7 @@ export interface LoginTokenDocument {
     tokenHash: string
     redirect?: string
     inviteToken?: string
+    timezone?: string
     createdAt: Date
     expiresAt: Date
 }
@@ -178,6 +181,7 @@ export interface OAuthTransactionDocument {
     nonce?: string
     redirect?: string
     inviteToken?: string
+    timezone?: string
     createdAt: Date
     expiresAt: Date
 }

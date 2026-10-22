@@ -52,6 +52,8 @@ export interface FamilySummary {
     limits: PlanLimits
     subscriptionStatus?: string
     planPeriodEnd?: string
+    // Set while the plan is granted for free by the promo, until this instant.
+    promoEndsAt?: string
     members: FamilyMember[]
     invites: FamilyInvite[]
     usage: {children: number; parents: number}

@@ -2,14 +2,14 @@
 import {getSettings} from "../utils/settings"
 
 const mutationMethods = new Set(["POST", "PUT", "PATCH", "DELETE"])
-// Device API and webhooks are called by non-browser clients and are authenticated by other means.
-const externalRoutes = ["/api/device/", "/api/webhooks/", "/api/mcp"]
+// Device API, webhooks and jobs are called by non-browser clients and are authenticated by other means.
+const externalRoutes = ["/api/device/", "/api/webhooks/", "/api/mcp", "/api/jobs"]
 
 // Protect browser-originated mutations while allowing signed external callbacks.
 export default defineEventHandler((event) => {
     const settings = getSettings()
     const path = getRequestURL(event).pathname
-    const supportFrame = settings.app.chatbaseEmbedUrl ? new URL(settings.app.chatbaseEmbedUrl).origin : ""
+    const supportFrame = settings.app.chatlabEmbedUrl ? new URL(settings.app.chatlabEmbedUrl).origin : ""
     setResponseHeaders(event, {
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "X-Content-Type-Options": "nosniff",

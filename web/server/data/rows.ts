@@ -136,6 +136,7 @@ export interface FamilyRow {
     stripe_subscription_status: string | null
     stripe_price_id: string | null
     plan_period_end: string | null
+    promo_expired_at: string | null
     created_at: string
     updated_at: string
 }
@@ -165,6 +166,10 @@ export function familyFromRow(row: FamilyRow): Doc<FamilyDocument> {
     const planPeriodEnd = dateOrUndefined(row.plan_period_end)
     if (planPeriodEnd) {
         family.planPeriodEnd = planPeriodEnd
+    }
+    const promoExpiredAt = dateOrUndefined(row.promo_expired_at)
+    if (promoExpiredAt) {
+        family.promoExpiredAt = promoExpiredAt
     }
     return family
 }
@@ -210,6 +215,7 @@ export interface LoginTokenRow {
     token_hash: string
     redirect: string | null
     invite_token: string | null
+    timezone: string | null
     created_at: string
     expires_at: string
 }
@@ -222,6 +228,9 @@ export function loginTokenFromRow(row: LoginTokenRow): Doc<LoginTokenDocument> {
     if (row.invite_token) {
         token.inviteToken = row.invite_token
     }
+    if (row.timezone) {
+        token.timezone = row.timezone
+    }
     return token
 }
 
@@ -233,6 +242,7 @@ export interface OAuthTransactionRow {
     nonce: string | null
     redirect: string | null
     invite_token: string | null
+    timezone: string | null
     created_at: string
     expires_at: string
 }
@@ -247,6 +257,9 @@ export function oauthFromRow(row: OAuthTransactionRow): Doc<OAuthTransactionDocu
     }
     if (row.invite_token) {
         transaction.inviteToken = row.invite_token
+    }
+    if (row.timezone) {
+        transaction.timezone = row.timezone
     }
     return transaction
 }

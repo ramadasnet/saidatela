@@ -1,19 +1,20 @@
 // Passwordless email login: send a one time link and exchange it for a session.
 import type {H3Event} from "h3"
+import {isValidTimezone} from "~~/shared/time"
 import {createId} from "../../data/ids"
 import {consumeLoginToken, deleteLoginTokens, insertLoginToken} from "../../data/records"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {enforceRateLimit} from "../../utils/rate-limit"
 import {getSettings} from "../../utils/settings"
-import {acceptInvite, findOrCreateUser} from "../family/account"
+import {acceptInvite, findOrCreateUser, signupTimezone} from "../family/account"
 import {isMailConfigured, sendMail} from "../mail/send"
 import {magicLinkEmail} from "../mail/templates"
 import {createSession, normalizeRedirect} from "./session"
 
 // Create a login token and email the link. Always responds the same way to avoid leaking accounts.
 // Requests are throttled per client IP and per target address to prevent email bombing.
-export async function requestMagicLink(event: H3Event, email: string, redirect: unknown, inviteToken?: string): Promise<void> {
+export async function requestMagicLink(event: H3Event, email: string, redirect: unknown, inviteToken?: string, timezone?: string): Promise<void> {
     const normalized = email.trim().toLowerCase()
     enforceRateLimit(event, getSettings().rateLimit.magicLink, "magicLink", [`email:${normalized}`])
     if (!isMailConfigured()) {
@@ -29,6 +30,7 @@ export async function requestMagicLink(event: H3Event, email: string, redirect: 
         tokenHash: hashSecret(token),
         redirect: normalizeRedirect(redirect),
         inviteToken,
+        timezone: timezone && isValidTimezone(timezone) ? timezone : undefined,
         createdAt: now,
         expiresAt: new Date(now.getTime() + settings.auth.magicLinkMinutes * 60 * 1000)
     })
@@ -44,7 +46,7 @@ export async function verifyMagicLink(event: H3Event, token: string): Promise<st
         logger.warn("MagicLink.verify", "Token is invalid or expired")
         throw createError({statusCode: 400, statusMessage: "This login link is invalid or has expired"})
     }
-    const user = await findOrCreateUser({email: record.email})
+    const user = await findOrCreateUser({email: record.email}, signupTimezone(event, record.timezone))
     if (record.inviteToken) {
         await acceptInvite(user, record.inviteToken).catch((error) => logger.warn("MagicLink.verify", `User ${user._id}`, "Invite could not be accepted", error))
     }

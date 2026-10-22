@@ -23,6 +23,12 @@ logs
 .env.*
 !.env.example
 
+# Cloudflare Tunnel credentials and generated config
+.cloudflared
+
+# Wrangler local state (cron Worker)
+.wrangler
+
 # SetMeUp secrets (never commit real credentials)
 settings.secret.json
 settings.local.json

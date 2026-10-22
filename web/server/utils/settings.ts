@@ -47,8 +47,7 @@ export const settingsSchema = z.object({
         name: str,
         url: z.url().transform((value) => new URL(value).origin),
         supportEmail: str,
-        chatbaseEmbedUrl: str,
-        defaultTimezone: str,
+        chatlabEmbedUrl: str,
         androidStoreUrl: str,
         iosStoreUrl: str
     }),
@@ -120,6 +119,16 @@ export const settingsSchema = z.object({
         free: planSchema,
         plus: planSchema,
         max: planSchema
+    }),
+    // Free paid plan for every family until `endsAt` (ISO instant with offset). Empty disables it.
+    promo: z.object({
+        plan: z.enum(["plus", "max"]),
+        endsAt: str.pipe(z.union([z.literal(""), z.iso.datetime({offset: true})]))
+    }),
+    // Scheduled jobs triggered by the Cloudflare cron Worker (web/cron) through POST /api/jobs.
+    jobs: z.object({
+        secret: str,
+        schedules: z.record(z.string(), str)
     }),
     stripe: z.object({
         secretKey: str,

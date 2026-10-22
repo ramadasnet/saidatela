@@ -8,10 +8,8 @@
         "name": "Saidatela",
         "url": "http://localhost:3010",
         "supportEmail": "support@saidatela.app",
-        // Chatbase (or any other) chat app URL rendered inside an iframe on the support page.
-        "chatbaseEmbedUrl": "",
-        // Default timezone assigned to new families.
-        "defaultTimezone": "Europe/Berlin",
+        // ChatLab chat iframe URL (https://api.chatlab.com/aichat/iframe?apiKey=...) rendered on the support page.
+        "chatlabEmbedUrl": "",
         // Public stores where the child apps are published (empty hides the badge).
         "androidStoreUrl": "",
         "iosStoreUrl": ""
@@ -67,10 +65,11 @@
         "timeRequest": {"maxAttempts": 6, "windowSeconds": 3600}
     },
     "mail": {
-        "host": "",
-        "port": 587,
-        "secure": false,
-        "user": "",
+        // Cloudflare Email Service SMTP: set only the password (a Cloudflare API token with email sending permission).
+        "host": "smtp.mx.cloudflare.net",
+        "port": 465,
+        "secure": true,
+        "user": "api_token",
         "password": "",
         "from": "Saidatela <no-reply@saidatela.app>"
     },
@@ -115,11 +114,26 @@
         "max": {
             "name": "Max",
             "parents": 3,
-            "children": 5,
-            "devicesPerChild": 5,
+            "children": 10,
+            "devicesPerChild": 10,
             "customSchedules": true,
-            "priceEur": 69,
+            "priceEur": 59,
             "stripePriceId": ""
+        }
+    },
+    "promo": {
+        // Every family without a paid subscription gets this plan for free until `endsAt` (empty disables it).
+        // Afterwards the promoExpiry job moves those families back to their paid plan, or Free.
+        "plan": "plus",
+        "endsAt": "2027-01-02T23:59:59+01:00"
+    },
+    "jobs": {
+        // Bearer token sent by the Cloudflare cron Worker (web/cron) to POST /api/jobs. Empty disables the endpoint.
+        "secret": "",
+        // Cron expression (UTC) per job. `make cron-deploy` turns the distinct expressions into the Worker's
+        // cron triggers, and each trigger runs the jobs listed with the same expression. Empty disables a job.
+        "schedules": {
+            "promoExpiry": "0 * * * *"
         }
     },
     "stripe": {

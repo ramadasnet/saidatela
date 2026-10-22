@@ -10,15 +10,16 @@ export interface OutboundEmail {
     html: string
 }
 
-// Check whether outbound SMTP delivery is available.
+// Check whether outbound SMTP delivery is available (a server with a user also needs its password).
 export function isMailConfigured(): boolean {
-    return Boolean(getSettings().mail.host)
+    const mail = getSettings().mail
+    return Boolean(mail.host && (mail.password || !mail.user))
 }
 
 // Send an email and report whether delivery was attempted.
 export async function sendMail(message: OutboundEmail): Promise<boolean> {
     const mail = getSettings().mail
-    if (!mail.host) {
+    if (!isMailConfigured()) {
         logger.warn("Mail.send", `To ${message.to}`, "SMTP is not configured; message was not delivered")
         return false
     }

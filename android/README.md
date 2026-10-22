@@ -44,17 +44,17 @@ The version catalog lives in `gradle/libs.versions.toml` (Kotlin 2.1, Compose BO
 
 No environment specific value is hard-coded. Everything comes from `gradle.properties` and can be overridden with an environment variable of the same name at build time (for CI). They end up as `BuildConfig` fields.
 
-| Property                              | Default                  | Purpose                                                           |
-| ------------------------------------- | ------------------------ | ----------------------------------------------------------------- |
+| Property                             | Default                  | Purpose                                                                                                                     |
+| ------------------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | `SAIDATELA_API_BASE_URL`             | `http://10.0.2.2:3010`   | Default server origin (emulator -> host). Overridden at runtime by the `api` query parameter of the pairing QR / deep link. |
-| `SAIDATELA_PAIR_SCHEME`              | `saidatela`             | Deep link scheme registered for `<scheme>://pair?code=...&api=...`. |
-| `SAIDATELA_HEARTBEAT_ACTIVE_SECONDS` | `60`                     | Heartbeat interval while the screen is on.                        |
-| `SAIDATELA_HEARTBEAT_IDLE_MINUTES`   | `15`                     | WorkManager heartbeat interval while idle (minimum 15).           |
-| `SAIDATELA_APPS_SYNC_HOURS`          | `24`                     | Installed apps inventory interval.                                |
-| `SAIDATELA_LOCATION_TIMEOUT_SECONDS` | `30`                     | Timeout for a fresh location fix.                                 |
-| `SAIDATELA_DNS_TUN_ADDRESS`          | `10.111.222.1`           | Address of the local DNS tunnel interface.                        |
-| `SAIDATELA_DNS_FAKE_SERVER`          | `10.111.222.3`           | Fake DNS server advertised to the system and routed into the tunnel. |
-| `SAIDATELA_DOH_BASE_URL`             | `https://dns.nextdns.io` | DoH endpoint base; the NextDNS configuration code is appended.    |
+| `SAIDATELA_PAIR_SCHEME`              | `saidatela`              | Deep link scheme registered for `<scheme>://pair?code=...&api=...`.                                                         |
+| `SAIDATELA_HEARTBEAT_ACTIVE_SECONDS` | `60`                     | Heartbeat interval while the screen is on.                                                                                  |
+| `SAIDATELA_HEARTBEAT_IDLE_MINUTES`   | `15`                     | WorkManager heartbeat interval while idle (minimum 15).                                                                     |
+| `SAIDATELA_APPS_SYNC_HOURS`          | `24`                     | Installed apps inventory interval.                                                                                          |
+| `SAIDATELA_LOCATION_TIMEOUT_SECONDS` | `30`                     | Timeout for a fresh location fix.                                                                                           |
+| `SAIDATELA_DNS_TUN_ADDRESS`          | `10.111.222.1`           | Address of the local DNS tunnel interface.                                                                                  |
+| `SAIDATELA_DNS_FAKE_SERVER`          | `10.111.222.3`           | Fake DNS server advertised to the system and routed into the tunnel.                                                        |
+| `SAIDATELA_DOH_BASE_URL`             | `https://dns.nextdns.io` | DoH endpoint base; the NextDNS configuration code is appended.                                                              |
 
 Example for a production build:
 
@@ -84,21 +84,21 @@ The Google services Gradle plugin is applied **only when the file exists**, so t
 
 ## Permissions rationale
 
-| Permission / special access                 | Why                                                                                   |
-| ------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `PACKAGE_USAGE_STATS` (usage access)        | Count screen time and detect the foreground app when the accessibility service is off. |
-| Accessibility service                       | Real time foreground app detection, closing blocked apps, guarding the Settings screens that could disable Saidatela. No content is stored or transmitted. |
-| `SYSTEM_ALERT_WINDOW`                       | Show the blocked screen on top of other apps from the background.                     |
-| Device admin (`BIND_DEVICE_ADMIN`)          | Warn on deactivation and report tampering; makes uninstalling harder.                 |
-| `POST_NOTIFICATIONS`                        | Screen time reminders, extra time, protection alerts.                                 |
-| `ACCESS_FINE_LOCATION` + `ACCESS_BACKGROUND_LOCATION` | Answer the parent's `locate` command even when the app is not open; also needed to read the Wi-Fi SSID. |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`      | Keep the monitor service and heartbeats reliable.                                     |
-| `FOREGROUND_SERVICE(_SPECIAL_USE)`          | The monitor service runs as a foreground service (special use subtype: parental control). |
-| `SCHEDULE_EXACT_ALARM`                      | Re-enable protection exactly at `reactivateAt`, offline. Falls back to inexact alarms. |
-| `QUERY_ALL_PACKAGES`                        | Build the installed apps inventory for the dashboard (parental control apps qualify). |
-| `BIND_VPN_SERVICE` + VPN consent            | Local DNS-only tunnel for NextDNS.                                                    |
-| `CAMERA`                                    | Scan the pairing QR code (only during pairing).                                       |
-| `RECEIVE_BOOT_COMPLETED`                    | Resume protection after a reboot.                                                     |
+| Permission / special access                           | Why                                                                                                                                                        |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PACKAGE_USAGE_STATS` (usage access)                  | Count screen time and detect the foreground app when the accessibility service is off.                                                                     |
+| Accessibility service                                 | Real time foreground app detection, closing blocked apps, guarding the Settings screens that could disable Saidatela. No content is stored or transmitted. |
+| `SYSTEM_ALERT_WINDOW`                                 | Show the blocked screen on top of other apps from the background.                                                                                          |
+| Device admin (`BIND_DEVICE_ADMIN`)                    | Warn on deactivation and report tampering; makes uninstalling harder.                                                                                      |
+| `POST_NOTIFICATIONS`                                  | Screen time reminders, extra time, protection alerts.                                                                                                      |
+| `ACCESS_FINE_LOCATION` + `ACCESS_BACKGROUND_LOCATION` | Answer the parent's `locate` command even when the app is not open; also needed to read the Wi-Fi SSID.                                                    |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`                | Keep the monitor service and heartbeats reliable.                                                                                                          |
+| `FOREGROUND_SERVICE(_SPECIAL_USE)`                    | The monitor service runs as a foreground service (special use subtype: parental control).                                                                  |
+| `SCHEDULE_EXACT_ALARM`                                | Re-enable protection exactly at `reactivateAt`, offline. Falls back to inexact alarms.                                                                     |
+| `QUERY_ALL_PACKAGES`                                  | Build the installed apps inventory for the dashboard (parental control apps qualify).                                                                      |
+| `BIND_VPN_SERVICE` + VPN consent                      | Local DNS-only tunnel for NextDNS.                                                                                                                         |
+| `CAMERA`                                              | Scan the pairing QR code (only during pairing).                                                                                                            |
+| `RECEIVE_BOOT_COMPLETED`                              | Resume protection after a reboot.                                                                                                                          |
 
 ## NextDNS (DNS VpnService)
 
@@ -114,7 +114,7 @@ The tunnel stops when the parent disables NextDNS or the device is unlinked. It 
 
 Saidatela uses the legacy Device Admin API plus an accessibility service, not Device Owner (managed device). Consequences:
 
-- The child can still reach *Settings > Security > Device admin apps*, *App info* and *Accessibility*. The accessibility service detects those screens (by text heuristics) and bounces back, but this is best effort: OEM Settings apps with different wording, split screen, or a disabled accessibility service can defeat it.
+- The child can still reach _Settings > Security > Device admin apps_, _App info_ and _Accessibility_. The accessibility service detects those screens (by text heuristics) and bounces back, but this is best effort: OEM Settings apps with different wording, split screen, or a disabled accessibility service can defeat it.
 - Uninstall cannot be hard-blocked. Removing the device admin triggers a warning (`onDisableRequested`) and, when completed, a `protection_disabled` event with method `device_admin_removed` plus a "Protection incomplete" notification.
 - Force stop, "clear data", safe mode, factory reset and Android's guest/work profiles are outside the app's control.
 - The blocked screen relies on `SYSTEM_ALERT_WINDOW` / accessibility to be started from the background; on some Android 14+ builds the start may be delayed by the system.
@@ -122,7 +122,7 @@ Saidatela uses the legacy Device Admin API plus an accessibility service, not De
 
 ## Google Play policy notes
 
-- **Accessibility service**: Play requires the `IsAccessibilityTool` flag to be false for non assistive uses and a prominent in-app disclosure. The onboarding screen explains what the service does before sending the user to Settings, and the service description (`strings.xml`) states that no content is recorded or transmitted. Declare the "Parental control" core functionality in the Play Console *AccessibilityService API* declaration form.
+- **Accessibility service**: Play requires the `IsAccessibilityTool` flag to be false for non assistive uses and a prominent in-app disclosure. The onboarding screen explains what the service does before sending the user to Settings, and the service description (`strings.xml`) states that no content is recorded or transmitted. Declare the "Parental control" core functionality in the Play Console _AccessibilityService API_ declaration form.
 - **Device admin**: allowed for parental control apps; the Play listing must describe it. Do not request the deprecated password policies (only `force-lock` / `watch-login` are declared).
 - **`QUERY_ALL_PACKAGES`**: requires a declaration; parental control is an accepted use case.
 - **Background location**: requires a Play Console declaration and the in-app explanation shown in the permissions screen.

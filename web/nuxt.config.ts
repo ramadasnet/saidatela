@@ -36,7 +36,7 @@ export default defineNuxtConfig({
             appName: settings.app.name,
             siteUrl: settings.app.url,
             supportEmail: settings.app.supportEmail,
-            chatbaseEmbedUrl: settings.app.chatbaseEmbedUrl,
+            chatlabEmbedUrl: settings.app.chatlabEmbedUrl,
             androidStoreUrl: settings.app.androidStoreUrl,
             iosStoreUrl: settings.app.iosStoreUrl,
             mapboxToken: settings.mapbox.token,
@@ -48,12 +48,13 @@ export default defineNuxtConfig({
             timezoneFallbacks: ["UTC", "Europe/Berlin", "Europe/Lisbon", "America/New_York"],
             stripePublishableKey: settings.stripe.publishableKey,
             plans: publicPlans,
+            promo: settings.promo,
             extraTimePresets: settings.screenTime.extraTimePresets,
             screenTimeDefaults: {dailyLimitMinutes: settings.screenTime.defaultDailyLimitMinutes, window: settings.screenTime.defaultWindow},
             offlineAfterMinutes: settings.devices.offlineAfterMinutes,
             googleLogin: Boolean(settings.auth.google.clientId),
             microsoftLogin: Boolean(settings.auth.microsoft.clientId),
-            magicLinkLogin: Boolean(settings.mail.host)
+            magicLinkLogin: Boolean(settings.mail.host && (settings.mail.password || !settings.mail.user))
         }
     },
     typescript: {

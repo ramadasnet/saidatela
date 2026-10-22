@@ -1,6 +1,6 @@
 {
     "name": "@saidatela/web",
-    "version": "26.407.12232",
+    "version": "26.433.12137",
     "type": "module",
     "private": true,
     "scripts": {
@@ -15,25 +15,25 @@
         "typecheck": "nuxt typecheck"
     },
     "dependencies": {
-        "@pinia/nuxt": "^1.0.2",
+        "@pinia/nuxt": "^1.0.3",
         "anyhow": "^3.4.0",
         "lucide-vue-next": "^1.0.0",
-        "mapbox-gl": "^3.15.0",
-        "nodemailer": "^10.0.10",
-        "nuxt": "^4.5.2",
-        "pinia": "^4.0.3",
+        "mapbox-gl": "^3.33.0",
+        "nodemailer": "^10.2.0",
+        "nuxt": "^4.6.2",
+        "pinia": "^4.1.0",
         "qrcode": "^1.5.4",
         "setmeup": "^1.9.5",
-        "stripe": "^20.4.0",
-        "vue": "^3.5.42",
-        "vue-router": "^5.3.1",
-        "zod": "^4.6.5"
+        "stripe": "^20.4.1",
+        "vue": "^3.5.44",
+        "vue-router": "^5.4.0",
+        "zod": "^4.6.7"
     },
     "devDependencies": {
-        "@types/node": "^26.6.0",
-        "@types/nodemailer": "^8.0.1",
-        "@types/qrcode": "^1.5.5",
+        "@types/node": "^26.6.5",
+        "@types/nodemailer": "^8.0.2",
+        "@types/qrcode": "^1.5.6",
         "typescript": "6",
-        "vue-tsc": "^3.3.11"
+        "vue-tsc": "^3.3.13"
     }
 }

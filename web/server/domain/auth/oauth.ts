@@ -1,13 +1,14 @@
 // Implement the Google / Microsoft login flow with short-lived PKCE transactions.
 import {createHash} from "node:crypto"
 import type {H3Event} from "h3"
+import {isValidTimezone} from "~~/shared/time"
 import type {AuthProvider} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
 import {consumeOAuthTransaction, insertOAuthTransaction} from "../../data/records"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
-import {acceptInvite, findOrCreateUser, identityFromProfile} from "../family/account"
+import {acceptInvite, findOrCreateUser, identityFromProfile, signupTimezone} from "../family/account"
 import {getOAuthProvider} from "./providers"
 import {createSession, normalizeRedirect} from "./session"
 
@@ -31,6 +32,7 @@ export async function beginOAuth(event: H3Event, provider: AuthProvider): Promis
         codeVerifier,
         redirect: normalizeRedirect(query.redirect),
         inviteToken: typeof query.invite === "string" ? query.invite : undefined,
+        timezone: typeof query.timezone === "string" && isValidTimezone(query.timezone) ? query.timezone : undefined,
         createdAt: now,
         expiresAt: new Date(now.getTime() + 10 * 60 * 1000)
     })
@@ -79,7 +81,7 @@ export async function finishOAuth(event: H3Event, provider: AuthProvider, code: 
     }
     const accessToken = await exchangeCode(provider, code, transaction.codeVerifier)
     const profile = await getOAuthProvider(provider).fetchProfile(accessToken)
-    const user = await findOrCreateUser(identityFromProfile(provider, profile))
+    const user = await findOrCreateUser(identityFromProfile(provider, profile), signupTimezone(event, transaction.timezone))
     if (transaction.inviteToken) {
         await acceptInvite(user, transaction.inviteToken).catch((error) => logger.warn("OAuth.finish", `User ${user._id}`, "Invite could not be accepted", error))
     }

@@ -18,19 +18,28 @@ const route = useRoute()
 const redirect = computed(() => (typeof route.query.redirect === "string" ? route.query.redirect : "/dashboard"))
 const invite = computed(() => (typeof route.query.invite === "string" ? route.query.invite : undefined))
 const email = ref("")
+// Browser timezone, used for the family created on the first sign in (client only).
+const timezone = ref<string>()
 const {busy, error, success, run} = useApiAction()
 
-// Build the social login URL with the redirect and invite carried along.
+onMounted(() => {
+    timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone
+})
+
+// Build the social login URL with the redirect, invite and timezone carried along.
 function providerUrl(provider: string): string {
     const params = new URLSearchParams({redirect: redirect.value})
     if (invite.value) {
         params.set("invite", invite.value)
     }
+    if (timezone.value) {
+        params.set("timezone", timezone.value)
+    }
     return `/api/auth/${provider}?${params.toString()}`
 }
 
 async function sendLink() {
-    await run(() => api<{sent: boolean}>("/api/auth/magic-link", {method: "POST", body: {email: email.value, redirect: redirect.value, invite: invite.value}}), "Check your inbox: we sent you a sign in link.")
+    await run(() => api<{sent: boolean}>("/api/auth/magic-link", {method: "POST", body: {email: email.value, redirect: redirect.value, invite: invite.value, timezone: timezone.value}}), "Check your inbox: we sent you a sign in link.")
 }
 </script>
 
@@ -69,7 +78,7 @@ async function sendLink() {
                         <p v-if="error" class="alert alert-error">{{ error }}</p>
                     </form>
                 </template>
-                <p v-if="!config.public.googleLogin && !config.public.microsoftLogin && !config.public.magicLinkLogin" class="alert alert-warn">No login method is configured yet. Set the Google or Microsoft client ids, or the SMTP settings.</p>
+                <p v-if="!config.public.googleLogin && !config.public.microsoftLogin && !config.public.magicLinkLogin" class="alert alert-warn">No login method is configured yet. Set the Google or Microsoft client ids, or the SMTP password.</p>
             </section>
         </div>
     </div>
