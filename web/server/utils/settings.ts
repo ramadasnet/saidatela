@@ -71,7 +71,8 @@ export const settingsSchema = z.object({
         magicLinkMinutes: int.min(1),
         inviteDays: int.min(1),
         google: z.object({clientId: str, clientSecret: str}),
-        microsoft: z.object({clientId: str, clientSecret: str, tenant: str}),
+        // Personal Microsoft accounts only: the app registration must allow personal accounts.
+        microsoft: z.object({clientId: str, clientSecret: str}),
         // Sign in with Apple: Services ID, team id, key id and the .p8 key (contents or file path).
         apple: z.object({clientId: str, teamId: str, keyId: str, privateKey: str})
     }),

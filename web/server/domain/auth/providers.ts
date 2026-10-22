@@ -73,24 +73,37 @@ function idTokenClaims<T>(idToken: string | undefined): Partial<T> {
     }
 }
 
-// Microsoft identity platform (personal and work accounts) using Microsoft Graph for the profile.
+// Tenant id of personal Microsoft accounts (Outlook, Hotmail, Live).
+const microsoftConsumerTenant = "9188040d-6c67-4c5b-b112-36a304b66dad"
+
+// Accept only personal Microsoft accounts. Work and school accounts are rejected: their email is set by the
+// organization's admin and is not proof of ownership, so it must not be used to link accounts by email.
+export function assertMicrosoftConsumer(idToken: string | undefined, clientId: string): void {
+    const claims = idTokenClaims<{aud: string; tid: string}>(idToken)
+    if (claims.aud !== clientId || claims.tid !== microsoftConsumerTenant) {
+        logger.warn("OAuth.fetchProfile", "microsoft", `Rejected tenant ${claims.tid ?? "unknown"}`)
+        throw createError({statusCode: 403, statusMessage: "Only personal Microsoft accounts are supported. Use another sign in option for work or school accounts."})
+    }
+}
+
+// Microsoft identity platform restricted to personal accounts, using Microsoft Graph for the profile.
 function microsoftDefinition(): OAuthProviderDefinition {
     const settings = getSettings().auth.microsoft
-    const tenant = settings.tenant || "common"
     return {
         provider: "microsoft",
         label: "Microsoft",
         clientId: settings.clientId,
         clientSecret: settings.clientSecret,
-        authorizeUrl: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize`,
-        tokenUrl: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`,
+        authorizeUrl: "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize",
+        tokenUrl: "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
         scopes: ["openid", "email", "profile", "User.Read"],
         pkce: true,
         extraAuthorizeParams: {prompt: "select_account", response_mode: "query"},
         async fetchProfile(tokens) {
+            assertMicrosoftConsumer(tokens.id_token, settings.clientId)
             const me = await fetchJson<{id: string; mail?: string | null; userPrincipalName?: string; displayName?: string}>("https://graph.microsoft.com/v1.0/me", tokens.access_token, "microsoft")
-            const email = me.mail || (me.userPrincipalName?.includes("@") && !me.userPrincipalName.includes("#EXT#") ? me.userPrincipalName : undefined)
-            // Microsoft only returns addresses that belong to the signed in account, so treat them as verified.
+            const email = me.mail || (me.userPrincipalName?.includes("@") ? me.userPrincipalName : undefined)
+            // Personal accounts sign in with an address Microsoft verified when the account was created.
             return {id: me.id, email: email || undefined, emailVerified: Boolean(email), displayName: me.displayName}
         }
     }
