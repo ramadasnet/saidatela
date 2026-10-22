@@ -137,6 +137,7 @@ export interface FamilyRow {
     stripe_price_id: string | null
     plan_period_end: string | null
     promo_expired_at: string | null
+    promo_expiry_claimed_at: string | null
     created_at: string
     updated_at: string
 }
