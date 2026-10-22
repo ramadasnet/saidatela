@@ -23,19 +23,19 @@ The tree is validated with a zod schema in `server/utils/settings.ts` at startup
 
 Key groups:
 
-| Group                          | Purpose                                                                                   |
-| ------------------------------ | ----------------------------------------------------------------------------------------- |
-| `app`                          | Name, public URL, support email, ChatLab embed URL, store links                           |
-| `database`                     | Local SQLite path (development), D1 account id, database id and API token, purge interval |
-| `auth`                         | Session cookie, magic link and invite lifetimes, Google and Microsoft OAuth clients       |
-| `security.sessionSecret`       | HMAC secret for sessions, pairing codes, deactivation codes and magic links (required)    |
-| `mail`                         | SMTP for magic links and invitations (Cloudflare by default, only `password` is required) |
-| `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention               |
-| `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                       |
-| `plans`                        | Limits and prices for Free, Plus and Max, plus the Stripe price ids                       |
-| `promo`                        | Plan given for free to every family until `endsAt` (empty disables it)                    |
-| `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                               |
-| `stripe`, `firebase`, `mapbox` | Third party credentials                                                                   |
+| Group                          | Purpose                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------ |
+| `app`                          | Name, public URL, support email, ChatLab embed URL, store links                            |
+| `database`                     | Local SQLite path (development), D1 account id, database id and API token, purge interval  |
+| `auth`                         | Session cookie, magic link and invite lifetimes, Google, Microsoft and Apple OAuth clients |
+| `security.sessionSecret`       | HMAC secret for sessions, pairing codes, deactivation codes and magic links (required)     |
+| `mail`                         | SMTP for magic links and invitations (Cloudflare by default, only `password` is required)  |
+| `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention                |
+| `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                        |
+| `plans`                        | Limits and prices for Free, Plus and Max, plus the Stripe price ids                        |
+| `promo`                        | Plan given for free to every family until `endsAt` (empty disables it)                     |
+| `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                                |
+| `stripe`, `firebase`, `mapbox` | Third party credentials                                                                    |
 
 ## Development
 
@@ -50,7 +50,7 @@ bun test
 
 `make dev` runs the `saidatela-dev` Cloudflare Tunnel with the credentials in `.cloudflared/credentials.json` (not committed). It generates `.cloudflared/config.yml` from `app.url`: the `app.url` host routes to port 3010, and the same host with an `-admin` suffix on the first label routes to port 3011 (reserved for the future admin). Both hostnames need a DNS route to the tunnel (`cloudflared tunnel route dns saidatela-dev <host>`).
 
-Login providers appear on `/login` only when configured (Google or Microsoft client id, or the SMTP password for magic links). OAuth callback URLs are `<app.url>/api/auth/google/callback` and `<app.url>/api/auth/microsoft/callback`.
+Login providers appear on `/login` only when configured (Google, Microsoft or Apple client id, or the SMTP password for magic links). OAuth callback URLs are `<app.url>/api/auth/google/callback`, `<app.url>/api/auth/microsoft/callback` and `<app.url>/api/auth/apple/callback` (Apple posts to it). For Apple, `auth.apple.clientId` is the Services ID, and `teamId`, `keyId` and `privateKey` (the `.p8` contents or a path to it) come from the Sign in with Apple key. Every provider signs in to the account with the same verified email address, and the provider is linked to it on first use. Apple users who hide their email get a private relay address, which only matches an account created with that address.
 
 ## Production
 
@@ -93,7 +93,7 @@ All routes require the parent session unless noted. The dashboard sends it as a 
 | `GET /api/me`                                                                                                                                                  | Current parent (public)                                              |
 | `GET/PATCH /api/account` · `POST /api/account/agent-session`                                                                                                   | Account preferences (MCP opt-in) and an MCP-only assistant session   |
 | `POST /api/mcp`                                                                                                                                                | MCP tools for the signed-in parent. Refused unless MCP is enabled    |
-| `GET /api/auth/{google,microsoft}` · `POST /api/auth/magic-link` · `POST /api/auth/logout`                                                                     | Authentication                                                       |
+| `GET /api/auth/{google,microsoft,apple}` · `POST /api/auth/magic-link` · `POST /api/auth/logout`                                                               | Authentication                                                       |
 | `GET/PATCH /api/family` · `POST /api/family/invites` · `DELETE /api/family/invites/:id` · `POST /api/family/invites/accept` · `DELETE /api/family/members/:id` | Family and linked parents                                            |
 | `GET/POST /api/children` · `GET/PATCH/DELETE /api/children/:id`                                                                                                | Children and their configuration (`config` accepts partial sections) |
 | `POST /api/children/:id/extra-time` · `GET /api/children/:id/usage` · `GET /api/children/:id/events` · `POST /api/children/:id/devices`                        | Screen time, history, timeline, device registration                  |
