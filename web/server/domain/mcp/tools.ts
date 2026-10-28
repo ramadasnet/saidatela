@@ -1,50 +1,26 @@
 // MCP tools a parent can ask an assistant to run against their family.
+import type {H3Event} from "h3"
 import {z} from "zod"
-import {localDate, startOfNextLocalDay} from "~~/shared/time"
-import type {ChildDocument, DeviceDocument} from "~~/shared/types/domain"
-import type {Doc} from "~~/shared/types/domain"
-import {compareAndSetChildConfig, getChild, listChildren, listDevicesByChild, updateDevice} from "../../data/records"
 import type {AuthContext} from "../auth/session"
-import {mergeInstalledApps} from "../children/serialize"
-import {enqueueCommand, enqueueForChild} from "../devices/commands"
-import {recordEvent, recordEvents} from "../events/record"
-import {getAppUsage} from "../usage/app-usage"
-import {getUsageRange} from "../usage/usage"
-import {McpToolError} from "./errors"
-import {appBlockedEventData, appsAllowedEventData, commitAppsBlocked, describeAppUsage, describeScreenTime, screenTimeByDevice, screenTimeDays} from "./present"
+import {childConfigPatchSchema} from "../children/config"
+import {asMcpToolError, McpToolError} from "./errors"
+import {toolCalls} from "./handlers"
 import type {McpToolDefinition} from "./protocol"
-import {resolveApps, resolveNamed, resolveUsageRange} from "./resolve"
 import logger from "../../utils/logger"
 
-const periodSchema = z.enum(["today", "yesterday", "last_7_days", "last_week"]).optional()
-
-const rangeSchema = z.object({
-    period: periodSchema,
-    from: z.string().optional(),
-    to: z.string().optional()
-})
-
-const screenTimeSchema = rangeSchema.extend({
-    child: z.string()
-})
-
-const appUsageSchema = rangeSchema.extend({
-    child: z.string(),
-    app: z.string()
-})
-
-const blockAppSchema = z.object({
-    child: z.string(),
-    app: z.string()
-})
-
-const allowAllSchema = z.object({
-    child: z.string(),
-    device: z.string(),
-    until: z.literal("end_of_day").optional()
-})
-
 const objectSchema = {type: "object"}
+
+const childProperty = {type: "string", description: "Child's name as shown in the parents dashboard"}
+const scopedDeviceProperties = {
+    device: {type: "string", description: "Device name as shown in the parents dashboard, such as Jane's tablet"},
+    child: {type: "string", description: "Optional child name to search within, when device names are ambiguous"}
+}
+
+// JSON schema of the child config patch, generated from the same zod schema the dashboard uses so
+// the model can discover every section (daily limits, allowed hours, app policies, system blocks,
+// schedules, holiday mode, NextDNS).
+const childConfigJsonSchema: Record<string, unknown> = z.toJSONSchema(childConfigPatchSchema, {io: "input"})
+delete childConfigJsonSchema.$schema
 
 // Tools exposed to the assistant. Names are what the model calls.
 export const mcpTools: McpToolDefinition[] = [
@@ -55,7 +31,7 @@ export const mcpTools: McpToolDefinition[] = [
         inputSchema: {
             ...objectSchema,
             properties: {
-                child: {type: "string", description: "Child's name as shown in the parents dashboard"},
+                child: childProperty,
                 period: {type: "string", enum: ["today", "yesterday", "last_7_days", "last_week"], description: "Relative range in the family timezone. Ignored when from and to are set."},
                 from: {type: "string", description: "Start date YYYY-MM-DD, inclusive"},
                 to: {type: "string", description: "End date YYYY-MM-DD, inclusive"}
@@ -70,7 +46,7 @@ export const mcpTools: McpToolDefinition[] = [
         inputSchema: {
             ...objectSchema,
             properties: {
-                child: {type: "string", description: "Child's name as shown in the parents dashboard"},
+                child: childProperty,
                 app: {type: "string", description: "App name, such as WhatsApp or YouTube"},
                 period: {type: "string", enum: ["today", "yesterday", "last_7_days", "last_week"]},
                 from: {type: "string", description: "Start date YYYY-MM-DD, inclusive"},
@@ -86,7 +62,7 @@ export const mcpTools: McpToolDefinition[] = [
         inputSchema: {
             ...objectSchema,
             properties: {
-                child: {type: "string", description: "Child's name as shown in the parents dashboard"},
+                child: childProperty,
                 app: {type: "string", description: "App name to block, such as YouTube"}
             },
             required: ["child", "app"]
@@ -100,139 +76,354 @@ export const mcpTools: McpToolDefinition[] = [
         inputSchema: {
             ...objectSchema,
             properties: {
-                child: {type: "string", description: "Child's name as shown in the parents dashboard"},
+                child: childProperty,
                 device: {type: "string", description: "Device name as shown in the parents dashboard, such as Jane's tablet"},
                 until: {type: "string", enum: ["end_of_day"], description: "How long apps stay allowed. Only end_of_day is supported."}
             },
             required: ["child", "device"]
         },
         annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "get_family",
+        description: "The family of the signed-in parent: name, timezone, plan and its limits, linked parents and pending invites.",
+        inputSchema: {...objectSchema, properties: {}},
+        annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "update_family",
+        description: "Rename the family or change its timezone. All limits, hours and schedules are interpreted in the family timezone.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                name: {type: "string", description: "New family name, up to 80 characters"},
+                timezone: {type: "string", description: "IANA timezone name, such as Europe/Berlin"}
+            }
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "invite_parent",
+        description: "Invite another parent to the family by email, up to the plan's parent limit. Only the family owner can invite. When email is not configured the answer carries the invite link to share manually.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                email: {type: "string", description: "Email address of the parent to invite"}
+            },
+            required: ["email"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false}
+    },
+    {
+        name: "cancel_invite",
+        description: "Cancel a pending parent invite. Pass the invite id from get_family or the invited email address. Only the family owner can cancel invites.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                invite: {type: "string", description: "Invite id from get_family, or the invited email address"}
+            },
+            required: ["invite"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: true, idempotentHint: true}
+    },
+    {
+        name: "remove_parent",
+        description: "Remove a linked parent from the family. Pass the parent's name or email as shown in get_family. Only the family owner can remove parents; the owner cannot be removed.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                parent: {type: "string", description: "Name or email of the parent to remove"}
+            },
+            required: ["parent"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: true, idempotentHint: true}
+    },
+    {
+        name: "list_children",
+        description: "Every child of the family with their devices, today's usage and full screen time configuration.",
+        inputSchema: {...objectSchema, properties: {}},
+        annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "get_child",
+        description: "One child by name, with devices, today's usage and full screen time configuration.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {child: childProperty},
+            required: ["child"]
+        },
+        annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "create_child",
+        description: "Add a child with the default screen time rules, up to the plan's child limit. Change the rules afterwards with update_child_config.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                name: {type: "string", description: "Child's name, up to 60 characters"},
+                color: {type: "string", description: "Dashboard color as #RRGGBB, defaults to #2f5bea"}
+            },
+            required: ["name"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false}
+    },
+    {
+        name: "update_child",
+        description: "Rename a child or change its dashboard color.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                child: childProperty,
+                name: {type: "string", description: "New name, up to 60 characters"},
+                color: {type: "string", description: "New dashboard color as #RRGGBB"}
+            },
+            required: ["child"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "delete_child",
+        description: "Delete a child together with its devices, usage history, timeline and rules. This cannot be undone.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {child: childProperty},
+            required: ["child"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: true, idempotentHint: true}
+    },
+    {
+        name: "update_child_config",
+        description:
+            "Change a child's screen time rules. config is a patch: each section you pass replaces that section, sections you omit stay unchanged. Use it to set daily limits per weekday, allowed hours, per app policies (allow_always to unblock or keep an app open, block to forbid it), Settings and store blocks, schedules and holiday mode. Custom schedules require a plan that includes them.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                child: childProperty,
+                config: {
+                    ...childConfigJsonSchema,
+                    description: "Partial child configuration: each named section replaces the stored section"
+                }
+            },
+            required: ["child", "config"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "grant_extra_time",
+        description: "Give a child extra screen time for today. minutes must be one of the presets the family uses (10, 20, 30, 45 or 60 by default).",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                child: childProperty,
+                minutes: {type: "integer", description: "Extra minutes, one of the family's presets"}
+            },
+            required: ["child", "minutes"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false}
+    },
+    {
+        name: "get_timeline",
+        description: "The activity timeline of a child: app installs, Wi-Fi networks, VPNs, protection pauses, pairing, extra time and blocks. Optionally one device only.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                child: childProperty,
+                device: {type: "string", description: "Optional device name to filter by"},
+                limit: {type: "integer", description: "Maximum events to return, 1–200, default 50"},
+                before: {type: "string", description: "Only events before this ISO timestamp"}
+            },
+            required: ["child"]
+        },
+        annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "list_notifications",
+        description: "Recent dashboard notifications of the family, such as PIN unlocks, time requests and joined parents.",
+        inputSchema: {...objectSchema, properties: {}},
+        annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "mark_notifications_read",
+        description: "Mark every dashboard notification of the family as read.",
+        inputSchema: {...objectSchema, properties: {}},
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "list_time_requests",
+        description: "Extra-time requests the children made from their block screens. Each line shows the request id in brackets; pass it to approve_time_request or deny_time_request.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                child: {type: "string", description: "Optional child name to filter by"},
+                pending_only: {type: "boolean", description: "Only requests still waiting for a decision"}
+            }
+        },
+        annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "approve_time_request",
+        description: "Approve a pending extra-time request, granting the minutes it asked for. Pass the request id shown by list_time_requests. Fails when the request was already decided or expired.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                request: {type: "string", description: "Request id from list_time_requests"}
+            },
+            required: ["request"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "deny_time_request",
+        description: "Deny a pending extra-time request. Pass the request id shown by list_time_requests. Fails when the request was already decided or expired.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                request: {type: "string", description: "Request id from list_time_requests"}
+            },
+            required: ["request"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "list_devices",
+        description: "Every device of the family with pairing status, online state, protection state and last known location.",
+        inputSchema: {...objectSchema, properties: {}},
+        annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "get_device",
+        description: "One device by name, including its installed apps.",
+        inputSchema: {
+            ...objectSchema,
+            properties: scopedDeviceProperties,
+            required: ["device"]
+        },
+        annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "add_device",
+        description: "Register a new device for a child, up to the plan's per-child device limit. Returns the pairing code to enter in the child app.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                child: childProperty,
+                name: {type: "string", description: "Device name, up to 60 characters"},
+                platform: {type: "string", enum: ["android", "ios"], description: "The child app's platform"}
+            },
+            required: ["child", "name", "platform"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false}
+    },
+    {
+        name: "update_device",
+        description: "Rename a device or move it to another child of the family.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                device: {type: "string", description: "Device name as shown in the parents dashboard"},
+                name: {type: "string", description: "New device name, up to 60 characters"},
+                child: {type: "string", description: "Child name to move the device to"}
+            },
+            required: ["device"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "delete_device",
+        description: "Unlink and delete a device. The child app notices on its next request and removes its protections.",
+        inputSchema: {
+            ...objectSchema,
+            properties: scopedDeviceProperties,
+            required: ["device"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: true, idempotentHint: true}
+    },
+    {
+        name: "new_pairing_code",
+        description: "Issue a fresh pairing code for a device that has not completed pairing yet.",
+        inputSchema: {
+            ...objectSchema,
+            properties: scopedDeviceProperties,
+            required: ["device"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false}
+    },
+    {
+        name: "locate_device",
+        description: "Ask a device to report its current location. The answer arrives asynchronously and shows on the family map.",
+        inputSchema: {
+            ...objectSchema,
+            properties: scopedDeviceProperties,
+            required: ["device"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "create_deactivation_code",
+        description: "Create a one time code that pauses the protection of a device, entered in the child app. Valid for a few minutes only.",
+        inputSchema: {
+            ...objectSchema,
+            properties: scopedDeviceProperties,
+            required: ["device"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false}
+    },
+    {
+        name: "reactivate_device",
+        description: "Resume the protection of a device that was paused with a PIN or a one time code.",
+        inputSchema: {
+            ...objectSchema,
+            properties: scopedDeviceProperties,
+            required: ["device"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}
+    },
+    {
+        name: "get_checkout_link",
+        description: "Create a Stripe Checkout link to subscribe to the Plus or Max plan. Only the family owner can start checkout.",
+        inputSchema: {
+            ...objectSchema,
+            properties: {
+                plan: {type: "string", enum: ["plus", "max"], description: "The plan to subscribe to"}
+            },
+            required: ["plan"]
+        },
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false}
+    },
+    {
+        name: "get_billing_portal_link",
+        description: "Create a Stripe Customer Portal link to manage or cancel the family subscription. Only the family owner can open it; requires an existing billing account.",
+        inputSchema: {...objectSchema, properties: {}},
+        annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false}
     }
 ]
 
-// Run one tool for the signed-in parent. Failures become tool errors the assistant can explain.
-export async function callMcpTool(context: AuthContext, name: string, args: Record<string, unknown>): Promise<string> {
+// Run one tool for the signed-in parent. Validation errors and 4xx domain failures become tool
+// errors the assistant can explain; unexpected failures propagate as an internal JSON-RPC error.
+export async function callMcpTool(event: H3Event, context: AuthContext, name: string, args: Record<string, unknown>): Promise<string> {
     logger.info("Mcp.tool", `User ${context.user._id}`, name)
-    if (name === "get_screen_time") {
-        return screenTime(context, parse(screenTimeSchema, args))
+    const call = toolCalls[name]
+    if (!call) {
+        throw new McpToolError(`Unknown tool: ${name}`)
     }
-    if (name === "get_app_usage") {
-        return appUsage(context, parse(appUsageSchema, args))
+    try {
+        return await call.run(event, context, parse(call.schema, args))
+    } catch (error: unknown) {
+        const toolError = asMcpToolError(error)
+        if (toolError) {
+            throw toolError
+        }
+        throw error
     }
-    if (name === "block_app") {
-        return blockApp(context, parse(blockAppSchema, args))
-    }
-    if (name === "allow_all_apps") {
-        return allowAllApps(context, parse(allowAllSchema, args))
-    }
-    throw new McpToolError(`Unknown tool: ${name}`)
 }
 
-// Validate tool arguments and surface the first problem as a tool error.
-function parse<T>(schema: z.ZodType<T>, args: Record<string, unknown>): T {
+// Validate tool arguments and surface the first problem, with its field path, as a tool error.
+function parse(schema: z.ZodType, args: Record<string, unknown>): unknown {
     const parsed = schema.safeParse(args)
     if (!parsed.success) {
-        throw new McpToolError(parsed.error.issues[0]?.message ?? "Invalid arguments")
+        const issue = parsed.error.issues[0]
+        const path = issue && issue.path.length > 0 ? `${issue.path.join(".")}: ` : ""
+        throw new McpToolError(`${path}${issue?.message ?? "Invalid arguments"}`)
     }
     return parsed.data
-}
-
-// Name the parent on timeline events.
-function parentLabel(context: AuthContext): string {
-    return context.user.displayName || context.user.email
-}
-
-// Load the children of the signed-in family.
-async function familyChildren(familyId: string): Promise<Doc<ChildDocument>[]> {
-    return listChildren(familyId)
-}
-
-// Load the devices of one child.
-async function childDevices(childId: string): Promise<Doc<DeviceDocument>[]> {
-    return listDevicesByChild(childId)
-}
-
-// Find a child by the name the parent used.
-async function namedChild(context: AuthContext, name: string): Promise<Doc<ChildDocument>> {
-    const children = await familyChildren(context.family._id)
-    const match = resolveNamed(
-        children.map((child) => ({id: child._id, name: child.name})),
-        name,
-        "child"
-    )
-    return children.find((child) => child._id === match.id)!
-}
-
-// Screen time for a child over the requested range.
-async function screenTime(context: AuthContext, args: z.infer<typeof screenTimeSchema>): Promise<string> {
-    const child = await namedChild(context, args.child)
-    const today = localDate(new Date(), context.family.timezone)
-    const range = resolveUsageRange(today, args)
-    const [stored, devices] = await Promise.all([getUsageRange(child._id, range.from, range.to), childDevices(child._id)])
-    const names = new Map(devices.map((device) => [device._id, device.name]))
-    return describeScreenTime(child.name, range, screenTimeDays(stored, range.from, range.to), screenTimeByDevice(stored, names))
-}
-
-// Per-app usage for a child over the requested range.
-async function appUsage(context: AuthContext, args: z.infer<typeof appUsageSchema>): Promise<string> {
-    const child = await namedChild(context, args.child)
-    const devices = await childDevices(child._id)
-    const resolved = resolveApps(mergeInstalledApps(devices), args.app)
-    const today = localDate(new Date(), context.family.timezone)
-    const range = resolveUsageRange(today, args)
-    const days = await getAppUsage(child._id, resolved.appIds, range.from, range.to)
-    return describeAppUsage(child.name, resolved.label, range, days)
-}
-
-// Block an app on every device of a child and write one timeline event per device.
-async function blockApp(context: AuthContext, args: z.infer<typeof blockAppSchema>): Promise<string> {
-    const child = await namedChild(context, args.child)
-    const devices = await childDevices(child._id)
-    const resolved = resolveApps(mergeInstalledApps(devices), args.app)
-    await commitAppsBlocked(
-        resolved.appIds,
-        async () => {
-            const fresh = await getChild(child._id)
-            if (!fresh) {
-                return null
-            }
-            return {config: fresh.config, updatedAt: fresh.updatedAt}
-        },
-        async (config, expectedUpdatedAt, now) => compareAndSetChildConfig(child._id, expectedUpdatedAt, config, now)
-    )
-    const by = parentLabel(context)
-    const data = appBlockedEventData(resolved.label, resolved.appIds, by)
-    if (devices.length === 0) {
-        await recordEvent(context.family._id, child._id, {type: "app_blocked", data})
-    } else {
-        await recordEvents(
-            context.family._id,
-            child._id,
-            devices.map((device) => ({type: "app_blocked" as const, deviceId: device._id, data}))
-        )
-    }
-    await enqueueForChild(child._id, "sync")
-    const count = devices.length
-    return `Blocked ${resolved.label} on all of ${child.name}'s devices${count ? ` (${count})` : ""}. The devices will sync the new rule.`
-}
-
-// Allow every app on one device until the end of the family day, and write a timeline event.
-async function allowAllApps(context: AuthContext, args: z.infer<typeof allowAllSchema>): Promise<string> {
-    const child = await namedChild(context, args.child)
-    const devices = await childDevices(child._id)
-    const match = resolveNamed(
-        devices.map((device) => ({id: device._id, name: device.name})),
-        args.device,
-        "device"
-    )
-    const device = devices.find((entry) => entry._id === match.id)!
-    const until = startOfNextLocalDay(new Date(), context.family.timezone)
-    const now = new Date()
-    await updateDevice(device._id, {allowAllAppsUntil: until, updatedAt: now})
-    const by = parentLabel(context)
-    await recordEvent(context.family._id, child._id, {type: "apps_allowed", deviceId: device._id, data: appsAllowedEventData(until, by)})
-    if (device.status === "active") {
-        await enqueueCommand({...device, updatedAt: now, allowAllAppsUntil: until}, "sync")
-    }
-    return `All apps on ${device.name} are allowed until the end of today (${context.family.timezone}). Settings stays blocked. Daily screen time and allowed hours still apply. The device restores the other rules when today ends, even if it is offline.`
 }

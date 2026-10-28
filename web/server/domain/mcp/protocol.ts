@@ -45,7 +45,7 @@ export interface McpToolDefinition {
 export type McpCall = (name: string, args: Record<string, unknown>) => Promise<string>
 
 const instructions =
-    "Saidatela parental controls for the signed-in parent. Identify children, devices and apps by the names shown in the parents dashboard. Screen time is the total across a child's devices. Blocking an app applies to every device of that child. Allowing all apps applies to one named device until the end of the family day; the daily screen time limit and allowed hours still apply."
+    "Saidatela parental controls for the signed-in parent. The tools cover everything the parents dashboard can do: screen time and app usage answers, family and parent management (invites are owner only), children and their screen time rules, devices (pairing, location, protection pauses), extra-time requests, notifications and billing links (owner only). Identify children, devices and apps by the names shown in the parents dashboard; requests take the ids shown by list_time_requests. Screen time is the total across a child's devices. Blocking an app applies to every device of that child. Allowing all apps applies to one named device until the end of the family day; the daily screen time limit and allowed hours still apply."
 
 // A JSON-RPC error object.
 function rpcError(id: string | number | null, code: number, message: string): JsonRpcErrorBody {

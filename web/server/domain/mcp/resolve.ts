@@ -65,6 +65,25 @@ export function normalizeLabel(value: string): string {
         .trim()
 }
 
+// Pick one device by the name a parent uses, scoped to a named child when `childQuery` is given.
+// Otherwise it matches across the whole family with the child name attached, so an ambiguous or
+// unknown answer still reads the way a parent would say it.
+export function resolveFamilyDevice(children: {id: string; name: string; devices: NamedItem[]}[], deviceQuery: string, childQuery?: string): {childId: string; deviceId: string} {
+    if (childQuery !== undefined) {
+        const child = resolveNamed(
+            children.map((entry) => ({id: entry.id, name: entry.name})),
+            childQuery,
+            "child"
+        )
+        const devices = children.find((entry) => entry.id === child.id)!.devices
+        return {childId: child.id, deviceId: resolveNamed(devices, deviceQuery, "device").id}
+    }
+    const items = children.flatMap((child) => child.devices.map((device) => ({id: device.id, name: `${device.name} (${child.name})`})))
+    const match = resolveNamed(items, deviceQuery, "device")
+    const owner = children.find((child) => child.devices.some((device) => device.id === match.id))!
+    return {childId: owner.id, deviceId: match.id}
+}
+
 // Pick the single child or device whose name matches the query.
 export function resolveNamed(items: NamedItem[], query: string, kind: string): NamedItem {
     const needle = normalizeLabel(query)

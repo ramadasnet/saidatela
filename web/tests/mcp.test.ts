@@ -1,16 +1,22 @@
 // MCP protocol, name resolution, usage summaries and the account preference gate.
 import {describe, expect, test} from "bun:test"
-import {isMcpEnabled} from "../server/domain/account/preferences"
-import {assistantSessionMatches, decideSessionAccess, readSessionToken} from "../server/domain/auth/session"
-import {appUsageLookupColumns} from "../server/data/schema"
-import {deviceConfigForState, nextAllowAllDeadline} from "../server/domain/devices/allow-apps"
-import {McpToolError} from "../server/domain/mcp/errors"
-import {appBlockedEventData, appsAllowedEventData, commitAppsBlocked, describeAppUsage, describeScreenTime, screenTimeByDevice, screenTimeDays, withAppsBlocked} from "../server/domain/mcp/present"
-import {handleMcpBody, handleMcpMessage, isJsonContentType} from "../server/domain/mcp/protocol"
-import {normalizeLabel, resolveApps, resolveNamed, resolveUsageRange} from "../server/domain/mcp/resolve"
-import {mcpTools} from "../server/domain/mcp/tools"
-import {sumAppUsage} from "../server/domain/usage/app-usage"
-import {defaultChildConfig} from "../shared/screen-time"
+
+// Domain code raises HTTP failures through Nitro's auto-imported createError; stub it for the unit tests.
+;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string}) => Object.assign(new Error(options.statusMessage), options)
+
+const {isMcpEnabled} = await import("../server/domain/account/preferences")
+const {assistantSessionMatches, assertFamilyOwner, decideSessionAccess, readSessionToken} = await import("../server/domain/auth/session")
+const {appUsageLookupColumns} = await import("../server/data/schema")
+const {deviceConfigForState, nextAllowAllDeadline} = await import("../server/domain/devices/allow-apps")
+const {asMcpToolError, McpToolError} = await import("../server/domain/mcp/errors")
+const {appBlockedEventData, appsAllowedEventData, commitAppsBlocked, describeAppUsage, describeScreenTime, screenTimeByDevice, screenTimeDays, withAppsBlocked} = await import("../server/domain/mcp/present")
+const {handleMcpBody, handleMcpMessage, isJsonContentType} = await import("../server/domain/mcp/protocol")
+const {normalizeLabel, resolveApps, resolveFamilyDevice, resolveNamed, resolveUsageRange} = await import("../server/domain/mcp/resolve")
+const {toolCalls} = await import("../server/domain/mcp/handlers")
+const {callMcpTool, mcpTools} = await import("../server/domain/mcp/tools")
+const {planLimits} = await import("../server/domain/family/entitlement")
+const {sumAppUsage} = await import("../server/domain/usage/app-usage")
+const {defaultChildConfig} = await import("../shared/screen-time")
 
 const tools = mcpTools
 
@@ -32,16 +38,42 @@ describe("session token", () => {
     })
 
     test("assistant sessions are refused on the dashboard and revoked when MCP is off", () => {
-        expect(decideSessionAccess({audience: "dashboard", mcpEnabled: true})).toEqual({ok: true})
-        expect(decideSessionAccess({scope: "mcp", audience: "dashboard", mcpEnabled: true})).toEqual({ok: false, statusCode: 401, statusMessage: "Authentication required", revoke: false})
-        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true})).toEqual({ok: true})
-        expect(decideSessionAccess({audience: "mcp", mcpEnabled: true})).toEqual({ok: true})
-        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: false})).toMatchObject({ok: false, statusCode: 403, revoke: true})
-        expect(decideSessionAccess({audience: "mcp", mcpEnabled: false})).toMatchObject({ok: false, statusCode: 403, revoke: false})
-        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true, sessionGeneration: 0, userGeneration: 1})).toMatchObject({ok: false, statusCode: 403, revoke: true})
+        expect(decideSessionAccess({audience: "dashboard", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: true})
+        expect(decideSessionAccess({scope: "mcp", audience: "dashboard", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: false, statusCode: 401, statusMessage: "Authentication required", revoke: false})
+        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: true})
+        expect(decideSessionAccess({audience: "mcp", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: true})
+        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: false, planAllowsMcp: true})).toMatchObject({ok: false, statusCode: 403, revoke: true})
+        expect(decideSessionAccess({audience: "mcp", mcpEnabled: false, planAllowsMcp: true})).toMatchObject({ok: false, statusCode: 403, revoke: false})
+        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true, planAllowsMcp: true, sessionGeneration: 0, userGeneration: 1})).toMatchObject({ok: false, statusCode: 403, revoke: true})
         expect(assistantSessionMatches({mcpEnabled: true, sessionGeneration: 2, userGeneration: 2})).toBe(true)
         expect(assistantSessionMatches({mcpEnabled: true, sessionGeneration: 0, userGeneration: 1})).toBe(false)
         expect(assistantSessionMatches({mcpEnabled: false, sessionGeneration: 1, userGeneration: 1})).toBe(false)
+    })
+
+    test("a plan without MCP is refused, and assistant sessions are revoked like the MCP off case", () => {
+        expect(decideSessionAccess({audience: "mcp", mcpEnabled: true, planAllowsMcp: false})).toEqual({ok: false, statusCode: 403, statusMessage: "MCP is available on the Max plan. Upgrade to use it.", revoke: false})
+        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true, planAllowsMcp: false})).toEqual({ok: false, statusCode: 403, statusMessage: "MCP is available on the Max plan. Upgrade to use it.", revoke: true})
+        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: false, planAllowsMcp: false})).toMatchObject({ok: false, statusCode: 403, statusMessage: "MCP access is disabled. Enable it in account preferences.", revoke: true})
+        expect(decideSessionAccess({audience: "dashboard", mcpEnabled: true, planAllowsMcp: false})).toEqual({ok: true})
+    })
+
+    test("only the Max plan limits include MCP", () => {
+        expect(planLimits({plan: "free"}).mcp).toBe(false)
+        expect(planLimits({plan: "plus", stripeSubscriptionStatus: "active"}).mcp).toBe(false)
+        expect(planLimits({plan: "max", stripeSubscriptionStatus: "active"}).mcp).toBe(true)
+    })
+
+    test("only the family owner passes assertFamilyOwner", () => {
+        const context = (ownerUserId: string, userId: string) => ({user: {_id: userId}, family: {ownerUserId}}) as Parameters<typeof assertFamilyOwner>[0]
+        expect(() => assertFamilyOwner(context("owner", "owner"))).not.toThrow()
+        let error: {statusCode?: number; statusMessage?: string} | undefined
+        try {
+            assertFamilyOwner(context("owner", "member"))
+        } catch (thrown) {
+            error = thrown as {statusCode?: number; statusMessage?: string}
+        }
+        expect(error?.statusCode).toBe(403)
+        expect(error?.statusMessage).toBe("Only the family owner can do this")
     })
 
     test("accepts JSON content types without regard to case or charset", () => {
@@ -78,6 +110,24 @@ describe("names", () => {
                 "device"
             )
         ).toThrow(/more than one device/)
+    })
+
+    test("devices resolve within a named child or across the whole family", () => {
+        const children = [
+            {id: "joe", name: "Joe", devices: [{id: "d1", name: "Pixel"}]},
+            {id: "jane", name: "Jane", devices: [{id: "d2", name: "Jane's tablet"}]}
+        ]
+        expect(resolveFamilyDevice(children, "tablet")).toEqual({childId: "jane", deviceId: "d2"})
+        expect(resolveFamilyDevice(children, "tablet", "jane")).toEqual({childId: "jane", deviceId: "d2"})
+        expect(resolveFamilyDevice(children, "Pixel")).toEqual({childId: "joe", deviceId: "d1"})
+        expect(() => resolveFamilyDevice(children, "Pixel", "jane")).toThrow(/No device named/)
+        expect(() => resolveFamilyDevice(children, "Pixel", "sam")).toThrow(/No child named/)
+        const ambiguous = [
+            {id: "joe", name: "Joe", devices: [{id: "d1", name: "Tablet"}]},
+            {id: "jane", name: "Jane", devices: [{id: "d2", name: "Tablet"}]}
+        ]
+        expect(() => resolveFamilyDevice(ambiguous, "tablet")).toThrow(/more than one device/)
+        expect(resolveFamilyDevice(ambiguous, "tablet", "jane")).toEqual({childId: "jane", deviceId: "d2"})
     })
 
     test("resolves apps by display name and by everyday aliases", () => {
@@ -241,9 +291,81 @@ describe("actions", () => {
 })
 
 describe("MCP protocol", () => {
-    test("lists the tools that answer the parent questions", async () => {
+    test("lists every tool a Max parent can call", async () => {
         const response = await handleMcpMessage({jsonrpc: "2.0", id: 1, method: "tools/list"}, tools, async () => "")
-        expect(response && "result" in response ? (response.result as {tools: {name: string}[]}).tools.map((tool) => tool.name) : []).toEqual(["get_screen_time", "get_app_usage", "block_app", "allow_all_apps"])
+        expect(response && "result" in response ? (response.result as {tools: {name: string}[]}).tools.map((tool) => tool.name) : []).toEqual([
+            "get_screen_time",
+            "get_app_usage",
+            "block_app",
+            "allow_all_apps",
+            "get_family",
+            "update_family",
+            "invite_parent",
+            "cancel_invite",
+            "remove_parent",
+            "list_children",
+            "get_child",
+            "create_child",
+            "update_child",
+            "delete_child",
+            "update_child_config",
+            "grant_extra_time",
+            "get_timeline",
+            "list_notifications",
+            "mark_notifications_read",
+            "list_time_requests",
+            "approve_time_request",
+            "deny_time_request",
+            "list_devices",
+            "get_device",
+            "add_device",
+            "update_device",
+            "delete_device",
+            "new_pairing_code",
+            "locate_device",
+            "create_deactivation_code",
+            "reactivate_device",
+            "get_checkout_link",
+            "get_billing_portal_link"
+        ])
+    })
+
+    test("every tool has a valid input schema, no duplicates and a matching handler", () => {
+        const names = tools.map((tool) => tool.name)
+        expect(new Set(names).size).toBe(names.length)
+        for (const tool of tools) {
+            expect(tool.inputSchema.type).toBe("object")
+            const properties = (tool.inputSchema.properties ?? {}) as Record<string, unknown>
+            for (const key of (tool.inputSchema.required ?? []) as string[]) {
+                expect(properties, `${tool.name} requires ${key}`).toHaveProperty(key)
+            }
+            expect(toolCalls[tool.name], `${tool.name} has a handler`).toBeDefined()
+        }
+        expect(Object.keys(toolCalls).sort()).toEqual([...names].sort())
+    })
+
+    test("tool argument schemas report the failing field path", () => {
+        const bad = toolCalls.update_child_config!.schema.safeParse({child: "Joe", config: {system: {settingsBlocked: "yes"}}})
+        expect(bad.success).toBe(false)
+        expect(bad.error?.issues[0]?.path.join(".")).toBe("config.system.settingsBlocked")
+        expect(toolCalls.update_child_config!.schema.safeParse({child: "Joe", config: {apps: [{appId: "com.whatsapp", policy: "allow_always"}]}}).success).toBe(true)
+        expect(toolCalls.get_screen_time!.schema.safeParse({}).success).toBe(false)
+    })
+
+    test("client errors become tool errors while server failures stay internal", () => {
+        expect(asMcpToolError({statusCode: 404, statusMessage: "Child not found"})).toBeInstanceOf(McpToolError)
+        expect(asMcpToolError({statusCode: 404, statusMessage: "Child not found"})?.message).toBe("Child not found")
+        expect(asMcpToolError({statusCode: 409, statusMessage: "This request was already approved"})).toBeInstanceOf(McpToolError)
+        expect(asMcpToolError(new McpToolError("plain"))?.message).toBe("plain")
+        expect(asMcpToolError({statusCode: 500, statusMessage: "D1_ERROR"})).toBeNull()
+        expect(asMcpToolError(new Error("boom"))).toBeNull()
+        expect(asMcpToolError(undefined)).toBeNull()
+    })
+
+    test("callMcpTool turns bad arguments into tool errors with the field path", async () => {
+        const context = {user: {_id: "u1"}, family: {}} as never
+        await expect(callMcpTool({} as never, context, "no_such_tool", {})).rejects.toBeInstanceOf(McpToolError)
+        await expect(callMcpTool({} as never, context, "get_screen_time", {})).rejects.toThrow(/child/)
     })
 
     test("initialize describes the server and echoes a supported protocol version", async () => {
