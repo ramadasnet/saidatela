@@ -1,9 +1,9 @@
 // Mark all notifications of the family as read.
-import {markNotificationsRead} from "../../data/records"
 import {requireAuth} from "../../domain/auth/session"
+import {markFamilyNotificationsRead} from "../../domain/notifications/notify"
 
 export default defineEventHandler(async (event) => {
     const {family} = await requireAuth(event)
-    await markNotificationsRead(family._id, new Date())
+    await markFamilyNotificationsRead(family._id)
     return {ok: true}
 })

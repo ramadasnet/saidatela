@@ -23,19 +23,19 @@ The tree is validated with a zod schema in `server/utils/settings.ts` at startup
 
 Key groups:
 
-| Group                          | Purpose                                                                                    |
-| ------------------------------ | ------------------------------------------------------------------------------------------ |
-| `app`                          | Name, public URL, support email, ChatLab embed URL, store links                            |
-| `database`                     | Local SQLite path (development), D1 account id, database id and API token, purge interval  |
-| `auth`                         | Session cookie, magic link and invite lifetimes, Google, Microsoft and Apple OAuth clients |
-| `security.sessionSecret`       | HMAC secret for sessions, pairing codes, deactivation codes and magic links (required)     |
-| `mail`                         | SMTP for magic links and invitations (Cloudflare by default, only `password` is required)  |
-| `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention                |
-| `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                        |
-| `plans`                        | Limits and prices for Free, Plus and Max, plus the Stripe price ids                        |
-| `promo`                        | Plan given for free to every family until `endsAt` (empty disables it)                     |
-| `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                                |
-| `stripe`, `firebase`, `mapbox` | Third party credentials                                                                    |
+| Group                          | Purpose                                                                                                    |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `app`                          | Name, public URL, support email, ChatLab embed URL, store links                                            |
+| `database`                     | Local SQLite path (development), D1 account id, database id and API token, purge interval                  |
+| `auth`                         | Session cookie, magic link and invite lifetimes, Google, Microsoft and Apple OAuth clients                 |
+| `security.sessionSecret`       | HMAC secret for sessions, pairing codes, deactivation codes and magic links (required)                     |
+| `mail`                         | SMTP for magic links and invitations (Cloudflare by default, only `password` is required)                  |
+| `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention                                |
+| `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                                        |
+| `plans`                        | Limits (including custom schedules and `mcp`) and prices for Free, Plus and Max, plus the Stripe price ids |
+| `promo`                        | Plan given for free to every family until `endsAt` (empty disables it)                                     |
+| `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                                                |
+| `stripe`, `firebase`, `mapbox` | Third party credentials                                                                                    |
 
 ### Secrets from Infisical
 
@@ -101,18 +101,20 @@ Plan limits are also enforced on read: devices beyond the plan (first children a
 
 ## Parent API
 
-All routes require the parent session unless noted. The dashboard sends it as a cookie. `POST /api/mcp` accepts that cookie or `Authorization: Bearer`. A session created for an assistant is accepted only by that endpoint, and turning MCP off revokes it. Responses are JSON.
+All routes require the parent session unless noted. The dashboard sends it as a cookie. `POST /api/mcp` accepts that cookie or `Authorization: Bearer`. MCP is opt-in and requires the Max plan (`plans.<plan>.mcp`): a session created for an MCP client is accepted only by that endpoint, and turning MCP off or losing the plan revokes it. Responses are JSON.
 
-| Route                                                                                                                                                          | Purpose                                                              |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `GET /api/me`                                                                                                                                                  | Current parent (public)                                              |
-| `GET/PATCH /api/account` · `POST /api/account/agent-session`                                                                                                   | Account preferences (MCP opt-in) and an MCP-only assistant session   |
-| `POST /api/mcp`                                                                                                                                                | MCP tools for the signed-in parent. Refused unless MCP is enabled    |
-| `GET /api/auth/{google,microsoft,apple}` · `GET /api/auth/providers` · `POST /api/auth/magic-link` · `POST /api/auth/logout`                                   | Authentication                                                       |
-| `GET/PATCH /api/family` · `POST /api/family/invites` · `DELETE /api/family/invites/:id` · `POST /api/family/invites/accept` · `DELETE /api/family/members/:id` | Family and linked parents                                            |
-| `GET/POST /api/children` · `GET/PATCH/DELETE /api/children/:id`                                                                                                | Children and their configuration (`config` accepts partial sections) |
-| `POST /api/children/:id/extra-time` · `GET /api/children/:id/usage` · `GET /api/children/:id/events` · `POST /api/children/:id/devices`                        | Screen time, history, timeline, device registration                  |
-| `GET /api/devices` · `GET/PATCH/DELETE /api/devices/:id` · `POST /api/devices/:id/{pairing-code,locate,deactivation-code,reactivate}`                          | Devices                                                              |
-| `GET /api/notifications` · `POST /api/notifications/read`                                                                                                      | Dashboard notifications                                              |
-| `POST /api/billing/checkout` · `POST /api/billing/portal` · `POST /api/webhooks/stripe`                                                                        | Billing                                                              |
-| `GET /api/health` · `GET /api/ready`                                                                                                                           | Probes                                                               |
+| Route                                                                                                                                                          | Purpose                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /api/me`                                                                                                                                                  | Current parent (public)                                                          |
+| `GET/PATCH /api/account` · `POST /api/account/agent-session`                                                                                                   | Account preferences (MCP opt-in) and an MCP-only session                         |
+| `POST /api/mcp`                                                                                                                                                | MCP tools for the signed-in parent. Max plan only, refused unless MCP is enabled |
+| `GET /api/auth/{google,microsoft,apple}` · `GET /api/auth/providers` · `POST /api/auth/magic-link` · `POST /api/auth/logout`                                   | Authentication                                                                   |
+| `GET/PATCH /api/family` · `POST /api/family/invites` · `DELETE /api/family/invites/:id` · `POST /api/family/invites/accept` · `DELETE /api/family/members/:id` | Family and linked parents                                                        |
+| `GET/POST /api/children` · `GET/PATCH/DELETE /api/children/:id`                                                                                                | Children and their configuration (`config` accepts partial sections)             |
+| `POST /api/children/:id/extra-time` · `GET /api/children/:id/usage` · `GET /api/children/:id/events` · `POST /api/children/:id/devices`                        | Screen time, history, timeline, device registration                              |
+| `GET /api/devices` · `GET/PATCH/DELETE /api/devices/:id` · `POST /api/devices/:id/{pairing-code,locate,deactivation-code,reactivate}`                          | Devices                                                                          |
+| `GET /api/notifications` · `POST /api/notifications/read`                                                                                                      | Dashboard notifications                                                          |
+| `POST /api/billing/checkout` · `POST /api/billing/portal` · `POST /api/webhooks/stripe`                                                                        | Billing                                                                          |
+| `GET /api/health` · `GET /api/ready`                                                                                                                           | Probes                                                                           |
+
+`POST /api/mcp` is a stateless MCP server (JSON-RPC over POST) whose tools mirror the whole parent API: `get_family`, `update_family`, `invite_parent`, `cancel_invite`, `remove_parent`, `list_children`, `get_child`, `create_child`, `update_child`, `delete_child`, `update_child_config`, `grant_extra_time`, `get_timeline`, `list_notifications`, `mark_notifications_read`, `list_time_requests`, `approve_time_request`, `deny_time_request`, `list_devices`, `get_device`, `add_device`, `update_device`, `delete_device`, `new_pairing_code`, `locate_device`, `create_deactivation_code`, `reactivate_device`, `get_checkout_link` and `get_billing_portal_link`, plus the screen time answers `get_screen_time` and `get_app_usage` and the rule shortcuts `block_app` and `allow_all_apps`. Children, devices, parents and invites are identified by the names and emails the parent uses; owner-only actions (invites, removing parents, billing) fail for other parents. It needs the Max plan (`plans.*.mcp`) and the account opt-in.

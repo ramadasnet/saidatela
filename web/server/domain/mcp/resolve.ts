@@ -65,6 +65,36 @@ export function normalizeLabel(value: string): string {
         .trim()
 }
 
+// Pick one device by the name a parent uses, scoped to a named child when `childQuery` is given.
+// Otherwise it matches raw device names across the whole family first, so an exact "Pixel" wins
+// over another child's "Pixel 2". Only when the raw names cannot decide (ambiguous or unknown) does
+// the "Device (Child)" label retry the match — its error message names the choices the way a
+// parent would say them.
+export function resolveFamilyDevice(children: {id: string; name: string; devices: NamedItem[]}[], deviceQuery: string, childQuery?: string): {childId: string; deviceId: string} {
+    if (childQuery !== undefined) {
+        const child = resolveNamed(
+            children.map((entry) => ({id: entry.id, name: entry.name})),
+            childQuery,
+            "child"
+        )
+        const devices = children.find((entry) => entry.id === child.id)!.devices
+        return {childId: child.id, deviceId: resolveNamed(devices, deviceQuery, "device").id}
+    }
+    const ownerOf = (deviceId: string) => children.find((child) => child.devices.some((device) => device.id === deviceId))!.id
+    try {
+        const raw = children.flatMap((child) => child.devices.map((device) => ({id: device.id, name: device.name})))
+        const match = resolveNamed(raw, deviceQuery, "device")
+        return {childId: ownerOf(match.id), deviceId: match.id}
+    } catch (error) {
+        if (!(error instanceof McpToolError)) {
+            throw error
+        }
+    }
+    const labelled = children.flatMap((child) => child.devices.map((device) => ({id: device.id, name: `${device.name} (${child.name})`})))
+    const match = resolveNamed(labelled, deviceQuery, "device")
+    return {childId: ownerOf(match.id), deviceId: match.id}
+}
+
 // Pick the single child or device whose name matches the query.
 export function resolveNamed(items: NamedItem[], query: string, kind: string): NamedItem {
     const needle = normalizeLabel(query)

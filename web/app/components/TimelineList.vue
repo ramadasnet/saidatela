@@ -58,9 +58,9 @@ function describe(event: TimelineEvent): string {
         case "location_updated":
             return "Location reported"
         case "app_blocked":
-            return `Blocked ${data.name || data.appId || "an app"} via the assistant${data.by ? `, by ${data.by}` : ""}`
+            return `Blocked ${data.name || data.appId || "an app"} via MCP${data.by ? `, by ${data.by}` : ""}`
         case "apps_allowed":
-            return `All apps allowed for the rest of the day via the assistant${data.by ? `, by ${data.by}` : ""}`
+            return `All apps allowed for the rest of the day via MCP${data.by ? `, by ${data.by}` : ""}`
         default:
             return event.type
     }

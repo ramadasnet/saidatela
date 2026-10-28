@@ -105,6 +105,7 @@
             "children": 1,
             "devicesPerChild": 1,
             "customSchedules": false,
+            "mcp": false,
             "priceEur": 0
         },
         "plus": {
@@ -113,6 +114,7 @@
             "children": 2,
             "devicesPerChild": 2,
             "customSchedules": true,
+            "mcp": false,
             "priceEur": 39,
             "stripePriceId": ""
         },
@@ -122,6 +124,7 @@
             "children": 10,
             "devicesPerChild": 10,
             "customSchedules": true,
+            "mcp": true,
             "priceEur": 59,
             "stripePriceId": ""
         }

@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
         setResponseStatus(event, 400)
         return {jsonrpc: "2.0", id: null, error: {code: -32700, message: "Parse error"}}
     }
-    const response = await handleMcpBody(body, mcpTools, (name, args) => callMcpTool(context, name, args))
+    const response = await handleMcpBody(body, mcpTools, (name, args) => callMcpTool(event, context, name, args))
     if (response === null) {
         setResponseStatus(event, 202)
         return null

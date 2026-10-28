@@ -3,6 +3,6 @@ import {serializeAccount} from "../../domain/account/preferences"
 import {requireAuth} from "../../domain/auth/session"
 
 export default defineEventHandler(async (event) => {
-    const {user} = await requireAuth(event)
-    return serializeAccount(user)
+    const {user, family} = await requireAuth(event)
+    return serializeAccount(user, family)
 })

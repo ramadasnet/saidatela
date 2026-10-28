@@ -6,7 +6,7 @@ import {requireAuth} from "../../domain/auth/session"
 const bodySchema = z.object({mcpEnabled: z.boolean()})
 
 export default defineEventHandler(async (event) => {
-    const {user} = await requireAuth(event)
+    const {user, family} = await requireAuth(event)
     const body = await readValidatedBody(event, bodySchema.parse)
-    return setMcpEnabled(user, body.mcpEnabled)
+    return setMcpEnabled(user, family, body.mcpEnabled)
 })

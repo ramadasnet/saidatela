@@ -14,15 +14,19 @@ import {
     getChild,
     getFamily,
     getTimeRequest,
+    getTimeRequestInFamily,
     getUser,
     insertTimeRequest,
     latestTimeRequest,
+    listTimeRequests,
     listUsersByFamily
 } from "../../data/records"
 import {isUniqueViolation} from "../../data/sql"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
+import {parseId} from "../../utils/object-id"
 import {getSettings} from "../../utils/settings"
+import type {AuthContext} from "../auth/session"
 import {enqueueTimeRequestExtraTime} from "../devices/commands"
 import {recordEvent, recordEventOnce} from "../events/record"
 import {sendMail} from "../mail/send"
@@ -245,6 +249,27 @@ async function afterDecision(request: Doc<TimeRequestDocument>, family: Doc<Fami
         })
     }
     logger.info("TimeRequests.decide", `Request ${request._id}`, decision, by)
+}
+
+// Pending and recent requests of a family (optionally one child), with the deterministic expiry
+// sweep on read so the listing never shows a stale "pending" row. Shared by the API route and MCP.
+export async function listFamilyTimeRequests(context: AuthContext, filter: {childId?: string; pendingOnly?: boolean}): Promise<TimeRequestSummary[]> {
+    await expirePendingTimeRequests({familyId: context.family._id}, localDate(new Date(), context.family.timezone))
+    return serializeTimeRequests(await listTimeRequests({familyId: context.family._id, childId: filter.childId, status: filter.pendingOnly ? "pending" : undefined}, 50))
+}
+
+// Decide one request of the family exactly once, from the dashboard or an MCP tool.
+export async function decideFamilyTimeRequest(context: AuthContext, requestId: string, decision: TimeRequestDecision): Promise<TimeRequestSummary> {
+    const request = await getTimeRequestInFamily(parseId(requestId, "time request"), context.family._id)
+    if (!request) {
+        throw createError({statusCode: 404, statusMessage: "Request not found"})
+    }
+    const outcome = await decideTimeRequest(request, decision, context.user._id)
+    const [summary] = await serializeTimeRequests([outcome.request])
+    if (!outcome.decidedNow || !summary) {
+        throw createError({statusCode: 409, statusMessage: outcome.redirect === "already-approved" ? "This request was already approved" : outcome.redirect === "already-denied" ? "This request was already denied" : "This request has expired"})
+    }
+    return summary
 }
 
 // Serialize requests with child and device names resolved.

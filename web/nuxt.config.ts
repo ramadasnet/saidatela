@@ -7,7 +7,7 @@ const appHost = new URL(settings.app.url).hostname
 
 // Only expose the plan attributes the browser needs (limits and prices, never Stripe identifiers).
 const publicPlans = Object.fromEntries(
-    Object.entries(settings.plans).map(([id, plan]) => [id, {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, priceEur: plan.priceEur}])
+    Object.entries(settings.plans).map(([id, plan]) => [id, {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, mcp: plan.mcp, priceEur: plan.priceEur}])
 )
 
 export default defineNuxtConfig({

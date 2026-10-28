@@ -18,6 +18,7 @@ export interface AccountSummary {
     email: string
     displayName?: string
     mcpEnabled: boolean
+    mcpAvailable: boolean
     mcpEndpoint: string
 }
 
@@ -27,6 +28,7 @@ export interface PlanLimits {
     children: number
     devicesPerChild: number
     customSchedules: boolean
+    mcp: boolean
     priceEur: number
 }
 
