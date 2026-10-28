@@ -69,7 +69,7 @@ async function save() {
                 <label class="checkbox"><input v-model="form.system.storeBlocked" type="checkbox" /> Block Play Store / App Store</label>
                 <div class="row" style="margin-top: 8px">
                     <label class="checkbox"><input v-model="form.nextDns.enabled" type="checkbox" /> Use NextDNS</label>
-                    <input v-model="form.nextDns.code" class="input compact" type="text" placeholder="NextDNS configuration ID" :required="form.nextDns.enabled" maxlength="12" />
+                    <input v-model="form.nextDns.code" class="input compact" type="text" placeholder="NextDNS ID" :required="form.nextDns.enabled" maxlength="12" />
                     <small class="muted"
                         >The device will use the encrypted endpoint <span class="mono">https://dns.nextdns.io/{{ form.nextDns.code || "id" }}</span></small
                     >

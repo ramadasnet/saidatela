@@ -46,7 +46,7 @@ export const childConfigPatchSchema = z.object({
     system: z.object({settingsBlocked: z.boolean(), storeBlocked: z.boolean()}).optional(),
     nextDns: z
         .object({enabled: z.boolean(), code: z.string().trim().max(40)})
-        .refine((value) => !value.enabled || /^[a-z0-9]{4,12}$/i.test(value.code), {message: "NextDNS configuration ID must be 4 to 12 letters or digits"})
+        .refine((value) => !value.enabled || /^[a-z0-9]{4,12}$/i.test(value.code), {message: "NextDNS config ID must be 4 to 12 letters or digits"})
         .nullable()
         .optional(),
     schedules: z.array(scheduleSchema).max(50).optional()
