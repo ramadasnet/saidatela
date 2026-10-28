@@ -8,7 +8,7 @@ import {deleteSession, deleteSessionByTokenHash, getFamily, getSessionByTokenHas
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
-import {isMcpEnabled} from "../account/preferences"
+import {disableMcpForFamily, isMcpEnabled} from "../account/preferences"
 import {mcpPlanMessage, planLimits} from "../family/entitlement"
 
 export interface AuthContext {
@@ -178,11 +178,19 @@ export async function requireSession(event: H3Event, audience: SessionAudience):
         logger.error("Session.requireAuth", `User ${loaded.user._id}`, "Family is missing")
         throw createError({statusCode: 500, statusMessage: "Family record is missing"})
     }
-    const decision = decideSessionAccess({scope: loaded.scope, audience, mcpEnabled: isMcpEnabled(loaded.user), planAllowsMcp: planLimits(family).mcp, sessionGeneration: loaded.mcpGeneration, userGeneration: loaded.user.preferences?.mcpGeneration})
+    const planAllowsMcp = planLimits(family).mcp
+    const decision = decideSessionAccess({scope: loaded.scope, audience, mcpEnabled: isMcpEnabled(loaded.user), planAllowsMcp, sessionGeneration: loaded.mcpGeneration, userGeneration: loaded.user.preferences?.mcpGeneration})
     if (!decision.ok) {
         if (decision.revoke) {
-            await deleteSessionByTokenHash(loaded.tokenHash)
-            logger.info("Session.revoke", `User ${loaded.user._id}`, "Assistant session revoked because MCP is unavailable")
+            if (isMcpEnabled(loaded.user) && !planAllowsMcp) {
+                // The family lost the plan entitlement: turn MCP off for every parent and drop all
+                // assistant sessions, not just the token that was presented.
+                await disableMcpForFamily(family._id)
+                logger.info("Session.revoke", `User ${loaded.user._id}`, "Assistant sessions revoked because the plan does not include MCP")
+            } else {
+                await deleteSessionByTokenHash(loaded.tokenHash)
+                logger.info("Session.revoke", `User ${loaded.user._id}`, "Assistant session revoked because MCP is unavailable")
+            }
         }
         clearAssistantCookie(event, loaded)
         throw createError({statusCode: decision.statusCode, statusMessage: decision.statusMessage})

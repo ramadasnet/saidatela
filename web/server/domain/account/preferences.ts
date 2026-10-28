@@ -2,7 +2,7 @@
 import type {AccountSummary} from "~~/shared/types/api"
 import type {FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
-import {deleteMcpSessions, setMcpEnabled as setMcpEnabledRow} from "../../data/records"
+import {deleteMcpSessions, listUsersByFamily, setMcpEnabled as setMcpEnabledRow} from "../../data/records"
 import {getSettings} from "../../utils/settings"
 import logger from "../../utils/logger"
 import {mcpPlanMessage, planLimits} from "../family/entitlement"
@@ -41,4 +41,19 @@ export async function setMcpEnabled(user: Doc<UserDocument>, family: Doc<FamilyD
         logger.info("Account.preferences", `User ${user._id}`, "MCP enabled")
     }
     return serializeAccount({...user, preferences: {...user.preferences, mcpEnabled}, updatedAt: now}, family)
+}
+
+// Turn MCP off for every parent of a family whose plan no longer includes it, the same way an
+// individual opt-out does: the generation bump and the assistant session sweep make every existing
+// assistant session unusable, so a later upgrade requires opting in and creating a new session.
+export async function disableMcpForFamily(familyId: string): Promise<void> {
+    const now = new Date()
+    for (const user of await listUsersByFamily(familyId)) {
+        if (!isMcpEnabled(user)) {
+            continue
+        }
+        await setMcpEnabledRow(user._id, false, now)
+        const removed = await deleteMcpSessions(user._id)
+        logger.info("Account.preferences", `User ${user._id}`, `MCP disabled with the plan, revoked ${removed} assistant sessions`)
+    }
 }

@@ -13,9 +13,13 @@ import {serializeFamily} from "./serialize"
 // Update the family name and/or timezone and return the updated summary.
 export async function updateFamilyDetails(context: AuthContext, input: {name?: string; timezone?: string}): Promise<FamilySummary> {
     const {family, user} = context
-    await updateFamily(family._id, {...input, updatedAt: new Date()})
+    const now = new Date()
+    await updateFamily(family._id, {...input, updatedAt: now})
     logger.info("Family.update", `Family ${family._id}`, `User ${user._id}`, Object.keys(input).join(", "))
-    return serializeFamily({...family, ...input})
+    // Refresh the shared context: batched MCP calls read context.family after this update (for
+    // example a timezone change must reach a later grant_extra_time or get_screen_time).
+    Object.assign(family, {...input, updatedAt: now})
+    return serializeFamily(family)
 }
 
 // Invite another parent by email. The link is returned so it can be shared manually when

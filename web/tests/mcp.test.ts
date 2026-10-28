@@ -130,6 +130,21 @@ describe("names", () => {
         expect(resolveFamilyDevice(ambiguous, "tablet", "jane")).toEqual({childId: "jane", deviceId: "d2"})
     })
 
+    test("an exact raw device name wins over longer names, labels disambiguate the rest", () => {
+        const children = [
+            {id: "jane", name: "Jane", devices: [{id: "d1", name: "Pixel"}]},
+            {id: "joe", name: "Joe", devices: [{id: "d2", name: "Pixel 2"}]}
+        ]
+        expect(resolveFamilyDevice(children, "Pixel")).toEqual({childId: "jane", deviceId: "d1"})
+        const duplicate = [
+            {id: "jane", name: "Jane", devices: [{id: "d3", name: "Tablet"}]},
+            {id: "joe", name: "Joe", devices: [{id: "d4", name: "Tablet"}]}
+        ]
+        expect(() => resolveFamilyDevice(duplicate, "tablet")).toThrow(/Tablet \(Jane\), Tablet \(Joe\)/)
+        expect(resolveFamilyDevice(duplicate, "Tablet (Joe)")).toEqual({childId: "joe", deviceId: "d4"})
+        expect(resolveFamilyDevice(duplicate, "tablet", "joe")).toEqual({childId: "joe", deviceId: "d4"})
+    })
+
     test("resolves apps by display name and by everyday aliases", () => {
         const installed = [
             {appId: "com.whatsapp", name: "WhatsApp"},

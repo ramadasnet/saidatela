@@ -96,6 +96,13 @@ async function copyToken() {
             <div v-else>
                 <strong>MCP is available on the Max plan</strong>
                 <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">Upgrade to let MCP clients such as AI assistants manage your family.</p>
+                <div v-if="account.mcpEnabled" class="row spread" style="margin-top: 16px">
+                    <div>
+                        <strong>Enable MCP</strong>
+                        <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">MCP is switched on, but your plan does not include it, so requests are refused. Turn it off here, or upgrade to keep using it.</p>
+                    </div>
+                    <button class="switch" :class="{on: account.mcpEnabled}" type="button" role="switch" :aria-checked="account.mcpEnabled" aria-label="Enable MCP" :disabled="busy" @click="toggleMcp"></button>
+                </div>
                 <div class="form-actions" style="margin-top: 14px">
                     <NuxtLink class="button button-primary" to="/pricing">Upgrade</NuxtLink>
                 </div>

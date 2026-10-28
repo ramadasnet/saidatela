@@ -7,8 +7,9 @@ import {findFamilyByStripeCustomer, getFamily, insertWebhookEvent, updateFamily}
 import {isUniqueViolation} from "../../data/sql"
 import logger from "../../utils/logger"
 import {getSettings, requireSetting} from "../../utils/settings"
+import {disableMcpForFamily} from "../account/preferences"
 import {addNotification} from "../notifications/notify"
-import {pruneCustomSchedules} from "../family/entitlement"
+import {planLimits, pruneCustomSchedules} from "../family/entitlement"
 
 let client: Stripe | undefined
 
@@ -108,7 +109,12 @@ export async function applySubscription(subscription: Stripe.Subscription): Prom
     }
     // Entitlements can shrink on downgrade or subscription end: prune what the new effective plan
     // no longer allows (custom schedules) so nothing keeps being enforced without entitlement.
-    await pruneCustomSchedules({...family, plan: nextPlan, stripeSubscriptionStatus: subscription.status})
+    const updatedFamily = {...family, plan: nextPlan, stripeSubscriptionStatus: subscription.status}
+    await pruneCustomSchedules(updatedFamily)
+    // A plan without MCP turns the opt-in off for every parent and revokes all assistant sessions.
+    if (!planLimits(updatedFamily).mcp) {
+        await disableMcpForFamily(family._id)
+    }
     logger.info("Billing.applySubscription", `Family ${family._id}`, `Plan ${nextPlan}`, `Status ${subscription.status}`)
 }
 
