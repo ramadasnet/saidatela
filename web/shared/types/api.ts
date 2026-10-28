@@ -56,7 +56,7 @@ export interface FamilySummary {
     promoEndsAt?: string
     members: FamilyMember[]
     invites: FamilyInvite[]
-    usage: {children: number; parents: number}
+    usage: {children: number; parents: number; unprotectedDevices: number}
 }
 
 export interface ProtectionSummary {
