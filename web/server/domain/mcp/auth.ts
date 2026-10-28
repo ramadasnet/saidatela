@@ -1,9 +1,9 @@
-// Gate every MCP request on the existing parent session and the account preference.
+// Gate every MCP request on the parent session, the account preference and the plan entitlement.
 import type {H3Event} from "h3"
 import {requireSession, type AuthContext} from "../auth/session"
 
-// Require a parent session that may call MCP, and reject the request when MCP is off.
-// An assistant session presented while MCP is off is revoked. A dashboard session is left in place.
+// Require a parent session that may call MCP, and reject the request when MCP is off or the plan
+// does not include it. An assistant session presented then is revoked. A dashboard session is left in place.
 export async function requireMcp(event: H3Event): Promise<AuthContext> {
     try {
         return await requireSession(event, "mcp")

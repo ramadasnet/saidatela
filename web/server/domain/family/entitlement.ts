@@ -13,6 +13,9 @@ import {enqueueForChild} from "../devices/commands"
 const activeSubscriptionStatuses = ["active", "trialing", "past_due"] as const
 const activeStatuses = new Set<string>(activeSubscriptionStatuses)
 
+// Refusal shown when a family tries MCP on a plan that does not include it.
+export const mcpPlanMessage = "MCP is available on the Max plan. Upgrade to use it."
+
 // Plan granted to every family by the free promo while it runs, otherwise null.
 export function promoPlan(now = new Date()): PlanId | null {
     const {plan, endsAt} = getSettings().promo
@@ -39,7 +42,7 @@ export function planSettings(family: Pick<FamilyDocument, "plan" | "stripeSubscr
 // Public limits payload for a family.
 export function planLimits(family: Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus">): PlanLimits {
     const plan = planSettings(family)
-    return {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, priceEur: plan.priceEur}
+    return {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, mcp: plan.mcp, priceEur: plan.priceEur}
 }
 
 // Fail when the family already has as many children as the plan allows.

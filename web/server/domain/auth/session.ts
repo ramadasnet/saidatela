@@ -9,6 +9,7 @@ import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 import {isMcpEnabled} from "../account/preferences"
+import {mcpPlanMessage, planLimits} from "../family/entitlement"
 
 export interface AuthContext {
     user: Doc<UserDocument>
@@ -32,26 +33,27 @@ export function assistantSessionMatches(input: {mcpEnabled: boolean; sessionGene
     return input.mcpEnabled && (input.sessionGeneration ?? 0) === (input.userGeneration ?? 0)
 }
 
-// Assistant sessions open only the MCP endpoint, and only while the parent keeps MCP enabled.
-// A dashboard login is unchanged. Disabling MCP revokes assistant sessions and leaves dashboard logins in place.
-export function decideSessionAccess(input: {scope?: "mcp"; audience: SessionAudience; mcpEnabled: boolean; sessionGeneration?: number; userGeneration?: number}): SessionAccess {
+// Assistant sessions open only the MCP endpoint, and only while the parent keeps MCP enabled on a
+// plan that includes it. A dashboard login is unchanged. Disabling MCP or losing the plan revokes
+// assistant sessions and leaves dashboard logins in place.
+export function decideSessionAccess(input: {scope?: "mcp"; audience: SessionAudience; mcpEnabled: boolean; planAllowsMcp: boolean; sessionGeneration?: number; userGeneration?: number}): SessionAccess {
     if (input.audience === "dashboard") {
         if (input.scope === "mcp") {
             return {ok: false, statusCode: 401, statusMessage: "Authentication required", revoke: false}
         }
         return {ok: true}
     }
-    if (input.scope === "mcp" && !assistantSessionMatches(input)) {
-        const disabled = !input.mcpEnabled
-        return {
-            ok: false,
-            statusCode: 403,
-            statusMessage: disabled ? "MCP access is disabled. Enable it in account preferences." : "This assistant session is no longer valid. Create a new one in account preferences.",
-            revoke: true
-        }
+    if (input.scope === "mcp" && !assistantSessionMatches({mcpEnabled: input.mcpEnabled && input.planAllowsMcp, sessionGeneration: input.sessionGeneration, userGeneration: input.userGeneration})) {
+        const statusMessage = !input.mcpEnabled ? "MCP access is disabled. Enable it in account preferences." : !input.planAllowsMcp ? mcpPlanMessage : "This assistant session is no longer valid. Create a new one in account preferences."
+        return {ok: false, statusCode: 403, statusMessage, revoke: true}
     }
-    if (!input.mcpEnabled) {
-        return {ok: false, statusCode: 403, statusMessage: "MCP access is disabled. Enable it in account preferences.", revoke: false}
+    if (input.scope !== "mcp") {
+        if (!input.mcpEnabled) {
+            return {ok: false, statusCode: 403, statusMessage: "MCP access is disabled. Enable it in account preferences.", revoke: false}
+        }
+        if (!input.planAllowsMcp) {
+            return {ok: false, statusCode: 403, statusMessage: mcpPlanMessage, revoke: false}
+        }
     }
     return {ok: true}
 }
@@ -87,6 +89,10 @@ export async function issueAssistantSession(userId: string): Promise<{token: str
     const current = await getUser(userId)
     if (!current || !isMcpEnabled(current)) {
         throw createError({statusCode: 403, statusMessage: "Enable MCP in account preferences before connecting an assistant."})
+    }
+    const family = await getFamily(current.familyId)
+    if (!family || !planLimits(family).mcp) {
+        throw createError({statusCode: 403, statusMessage: mcpPlanMessage})
     }
     const generation = current.preferences?.mcpGeneration ?? 0
     const token = generateOpaqueToken(32)
@@ -167,19 +173,19 @@ export async function requireSession(event: H3Event, audience: SessionAudience):
     if (!loaded) {
         throw createError({statusCode: 401, statusMessage: "Authentication required"})
     }
-    const decision = decideSessionAccess({scope: loaded.scope, audience, mcpEnabled: isMcpEnabled(loaded.user), sessionGeneration: loaded.mcpGeneration, userGeneration: loaded.user.preferences?.mcpGeneration})
-    if (!decision.ok) {
-        if (decision.revoke) {
-            await deleteSessionByTokenHash(loaded.tokenHash)
-            logger.info("Session.revoke", `User ${loaded.user._id}`, "Assistant session revoked because MCP is disabled")
-        }
-        clearAssistantCookie(event, loaded)
-        throw createError({statusCode: decision.statusCode, statusMessage: decision.statusMessage})
-    }
     const family = await getFamily(loaded.user.familyId)
     if (!family) {
         logger.error("Session.requireAuth", `User ${loaded.user._id}`, "Family is missing")
         throw createError({statusCode: 500, statusMessage: "Family record is missing"})
+    }
+    const decision = decideSessionAccess({scope: loaded.scope, audience, mcpEnabled: isMcpEnabled(loaded.user), planAllowsMcp: planLimits(family).mcp, sessionGeneration: loaded.mcpGeneration, userGeneration: loaded.user.preferences?.mcpGeneration})
+    if (!decision.ok) {
+        if (decision.revoke) {
+            await deleteSessionByTokenHash(loaded.tokenHash)
+            logger.info("Session.revoke", `User ${loaded.user._id}`, "Assistant session revoked because MCP is unavailable")
+        }
+        clearAssistantCookie(event, loaded)
+        throw createError({statusCode: decision.statusCode, statusMessage: decision.statusMessage})
     }
     return {user: loaded.user, family}
 }
@@ -189,12 +195,17 @@ export async function requireAuth(event: H3Event): Promise<AuthContext> {
     return requireSession(event, "dashboard")
 }
 
-// Require the family owner (billing and member management).
-export async function requireOwner(event: H3Event): Promise<AuthContext> {
-    const context = await requireAuth(event)
+// Fail unless the signed-in parent owns the family (billing and member management).
+export function assertFamilyOwner(context: AuthContext): void {
     if (context.family.ownerUserId !== context.user._id) {
         throw createError({statusCode: 403, statusMessage: "Only the family owner can do this"})
     }
+}
+
+// Require the family owner (billing and member management).
+export async function requireOwner(event: H3Event): Promise<AuthContext> {
+    const context = await requireAuth(event)
+    assertFamilyOwner(context)
     return context
 }
 

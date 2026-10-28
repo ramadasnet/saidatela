@@ -29,6 +29,7 @@ const planSchema = z.object({
     children: int.min(1),
     devicesPerChild: int.min(1),
     customSchedules: bool,
+    mcp: bool,
     priceEur: z.coerce.number().min(0),
     stripePriceId: str.default("")
 })
