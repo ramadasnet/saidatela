@@ -1,4 +1,4 @@
-// Implement the social login flow with short-lived PKCE transactions.
+// Implement the Google / Microsoft / Apple login flow with short-lived PKCE (or nonce) transactions.
 import {createHash} from "node:crypto"
 import type {H3Event} from "h3"
 import {isValidTimezone} from "~~/shared/time"
@@ -23,6 +23,7 @@ export async function beginOAuth(event: H3Event, provider: AuthProvider): Promis
     const state = generateOpaqueToken(32)
     const codeVerifier = generateOpaqueToken(48)
     const challenge = createHash("sha256").update(codeVerifier).digest("base64url")
+    const nonce = definition.pkce ? undefined : generateOpaqueToken(24)
     const query = getQuery(event)
     const now = new Date()
     await insertOAuthTransaction({
@@ -30,7 +31,7 @@ export async function beginOAuth(event: H3Event, provider: AuthProvider): Promis
         provider,
         stateHash: hashSecret(state),
         codeVerifier,
-        nonce: definition.idTokenNonce ? challenge : undefined,
+        nonce,
         redirect: normalizeRedirect(query.redirect),
         inviteToken: typeof query.invite === "string" ? query.invite : undefined,
         timezone: typeof query.timezone === "string" && isValidTimezone(query.timezone) ? query.timezone : undefined,
@@ -45,8 +46,8 @@ export async function beginOAuth(event: H3Event, provider: AuthProvider): Promis
     url.searchParams.set("response_type", "code")
     url.searchParams.set("scope", definition.scopes.join(" "))
     url.searchParams.set("state", state)
-    if (definition.idTokenNonce) {
-        url.searchParams.set("nonce", challenge)
+    if (nonce) {
+        url.searchParams.set("nonce", nonce)
     } else {
         url.searchParams.set("code_challenge", challenge)
         url.searchParams.set("code_challenge_method", "S256")
@@ -57,7 +58,7 @@ export async function beginOAuth(event: H3Event, provider: AuthProvider): Promis
     return url.toString()
 }
 
-// Exchange an authorization code for provider tokens.
+// Exchange an authorization code for the provider tokens.
 async function exchangeCode(provider: AuthProvider, code: string, codeVerifier: string): Promise<OAuthTokens> {
     const definition = getOAuthProvider(provider)
     const body = new URLSearchParams({
@@ -67,8 +68,7 @@ async function exchangeCode(provider: AuthProvider, code: string, codeVerifier: 
         client_id: definition.clientId,
         client_secret: definition.clientSecret
     })
-    // Providers using the ID token nonce do not support PKCE, so there is no verifier to send.
-    if (!definition.idTokenNonce) {
+    if (definition.pkce) {
         body.set("code_verifier", codeVerifier)
     }
     const response = await fetch(definition.tokenUrl, {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body})
@@ -76,16 +76,12 @@ async function exchangeCode(provider: AuthProvider, code: string, codeVerifier: 
         logger.error("OAuth.exchangeCode", provider, `Provider returned status ${response.status}`)
         throw createError({statusCode: 502, statusMessage: `Login with ${definition.label} failed (${response.status})`})
     }
-    const token = (await response.json()) as {access_token?: string; id_token?: string}
-    if (!token.access_token && !token.id_token) {
-        logger.error("OAuth.exchangeCode", provider, "Token response carried no usable token")
-        throw createError({statusCode: 502, statusMessage: `Login with ${definition.label} returned no token`})
-    }
-    return {accessToken: token.access_token, idToken: token.id_token}
+    return (await response.json()) as OAuthTokens
 }
 
 // Consume the OAuth transaction, find or create the parent account and establish a session.
-export async function finishOAuth(event: H3Event, provider: AuthProvider, code: string, state: string, displayNameHint = ""): Promise<string> {
+// `displayName` is the name a provider posts to the callback (Apple, first authorization only).
+export async function finishOAuth(event: H3Event, provider: AuthProvider, code: string, state: string, displayName?: string): Promise<string> {
     const transaction = await consumeOAuthTransaction(provider, hashSecret(state), new Date())
     if (!transaction) {
         logger.warn("OAuth.finish", provider, "OAuth transaction is invalid or expired")
@@ -93,8 +89,7 @@ export async function finishOAuth(event: H3Event, provider: AuthProvider, code: 
     }
     const tokens = await exchangeCode(provider, code, transaction.codeVerifier)
     const profile = await getOAuthProvider(provider).fetchProfile(tokens, transaction.nonce)
-    // The display name posted by Apple on the first authorization is not part of the ID token claims.
-    profile.displayName = profile.displayName || displayNameHint || undefined
+    profile.displayName ||= displayName
     const user = await findOrCreateUser(identityFromProfile(provider, profile), signupTimezone(event, transaction.timezone))
     if (transaction.inviteToken) {
         await acceptInvite(user, transaction.inviteToken).catch((error) => logger.warn("OAuth.finish", `User ${user._id}`, "Invite could not be accepted", error))

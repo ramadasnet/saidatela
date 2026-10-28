@@ -41,14 +41,14 @@ Key groups:
 
 Instead of putting every secret in `settings.secret.json`, the app can load them from Infisical when it starts. Create a machine identity with Universal Auth and read access to the project environment, then set only `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID` (plus `SDT_INFISICAL_ENVIRONMENT` if it is not `prod`) in the environment. Store the other variables in Infisical with the same `SDT_` prefixed names.
 
-| Variable                            | Description                                                                                     | Default when unset                                   |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `SDT_INFISICAL_CLIENT_ID`     | Infisical Universal Auth client ID; when set, startup loads the other variables from Infisical. | Unset; Infisical is not used                         |
+| Variable                      | Description                                                                                     | Default when unset                             |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `SDT_INFISICAL_CLIENT_ID`     | Infisical Universal Auth client ID; when set, startup loads the other variables from Infisical. | Unset; Infisical is not used                   |
 | `SDT_INFISICAL_CLIENT_SECRET` | Infisical Universal Auth client secret.                                                         | Unset; required with `SDT_INFISICAL_CLIENT_ID` |
 | `SDT_INFISICAL_PROJECT_ID`    | Infisical project ID.                                                                           | Unset; required with `SDT_INFISICAL_CLIENT_ID` |
-| `SDT_INFISICAL_ENVIRONMENT`   | Infisical environment slug.                                                                     | `prod`                                               |
-| `SDT_INFISICAL_SECRET_PATH`   | Infisical folder path that holds the secrets.                                                   | `/`                                                  |
-| `SDT_INFISICAL_SITE_URL`      | Infisical instance URL, for the EU cloud or a self-hosted instance.                             | `https://app.infisical.com`                          |
+| `SDT_INFISICAL_ENVIRONMENT`   | Infisical environment slug.                                                                     | `prod`                                         |
+| `SDT_INFISICAL_SECRET_PATH`   | Infisical folder path that holds the secrets.                                                   | `/`                                            |
+| `SDT_INFISICAL_SITE_URL`      | Infisical instance URL, for the EU cloud or a self-hosted instance.                             | `https://app.infisical.com`                    |
 
 The dev server, production start and the Docker image preload `server/preload.ts` before settings are read. Builds, typechecks and tests do not contact Infisical. Variables that already have a value in the environment are kept, so locally exported `SDT_` variables win over Infisical. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the app to apply it.
 
@@ -65,7 +65,7 @@ bun test
 
 `make dev` runs the `saidatela-dev` Cloudflare Tunnel with the credentials in `.cloudflared/credentials.json` (not committed). It generates `.cloudflared/config.yml` from `app.url`: the `app.url` host routes to port 3010, and the same host with an `-admin` suffix on the first label routes to port 3011 (reserved for the future admin). Both hostnames need a DNS route to the tunnel (`cloudflared tunnel route dns saidatela-dev <host>`).
 
-Login providers appear on `/login` only when configured (a Google, Microsoft or Apple client id, or the SMTP password for magic links). OAuth callback URLs are `<app.url>/api/auth/{google,microsoft,apple}/callback`. Sign in with Apple uses a Services ID as `auth.apple.clientId`, plus `teamId`, `keyId` and a `.p8` `privateKey` (inline PEM or a file path); its callback must be registered as the Services ID return URL, which Apple POSTs to — a public `app.url` over HTTPS is required for it to work.
+Login providers appear on `/login` only when configured (Google, Microsoft or Apple client id, or the SMTP password for magic links). The login page asks `GET /api/auth/providers` which methods are configured, so secrets loaded into the environment at startup (Infisical) also enable them. OAuth callback URLs are `<app.url>/api/auth/google/callback`, `<app.url>/api/auth/microsoft/callback` and `<app.url>/api/auth/apple/callback` (Apple posts to it). For Apple, `auth.apple.clientId` is the Services ID, and `teamId`, `keyId` and `privateKey` (the `.p8` contents or a path to it) come from the Sign in with Apple key. Every provider signs in to the account with the same verified email address, and the provider is linked to it on first use. Apple users who hide their email get a private relay address, which only matches an account created with that address. Microsoft accepts personal accounts only (the `consumers` endpoint, and the ID token tenant is checked): work and school addresses are set by the organization and do not prove ownership, so those users sign in with another option. The Microsoft app registration must allow personal accounts.
 
 ## Production
 
@@ -84,9 +84,9 @@ A Cloudflare Worker (`cron/`) has one cron trigger per distinct expression in `j
 - Run a job by hand: `curl -X POST <app.url>/api/jobs -H "Authorization: Bearer <jobs.secret>" -H "Content-Type: application/json" -d '{"job": "promoExpiry"}'`.
 - Add a job: write it in `server/domain/jobs/`, register it in `server/domain/jobs/index.ts` and give it a schedule.
 
-| Job           | Purpose                                                                                                                                  |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `promoExpiry` | After `promo.endsAt`, moves families without a subscription back to Free: prunes schedules, syncs devices and notifies the parents once. |
+| Job           | Purpose                                                                                                                                                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `promoExpiry` | After `promo.endsAt`, moves families without a subscription back to Free: prunes schedules, syncs devices and notifies the parents once. A family is retried when that work fails, and a subscription saved before the prune keeps its schedules. |
 
 Plan limits are also enforced on read: devices beyond the plan (first children and first paired devices, earliest created) receive a state that restricts nothing.
 
@@ -108,7 +108,7 @@ All routes require the parent session unless noted. The dashboard sends it as a 
 | `GET /api/me`                                                                                                                                                  | Current parent (public)                                              |
 | `GET/PATCH /api/account` · `POST /api/account/agent-session`                                                                                                   | Account preferences (MCP opt-in) and an MCP-only assistant session   |
 | `POST /api/mcp`                                                                                                                                                | MCP tools for the signed-in parent. Refused unless MCP is enabled    |
-| `GET /api/auth/{google,microsoft,apple}` · `POST /api/auth/magic-link` · `POST /api/auth/logout`                                                               | Authentication                                                       |
+| `GET /api/auth/{google,microsoft,apple}` · `GET /api/auth/providers` · `POST /api/auth/magic-link` · `POST /api/auth/logout`                                   | Authentication                                                       |
 | `GET/PATCH /api/family` · `POST /api/family/invites` · `DELETE /api/family/invites/:id` · `POST /api/family/invites/accept` · `DELETE /api/family/members/:id` | Family and linked parents                                            |
 | `GET/POST /api/children` · `GET/PATCH/DELETE /api/children/:id`                                                                                                | Children and their configuration (`config` accepts partial sections) |
 | `POST /api/children/:id/extra-time` · `GET /api/children/:id/usage` · `GET /api/children/:id/events` · `POST /api/children/:id/devices`                        | Screen time, history, timeline, device registration                  |

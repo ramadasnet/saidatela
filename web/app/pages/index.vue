@@ -93,7 +93,7 @@ useSeoMeta({
                 <li>
                     <span>1</span>
                     <strong>Add your child</strong>
-                    <p class="muted">Sign in with Google, Microsoft or an email link, register a child and pick their daily limits and hours.</p>
+                    <p class="muted">Sign in with Google, Microsoft, Apple or an email link, register a child and pick their daily limits and hours.</p>
                 </li>
                 <li>
                     <span>2</span>

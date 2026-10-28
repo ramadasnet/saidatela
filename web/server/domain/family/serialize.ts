@@ -9,6 +9,7 @@ import {countUnprotectedDevices, effectivePlan, paidPlan, planLimits} from "./en
 // Load members, invites and counts for a family.
 export async function serializeFamily(family: Doc<FamilyDocument>): Promise<FamilySummary> {
     const now = new Date()
+    const limits = planLimits(family)
     const [members, invites, children, unprotectedDevices] = await Promise.all([listUsersByFamily(family._id), listInvites(family._id, now), countChildren(family._id), countUnprotectedDevices(family)])
     const plan = effectivePlan(family)
     return {
@@ -16,7 +17,7 @@ export async function serializeFamily(family: Doc<FamilyDocument>): Promise<Fami
         name: family.name,
         timezone: family.timezone,
         plan,
-        limits: planLimits(family),
+        limits,
         subscriptionStatus: family.stripeSubscriptionStatus,
         planPeriodEnd: family.planPeriodEnd?.toISOString(),
         promoEndsAt: plan !== paidPlan(family) ? getSettings().promo.endsAt : undefined,

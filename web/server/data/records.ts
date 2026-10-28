@@ -245,10 +245,38 @@ export async function listFamiliesPendingPromoExpiry(endsAt: Date): Promise<Doc<
     return result.rows.map(familyFromRow)
 }
 
-// Mark the promo end as processed for a family. Returns false when another run already marked it.
+// A crashed claim stays taken for this long. It is shorter than the hourly cron, so the next run can retry it.
+export const promoExpiryClaimLeaseMs = 15 * 60 * 1000
+
+// Take a retryable claim. This does not finish the family: completion is recorded only after the work succeeds.
+// Returns false when another run holds a fresh claim or the family is already finished.
 export async function claimPromoExpiry(id: string, endsAt: Date, now: Date): Promise<boolean> {
-    const changes = await execute(`UPDATE families SET promo_expired_at = ?, updated_at = ? WHERE id = ? AND (promo_expired_at IS NULL OR promo_expired_at != ?)`, [iso(endsAt), iso(now), id, iso(endsAt)])
+    const staleBefore = new Date(now.getTime() - promoExpiryClaimLeaseMs)
+    const changes = await execute(`UPDATE families SET promo_expiry_claimed_at = ?, updated_at = ? WHERE id = ? AND (promo_expired_at IS NULL OR promo_expired_at != ?) AND (promo_expiry_claimed_at IS NULL OR promo_expiry_claimed_at <= ?)`, [
+        iso(now),
+        iso(now),
+        id,
+        iso(endsAt),
+        iso(staleBefore)
+    ])
     return changes === 1
+}
+
+// Record that the promo end was processed, and only while this run still holds the claim.
+export async function completePromoExpiry(id: string, endsAt: Date, claimedAt: Date, now: Date): Promise<boolean> {
+    const changes = await execute(`UPDATE families SET promo_expired_at = ?, promo_expiry_claimed_at = NULL, updated_at = ? WHERE id = ? AND promo_expiry_claimed_at = ? AND (promo_expired_at IS NULL OR promo_expired_at != ?)`, [
+        iso(endsAt),
+        iso(now),
+        id,
+        iso(claimedAt),
+        iso(endsAt)
+    ])
+    return changes === 1
+}
+
+// Drop a claim after a failed attempt so the family can be retried without waiting out the lease.
+export async function releasePromoExpiryClaim(id: string, claimedAt: Date, now: Date): Promise<void> {
+    await execute(`UPDATE families SET promo_expiry_claimed_at = NULL, updated_at = ? WHERE id = ? AND promo_expiry_claimed_at = ?`, [iso(now), id, iso(claimedAt)])
 }
 
 // ---- Invites, sessions, login tokens, oauth ----
@@ -442,8 +470,23 @@ export async function deleteChild(id: string): Promise<void> {
     await execute(`DELETE FROM children WHERE id = ?`, [id])
 }
 
-export async function clearSchedules(familyId: string, now: Date): Promise<void> {
-    await execute(`UPDATE children SET config = json_set(config, '$.schedules', json('[]')), updated_at = ? WHERE family_id = ?`, [iso(now), familyId])
+// Clear stored schedules only while the family row is not on a paid plan that includes them.
+// The subscription check is in the same UPDATE as the write, so a subscription update cannot commit between the decision and the delete.
+export async function clearSchedulesIfUnentitled(familyId: string, plans: readonly string[], statuses: readonly string[], now: Date): Promise<number> {
+    const hasSchedules = `json_array_length(json_extract(config, '$.schedules')) > 0`
+    const clear = `UPDATE children SET config = json_set(config, '$.schedules', json('[]')), updated_at = ? WHERE family_id = ? AND ${hasSchedules}`
+    if (!plans.length || !statuses.length) {
+        return execute(clear, [iso(now), familyId])
+    }
+    const planList = [...plans]
+    const statusList = [...statuses]
+    return execute(`${clear} AND EXISTS (SELECT 1 FROM families WHERE id = ? AND (stripe_subscription_status IS NULL OR stripe_subscription_status NOT IN (${placeholders(statusList)}) OR plan NOT IN (${placeholders(planList)})))`, [
+        iso(now),
+        familyId,
+        familyId,
+        ...statusList,
+        ...planList
+    ])
 }
 
 export async function childNames(ids: string[]): Promise<NameRow[]> {

@@ -5,10 +5,15 @@ import {tmpdir} from "node:os"
 import path from "node:path"
 import {createId} from "../server/data/ids"
 import {
+    claimPromoExpiry,
+    clearSchedulesIfUnentitled,
     compareAndSetChildConfig,
+    completePromoExpiry,
     deleteUsageByChild,
     findUserByProvider,
+    getChild,
     getDevice,
+    getFamily,
     grantRequestMinutes,
     insertChild,
     insertDevice,
@@ -16,10 +21,16 @@ import {
     insertTimeRequest,
     insertUser,
     listAppUsage,
+    listFamiliesPendingPromoExpiry,
+    promoExpiryClaimLeaseMs,
+    releasePromoExpiryClaim,
+    updateChild,
+    updateFamily,
     updateUserProfile,
     upsertAppUsage
 } from "../server/data/records"
 import {closeDatabase, execute, isUniqueViolation, pingDatabase} from "../server/data/sql"
+import {countUnprotectedDevices} from "../server/domain/family/entitlement"
 import {resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
 
@@ -180,5 +191,66 @@ describe("D1 constraints", () => {
             resetSettings()
             await closeDatabase()
         }
+    })
+
+    test("promo expiry can be retried, and a current subscription keeps its schedules", async () => {
+        const now = new Date()
+        const createdAt = new Date("2026-01-01T00:00:00.000Z")
+        const endsAt = new Date("2026-06-01T00:00:00.000Z")
+        const plans = ["plus", "max"]
+        const statuses = ["active", "trialing", "past_due"]
+        const familyId = createId()
+        const childId = createId()
+        const scheduled: ChildConfig = {...config, schedules: [{id: "sch_1", name: "Night", days: ["sun"], start: "20:00", end: "21:00", action: "block_all", apps: []}]}
+        await insertFamily({_id: familyId, name: "Promo", ownerUserId: createId(), timezone: "UTC", plan: "plus", createdAt, updatedAt: createdAt})
+        await insertChild({_id: childId, familyId, name: "Ada", color: "#2f5bea", config: scheduled, createdAt, updatedAt: createdAt})
+        const pending = async () => (await listFamiliesPendingPromoExpiry(endsAt)).some((family) => family._id === familyId)
+        expect(await pending()).toBe(true)
+        expect(await claimPromoExpiry(familyId, endsAt, now)).toBe(true)
+        expect(await claimPromoExpiry(familyId, endsAt, new Date(now.getTime() + 1000))).toBe(false)
+        expect(await pending()).toBe(true)
+        await releasePromoExpiryClaim(familyId, now, now)
+        const stale = new Date(now.getTime() - promoExpiryClaimLeaseMs - 1000)
+        expect(await claimPromoExpiry(familyId, endsAt, stale)).toBe(true)
+        expect(await claimPromoExpiry(familyId, endsAt, now)).toBe(true)
+        expect(await completePromoExpiry(familyId, endsAt, stale, now)).toBe(false)
+        expect(await completePromoExpiry(familyId, endsAt, now, now)).toBe(true)
+        expect(await pending()).toBe(false)
+        expect(await claimPromoExpiry(familyId, endsAt, now)).toBe(false)
+
+        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(1)
+        expect((await getChild(childId))?.config.schedules).toEqual([])
+        await updateChild(childId, {config: scheduled, updatedAt: now})
+        await updateFamily(familyId, {plan: "plus", stripeSubscriptionStatus: "active", updatedAt: now})
+        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(0)
+        expect((await getChild(childId))?.config.schedules).toHaveLength(1)
+        await updateFamily(familyId, {stripeSubscriptionStatus: "canceled", updatedAt: now})
+        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(1)
+        expect((await getChild(childId))?.config.schedules).toEqual([])
+
+        // The promo grants the Plus plan (2 children, 2 devices per child): the third paired device on
+        // one child is outside coverage. Pending devices are not paired and do not count.
+        const family = (await getFamily(familyId))!
+        const device = (status: "pending" | "active") =>
+            insertDevice({
+                _id: createId(),
+                familyId,
+                childId,
+                name: createId(),
+                platform: "android",
+                status,
+                protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+                pinConfigured: false,
+                apps: [],
+                allowAllAppsUntil: null,
+                createdAt: now,
+                updatedAt: now
+            })
+        await device("active")
+        await device("active")
+        await device("pending")
+        expect(await countUnprotectedDevices(family)).toBe(0)
+        await device("active")
+        expect(await countUnprotectedDevices(family)).toBe(1)
     })
 })

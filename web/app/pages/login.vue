@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Parents login: Google, Microsoft or email magic link.
+// Parents login: Google, Microsoft, Apple or email magic link.
 import {Apple, ArrowRight, Mail} from "lucide-vue-next"
 
 definePageMeta({
@@ -59,7 +59,10 @@ async function sendLink() {
             <section>
                 <p class="eyebrow">Parents</p>
                 <h2>Sign in or create your account</h2>
-                <p class="muted">Use your Google, Microsoft or Apple account, or get a one time link by email. No passwords to remember. The first sign in creates your family; linked parents can join through an invitation.</p>
+                <p class="muted">
+                    Use your Google, personal Microsoft or Apple account, or get a one time link by email. Accounts with the same email address sign in to the same parent account. No passwords to remember. The first sign in creates your family;
+                    linked parents can join through an invitation.
+                </p>
                 <p v-if="invite" class="alert alert-info">You are accepting an invitation. Sign in with the email address the invitation was sent to.</p>
             </section>
             <section class="card">

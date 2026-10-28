@@ -56,6 +56,7 @@ export interface FamilySummary {
     promoEndsAt?: string
     members: FamilyMember[]
     invites: FamilyInvite[]
+    // unprotectedDevices counts paired devices outside the plan's children/devices-per-child coverage.
     usage: {children: number; parents: number; unprotectedDevices: number}
 }
 

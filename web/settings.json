@@ -36,15 +36,13 @@
         },
         "microsoft": {
             "clientId": "",
-            "clientSecret": "",
-            "tenant": "common"
+            "clientSecret": ""
         },
+        // Sign in with Apple: clientId is the Services ID, privateKey the .p8 key contents or a path to the file.
         "apple": {
-            // Sign in with Apple Services ID, e.g. "com.example.saidatela.web". Its return URL is <app.url>/api/auth/apple/callback.
             "clientId": "",
             "teamId": "",
             "keyId": "",
-            // .p8 signing key contents or a path to the key file.
             "privateKey": ""
         }
     },
