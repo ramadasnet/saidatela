@@ -225,8 +225,8 @@ class MonitorService : LifecycleService() {
     /** Shows / clears the "protection incomplete" alert depending on the required permissions. */
     private fun checkPermissions() {
         val incomplete = graph.enforcement.refreshPermissions()
-        val protectionActive = graph.stateStore.current?.protection?.active ?: false
-        if (incomplete && protectionActive && graph.stateStore.current != null) {
+        val state = graph.stateStore.current
+        if (incomplete && state != null && state.protection.active && state.restricted) {
             graph.notifications.showProtectionIncomplete()
         } else {
             graph.notifications.cancelProtectionIncomplete()

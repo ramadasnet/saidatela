@@ -72,6 +72,7 @@ Returned by `GET /api/device/state` and by every `POST /api/device/heartbeat`. T
         "disabledBy": null,
         "reactivateAt": null
     },
+    "restricted": true,
     "allowance": {
         "date": "2026-09-16",
         "dailyLimitSeconds": 7200,
@@ -120,10 +121,11 @@ Field semantics:
 
 - `revision` changes whenever the parent edits anything about this child or device. Clients may use it to detect configuration changes.
 - `protection`: server side view. `disabledBy` is `pin` or `code`. When `reactivateAt` is set, the client re-enables protection at that instant even if offline. When `active` is `false` and `reactivateAt` is `null`, protection stays off until the parent or the device re-enables it.
+- `restricted` is `false` when the family plan does not cover this device (beyond the first `children` children, or the first `devicesPerChild` paired devices of a child, earliest created first). The client must then enforce nothing at all — including locally held block selections such as iOS Screen Time tokens — while staying paired and sending heartbeats. `config` still carries a rule set that restricts nothing, and the saved child rules are enforced again as soon as the plan covers the device (for example after an upgrade).
 - `allowance` is the effective value for **today** in the family timezone, already resolved for holiday mode. `dailyLimitSeconds: null` means unlimited. `usedSeconds` is the total across **all** devices of the child, which is how screen time stays in sync between devices. `remainingSeconds` is `max(0, dailyLimitSeconds + extraSeconds - usedSeconds)` or `null` when unlimited.
 - `window` is the effective allowed time of day for today (holiday aware). `null` means the device can be used at any time. Outside the window the device is completely blocked (only `allow_always` apps are **not** exempt: the time of day restriction always applies).
 - `config` is the full weekly configuration, so the client can enforce offline across midnight and on following days. A `null` weekday limit means unlimited, a `null` weekday window means unrestricted.
-- A device the family plan does not cover (beyond the first `children` children, or the first `devicesPerChild` paired devices of a child, earliest created first) receives a state that restricts nothing: no limits, windows, app policies, system blocks, NextDNS or schedules. It stays paired and keeps sending heartbeats.
+- A device the family plan does not cover receives `restricted: false` plus a config that restricts nothing: no limits, windows, app policies, system blocks, NextDNS or schedules. It stays paired and keeps sending heartbeats.
 - `config.extraTimePresets` is the configured set of minute amounts accepted by `POST /api/device/time-request`. Clients must use this array for the blocked-screen choices rather than hard-coding values.
 - `config.apps` lists only apps with a non default policy. Anything not listed follows the default policy (allowed while the child still has allowance and is inside the window).
     - `allow_always`: usable even when the allowance is exhausted. Time of day windows and `block_all` schedules still apply.
@@ -139,6 +141,8 @@ Field semantics:
     - `reactivate`: payload `{}`. The parent asked to re-enable protection immediately.
 
 ### Enforcement precedence (both platforms)
+
+`restricted == false` (the plan does not cover the device) overrides everything below: enforce nothing, including locally held block selections, but keep sending heartbeats.
 
 1. Protection disabled (`protection.active == false`) → enforce nothing, but keep sending heartbeats.
 2. Outside `window` → block everything (block screen), including `allow_always` apps.

@@ -94,6 +94,9 @@ public enum PolicyEngine {
 
     /// Applies the precedence list to produce the shield plan.
     private static func makePlan(state: DeviceState, protection: ProtectionStatus, insideWindow: Bool, blockAll: Schedule?, allowOnly: Schedule?, remaining: Int?, allowAllApps: Bool) -> ShieldPlan {
+        // The plan does not cover this device: nothing is enforced, local selections included.
+        guard state.restricted else { return .clear }
+
         // 1. Protection disabled → nothing is enforced.
         guard protection.active else { return .clear }
 

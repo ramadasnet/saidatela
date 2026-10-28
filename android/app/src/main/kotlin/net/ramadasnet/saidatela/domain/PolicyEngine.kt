@@ -92,8 +92,9 @@ class PolicyEngine {
             return Decision.Allow(countsUsage = false)
         }
 
-        // 1. Protection paused: no enforcement. Screen time is still counted (except allow_always apps).
-        if (!state.protection.active) {
+        // 1. Protection paused or the plan does not cover this device: no enforcement.
+        //    Screen time is still counted (except allow_always apps).
+        if (!state.protection.active || !state.restricted) {
             return Decision.Allow(countsUsage = !allowAlways)
         }
 
@@ -140,7 +141,7 @@ class PolicyEngine {
 
     /** True when the whole device is currently blocked (outside window or block_all schedule), used by the UI. */
     fun isDeviceBlocked(state: DeviceState, now: ZonedDateTime, window: TimeWindow?): BlockReason? {
-        if (!state.protection.active) return null
+        if (!state.protection.active || !state.restricted) return null
         if (!TimeRules.isInsideWindow(window, now.toLocalTime())) return BlockReason.OUTSIDE_WINDOW
         if (!allowAllAppsActive(state, now) && TimeRules.activeSchedules(state.config, now).any { it.action == Schedule.BLOCK_ALL }) return BlockReason.SCHEDULE
         return null

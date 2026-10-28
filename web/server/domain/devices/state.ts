@@ -58,7 +58,8 @@ export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<C
     const today = localDate(now, family.timezone)
     const protection = await settleProtection(device, now)
     const allowAllAppsUntil = await settleAllowAllApps(device, now)
-    const config = deviceConfigForState((await isDeviceEntitled(family, device._id)) ? await currentChildConfig(child, today) : unrestrictedConfig)
+    const entitled = await isDeviceEntitled(family, device._id)
+    const config = deviceConfigForState(entitled ? await currentChildConfig(child, today) : unrestrictedConfig)
     const day = effectiveDay(config, today)
     const [usage, commands] = await Promise.all([getUsage(child._id, today), pendingCommands(device._id)])
     // The revision must change for everything the client has to react to: child and device
@@ -77,6 +78,7 @@ export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<C
         timezone: family.timezone,
         device: {id: device._id, name: device.name, platform: device.platform, childId: child._id, childName: child.name},
         protection: serializeProtection(protection),
+        restricted: entitled,
         allowance: {
             date: today,
             dailyLimitSeconds: day.dailyLimitMinutes === null ? null : day.dailyLimitMinutes * 60,

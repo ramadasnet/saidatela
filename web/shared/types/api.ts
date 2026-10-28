@@ -169,6 +169,8 @@ export interface DeviceState {
     timezone: string
     device: {id: string; name: string; platform: Platform; childId: string; childName: string}
     protection: ProtectionSummary
+    // False when the family plan does not cover this device: clients must enforce nothing.
+    restricted: boolean
     allowance: DeviceStateAllowance
     window: ClockWindow | null
     config: DeviceStateConfig

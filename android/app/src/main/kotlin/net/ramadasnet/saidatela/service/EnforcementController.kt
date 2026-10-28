@@ -115,7 +115,7 @@ class EnforcementController(
         val exempt = isExempt(packageName)
 
         // A missing required permission blocks everything except Settings (needed to restore it), the launcher and us.
-        if (protectionIncomplete && state.protection.active && !exempt && !PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName)) {
+        if (protectionIncomplete && state.protection.active && state.restricted && !exempt && !PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName)) {
             return Decision.Block(BlockReason.PROTECTION_INCOMPLETE)
         }
 
