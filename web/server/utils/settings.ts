@@ -70,6 +70,7 @@ export const settingsSchema = z.object({
         inviteDays: int.min(1),
         google: z.object({clientId: str, clientSecret: str}),
         microsoft: z.object({clientId: str, clientSecret: str, tenant: str}),
+        apple: z.object({clientId: str, teamId: str, keyId: str, privateKey: str})
     }),
     security: z.object({
         sessionSecret: str,

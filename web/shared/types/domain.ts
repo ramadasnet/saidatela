@@ -9,7 +9,7 @@ export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun"
 export type AppPolicy = "allow_always" | "block"
 export type ScheduleAction = "allow_only" | "block_all"
 export type ProtectionMethod = "pin" | "code"
-export type AuthProvider = "google" | "microsoft"
+export type AuthProvider = "google" | "microsoft" | "apple"
 export type DeviceCommandType = "locate" | "sync" | "extra_time" | "reactivate"
 export type EventType =
     | "app_installed"

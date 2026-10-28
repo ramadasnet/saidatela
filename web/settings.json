@@ -38,6 +38,14 @@
             "clientId": "",
             "clientSecret": "",
             "tenant": "common"
+        },
+        "apple": {
+            // Sign in with Apple Services ID, e.g. "com.example.saidatela.web". Its return URL is <app.url>/api/auth/apple/callback.
+            "clientId": "",
+            "teamId": "",
+            "keyId": "",
+            // .p8 signing key contents or a path to the key file.
+            "privateKey": ""
         }
     },
     "security": {
