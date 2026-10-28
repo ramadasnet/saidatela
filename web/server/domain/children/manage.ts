@@ -1,0 +1,71 @@
+// Child lifecycle and rule changes shared by the parent API routes and the MCP tools.
+import type {H3Event} from "h3"
+import type {ChildSummary} from "~~/shared/types/api"
+import {defaultChildConfig} from "~~/shared/screen-time"
+import {localDate} from "~~/shared/time"
+import type {ChildDocument} from "~~/shared/types/domain"
+import type {Doc} from "~~/shared/types/domain"
+import {createId} from "../../data/ids"
+import {insertChild, updateChild} from "../../data/records"
+import logger from "../../utils/logger"
+import {getSettings} from "../../utils/settings"
+import type {AuthContext} from "../auth/session"
+import {enqueueForChild} from "../devices/commands"
+import {recordEvent} from "../events/record"
+import {assertCanAddChild, assertCustomSchedules, enforceChildLimit} from "../family/entitlement"
+import {addExtraTime} from "../usage/usage"
+import {applyConfigPatch, type ChildConfigPatch} from "./config"
+import {deleteChildRecords} from "./remove"
+import {serializeChild} from "./serialize"
+
+// Register a child with the default screen time configuration and return its summary.
+export async function createChildEntry(context: AuthContext, input: {name: string; color: string}): Promise<ChildSummary> {
+    const {family, user} = context
+    await assertCanAddChild(family)
+    const screenTime = getSettings().screenTime
+    const now = new Date()
+    const child = {_id: createId(), familyId: family._id, name: input.name, color: input.color, config: defaultChildConfig(screenTime.defaultDailyLimitMinutes, screenTime.defaultWindow), createdAt: now, updatedAt: now}
+    await insertChild(child)
+    // The pre-check cannot see concurrent creates: re-check after the insert and roll back the
+    // excess so the plan limit holds even under a race.
+    await enforceChildLimit(family, child._id)
+    logger.info("Children.create", `Child ${child._id}`, `Family ${family._id}`, `User ${user._id}`)
+    return serializeChild(child, family)
+}
+
+// Apply name, color and configuration patches to a child, then notify the child's devices.
+export async function updateChildEntry(event: H3Event, context: AuthContext, child: Doc<ChildDocument>, input: {name?: string; color?: string; config?: ChildConfigPatch}): Promise<ChildSummary> {
+    const {family, user} = context
+    const config = input.config ? applyConfigPatch(child.config, input.config) : child.config
+    if (input.config?.schedules) {
+        assertCustomSchedules(family, config.schedules.length)
+    }
+    const now = new Date()
+    await updateChild(child._id, {name: input.name, color: input.color, config, updatedAt: now})
+    logger.info("Children.update", `Child ${child._id}`, `User ${user._id}`, [...(input.name ? ["name"] : []), ...(input.color ? ["color"] : []), ...Object.keys(input.config ?? {})].join(", "))
+    if (input.config) {
+        event.waitUntil(enqueueForChild(child._id, "sync"))
+    }
+    return serializeChild({...child, name: input.name ?? child.name, color: input.color ?? child.color, config, updatedAt: now}, family)
+}
+
+// Delete a child together with its devices, usage, commands, events, requests and notifications.
+export async function deleteChildEntry(context: AuthContext, child: Doc<ChildDocument>): Promise<void> {
+    const removedDevices = await deleteChildRecords(child._id)
+    logger.info("Children.delete", `Child ${child._id}`, `User ${context.user._id}`, `${removedDevices} devices removed`)
+}
+
+// Grant extra screen time for today and notify the child's devices.
+export async function grantExtraTime(event: H3Event, context: AuthContext, child: Doc<ChildDocument>, minutes: number): Promise<ChildSummary> {
+    const {family, user} = context
+    const presets = getSettings().screenTime.extraTimePresets
+    if (!presets.includes(minutes)) {
+        throw createError({statusCode: 400, statusMessage: `Extra time must be one of ${presets.join(", ")} minutes`})
+    }
+    const today = localDate(new Date(), family.timezone)
+    await addExtraTime(family._id, child._id, today, minutes)
+    await recordEvent(family._id, child._id, {type: "extra_time", data: {minutes, by: user.displayName || user.email}})
+    logger.info("Children.extraTime", `Child ${child._id}`, `User ${user._id}`, `${minutes} minutes`)
+    event.waitUntil(enqueueForChild(child._id, "extra_time", {minutes}))
+    return serializeChild(child, family)
+}

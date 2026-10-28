@@ -70,6 +70,11 @@ export function filterWifiConnections<T extends {type: string; data: Record<stri
     return {events: kept, lastSsid: ssid}
 }
 
+// Timeline of a child, optionally filtered by device, newest first. Shared by the route and MCP.
+export async function childTimeline(childId: string, filter: {deviceId?: string; before?: Date}, limit: number): Promise<TimelineEvent[]> {
+    return serializeEvents(await listEvents({childId, deviceId: filter.deviceId, before: filter.before}, limit))
+}
+
 // Serialize events with the device names resolved.
 export async function serializeEvents(events: EventDocument[]): Promise<TimelineEvent[]> {
     const deviceIds = [...new Set(events.filter((event) => event.deviceId).map((event) => event.deviceId!))]

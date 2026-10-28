@@ -1,0 +1,40 @@
+// Family settings and membership changes shared by the parent API routes and the MCP tools.
+import type {FamilySummary} from "~~/shared/types/api"
+import {deleteFamilyInvite, updateFamily} from "../../data/records"
+import {generateOpaqueToken} from "../../utils/codes"
+import logger from "../../utils/logger"
+import {getSettings} from "../../utils/settings"
+import type {AuthContext} from "../auth/session"
+import {isMailConfigured, sendMail} from "../mail/send"
+import {inviteEmail} from "../mail/templates"
+import {createInvite} from "./account"
+import {serializeFamily} from "./serialize"
+
+// Update the family name and/or timezone and return the updated summary.
+export async function updateFamilyDetails(context: AuthContext, input: {name?: string; timezone?: string}): Promise<FamilySummary> {
+    const {family, user} = context
+    await updateFamily(family._id, {...input, updatedAt: new Date()})
+    logger.info("Family.update", `Family ${family._id}`, `User ${user._id}`, Object.keys(input).join(", "))
+    return serializeFamily({...family, ...input})
+}
+
+// Invite another parent by email. The link is returned so it can be shared manually when
+// outbound mail is not configured.
+export async function inviteParent(context: AuthContext, email: string): Promise<{family: FamilySummary; link?: string}> {
+    const {family, user} = context
+    const token = generateOpaqueToken(32)
+    await createInvite(family, user._id, email, token)
+    const link = `${getSettings().app.url}/invite?token=${encodeURIComponent(token)}`
+    if (isMailConfigured()) {
+        await sendMail({to: email, ...inviteEmail(link, user.displayName || user.email, family.name)})
+    }
+    return {family: await serializeFamily(family), link: isMailConfigured() ? undefined : link}
+}
+
+// Cancel a pending invitation of the family.
+export async function cancelFamilyInvite(context: AuthContext, inviteId: string): Promise<void> {
+    const deleted = await deleteFamilyInvite(inviteId, context.family._id)
+    if (!deleted) {
+        throw createError({statusCode: 404, statusMessage: "Invitation not found"})
+    }
+}
