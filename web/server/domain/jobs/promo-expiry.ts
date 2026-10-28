@@ -21,8 +21,9 @@ export async function expirePromo(): Promise<number> {
     }
     let count = 0
     for (const family of await listFamiliesPendingPromoExpiry(endsAt)) {
-        // Claim the family first, so overlapping runs never notify twice.
-        if (!(await claimPromoExpiry(family._id, endsAt, now)) || isPlanAtLeast(paidPlan(family), promo.plan)) {
+        // Nothing to do for a family whose paid plan is at least as good as the promo.
+        if (isPlanAtLeast(paidPlan(family), promo.plan)) {
+            await claimPromoExpiry(family._id, endsAt, now)
             continue
         }
         // Pruning already synced the devices of the children that lost schedules.
@@ -30,11 +31,19 @@ export async function expirePromo(): Promise<number> {
         const devices = (await listActiveDevicesByFamily(family._id)).filter((device) => !pruned.has(device.childId))
         await Promise.all(devices.map((device) => enqueueCommand(device, "sync")))
         const limits = planLimits(family)
-        await addNotification(family._id, {
-            type: "plan_changed",
-            title: `Free ${settings.plans[promo.plan].name} ended`,
-            message: `Your family is now on the ${limits.name} plan: only the first ${limits.children === 1 ? "child" : `${limits.children} children`} and ${limits.devicesPerChild === 1 ? "device" : `${limits.devicesPerChild} devices`} per child stay protected. Subscribe to protect everyone again.`
-        })
+        // The dedupe key (family + promo end) keeps a rerun after a partial failure from notifying twice.
+        await addNotification(
+            family._id,
+            {
+                type: "plan_changed",
+                title: `Free ${settings.plans[promo.plan].name} ended`,
+                message: `Your family is now on the ${limits.name} plan: only the first ${limits.children === 1 ? "child" : `${limits.children} children`} and ${limits.devicesPerChild === 1 ? "device" : `${limits.devicesPerChild} devices`} per child stay protected. Subscribe to protect everyone again.`
+            },
+            `promo-expiry:${family._id}:${endsAt.toISOString()}`
+        )
+        // Mark the family processed only after every step succeeded, so a failed run keeps it
+        // pending and the next run retries whatever was left unfinished.
+        await claimPromoExpiry(family._id, endsAt, now)
         count++
     }
     return count

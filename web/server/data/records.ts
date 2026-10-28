@@ -245,7 +245,7 @@ export async function listFamiliesPendingPromoExpiry(endsAt: Date): Promise<Doc<
     return result.rows.map(familyFromRow)
 }
 
-// Mark the promo end as processed for a family. Returns false when another run already claimed it.
+// Mark the promo end as processed for a family. Returns false when another run already marked it.
 export async function claimPromoExpiry(id: string, endsAt: Date, now: Date): Promise<boolean> {
     const changes = await execute(`UPDATE families SET promo_expired_at = ?, updated_at = ? WHERE id = ? AND (promo_expired_at IS NULL OR promo_expired_at != ?)`, [iso(endsAt), iso(now), id, iso(endsAt)])
     return changes === 1
