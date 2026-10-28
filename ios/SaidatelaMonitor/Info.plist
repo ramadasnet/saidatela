@@ -20,8 +20,8 @@
     <string>$(MARKETING_VERSION)</string>
     <key>CFBundleVersion</key>
     <string>$(CURRENT_PROJECT_VERSION)</string>
-    <key>SAIDATELA_API_BASE_URL</key>
-    <string>$(SAIDATELA_API_BASE_URL)</string>
+    <key>SDT_API_BASE_URL</key>
+    <string>$(SDT_API_BASE_URL)</string>
     <key>NSExtension</key>
     <dict>
         <key>NSExtensionPointIdentifier</key>

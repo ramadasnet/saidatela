@@ -2,7 +2,7 @@
 import {describe, expect, test} from "bun:test"
 import {deviceStateRevision} from "../server/domain/devices/state"
 
-process.env.SAIDATELA_security_sessionSecret = "test-secret"
+process.env.SDT_security_sessionSecret = "test-secret"
 
 describe("deviceStateRevision", () => {
     const child = new Date("2026-10-04T10:00:00.000Z")

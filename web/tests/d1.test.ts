@@ -38,10 +38,10 @@ const config: ChildConfig = {
 
 beforeAll(async () => {
     delete process.env.APP_ENV
-    process.env.SAIDATELA_database_localPath = path.join(dir, "test.sqlite")
-    process.env.SAIDATELA_database_accountId = ""
-    process.env.SAIDATELA_database_databaseId = ""
-    process.env.SAIDATELA_database_apiToken = ""
+    process.env.SDT_database_localPath = path.join(dir, "test.sqlite")
+    process.env.SDT_database_accountId = ""
+    process.env.SDT_database_databaseId = ""
+    process.env.SDT_database_apiToken = ""
     resetSettings()
     await closeDatabase()
 })
@@ -165,10 +165,10 @@ describe("D1 constraints", () => {
     test("production does not create a local database file", async () => {
         const file = path.join(dir, "prod.sqlite")
         process.env.APP_ENV = "production"
-        process.env.SAIDATELA_database_localPath = file
-        process.env.SAIDATELA_database_accountId = ""
-        process.env.SAIDATELA_database_databaseId = ""
-        process.env.SAIDATELA_database_apiToken = ""
+        process.env.SDT_database_localPath = file
+        process.env.SDT_database_accountId = ""
+        process.env.SDT_database_databaseId = ""
+        process.env.SDT_database_apiToken = ""
         resetSettings()
         await closeDatabase()
         try {
@@ -176,7 +176,7 @@ describe("D1 constraints", () => {
             expect(existsSync(file)).toBe(false)
         } finally {
             delete process.env.APP_ENV
-            process.env.SAIDATELA_database_localPath = path.join(dir, "test.sqlite")
+            process.env.SDT_database_localPath = path.join(dir, "test.sqlite")
             resetSettings()
             await closeDatabase()
         }

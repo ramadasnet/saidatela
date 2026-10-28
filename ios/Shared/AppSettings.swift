@@ -24,13 +24,13 @@ struct AppSettings {
     /// lookup falls back to the containing app's Info.plist (same xcconfig values) before the defaults.
     init(bundle: Bundle = .main) {
         let info = AppSettings.info(for: bundle)
-        defaultAPIBaseURL = (info["SAIDATELA_API_BASE_URL"] as? String).flatMap { URL(string: $0) } ?? URL(string: "https://saidatela.app")!
-        pairingScheme = (info["SAIDATELA_PAIRING_SCHEME"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "saidatela"
-        heartbeatActiveInterval = AppSettings.seconds(info["SAIDATELA_HEARTBEAT_ACTIVE_SECONDS"], fallback: 60)
-        heartbeatIdleInterval = AppSettings.seconds(info["SAIDATELA_HEARTBEAT_IDLE_SECONDS"], fallback: 900)
-        locationTimeout = AppSettings.seconds(info["SAIDATELA_LOCATION_TIMEOUT_SECONDS"], fallback: 20)
-        locationThrottle = AppSettings.seconds(info["SAIDATELA_LOCATION_THROTTLE_SECONDS"], fallback: 600)
-        backgroundRefreshTaskId = (info["SAIDATELA_BG_REFRESH_TASK_ID"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "net.ramadasnet.saidatela.refresh"
+        defaultAPIBaseURL = (info["SDT_API_BASE_URL"] as? String).flatMap { URL(string: $0) } ?? URL(string: "https://saidatela.app")!
+        pairingScheme = (info["SDT_PAIRING_SCHEME"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "saidatela"
+        heartbeatActiveInterval = AppSettings.seconds(info["SDT_HEARTBEAT_ACTIVE_SECONDS"], fallback: 60)
+        heartbeatIdleInterval = AppSettings.seconds(info["SDT_HEARTBEAT_IDLE_SECONDS"], fallback: 900)
+        locationTimeout = AppSettings.seconds(info["SDT_LOCATION_TIMEOUT_SECONDS"], fallback: 20)
+        locationThrottle = AppSettings.seconds(info["SDT_LOCATION_THROTTLE_SECONDS"], fallback: 600)
+        backgroundRefreshTaskId = (info["SDT_BG_REFRESH_TASK_ID"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "net.ramadasnet.saidatela.refresh"
     }
 
     /// Info.plist values of the bundle with the containing app's values merged in for the missing keys, so

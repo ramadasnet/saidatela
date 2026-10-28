@@ -2,10 +2,10 @@
 #include "Settings.xcconfig"
 
 // Example: point debug builds to a local server (uncomment and adapt).
-// SAIDATELA_API_BASE_URL = http:/$()/localhost:3000
+// SDT_API_BASE_URL = http:/$()/localhost:3000
 
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
 SWIFT_OPTIMIZATION_LEVEL = -Onone
 
 // Development provisioning only accepts the development APNs environment.
-SAIDATELA_APNS_ENVIRONMENT = development
+SDT_APNS_ENVIRONMENT = development

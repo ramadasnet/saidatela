@@ -17,9 +17,9 @@ Nothing is hard coded. SetMeUp loads, in order:
 2. `settings.<env>.json` - `settings.development.json` / `settings.production.json`, where `env` is `APP_ENV` if set, otherwise `NODE_ENV`.
 3. `settings.local.json` - optional, gitignored, personal overrides.
 4. `settings.secret.json` - gitignored credentials, see `settings.secret.example.json`.
-5. Environment variables prefixed with `SAIDATELA_`, one underscore per level: `SAIDATELA_database_localPath`, `SAIDATELA_database_apiToken`, `SAIDATELA_auth_google_clientId`, `SAIDATELA_stripe_secretKey`, `SAIDATELA_plans_plus_stripePriceId`.
+5. Environment variables prefixed with `SDT_`, one underscore per level: `SDT_database_localPath`, `SDT_database_apiToken`, `SDT_auth_google_clientId`, `SDT_stripe_secretKey`, `SDT_plans_plus_stripePriceId`.
 
-The tree is validated with a zod schema in `server/utils/settings.ts` at startup. Set `SAIDATELA_SETTINGS_DIR` when the settings files do not live in the working directory. Public values needed by the browser (app name, prices, Mapbox token, login providers) are derived from the same settings in `nuxt.config.ts`.
+The tree is validated with a zod schema in `server/utils/settings.ts` at startup. Set `SDT_SETTINGS_DIR` when the settings files do not live in the working directory. Public values needed by the browser (app name, prices, Mapbox token, login providers) are derived from the same settings in `nuxt.config.ts`.
 
 Key groups:
 
@@ -41,7 +41,7 @@ Key groups:
 
 ```bash
 bun install
-# SQLite at data/saidatela.sqlite, or set SAIDATELA_database_accountId, SAIDATELA_database_databaseId and SAIDATELA_database_apiToken
+# SQLite at data/saidatela.sqlite, or set SDT_database_accountId, SDT_database_databaseId and SDT_database_apiToken
 bun run dev            # http://localhost:3010
 make dev               # same, plus the Cloudflare Tunnel for app.url
 bun run typecheck
@@ -59,7 +59,7 @@ bun run build
 NODE_ENV=production bun run start   # .output/server/index.mjs
 ```
 
-Or use the `Dockerfile`. Production requires `SAIDATELA_database_accountId`, `SAIDATELA_database_databaseId` and `SAIDATELA_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Stripe webhooks point to `<app.url>/api/webhooks/stripe` and must subscribe to `checkout.session.completed` and `customer.subscription.*`.
+Or use the `Dockerfile`. Production requires `SDT_database_accountId`, `SDT_database_databaseId` and `SDT_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Stripe webhooks point to `<app.url>/api/webhooks/stripe` and must subscribe to `checkout.session.completed` and `customer.subscription.*`.
 
 ## Scheduled jobs
 

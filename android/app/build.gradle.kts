@@ -23,7 +23,7 @@ fun envValue(name: String, default: String): String = providers.environmentVaria
 // Escapes a string so it can be embedded in a BuildConfig String field.
 fun quoted(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-val pairScheme = envValue("SAIDATELA_PAIR_SCHEME", "saidatela")
+val pairScheme = envValue("SDT_PAIR_SCHEME", "saidatela")
 
 android {
     namespace = "net.ramadasnet.saidatela"
@@ -45,15 +45,15 @@ android {
         manifestPlaceholders["pairScheme"] = pairScheme
 
         // Environment specific values exposed to the app through BuildConfig.
-        buildConfigField("String", "API_BASE_URL", quoted(envValue("SAIDATELA_API_BASE_URL", "http://10.0.2.2:3010")))
+        buildConfigField("String", "API_BASE_URL", quoted(envValue("SDT_API_BASE_URL", "http://10.0.2.2:3010")))
         buildConfigField("String", "PAIR_SCHEME", quoted(pairScheme))
-        buildConfigField("int", "HEARTBEAT_ACTIVE_SECONDS", envValue("SAIDATELA_HEARTBEAT_ACTIVE_SECONDS", "60"))
-        buildConfigField("int", "HEARTBEAT_IDLE_MINUTES", envValue("SAIDATELA_HEARTBEAT_IDLE_MINUTES", "15"))
-        buildConfigField("int", "APPS_SYNC_HOURS", envValue("SAIDATELA_APPS_SYNC_HOURS", "24"))
-        buildConfigField("int", "LOCATION_TIMEOUT_SECONDS", envValue("SAIDATELA_LOCATION_TIMEOUT_SECONDS", "30"))
-        buildConfigField("String", "DNS_TUN_ADDRESS", quoted(envValue("SAIDATELA_DNS_TUN_ADDRESS", "10.111.222.1")))
-        buildConfigField("String", "DNS_FAKE_SERVER", quoted(envValue("SAIDATELA_DNS_FAKE_SERVER", "10.111.222.3")))
-        buildConfigField("String", "DOH_BASE_URL", quoted(envValue("SAIDATELA_DOH_BASE_URL", "https://dns.nextdns.io")))
+        buildConfigField("int", "HEARTBEAT_ACTIVE_SECONDS", envValue("SDT_HEARTBEAT_ACTIVE_SECONDS", "60"))
+        buildConfigField("int", "HEARTBEAT_IDLE_MINUTES", envValue("SDT_HEARTBEAT_IDLE_MINUTES", "15"))
+        buildConfigField("int", "APPS_SYNC_HOURS", envValue("SDT_APPS_SYNC_HOURS", "24"))
+        buildConfigField("int", "LOCATION_TIMEOUT_SECONDS", envValue("SDT_LOCATION_TIMEOUT_SECONDS", "30"))
+        buildConfigField("String", "DNS_TUN_ADDRESS", quoted(envValue("SDT_DNS_TUN_ADDRESS", "10.111.222.1")))
+        buildConfigField("String", "DNS_FAKE_SERVER", quoted(envValue("SDT_DNS_FAKE_SERVER", "10.111.222.3")))
+        buildConfigField("String", "DOH_BASE_URL", quoted(envValue("SDT_DOH_BASE_URL", "https://dns.nextdns.io")))
     }
 
     buildTypes {

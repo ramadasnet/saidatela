@@ -7,8 +7,8 @@ import {afterAll, beforeEach, describe, expect, test} from "bun:test"
 ;(globalThis as Record<string, unknown>).setResponseHeader = () => {}
 ;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string}) => Object.assign(new Error(options.statusMessage), options)
 
-process.env.SAIDATELA_rateLimit_enabled = "true"
-process.env.SAIDATELA_rateLimit_trustProxy = "true"
+process.env.SDT_rateLimit_enabled = "true"
+process.env.SDT_rateLimit_trustProxy = "true"
 
 const {enforceRateLimit, resetRateLimits} = await import("../server/utils/rate-limit")
 const {resetSettings} = await import("../server/utils/settings")
@@ -19,15 +19,15 @@ beforeEach(() => {
     resetRateLimits()
 })
 
-const originalRateLimitEnabled = process.env.SAIDATELA_rateLimit_enabled
+const originalRateLimitEnabled = process.env.SDT_rateLimit_enabled
 
 afterAll(() => {
     // Do not leak this file's settings into other test files sharing this process.
-    delete process.env.SAIDATELA_rateLimit_trustProxy
+    delete process.env.SDT_rateLimit_trustProxy
     if (originalRateLimitEnabled === undefined) {
-        delete process.env.SAIDATELA_rateLimit_enabled
+        delete process.env.SDT_rateLimit_enabled
     } else {
-        process.env.SAIDATELA_rateLimit_enabled = originalRateLimitEnabled
+        process.env.SDT_rateLimit_enabled = originalRateLimitEnabled
     }
     resetSettings()
     resetRateLimits()

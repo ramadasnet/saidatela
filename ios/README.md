@@ -30,7 +30,7 @@ ios/
 
 1. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen` (or download a release binary).
 2. Copy your Firebase iOS config to `Saidatela/Resources/GoogleService-Info.plist` (see `GoogleService-Info.example.plist`). Without it the app runs but logs a warning and push notifications are disabled.
-3. Set your team in `Config/Settings.xcconfig` (`SAIDATELA_DEVELOPMENT_TEAM`) or pass it on the command line.
+3. Set your team in `Config/Settings.xcconfig` (`SDT_DEVELOPMENT_TEAM`) or pass it on the command line.
 4. Generate and open the project:
 
 ```sh
@@ -64,17 +64,17 @@ Everything environment specific lives in `Config/Settings.xcconfig` and is expos
 
 | xcconfig / Info.plist key             | Default                            | Meaning                                                              |
 | ------------------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
-| `SAIDATELA_API_BASE_URL`             | `https://saidatela.app`           | Default server origin. The `api` param of the pairing QR overrides it. |
-| `SAIDATELA_PAIRING_SCHEME`           | `saidatela`                       | URL scheme of the QR payload (`saidatela://pair?code=…&api=…`).     |
-| `SAIDATELA_HEARTBEAT_ACTIVE_SECONDS` | `60`                               | Heartbeat interval while the app is in the foreground.               |
-| `SAIDATELA_HEARTBEAT_IDLE_SECONDS`   | `900`                              | Background refresh cadence (minimum heartbeat while idle).           |
-| `SAIDATELA_LOCATION_TIMEOUT_SECONDS` | `20`                               | Timeout of the one-shot location fix for `locate` commands.          |
-| `SAIDATELA_LOCATION_THROTTLE_SECONDS`| `600`                              | Minimum interval between opportunistic location reports.             |
-| `SAIDATELA_BG_REFRESH_TASK_ID`       | `net.ramadasnet.saidatela.refresh`| `BGAppRefreshTask` identifier.                                       |
-| `SAIDATELA_APNS_ENVIRONMENT`         | `production` (`development` in Debug) | Value of the `aps-environment` entitlement (push over APNs).     |
-| `SAIDATELA_DEVELOPMENT_TEAM`         | empty                              | Apple team id for automatic signing.                                 |
+| `SDT_API_BASE_URL`             | `https://saidatela.app`           | Default server origin. The `api` param of the pairing QR overrides it. |
+| `SDT_PAIRING_SCHEME`           | `saidatela`                       | URL scheme of the QR payload (`saidatela://pair?code=…&api=…`).     |
+| `SDT_HEARTBEAT_ACTIVE_SECONDS` | `60`                               | Heartbeat interval while the app is in the foreground.               |
+| `SDT_HEARTBEAT_IDLE_SECONDS`   | `900`                              | Background refresh cadence (minimum heartbeat while idle).           |
+| `SDT_LOCATION_TIMEOUT_SECONDS` | `20`                               | Timeout of the one-shot location fix for `locate` commands.          |
+| `SDT_LOCATION_THROTTLE_SECONDS`| `600`                              | Minimum interval between opportunistic location reports.             |
+| `SDT_BG_REFRESH_TASK_ID`       | `net.ramadasnet.saidatela.refresh`| `BGAppRefreshTask` identifier.                                       |
+| `SDT_APNS_ENVIRONMENT`         | `production` (`development` in Debug) | Value of the `aps-environment` entitlement (push over APNs).     |
+| `SDT_DEVELOPMENT_TEAM`         | empty                              | Apple team id for automatic signing.                                 |
 
-Override per configuration in `Debug.xcconfig` / `Release.xcconfig` or on the command line: `xcodebuild … SAIDATELA_API_BASE_URL='https:/$()/staging.example.com'` (the `$()` keeps `//` from being read as a comment).
+Override per configuration in `Debug.xcconfig` / `Release.xcconfig` or on the command line: `xcodebuild … SDT_API_BASE_URL='https:/$()/staging.example.com'` (the `$()` keeps `//` from being read as a comment).
 
 ## Bundle ids, App Group and entitlements
 
@@ -88,7 +88,7 @@ Capabilities to enable on the App ID (developer portal) and request from Apple:
 | `com.apple.developer.family-controls`                              | all            | Works in development builds right away. **Distribution (TestFlight / App Store) requires the Family Controls entitlement request** at developer.apple.com/contact/request/family-controls-distribution. |
 | `com.apple.security.application-groups`                            | all            | `group.net.ramadasnet.saidatela`.                                                                                                                          |
 | `keychain-access-groups`                                           | all            | Same id as the App Group.                                                                                                                                   |
-| `aps-environment`                                                  | app            | Push (FCM over APNs). Upload the APNs key to Firebase. Value comes from `SAIDATELA_APNS_ENVIRONMENT` (`development` for Debug, `production` for Release). |
+| `aps-environment`                                                  | app            | Push (FCM over APNs). Upload the APNs key to Firebase. Value comes from `SDT_APNS_ENVIRONMENT` (`development` for Debug, `production` for Release). |
 | `com.apple.developer.networking.wifi-info`                         | app            | Access Wi-Fi Information, needed for the SSID in `wifi_connected` events (also needs location permission).                                                  |
 | `com.apple.developer.networking.networkextension` = `dns-settings` | app            | `NEDNSSettingsManager` for the NextDNS DoH profile. **Apple must grant this capability**; remove it from the entitlements until it is approved or signing fails. |
 | Background Modes `fetch`, `remote-notification`                    | app (Info.plist)| Background refresh and silent push delivery hints.                                                                                                        |

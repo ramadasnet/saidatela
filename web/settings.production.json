@@ -1,5 +1,5 @@
 {
-    // Production overrides. Credentials belong in settings.secret.json or SAIDATELA_* variables.
+    // Production overrides. Credentials belong in settings.secret.json or SDT_* variables.
     "app": {
         "url": "https://saidatela.app"
     },

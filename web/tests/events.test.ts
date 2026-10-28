@@ -1,7 +1,7 @@
 // Server-side Wi-Fi dedupe: only a new SSID becomes a timeline event.
 import {describe, expect, test} from "bun:test"
 
-process.env.SAIDATELA_security_sessionSecret = "test-secret"
+process.env.SDT_security_sessionSecret = "test-secret"
 
 const {filterWifiConnections} = await import("../server/domain/events/record")
 
