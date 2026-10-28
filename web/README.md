@@ -17,9 +17,9 @@ Nothing is hard coded. SetMeUp loads, in order:
 2. `settings.<env>.json` - `settings.development.json` / `settings.production.json`, where `env` is `APP_ENV` if set, otherwise `NODE_ENV`.
 3. `settings.local.json` - optional, gitignored, personal overrides.
 4. `settings.secret.json` - gitignored credentials, see `settings.secret.example.json`.
-5. Environment variables prefixed with `SAIDATELA_`, one underscore per level: `SAIDATELA_database_localPath`, `SAIDATELA_database_apiToken`, `SAIDATELA_auth_google_clientId`, `SAIDATELA_stripe_secretKey`, `SAIDATELA_plans_plus_stripePriceId`.
+5. Environment variables prefixed with `SDT_`, one underscore per level: `SDT_database_localPath`, `SDT_database_apiToken`, `SDT_auth_google_clientId`, `SDT_stripe_secretKey`, `SDT_plans_plus_stripePriceId`.
 
-The tree is validated with a zod schema in `server/utils/settings.ts` at startup. Set `SAIDATELA_SETTINGS_DIR` when the settings files do not live in the working directory. Public values needed by the browser (app name, prices, Mapbox token, login providers) are derived from the same settings in `nuxt.config.ts`.
+The tree is validated with a zod schema in `server/utils/settings.ts` at startup. Set `SDT_SETTINGS_DIR` when the settings files do not live in the working directory. Public values needed by the browser (app name, prices, Mapbox token, login providers) are derived from the same settings in `nuxt.config.ts`.
 
 Key groups:
 
@@ -37,11 +37,26 @@ Key groups:
 | `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                                |
 | `stripe`, `firebase`, `mapbox` | Third party credentials                                                                    |
 
+### Secrets from Infisical
+
+Instead of putting every secret in `settings.secret.json`, the app can load them from Infisical when it starts. Create a machine identity with Universal Auth and read access to the project environment, then set only `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID` (plus `SDT_INFISICAL_ENVIRONMENT` if it is not `prod`) in the environment. Store the other variables in Infisical with the same `SDT_` prefixed names.
+
+| Variable                      | Description                                                                                     | Default when unset                             |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `SDT_INFISICAL_CLIENT_ID`     | Infisical Universal Auth client ID; when set, startup loads the other variables from Infisical. | Unset; Infisical is not used                   |
+| `SDT_INFISICAL_CLIENT_SECRET` | Infisical Universal Auth client secret.                                                         | Unset; required with `SDT_INFISICAL_CLIENT_ID` |
+| `SDT_INFISICAL_PROJECT_ID`    | Infisical project ID.                                                                           | Unset; required with `SDT_INFISICAL_CLIENT_ID` |
+| `SDT_INFISICAL_ENVIRONMENT`   | Infisical environment slug.                                                                     | `prod`                                         |
+| `SDT_INFISICAL_SECRET_PATH`   | Infisical folder path that holds the secrets.                                                   | `/`                                            |
+| `SDT_INFISICAL_SITE_URL`      | Infisical instance URL, for the EU cloud or a self-hosted instance.                             | `https://app.infisical.com`                    |
+
+The dev server, production start and the Docker image preload `server/preload.ts` before settings are read. Builds, typechecks and tests do not contact Infisical. Variables that already have a value in the environment are kept, so locally exported `SDT_` variables win over Infisical. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the app to apply it.
+
 ## Development
 
 ```bash
 bun install
-# SQLite at data/saidatela.sqlite, or set SAIDATELA_database_accountId, SAIDATELA_database_databaseId and SAIDATELA_database_apiToken
+# SQLite at data/saidatela.sqlite, or set SDT_database_accountId, SDT_database_databaseId and SDT_database_apiToken
 bun run dev            # http://localhost:3010
 make dev               # same, plus the Cloudflare Tunnel for app.url
 bun run typecheck
@@ -50,7 +65,7 @@ bun test
 
 `make dev` runs the `saidatela-dev` Cloudflare Tunnel with the credentials in `.cloudflared/credentials.json` (not committed). It generates `.cloudflared/config.yml` from `app.url`: the `app.url` host routes to port 3010, and the same host with an `-admin` suffix on the first label routes to port 3011 (reserved for the future admin). Both hostnames need a DNS route to the tunnel (`cloudflared tunnel route dns saidatela-dev <host>`).
 
-Login providers appear on `/login` only when configured (Google, Microsoft or Apple client id, or the SMTP password for magic links). OAuth callback URLs are `<app.url>/api/auth/google/callback`, `<app.url>/api/auth/microsoft/callback` and `<app.url>/api/auth/apple/callback` (Apple posts to it). For Apple, `auth.apple.clientId` is the Services ID, and `teamId`, `keyId` and `privateKey` (the `.p8` contents or a path to it) come from the Sign in with Apple key. Every provider signs in to the account with the same verified email address, and the provider is linked to it on first use. Apple users who hide their email get a private relay address, which only matches an account created with that address. Microsoft accepts personal accounts only (the `consumers` endpoint, and the ID token tenant is checked): work and school addresses are set by the organization and do not prove ownership, so those users sign in with another option. The Microsoft app registration must allow personal accounts.
+Login providers appear on `/login` only when configured (Google, Microsoft or Apple client id, or the SMTP password for magic links). The login page asks `GET /api/auth/providers` which methods are configured, so secrets loaded into the environment at startup (Infisical) also enable them. OAuth callback URLs are `<app.url>/api/auth/google/callback`, `<app.url>/api/auth/microsoft/callback` and `<app.url>/api/auth/apple/callback` (Apple posts to it). For Apple, `auth.apple.clientId` is the Services ID, and `teamId`, `keyId` and `privateKey` (the `.p8` contents or a path to it) come from the Sign in with Apple key. Every provider signs in to the account with the same verified email address, and the provider is linked to it on first use. Apple users who hide their email get a private relay address, which only matches an account created with that address. Microsoft accepts personal accounts only (the `consumers` endpoint, and the ID token tenant is checked): work and school addresses are set by the organization and do not prove ownership, so those users sign in with another option. The Microsoft app registration must allow personal accounts.
 
 ## Production
 
@@ -59,7 +74,7 @@ bun run build
 NODE_ENV=production bun run start   # .output/server/index.mjs
 ```
 
-Or use the `Dockerfile`. Production requires `SAIDATELA_database_accountId`, `SAIDATELA_database_databaseId` and `SAIDATELA_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Stripe webhooks point to `<app.url>/api/webhooks/stripe` and must subscribe to `checkout.session.completed` and `customer.subscription.*`.
+Or use the `Dockerfile`. Production requires `SDT_database_accountId`, `SDT_database_databaseId` and `SDT_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Stripe webhooks point to `<app.url>/api/webhooks/stripe` and must subscribe to `checkout.session.completed` and `customer.subscription.*`.
 
 ## Scheduled jobs
 
@@ -93,7 +108,7 @@ All routes require the parent session unless noted. The dashboard sends it as a 
 | `GET /api/me`                                                                                                                                                  | Current parent (public)                                              |
 | `GET/PATCH /api/account` · `POST /api/account/agent-session`                                                                                                   | Account preferences (MCP opt-in) and an MCP-only assistant session   |
 | `POST /api/mcp`                                                                                                                                                | MCP tools for the signed-in parent. Refused unless MCP is enabled    |
-| `GET /api/auth/{google,microsoft,apple}` · `POST /api/auth/magic-link` · `POST /api/auth/logout`                                                               | Authentication                                                       |
+| `GET /api/auth/{google,microsoft,apple}` · `GET /api/auth/providers` · `POST /api/auth/magic-link` · `POST /api/auth/logout`                                   | Authentication                                                       |
 | `GET/PATCH /api/family` · `POST /api/family/invites` · `DELETE /api/family/invites/:id` · `POST /api/family/invites/accept` · `DELETE /api/family/members/:id` | Family and linked parents                                            |
 | `GET/POST /api/children` · `GET/PATCH/DELETE /api/children/:id`                                                                                                | Children and their configuration (`config` accepts partial sections) |
 | `POST /api/children/:id/extra-time` · `GET /api/children/:id/usage` · `GET /api/children/:id/events` · `POST /api/children/:id/devices`                        | Screen time, history, timeline, device registration                  |

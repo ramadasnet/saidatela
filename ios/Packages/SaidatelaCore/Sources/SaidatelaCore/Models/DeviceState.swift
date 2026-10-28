@@ -10,6 +10,8 @@ public struct DeviceState: Codable, Equatable, Sendable {
     public var timezone: String
     public var device: DeviceInfo
     public var protection: ProtectionState
+    /// False when the family plan does not cover this device: enforce nothing at all.
+    public var restricted: Bool
     /// Effective allowance for today, holiday aware.
     public var allowance: Allowance
     /// Effective allowed window for today, nil means unrestricted.
@@ -22,12 +24,13 @@ public struct DeviceState: Codable, Equatable, Sendable {
 
     // MARK: - Init
 
-    public init(revision: String, serverTime: Date, timezone: String, device: DeviceInfo, protection: ProtectionState, allowance: Allowance, window: TimeWindow?, config: DeviceConfig, commands: [DeviceCommand], allowAllAppsUntil: Date? = nil) {
+    public init(revision: String, serverTime: Date, timezone: String, device: DeviceInfo, protection: ProtectionState, restricted: Bool = true, allowance: Allowance, window: TimeWindow?, config: DeviceConfig, commands: [DeviceCommand], allowAllAppsUntil: Date? = nil) {
         self.revision = revision
         self.serverTime = serverTime
         self.timezone = timezone
         self.device = device
         self.protection = protection
+        self.restricted = restricted
         self.allowance = allowance
         self.window = window
         self.config = config
@@ -38,7 +41,7 @@ public struct DeviceState: Codable, Equatable, Sendable {
     // MARK: - Codable (tolerant of missing optional collections)
 
     private enum CodingKeys: String, CodingKey {
-        case revision, serverTime, timezone, device, protection, allowance, window, config, commands, allowAllAppsUntil
+        case revision, serverTime, timezone, device, protection, restricted, allowance, window, config, commands, allowAllAppsUntil
     }
 
     public init(from decoder: Decoder) throws {
@@ -48,6 +51,7 @@ public struct DeviceState: Codable, Equatable, Sendable {
         timezone = try c.decode(String.self, forKey: .timezone)
         device = try c.decode(DeviceInfo.self, forKey: .device)
         protection = try c.decode(ProtectionState.self, forKey: .protection)
+        restricted = try c.decodeIfPresent(Bool.self, forKey: .restricted) ?? true
         allowance = try c.decode(Allowance.self, forKey: .allowance)
         window = try c.decodeIfPresent(TimeWindow.self, forKey: .window)
         config = try c.decode(DeviceConfig.self, forKey: .config)

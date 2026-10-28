@@ -13,8 +13,8 @@ import {
     findUserByProvider,
     getChild,
     getDevice,
+    getFamily,
     grantRequestMinutes,
-    hasPairedDevicesOverLimit,
     insertChild,
     insertDevice,
     insertFamily,
@@ -30,6 +30,7 @@ import {
     upsertAppUsage
 } from "../server/data/records"
 import {closeDatabase, execute, isUniqueViolation, pingDatabase} from "../server/data/sql"
+import {countUnprotectedDevices} from "../server/domain/family/entitlement"
 import {resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
 
@@ -48,10 +49,10 @@ const config: ChildConfig = {
 
 beforeAll(async () => {
     delete process.env.APP_ENV
-    process.env.SAIDATELA_database_localPath = path.join(dir, "test.sqlite")
-    process.env.SAIDATELA_database_accountId = ""
-    process.env.SAIDATELA_database_databaseId = ""
-    process.env.SAIDATELA_database_apiToken = ""
+    process.env.SDT_database_localPath = path.join(dir, "test.sqlite")
+    process.env.SDT_database_accountId = ""
+    process.env.SDT_database_databaseId = ""
+    process.env.SDT_database_apiToken = ""
     resetSettings()
     await closeDatabase()
 })
@@ -175,10 +176,10 @@ describe("D1 constraints", () => {
     test("production does not create a local database file", async () => {
         const file = path.join(dir, "prod.sqlite")
         process.env.APP_ENV = "production"
-        process.env.SAIDATELA_database_localPath = file
-        process.env.SAIDATELA_database_accountId = ""
-        process.env.SAIDATELA_database_databaseId = ""
-        process.env.SAIDATELA_database_apiToken = ""
+        process.env.SDT_database_localPath = file
+        process.env.SDT_database_accountId = ""
+        process.env.SDT_database_databaseId = ""
+        process.env.SDT_database_apiToken = ""
         resetSettings()
         await closeDatabase()
         try {
@@ -186,7 +187,7 @@ describe("D1 constraints", () => {
             expect(existsSync(file)).toBe(false)
         } finally {
             delete process.env.APP_ENV
-            process.env.SAIDATELA_database_localPath = path.join(dir, "test.sqlite")
+            process.env.SDT_database_localPath = path.join(dir, "test.sqlite")
             resetSettings()
             await closeDatabase()
         }
@@ -227,14 +228,15 @@ describe("D1 constraints", () => {
         expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(1)
         expect((await getChild(childId))?.config.schedules).toEqual([])
 
-        const covered = createId()
-        const extra = createId()
-        const device = (id: string, status: "pending" | "active") =>
+        // The promo grants the Plus plan (2 children, 2 devices per child): the third paired device on
+        // one child is outside coverage. Pending devices are not paired and do not count.
+        const family = (await getFamily(familyId))!
+        const device = (status: "pending" | "active") =>
             insertDevice({
-                _id: id,
+                _id: createId(),
                 familyId,
                 childId,
-                name: id,
+                name: createId(),
                 platform: "android",
                 status,
                 protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
@@ -244,10 +246,11 @@ describe("D1 constraints", () => {
                 createdAt: now,
                 updatedAt: now
             })
-        await device(covered, "active")
-        await device(extra, "pending")
-        expect(await hasPairedDevicesOverLimit(familyId, 1)).toBe(false)
-        await device(createId(), "active")
-        expect(await hasPairedDevicesOverLimit(familyId, 1)).toBe(true)
+        await device("active")
+        await device("active")
+        await device("pending")
+        expect(await countUnprotectedDevices(family)).toBe(0)
+        await device("active")
+        expect(await countUnprotectedDevices(family)).toBe(1)
     })
 })

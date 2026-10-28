@@ -15,9 +15,9 @@
         <string>group.net.ramadasnet.saidatela</string>
     </array>
     <!-- Push notifications (FCM over APNs). The environment is derived per configuration from
-         SAIDATELA_APNS_ENVIRONMENT in Config/*.xcconfig (development for Debug, production for Release). -->
+         SDT_APNS_ENVIRONMENT in Config/*.xcconfig (development for Debug, production for Release). -->
     <key>aps-environment</key>
-    <string>$(SAIDATELA_APNS_ENVIRONMENT)</string>
+    <string>$(SDT_APNS_ENVIRONMENT)</string>
     <!-- Wi-Fi SSID for the wifi_connected timeline event (also requires location permission). -->
     <key>com.apple.developer.networking.wifi-info</key>
     <true/>

@@ -16,6 +16,7 @@ enum Fixtures {
             "disabledBy": null,
             "reactivateAt": null
         },
+        "restricted": true,
         "allowance": {
             "date": "2026-09-16",
             "dailyLimitSeconds": 7200,

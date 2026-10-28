@@ -2,7 +2,7 @@
 import {describe, expect, test} from "bun:test"
 import {planProtectionDisable} from "../server/domain/devices/protection"
 
-process.env.SAIDATELA_security_sessionSecret = "test-secret"
+process.env.SDT_security_sessionSecret = "test-secret"
 
 describe("planProtectionDisable", () => {
     const now = new Date("2026-10-04T12:00:00.000Z")

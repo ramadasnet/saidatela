@@ -1,7 +1,7 @@
 // One-click extra-time request emails and dashboard banners.
 import {describe, expect, test} from "bun:test"
 
-process.env.SAIDATELA_security_sessionSecret = "test-secret"
+process.env.SDT_security_sessionSecret = "test-secret"
 
 const {timeRequestAlert, timeRequestEmail} = await import("../server/domain/mail/templates")
 const {planTimeRequestDecision, timeRequestExpiryClause} = await import("../server/domain/time-requests/requests")

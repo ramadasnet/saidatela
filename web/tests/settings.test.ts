@@ -36,13 +36,11 @@ describe("parseSettings", () => {
         expect(() => parseSettings(raw)).toThrow()
     })
 
-    test("loads the legacy prefix before the current prefix", () => {
-        process.env.CHAPPERONE_screenTime_extraTimePresets = "15,30"
-        process.env.SAIDATELA_screenTime_extraTimePresets = "20,40"
+    test("environment variables override file settings", () => {
+        process.env.SDT_screenTime_extraTimePresets = "20,40"
         resetSettings()
         expect(getSettings().screenTime.extraTimePresets).toEqual([20, 40])
-        delete process.env.CHAPPERONE_screenTime_extraTimePresets
-        delete process.env.SAIDATELA_screenTime_extraTimePresets
+        delete process.env.SDT_screenTime_extraTimePresets
         resetSettings()
     })
 })

@@ -70,6 +70,6 @@ ios/**/*.xcuserstate
 # Local databases and dumps
 *.db
 *.dump
-*.sqlite
+*.sqlite**
 *.sqlite3
 *.sql

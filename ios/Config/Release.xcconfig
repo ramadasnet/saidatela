@@ -5,4 +5,4 @@ SWIFT_OPTIMIZATION_LEVEL = -O
 SWIFT_COMPILATION_MODE = wholemodule
 
 // App Store / TestFlight builds use the production APNs environment (the shared default).
-SAIDATELA_APNS_ENVIRONMENT = production
+SDT_APNS_ENVIRONMENT = production

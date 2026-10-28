@@ -9,7 +9,7 @@ const responseHeaders: Record<string, unknown> = {}
 }
 ;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string}) => Object.assign(new Error(options.statusMessage), options)
 
-process.env.SAIDATELA_rateLimit_enabled = "true"
+process.env.SDT_rateLimit_enabled = "true"
 
 const {consumeRateLimit, enforceRateLimit, resetRateLimits} = await import("../server/utils/rate-limit")
 const {parseSettings} = await import("../server/utils/settings")

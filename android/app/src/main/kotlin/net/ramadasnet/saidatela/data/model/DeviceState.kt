@@ -11,6 +11,8 @@ data class DeviceState(
     val timezone: String = "UTC",
     val device: DeviceInfo = DeviceInfo(),
     val protection: ProtectionState = ProtectionState(),
+    /** False when the family plan does not cover this device: enforce nothing at all. */
+    val restricted: Boolean = true,
     val allowance: Allowance = Allowance(),
     val window: TimeWindow? = null,
     val config: DeviceConfig = DeviceConfig(),

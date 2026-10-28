@@ -1,7 +1,7 @@
 // Short codes and hashing used for pairing and deactivation.
 import {describe, expect, test} from "bun:test"
 
-process.env.SAIDATELA_security_sessionSecret = "test-secret"
+process.env.SDT_security_sessionSecret = "test-secret"
 
 const {generateShortCode, hashSecret, hashesMatch, normalizeShortCode} = await import("../server/utils/codes")
 

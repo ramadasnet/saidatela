@@ -44,20 +44,20 @@
     </dict>
 
     <!-- Settings injected from Config/*.xcconfig, read by AppSettings. -->
-    <key>SAIDATELA_API_BASE_URL</key>
-    <string>$(SAIDATELA_API_BASE_URL)</string>
-    <key>SAIDATELA_PAIRING_SCHEME</key>
-    <string>$(SAIDATELA_PAIRING_SCHEME)</string>
-    <key>SAIDATELA_HEARTBEAT_ACTIVE_SECONDS</key>
-    <string>$(SAIDATELA_HEARTBEAT_ACTIVE_SECONDS)</string>
-    <key>SAIDATELA_HEARTBEAT_IDLE_SECONDS</key>
-    <string>$(SAIDATELA_HEARTBEAT_IDLE_SECONDS)</string>
-    <key>SAIDATELA_LOCATION_TIMEOUT_SECONDS</key>
-    <string>$(SAIDATELA_LOCATION_TIMEOUT_SECONDS)</string>
-    <key>SAIDATELA_LOCATION_THROTTLE_SECONDS</key>
-    <string>$(SAIDATELA_LOCATION_THROTTLE_SECONDS)</string>
-    <key>SAIDATELA_BG_REFRESH_TASK_ID</key>
-    <string>$(SAIDATELA_BG_REFRESH_TASK_ID)</string>
+    <key>SDT_API_BASE_URL</key>
+    <string>$(SDT_API_BASE_URL)</string>
+    <key>SDT_PAIRING_SCHEME</key>
+    <string>$(SDT_PAIRING_SCHEME)</string>
+    <key>SDT_HEARTBEAT_ACTIVE_SECONDS</key>
+    <string>$(SDT_HEARTBEAT_ACTIVE_SECONDS)</string>
+    <key>SDT_HEARTBEAT_IDLE_SECONDS</key>
+    <string>$(SDT_HEARTBEAT_IDLE_SECONDS)</string>
+    <key>SDT_LOCATION_TIMEOUT_SECONDS</key>
+    <string>$(SDT_LOCATION_TIMEOUT_SECONDS)</string>
+    <key>SDT_LOCATION_THROTTLE_SECONDS</key>
+    <string>$(SDT_LOCATION_THROTTLE_SECONDS)</string>
+    <key>SDT_BG_REFRESH_TASK_ID</key>
+    <string>$(SDT_BG_REFRESH_TASK_ID)</string>
 
     <!-- URL scheme of the pairing QR code. -->
     <key>CFBundleURLTypes</key>
@@ -69,7 +69,7 @@
             <string>net.ramadasnet.saidatela.pair</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>$(SAIDATELA_PAIRING_SCHEME)</string>
+                <string>$(SDT_PAIRING_SCHEME)</string>
             </array>
         </dict>
     </array>
@@ -82,7 +82,7 @@
     </array>
     <key>BGTaskSchedulerPermittedIdentifiers</key>
     <array>
-        <string>$(SAIDATELA_BG_REFRESH_TASK_ID)</string>
+        <string>$(SDT_BG_REFRESH_TASK_ID)</string>
     </array>
 
     <!-- Firebase Messaging: APNs token is forwarded manually by the AppDelegate. -->

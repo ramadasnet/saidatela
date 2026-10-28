@@ -567,12 +567,6 @@ export async function countDevices(familyId: string, childId: string): Promise<n
     return countOf(`SELECT COUNT(*) AS count FROM devices WHERE family_id = ? AND child_id = ?`, [familyId, childId])
 }
 
-// True when any child has more paired devices than the plan covers. Pending devices are not paired.
-export async function hasPairedDevicesOverLimit(familyId: string, devicesPerChild: number): Promise<boolean> {
-    const row = await one<{ok: number}>(`SELECT 1 AS ok FROM devices WHERE family_id = ? AND status = 'active' GROUP BY child_id HAVING COUNT(*) > ? LIMIT 1`, [familyId, devicesPerChild])
-    return row !== null
-}
-
 export async function deviceNames(ids: string[]): Promise<NameRow[]> {
     if (!ids.length) {
         return []

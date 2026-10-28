@@ -33,6 +33,15 @@ final class PolicyEngineTests: XCTestCase {
         XCTAssertFalse(decision.plan.tamperProtection)
     }
 
+    func testUncoveredDeviceEnforcesNothing() throws {
+        var state = try Fixtures.state()
+        state.restricted = false
+        // Inside the window and with blocked selections configured, the plan still clears everything.
+        let decision = decide(state, at: "12:00")
+        XCTAssertTrue(decision.protection.active)
+        XCTAssertEqual(decision.plan, .clear)
+    }
+
     func testLocalPinPauseWinsOverServer() throws {
         let state = try Fixtures.state()
         let local = LocalProtectionOverride(method: "pin", disabledAt: Fixtures.berlin("22:00"), reactivateAt: Fixtures.berlin("22:10"))

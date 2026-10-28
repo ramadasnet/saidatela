@@ -1,7 +1,7 @@
 // Usage reporting sanity clamps and the local-midnight helper that bounds them.
 import {describe, expect, test} from "bun:test"
 
-process.env.SAIDATELA_security_sessionSecret = "test-secret"
+process.env.SDT_security_sessionSecret = "test-secret"
 
 const {clampUsageReport, projectDeviceUsage} = await import("../server/domain/usage/usage")
 const {secondsSinceLocalMidnight} = await import("../shared/time")

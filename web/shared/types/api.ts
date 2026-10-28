@@ -56,8 +56,8 @@ export interface FamilySummary {
     promoEndsAt?: string
     members: FamilyMember[]
     invites: FamilyInvite[]
-    // devicesOverLimit is set when a child has more paired devices than the plan covers.
-    usage: {children: number; parents: number; devicesOverLimit: boolean}
+    // unprotectedDevices counts paired devices outside the plan's children/devices-per-child coverage.
+    usage: {children: number; parents: number; unprotectedDevices: number}
 }
 
 export interface ProtectionSummary {
@@ -170,6 +170,8 @@ export interface DeviceState {
     timezone: string
     device: {id: string; name: string; platform: Platform; childId: string; childName: string}
     protection: ProtectionSummary
+    // False when the family plan does not cover this device: clients must enforce nothing.
+    restricted: boolean
     allowance: DeviceStateAllowance
     window: ClockWindow | null
     config: DeviceStateConfig

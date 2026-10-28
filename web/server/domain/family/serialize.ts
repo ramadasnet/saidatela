@@ -2,15 +2,15 @@
 import type {FamilySummary} from "~~/shared/types/api"
 import type {FamilyDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
-import {countChildren, hasPairedDevicesOverLimit, listInvites, listUsersByFamily} from "../../data/records"
+import {countChildren, listInvites, listUsersByFamily} from "../../data/records"
 import {getSettings} from "../../utils/settings"
-import {effectivePlan, paidPlan, planLimits} from "./entitlement"
+import {countUnprotectedDevices, effectivePlan, paidPlan, planLimits} from "./entitlement"
 
 // Load members, invites and counts for a family.
 export async function serializeFamily(family: Doc<FamilyDocument>): Promise<FamilySummary> {
     const now = new Date()
     const limits = planLimits(family)
-    const [members, invites, children, devicesOverLimit] = await Promise.all([listUsersByFamily(family._id), listInvites(family._id, now), countChildren(family._id), hasPairedDevicesOverLimit(family._id, limits.devicesPerChild)])
+    const [members, invites, children, unprotectedDevices] = await Promise.all([listUsersByFamily(family._id), listInvites(family._id, now), countChildren(family._id), countUnprotectedDevices(family)])
     const plan = effectivePlan(family)
     return {
         id: family._id,
@@ -23,6 +23,6 @@ export async function serializeFamily(family: Doc<FamilyDocument>): Promise<Fami
         promoEndsAt: plan !== paidPlan(family) ? getSettings().promo.endsAt : undefined,
         members: members.map((member) => ({id: member._id, email: member.email, displayName: member.displayName, avatarUrl: member.avatarUrl, isOwner: family.ownerUserId === member._id})),
         invites: invites.map((invite) => ({id: invite._id, email: invite.email, expiresAt: invite.expiresAt.toISOString()})),
-        usage: {children, parents: members.length, devicesOverLimit}
+        usage: {children, parents: members.length, unprotectedDevices}
     }
 }

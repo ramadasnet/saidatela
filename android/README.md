@@ -46,20 +46,20 @@ No environment specific value is hard-coded. Everything comes from `gradle.prope
 
 | Property                             | Default                  | Purpose                                                                                                                     |
 | ------------------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `SAIDATELA_API_BASE_URL`             | `http://10.0.2.2:3010`   | Default server origin (emulator -> host). Overridden at runtime by the `api` query parameter of the pairing QR / deep link. |
-| `SAIDATELA_PAIR_SCHEME`              | `saidatela`              | Deep link scheme registered for `<scheme>://pair?code=...&api=...`.                                                         |
-| `SAIDATELA_HEARTBEAT_ACTIVE_SECONDS` | `60`                     | Heartbeat interval while the screen is on.                                                                                  |
-| `SAIDATELA_HEARTBEAT_IDLE_MINUTES`   | `15`                     | WorkManager heartbeat interval while idle (minimum 15).                                                                     |
-| `SAIDATELA_APPS_SYNC_HOURS`          | `24`                     | Installed apps inventory interval.                                                                                          |
-| `SAIDATELA_LOCATION_TIMEOUT_SECONDS` | `30`                     | Timeout for a fresh location fix.                                                                                           |
-| `SAIDATELA_DNS_TUN_ADDRESS`          | `10.111.222.1`           | Address of the local DNS tunnel interface.                                                                                  |
-| `SAIDATELA_DNS_FAKE_SERVER`          | `10.111.222.3`           | Fake DNS server advertised to the system and routed into the tunnel.                                                        |
-| `SAIDATELA_DOH_BASE_URL`             | `https://dns.nextdns.io` | DoH endpoint base; the NextDNS configuration code is appended.                                                              |
+| `SDT_API_BASE_URL`             | `http://10.0.2.2:3010`   | Default server origin (emulator -> host). Overridden at runtime by the `api` query parameter of the pairing QR / deep link. |
+| `SDT_PAIR_SCHEME`              | `saidatela`              | Deep link scheme registered for `<scheme>://pair?code=...&api=...`.                                                         |
+| `SDT_HEARTBEAT_ACTIVE_SECONDS` | `60`                     | Heartbeat interval while the screen is on.                                                                                  |
+| `SDT_HEARTBEAT_IDLE_MINUTES`   | `15`                     | WorkManager heartbeat interval while idle (minimum 15).                                                                     |
+| `SDT_APPS_SYNC_HOURS`          | `24`                     | Installed apps inventory interval.                                                                                          |
+| `SDT_LOCATION_TIMEOUT_SECONDS` | `30`                     | Timeout for a fresh location fix.                                                                                           |
+| `SDT_DNS_TUN_ADDRESS`          | `10.111.222.1`           | Address of the local DNS tunnel interface.                                                                                  |
+| `SDT_DNS_FAKE_SERVER`          | `10.111.222.3`           | Fake DNS server advertised to the system and routed into the tunnel.                                                        |
+| `SDT_DOH_BASE_URL`             | `https://dns.nextdns.io` | DoH endpoint base; the NextDNS configuration code is appended.                                                              |
 
 Example for a production build:
 
 ```bash
-SAIDATELA_API_BASE_URL=https://saidatela.app ./gradlew :app:assembleRelease
+SDT_API_BASE_URL=https://saidatela.app ./gradlew :app:assembleRelease
 ```
 
 ### `google-services.json` (Firebase Cloud Messaging)
@@ -104,7 +104,7 @@ The Google services Gradle plugin is applied **only when the file exists**, so t
 
 When `config.nextDns.enabled` is true, `DnsVpnService` establishes a VPN interface that:
 
-- advertises a fake DNS server (`SAIDATELA_DNS_FAKE_SERVER`) and routes **only** that `/32`, so all system DNS queries enter the tunnel while every other packet uses the normal network;
+- advertises a fake DNS server (`SDT_DNS_FAKE_SERVER`) and routes **only** that `/32`, so all system DNS queries enter the tunnel while every other packet uses the normal network;
 - excludes Saidatela itself (`addDisallowedApplication`) so its own HTTPS/DoH traffic never loops;
 - parses each IPv4/UDP packet (`dns/DnsPacket.kt`), forwards the DNS message to `https://dns.nextdns.io/<code>` with `application/dns-message` (RFC 8484) and writes the answer back with recomputed IPv4 and UDP checksums.
 

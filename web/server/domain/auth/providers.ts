@@ -112,7 +112,7 @@ function microsoftDefinition(): OAuthProviderDefinition {
 const appleIssuer = "https://appleid.apple.com"
 
 // Apple's client secret is a short lived ES256 JWT signed with the Sign in with Apple key (.p8 contents or a file path).
-function appleClientSecret(settings: {clientId: string; teamId: string; keyId: string; privateKey: string}): string {
+export function appleClientSecret(settings: {clientId: string; teamId: string; keyId: string; privateKey: string}): string {
     if (!settings.clientId || !settings.teamId || !settings.keyId || !settings.privateKey) {
         return ""
     }
@@ -126,12 +126,15 @@ function appleClientSecret(settings: {clientId: string; teamId: string; keyId: s
 
 // Read and validate the claims of the ID token returned by Apple's token endpoint.
 export function appleProfileFromIdToken(idToken: string | undefined, clientId: string, nonce: string | undefined, now = Date.now()): OAuthProfile {
-    const claims = idTokenClaims<{iss: string; aud: string; exp: number; nonce: string; sub: string; email: string; email_verified: boolean | string}>(idToken)
-    if (claims.iss !== appleIssuer || claims.aud !== clientId || !claims.sub || !claims.exp || claims.exp * 1000 < now || !nonce || claims.nonce !== nonce) {
+    const claims = idTokenClaims<{iss: string; aud: string | string[]; exp: number; nonce: string; sub: string; email: string; email_verified: boolean | string}>(idToken)
+    const audience = claims.aud
+    const audienceMatches = Array.isArray(audience) ? audience.includes(clientId) : audience === clientId
+    if (claims.iss !== appleIssuer || !audienceMatches || !claims.sub || !claims.exp || claims.exp * 1000 < now || !nonce || claims.nonce !== nonce) {
         logger.error("OAuth.fetchProfile", "apple", "Invalid ID token")
         throw createError({statusCode: 502, statusMessage: "Could not read the apple profile"})
     }
-    return {id: claims.sub, email: claims.email, emailVerified: claims.email_verified === true || claims.email_verified === "true"}
+    const email = claims.email?.trim() || undefined
+    return {id: claims.sub, email, emailVerified: Boolean(email) && (claims.email_verified === true || claims.email_verified === "true")}
 }
 
 // Sign in with Apple. Apple has no profile endpoint: the email is in the ID token, and the name is posted

@@ -10,6 +10,8 @@ FROM oven/bun:1-slim
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/.output ./.output
+COPY --from=build /app/server/preload.ts ./server/preload.ts
+COPY --from=build /app/server/utils/infisical.ts ./server/utils/infisical.ts
 COPY settings.json settings.production.json ./
 EXPOSE 3000
-CMD ["bun", "run", ".output/server/index.mjs"]
+CMD ["bun", "--preload", "./server/preload.ts", ".output/server/index.mjs"]

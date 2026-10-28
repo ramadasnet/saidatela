@@ -83,6 +83,24 @@ export async function isDeviceEntitled(family: Doc<FamilyDocument>, deviceId: st
     return !!device && devices.filter((entry) => entry.childId === device.childId).indexOf(device) < limits.devicesPerChild
 }
 
+// How many active devices the plan does not cover, ranked exactly like isDeviceEntitled: first
+// `children` children, first `devicesPerChild` devices of each, earliest created first.
+export async function countUnprotectedDevices(family: Doc<FamilyDocument>): Promise<number> {
+    const limits = planLimits(family)
+    const childIds = await listChildIds(family._id)
+    const covered = new Set(childIds.slice(0, limits.children))
+    const positions = new Map<string, number>()
+    let count = 0
+    for (const device of await listActiveDeviceChildIds(family._id, childIds)) {
+        const position = positions.get(device.childId) ?? 0
+        positions.set(device.childId, position + 1)
+        if (!covered.has(device.childId) || position >= limits.devicesPerChild) {
+            count++
+        }
+    }
+    return count
+}
+
 // Re-check a just-created child against the plan limit and roll back the excess so the plan limit
 // holds even under a race. Earliest created wins. Every row outside the retained set is removed
 // (not just this one): a concurrent create with an earlier createdAt can otherwise displace this
