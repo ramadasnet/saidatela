@@ -30,7 +30,7 @@ console.log(`[dev] Tunnel routes https://${host} -> :${port} and https://${admin
 const commands = [
     {
         name: "website",
-        command: ["./node_modules/.bin/nuxt", "dev", "--no-fork", "--host", "0.0.0.0", "--port", String(port)]
+        command: [process.execPath, "--preload", "./server/preload.ts", "./node_modules/.bin/nuxt", "dev", "--no-fork", "--host", "0.0.0.0", "--port", String(port)]
     },
     {
         name: "cloudflared",

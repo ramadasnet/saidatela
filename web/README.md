@@ -37,6 +37,21 @@ Key groups:
 | `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                               |
 | `stripe`, `firebase`, `mapbox` | Third party credentials                                                                   |
 
+### Secrets from Infisical
+
+Instead of putting every secret in `settings.secret.json`, the app can load them from Infisical when it starts. Create a machine identity with Universal Auth and read access to the project environment, then set only `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID` (plus `SDT_INFISICAL_ENVIRONMENT` if it is not `prod`) in the environment. Store the other variables in Infisical with the same `SDT_` prefixed names.
+
+| Variable                            | Description                                                                                     | Default when unset                                   |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `SDT_INFISICAL_CLIENT_ID`     | Infisical Universal Auth client ID; when set, startup loads the other variables from Infisical. | Unset; Infisical is not used                         |
+| `SDT_INFISICAL_CLIENT_SECRET` | Infisical Universal Auth client secret.                                                         | Unset; required with `SDT_INFISICAL_CLIENT_ID` |
+| `SDT_INFISICAL_PROJECT_ID`    | Infisical project ID.                                                                           | Unset; required with `SDT_INFISICAL_CLIENT_ID` |
+| `SDT_INFISICAL_ENVIRONMENT`   | Infisical environment slug.                                                                     | `prod`                                               |
+| `SDT_INFISICAL_SECRET_PATH`   | Infisical folder path that holds the secrets.                                                   | `/`                                                  |
+| `SDT_INFISICAL_SITE_URL`      | Infisical instance URL, for the EU cloud or a self-hosted instance.                             | `https://app.infisical.com`                          |
+
+The dev server, production start and the Docker image preload `server/preload.ts` before settings are read. Builds, typechecks and tests do not contact Infisical. Variables that already have a value in the environment are kept, so locally exported `SDT_` variables win over Infisical. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the app to apply it.
+
 ## Development
 
 ```bash
