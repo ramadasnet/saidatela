@@ -11,6 +11,12 @@ watch(
     () => route.fullPath,
     () => (open.value = false)
 )
+
+function confirmLogout() {
+    if (confirm("Log out of your account?")) {
+        void auth.logout()
+    }
+}
 </script>
 
 <template>
@@ -33,7 +39,7 @@ watch(
                 <template v-if="auth.user">
                     <NuxtLink to="/dashboard">Dashboard</NuxtLink>
                     <NotificationsBell />
-                    <button class="icon-button" type="button" title="Log out" aria-label="Log out" @click="auth.logout">
+                    <button class="icon-button" type="button" title="Log out" aria-label="Log out" @click="confirmLogout">
                         <LogOut :size="18" />
                     </button>
                 </template>
