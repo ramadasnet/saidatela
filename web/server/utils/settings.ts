@@ -199,3 +199,14 @@ export function requireSetting<T>(value: T, name: string): NonNullable<T> {
     }
     return value as NonNullable<T>
 }
+
+// Public login flags shown on the login page. nuxt.config bakes them at build time as defaults;
+// GET /api/auth/providers recomputes them per request, after secrets reached the environment.
+export function loginFlags(settings: Settings) {
+    return {
+        googleLogin: Boolean(settings.auth.google.clientId),
+        microsoftLogin: Boolean(settings.auth.microsoft.clientId),
+        appleLogin: Boolean(settings.auth.apple.clientId),
+        magicLinkLogin: Boolean(settings.mail.host && (settings.mail.password || !settings.mail.user))
+    }
+}

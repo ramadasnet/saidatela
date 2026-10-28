@@ -14,6 +14,16 @@ definePageMeta({
 useSeoMeta({title: "Login"})
 
 const config = useRuntimeConfig()
+// Which login methods are configured is resolved per request: build time config misses secrets
+// loaded into the environment at runtime (Infisical). The baked values stay as the fallback.
+const {data: flags} = await useFetch("/api/auth/providers", {
+    default: () => ({
+        googleLogin: config.public.googleLogin,
+        microsoftLogin: config.public.microsoftLogin,
+        appleLogin: config.public.appleLogin,
+        magicLinkLogin: config.public.magicLinkLogin
+    })
+})
 const route = useRoute()
 const redirect = computed(() => (typeof route.query.redirect === "string" ? route.query.redirect : "/dashboard"))
 const invite = computed(() => (typeof route.query.invite === "string" ? route.query.invite : undefined))
@@ -55,24 +65,24 @@ async function sendLink() {
             <section class="card">
                 <p v-if="route.query.error" class="alert alert-error">{{ route.query.error }}</p>
                 <div class="login-list">
-                    <a v-if="config.public.googleLogin" class="login-option" :href="providerUrl('google')">
+                    <a v-if="flags.googleLogin" class="login-option" :href="providerUrl('google')">
                         <span class="provider-mark provider-google">G</span>
                         <span>Continue with Google</span>
                         <ArrowRight :size="18" />
                     </a>
-                    <a v-if="config.public.microsoftLogin" class="login-option" :href="providerUrl('microsoft')">
+                    <a v-if="flags.microsoftLogin" class="login-option" :href="providerUrl('microsoft')">
                         <span class="provider-mark provider-microsoft">M</span>
                         <span>Continue with Microsoft</span>
                         <ArrowRight :size="18" />
                     </a>
-                    <a v-if="config.public.appleLogin" class="login-option" :href="providerUrl('apple')">
+                    <a v-if="flags.appleLogin" class="login-option" :href="providerUrl('apple')">
                         <span class="provider-mark provider-apple"><Apple :size="18" /></span>
                         <span>Continue with Apple</span>
                         <ArrowRight :size="18" />
                     </a>
                 </div>
-                <template v-if="config.public.magicLinkLogin">
-                    <div v-if="config.public.googleLogin || config.public.microsoftLogin || config.public.appleLogin" class="divider">or</div>
+                <template v-if="flags.magicLinkLogin">
+                    <div v-if="flags.googleLogin || flags.microsoftLogin || flags.appleLogin" class="divider">or</div>
                     <form class="stack" @submit.prevent="sendLink">
                         <label class="field">
                             Email address
@@ -83,9 +93,7 @@ async function sendLink() {
                         <p v-if="error" class="alert alert-error">{{ error }}</p>
                     </form>
                 </template>
-                <p v-if="!config.public.googleLogin && !config.public.microsoftLogin && !config.public.appleLogin && !config.public.magicLinkLogin" class="alert alert-warn">
-                    No login method is configured yet. Set the Google, Microsoft or Apple client ids, or the SMTP password.
-                </p>
+                <p v-if="!flags.googleLogin && !flags.microsoftLogin && !flags.appleLogin && !flags.magicLinkLogin" class="alert alert-warn">No login method is configured yet. Set the Google, Microsoft or Apple client ids, or the SMTP password.</p>
             </section>
         </div>
     </div>

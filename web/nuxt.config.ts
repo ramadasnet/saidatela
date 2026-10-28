@@ -1,6 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 // Public runtime configuration is derived from the SetMeUp settings so there is a single source of truth.
-import {getSettings} from "./server/utils/settings"
+import {getSettings, loginFlags} from "./server/utils/settings"
 
 const settings = getSettings()
 const appHost = new URL(settings.app.url).hostname
@@ -52,10 +52,10 @@ export default defineNuxtConfig({
             extraTimePresets: settings.screenTime.extraTimePresets,
             screenTimeDefaults: {dailyLimitMinutes: settings.screenTime.defaultDailyLimitMinutes, window: settings.screenTime.defaultWindow},
             offlineAfterMinutes: settings.devices.offlineAfterMinutes,
-            googleLogin: Boolean(settings.auth.google.clientId),
-            microsoftLogin: Boolean(settings.auth.microsoft.clientId),
-            appleLogin: Boolean(settings.auth.apple.clientId),
-            magicLinkLogin: Boolean(settings.mail.host && (settings.mail.password || !settings.mail.user))
+            // Defaults only: the login page asks /api/auth/providers instead, because secrets
+            // loaded into the environment at runtime (Infisical) are invisible to this build
+            // time evaluation.
+            ...loginFlags(settings)
         }
     },
     typescript: {
