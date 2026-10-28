@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Account preferences, including the opt-in switch for assistant access.
+// Account preferences, including the opt-in switch for MCP access.
 import type {AccountSummary} from "~~/shared/types/api"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
@@ -15,7 +15,7 @@ async function toggleMcp() {
         return
     }
     const mcpEnabled = !account.value.mcpEnabled
-    const updated = await run(() => $fetch<AccountSummary>("/api/account", {method: "PATCH", body: {mcpEnabled}}), mcpEnabled ? "Assistant access is on." : "Assistant access is off.")
+    const updated = await run(() => $fetch<AccountSummary>("/api/account", {method: "PATCH", body: {mcpEnabled}}), mcpEnabled ? "MCP is on." : "MCP is off.")
     if (updated) {
         account.value = updated
         if (!mcpEnabled) {
@@ -56,37 +56,48 @@ async function copyToken() {
 
         <div class="card">
             <div class="card-header">
-                <h3>Assistant access</h3>
+                <h3>MCP</h3>
             </div>
-            <div class="row spread">
-                <div>
-                    <strong>Let an assistant use this account</strong>
-                    <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">When this is on, an assistant can check screen time and change app rules. When it is off, assistant sessions are revoked and every assistant request is refused.</p>
+            <template v-if="account.mcpAvailable">
+                <div class="row spread">
+                    <div>
+                        <strong>Enable MCP</strong>
+                        <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">
+                            When this is on, MCP clients such as AI assistants can manage your family: check screen time, change rules and manage devices. When it is off, MCP sessions are revoked and every MCP request is refused.
+                        </p>
+                    </div>
+                    <button class="switch" :class="{on: account.mcpEnabled}" type="button" role="switch" :aria-checked="account.mcpEnabled" aria-label="Enable MCP" :disabled="busy" @click="toggleMcp"></button>
                 </div>
-                <button class="switch" :class="{on: account.mcpEnabled}" type="button" role="switch" :aria-checked="account.mcpEnabled" aria-label="Let an assistant use this account" :disabled="busy" @click="toggleMcp"></button>
-            </div>
 
-            <div v-if="account.mcpEnabled" class="stack" style="margin-top: 18px">
-                <p class="muted" style="margin: 0; font-size: 0.9rem">
-                    Point the assistant at <span class="mono">{{ account.mcpEndpoint }}</span
-                    >. You can send the dashboard cookie, or <span class="mono">Authorization: Bearer</span> with a session from the button below. A session from that button only works for this endpoint. It cannot open the dashboard. Turning this
-                    switch off revokes it.
-                </p>
-                <div class="form-actions" style="margin-top: 0">
-                    <button class="button button-primary" type="button" :disabled="busy" @click="createAgentSession">Create a session for your assistant</button>
-                </div>
-                <div v-if="agent" class="stack">
-                    <label class="field">
-                        Session token
-                        <input class="input" type="text" readonly :value="agent.token" />
-                    </label>
+                <div v-if="account.mcpEnabled" class="stack" style="margin-top: 18px">
                     <p class="muted" style="margin: 0; font-size: 0.9rem">
-                        Expires {{ formatDateTime(agent.expiresAt) }}. Send it as <span class="mono">Authorization: Bearer</span> to <span class="mono">{{ agent.endpoint }}</span
-                        >.
+                        Point the MCP client at <span class="mono">{{ account.mcpEndpoint }}</span
+                        >. You can send the dashboard cookie, or <span class="mono">Authorization: Bearer</span> with a session from the button below. A session from that button only works for this endpoint. It cannot open the dashboard. Turning this
+                        switch off revokes it.
                     </p>
                     <div class="form-actions" style="margin-top: 0">
-                        <button class="button" type="button" @click="copyToken">{{ copied ? "Copied" : "Copy token" }}</button>
+                        <button class="button button-primary" type="button" :disabled="busy" @click="createAgentSession">Create an MCP session</button>
                     </div>
+                    <div v-if="agent" class="stack">
+                        <label class="field">
+                            Session token
+                            <input class="input" type="text" readonly :value="agent.token" />
+                        </label>
+                        <p class="muted" style="margin: 0; font-size: 0.9rem">
+                            Expires {{ formatDateTime(agent.expiresAt) }}. Send it as <span class="mono">Authorization: Bearer</span> to <span class="mono">{{ agent.endpoint }}</span
+                            >.
+                        </p>
+                        <div class="form-actions" style="margin-top: 0">
+                            <button class="button" type="button" @click="copyToken">{{ copied ? "Copied" : "Copy token" }}</button>
+                        </div>
+                    </div>
+                </div>
+            </template>
+            <div v-else>
+                <strong>MCP is available on the Max plan</strong>
+                <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">Upgrade to let MCP clients such as AI assistants manage your family.</p>
+                <div class="form-actions" style="margin-top: 14px">
+                    <NuxtLink class="button button-primary" to="/pricing">Upgrade</NuxtLink>
                 </div>
             </div>
         </div>

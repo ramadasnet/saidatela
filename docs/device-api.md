@@ -185,7 +185,7 @@ Send every 60 seconds while the screen is on, at least every 15 minutes while id
 
 `usedSecondsToday` is the total this device has counted for `date`, not a delta. The server keeps the maximum value reported per device per day and sums all devices of the child. Reports are clamped to the seconds that have actually elapsed in the family day so a single faulty report can never advance the day total beyond a plausible maximum. When the family day rolls over the client resets its counter to `0` and starts sending the new `date`. The `protection` field is the state the device is actually enforcing and is applied to the server side protection state (it converges for example after an offline PIN unlock whose `POST /api/device/protection` call never arrived).
 
-`appUsage` is optional. Each entry is the running total of foreground seconds this device has counted for that `appId` on `date`, not a delta. The server keeps the maximum per device, app and day. Parents can ask an assistant how long a child spent in an app; that answer is the sum of these totals. Omit the field when the client does not track per-app time.
+`appUsage` is optional. Each entry is the running total of foreground seconds this device has counted for that `appId` on `date`, not a delta. The server keeps the maximum per device, app and day. Parents can ask an MCP client how long a child spent in an app; that answer is the sum of these totals. Omit the field when the client does not track per-app time.
 
 Response `200`: the full [device state](#device-state).
 
@@ -212,7 +212,7 @@ Rules:
 - `vpn_connected`: whenever a VPN other than Saidatela's own DNS tunnel becomes active.
 - `protection_disabled` / `protection_enabled`: the server records these itself when it handles `/api/device/deactivate` and `/api/device/protection`, so clients must **not** send them for PIN, code, auto or manual transitions. Clients only send `protection_disabled` for **tampering** they detect, with `data.method` set to `device_admin_removed` (Android device administrator deactivated), `accessibility_disabled` (Android accessibility service turned off) or `authorization_revoked` (iOS Screen Time authorization revoked). The server notifies the parents dashboard for these.
 - `app_installed` events are generated **by the server** when `PUT /api/device/apps` reports an app that was not in the previous list. Clients must not send them.
-- `app_blocked` and `apps_allowed` events are generated **by the server** when a parent blocks an app or allows all apps through the assistant. Clients must not send them.
+- `app_blocked` and `apps_allowed` events are generated **by the server** when a parent blocks an app or allows all apps through MCP. Clients must not send them.
 
 Response `202` `{"accepted": 4}`.
 

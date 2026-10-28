@@ -39,7 +39,8 @@ const rows: FeatureRow[] = [
     {name: "Activity timeline", description: "App installs, Wi-Fi networks, VPN connections, protection pauses, extra time.", android: "yes", ios: "partial", note: "iOS cannot report installed apps."},
     {name: "Tamper resistance", description: "Device administrator, protected settings screens, uninstall protection.", android: "yes", ios: "partial", note: "iOS relies on Screen Time's built in app removal restriction."},
     {name: "Offline PIN and online codes", description: "Pause protection with a PIN set on the device, or with a one time code from the dashboard.", android: "yes", ios: "yes"},
-    {name: "Child notifications", description: "15 and 5 minutes before the budget runs out or the device locks. Extra time received.", android: "yes", ios: "yes"}
+    {name: "Child notifications", description: "15 and 5 minutes before the budget runs out or the device locks. Extra time received.", android: "yes", ios: "yes"},
+    {name: "MCP server", description: "Let MCP clients such as AI assistants manage the family: screen time answers, rules, devices and extra-time requests. Max plan only.", android: "yes", ios: "yes"}
 ]
 </script>
 
