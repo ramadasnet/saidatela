@@ -4,13 +4,13 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 
 ## Repository layout
 
-| Folder                                     | What it is                                                                                                           |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| [`web/`](web/README.md)                    | Nuxt 4 + Bun web app: landing, features, pricing, support, parents dashboard, parent API, device API, Stripe billing |
-| [`android/`](android/README.md)            | Kotlin + Jetpack Compose child app (Device Admin, Accessibility Service, local DNS VPN for NextDNS)                  |
-| [`ios/`](ios/README.md)                    | Swift + SwiftUI child app built on the Screen Time API (FamilyControls, ManagedSettings, DeviceActivity)             |
-| [`docs/device-api.md`](docs/device-api.md) | The contract between the child apps and the server                                                                   |
-| `REQUIREMENTS.md`                          | Product requirements                                                                                                 |
+| Folder                                     | What it is                                                                                                          |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| [`web/`](web/README.md)                    | Nuxt 4 + Bun web app: landing, features, pricing, support, parents dashboard, parent API, device API, Creem billing |
+| [`android/`](android/README.md)            | Kotlin + Jetpack Compose child app (Device Admin, Accessibility Service, local DNS VPN for NextDNS)                 |
+| [`ios/`](ios/README.md)                    | Swift + SwiftUI child app built on the Screen Time API (FamilyControls, ManagedSettings, DeviceActivity)            |
+| [`docs/device-api.md`](docs/device-api.md) | The contract between the child apps and the server                                                                  |
+| `REQUIREMENTS.md`                          | Product requirements                                                                                                |
 
 ## Features
 
@@ -22,7 +22,7 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 - Holiday mode with its own limits between two dates, disabled automatically afterwards.
 - Location requests shown on a map, and a timeline of app installs, Wi-Fi networks, VPNs, protection pauses and extra time.
 - Offline PIN and online one time codes to pause protection, with mandatory auto reactivation for PIN unlocks and a dashboard notification.
-- Plans: Free (1 parent, 1 child, 1 device, no custom schedules), Plus (2 parents, 2 children, 2 devices per child, 39 EUR/year), Max (3 parents, 10 children, 10 devices per child, MCP server for AI assistants, 59 EUR/year), billed through Stripe.
+- Plans: Free (1 parent, 1 child, 1 device, no custom schedules), Plus (2 parents, 2 children, 2 devices per child, 39 EUR/year), Max (3 parents, 10 children, 10 devices per child, MCP server for AI assistants, 59 EUR/year), billed through Creem (merchant of record).
 
 ## Quick start
 

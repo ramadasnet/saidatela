@@ -69,7 +69,7 @@ async function portal() {
             <p class="eyebrow">Family</p>
             <h2 style="margin: 0">{{ family.name }}</h2>
         </div>
-        <p v-if="route.query.checkout === 'success'" class="alert alert-success" style="margin-bottom: 20px">Thank you! Your subscription is being activated; the plan updates as soon as Stripe confirms the payment.</p>
+        <p v-if="route.query.checkout === 'success'" class="alert alert-success" style="margin-bottom: 20px">Thank you! Your subscription is being activated; the plan updates as soon as Creem confirms the payment.</p>
         <p v-if="error" class="alert alert-error" style="margin-bottom: 20px">{{ error }}</p>
         <p v-if="success" class="alert alert-success" style="margin-bottom: 20px">{{ success }}</p>
 

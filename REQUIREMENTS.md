@@ -62,7 +62,7 @@ Plus will cost 39 EUR per year, Max will cost 59 EUR per year.
 
 ### Billing
 
-Billing will be done via Stripe. The integration with Stripe must be in place for when the website goes live.
+Billing will be done via Creem (merchant of record). The integration with Creem must be in place for when the website goes live.
 
 ## Apps
 
