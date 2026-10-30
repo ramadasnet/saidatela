@@ -15,7 +15,7 @@ export default defineEventHandler((event) => {
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "DENY",
-        "Content-Security-Policy": `frame-ancestors 'none'; frame-src 'self' ${supportFrame} https://js.stripe.com https://checkout.stripe.com`
+        "Content-Security-Policy": `frame-ancestors 'none'; frame-src 'self' ${supportFrame}`
     })
     if (!mutationMethods.has(event.method) || externalRoutes.some((prefix) => path.startsWith(prefix))) {
         return

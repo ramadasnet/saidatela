@@ -34,15 +34,15 @@ describe("Infisical secrets", () => {
         fetchSpy.mockResolvedValueOnce(
             Response.json({
                 secrets: [secret("SDT_security_sessionSecret", "direct"), secret("SDT_database_apiToken", "d1-token-infisical"), secret("SDT_mail_password", "smtp-password")],
-                imports: [{secrets: [secret("SDT_security_sessionSecret", "imported"), secret("SDT_stripe_secretKey", "imported")]}]
+                imports: [{secrets: [secret("SDT_security_sessionSecret", "imported"), secret("SDT_creem_apiKey", "imported")]}]
             })
         )
         const env: Record<string, string | undefined> = {...settings, SDT_INFISICAL_ENVIRONMENT: "staging", SDT_database_apiToken: "d1-token-local", SDT_mail_password: ""}
 
-        expect(await loadInfisicalSecrets(env)).toEqual(["SDT_security_sessionSecret", "SDT_stripe_secretKey", "SDT_mail_password"])
+        expect(await loadInfisicalSecrets(env)).toEqual(["SDT_security_sessionSecret", "SDT_creem_apiKey", "SDT_mail_password"])
 
         expect(env.SDT_security_sessionSecret).toBe("direct")
-        expect(env.SDT_stripe_secretKey).toBe("imported")
+        expect(env.SDT_creem_apiKey).toBe("imported")
         expect(env.SDT_database_apiToken).toBe("d1-token-local")
         expect(env.SDT_mail_password).toBe("smtp-password")
         expect(env.SDT_INFISICAL_CLIENT_SECRET).toBeUndefined()

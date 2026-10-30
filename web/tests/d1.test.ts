@@ -198,7 +198,7 @@ describe("D1 constraints", () => {
         const createdAt = new Date("2026-01-01T00:00:00.000Z")
         const endsAt = new Date("2026-06-01T00:00:00.000Z")
         const plans = ["plus", "max"]
-        const statuses = ["active", "trialing", "past_due"]
+        const statuses = ["active", "trialing", "past_due", "scheduled_cancel"]
         const familyId = createId()
         const childId = createId()
         const scheduled: ChildConfig = {...config, schedules: [{id: "sch_1", name: "Night", days: ["sun"], start: "20:00", end: "21:00", action: "block_all", apps: []}]}
@@ -221,10 +221,12 @@ describe("D1 constraints", () => {
         expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(1)
         expect((await getChild(childId))?.config.schedules).toEqual([])
         await updateChild(childId, {config: scheduled, updatedAt: now})
-        await updateFamily(familyId, {plan: "plus", stripeSubscriptionStatus: "active", updatedAt: now})
+        await updateFamily(familyId, {plan: "plus", creemSubscriptionStatus: "active", updatedAt: now})
         expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(0)
         expect((await getChild(childId))?.config.schedules).toHaveLength(1)
-        await updateFamily(familyId, {stripeSubscriptionStatus: "canceled", updatedAt: now})
+        await updateFamily(familyId, {creemSubscriptionStatus: "scheduled_cancel", updatedAt: now})
+        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(0)
+        await updateFamily(familyId, {creemSubscriptionStatus: "canceled", updatedAt: now})
         expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(1)
         expect((await getChild(childId))?.config.schedules).toEqual([])
 

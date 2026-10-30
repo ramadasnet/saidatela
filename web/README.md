@@ -7,7 +7,7 @@ Nuxt 4 application running on Bun: public website, parents dashboard, parent API
 - TypeScript, Nuxt 4, Vue 3, Pinia, running with Bun (Nitro `bun` preset).
 - Cloudflare D1 (SQLite). Local development uses a SQLite file; production uses the D1 HTTP API when account, database and API token are set.
 - Logging with [anyhow](https://github.com/igoramadas/anyhow), settings with [setmeup](https://github.com/igoramadas/setmeup).
-- Stripe for yearly subscriptions, Firebase Cloud Messaging (HTTP v1) for push hints to devices, Mapbox GL for the device map.
+- Creem (merchant of record) for yearly subscriptions, Firebase Cloud Messaging (HTTP v1) for push hints to devices, Mapbox GL for the device map.
 
 ## Settings
 
@@ -17,25 +17,25 @@ Nothing is hard coded. SetMeUp loads, in order:
 2. `settings.<env>.json` - `settings.development.json` / `settings.production.json`, where `env` is `APP_ENV` if set, otherwise `NODE_ENV`.
 3. `settings.local.json` - optional, gitignored, personal overrides.
 4. `settings.secret.json` - gitignored credentials, see `settings.secret.example.json`.
-5. Environment variables prefixed with `SDT_`, one underscore per level: `SDT_database_localPath`, `SDT_database_apiToken`, `SDT_auth_google_clientId`, `SDT_stripe_secretKey`, `SDT_plans_plus_stripePriceId`.
+5. Environment variables prefixed with `SDT_`, one underscore per level: `SDT_database_localPath`, `SDT_database_apiToken`, `SDT_auth_google_clientId`, `SDT_creem_apiKey`, `SDT_plans_plus_creemProductId`.
 
 The tree is validated with a zod schema in `server/utils/settings.ts` at startup. Set `SDT_SETTINGS_DIR` when the settings files do not live in the working directory. Public values needed by the browser (app name, prices, Mapbox token, login providers) are derived from the same settings in `nuxt.config.ts`.
 
 Key groups:
 
-| Group                          | Purpose                                                                                                    |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `app`                          | Name, public URL, support email, ChatLab embed URL, store links                                            |
-| `database`                     | Local SQLite path (development), D1 account id, database id and API token, purge interval                  |
-| `auth`                         | Session cookie, magic link and invite lifetimes, Google, Microsoft and Apple OAuth clients                 |
-| `security.sessionSecret`       | HMAC secret for sessions, pairing codes, deactivation codes and magic links (required)                     |
-| `mail`                         | SMTP for magic links and invitations (Cloudflare by default, only `password` is required)                  |
-| `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention                                |
-| `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                                        |
-| `plans`                        | Limits (including custom schedules and `mcp`) and prices for Free, Plus and Max, plus the Stripe price ids |
-| `promo`                        | Plan given for free to every family until `endsAt` (empty disables it)                                     |
-| `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                                                |
-| `stripe`, `firebase`, `mapbox` | Third party credentials                                                                                    |
+| Group                         | Purpose                                                                                                                                                  |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app`                         | Name, public URL, support email, ChatLab embed URL, store links                                                                                          |
+| `database`                    | Local SQLite path (development), D1 account id, database id and API token, purge interval                                                                |
+| `auth`                        | Session cookie, magic link and invite lifetimes, Google, Microsoft and Apple OAuth clients                                                               |
+| `security.sessionSecret`      | HMAC secret for sessions, pairing codes, deactivation codes and magic links (required)                                                                   |
+| `mail`                        | SMTP for magic links and invitations (Cloudflare by default, only `password` is required)                                                                |
+| `devices`                     | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention                                                                              |
+| `screenTime`                  | Extra time presets, reactivation presets, defaults for new children                                                                                      |
+| `plans`                       | Limits (including custom schedules and `mcp`) and prices for Free, Plus and Max, plus the Creem product ids (each paid plan is a separate Creem product) |
+| `promo`                       | Plan given for free to every family until `endsAt` (empty disables it)                                                                                   |
+| `jobs`                        | Secret and cron schedules of the scheduled jobs (see below)                                                                                              |
+| `creem`, `firebase`, `mapbox` | Third party credentials (`creem.server` is `test` or `prod`)                                                                                             |
 
 ### Secrets from Infisical
 
@@ -74,7 +74,7 @@ bun run build
 NODE_ENV=production bun run start   # .output/server/index.mjs
 ```
 
-Or use the `Dockerfile`. Production requires `SDT_database_accountId`, `SDT_database_databaseId` and `SDT_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Stripe webhooks point to `<app.url>/api/webhooks/stripe` and must subscribe to `checkout.session.completed` and `customer.subscription.*`.
+Or use the `Dockerfile`. Production requires `SDT_database_accountId`, `SDT_database_databaseId` and `SDT_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Creem webhooks point to `<app.url>/api/webhooks/creem` and must subscribe to `checkout.completed` and `subscription.active`, `subscription.trialing`, `subscription.canceled`, `subscription.scheduled_cancel`, `subscription.paid`, `subscription.expired`, `subscription.unpaid`, `subscription.update`, `subscription.past_due` and `subscription.paused`.
 
 ## Scheduled jobs
 
@@ -114,7 +114,7 @@ All routes require the parent session unless noted. The dashboard sends it as a 
 | `POST /api/children/:id/extra-time` · `GET /api/children/:id/usage` · `GET /api/children/:id/events` · `POST /api/children/:id/devices`                        | Screen time, history, timeline, device registration                              |
 | `GET /api/devices` · `GET/PATCH/DELETE /api/devices/:id` · `POST /api/devices/:id/{pairing-code,locate,deactivation-code,reactivate}`                          | Devices                                                                          |
 | `GET /api/notifications` · `POST /api/notifications/read`                                                                                                      | Dashboard notifications                                                          |
-| `POST /api/billing/checkout` · `POST /api/billing/portal` · `POST /api/webhooks/stripe`                                                                        | Billing                                                                          |
+| `POST /api/billing/checkout` · `POST /api/billing/portal` · `POST /api/webhooks/creem`                                                                         | Billing                                                                          |
 | `GET /api/health` · `GET /api/ready`                                                                                                                           | Probes                                                                           |
 
 `POST /api/mcp` is a stateless MCP server (JSON-RPC over POST) whose tools mirror the whole parent API: `get_family`, `update_family`, `invite_parent`, `cancel_invite`, `remove_parent`, `list_children`, `get_child`, `create_child`, `update_child`, `delete_child`, `update_child_config`, `grant_extra_time`, `get_timeline`, `list_notifications`, `mark_notifications_read`, `list_time_requests`, `approve_time_request`, `deny_time_request`, `list_devices`, `get_device`, `add_device`, `update_device`, `delete_device`, `new_pairing_code`, `locate_device`, `create_deactivation_code`, `reactivate_device`, `get_checkout_link` and `get_billing_portal_link`, plus the screen time answers `get_screen_time` and `get_app_usage` and the rule shortcuts `block_app` and `allow_all_apps`. Children, devices, parents and invites are identified by the names and emails the parent uses; owner-only actions (invites, removing parents, billing) fail for other parents. It needs the Max plan (`plans.*.mcp`) and the account opt-in.

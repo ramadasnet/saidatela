@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Subscription page: plan comparison and Stripe checkout.
+// Subscription page: plan comparison and Creem checkout.
 import {Check} from "lucide-vue-next"
 import {planFeatureList} from "~~/shared/plans"
 import type {PlanLimits} from "~~/shared/types/api"
@@ -49,9 +49,8 @@ onMounted(async () => {
         <div class="page-heading">
             <p class="eyebrow">Pricing</p>
             <h1 style="font-size: clamp(2rem, 4vw, 3rem)">Simple yearly plans</h1>
-            <p>Start free with one child and one device. Upgrade when the family grows. Paid plans are billed yearly through Stripe and can be cancelled at any time.</p>
+            <p>Start free with one child and one device. Upgrade when the family grows. Paid plans are billed yearly through Creem and can be cancelled at any time.</p>
         </div>
-        <p v-if="route.query.checkout === 'cancelled'" class="alert alert-info" style="margin-bottom: 20px">Checkout was cancelled, nothing was charged.</p>
         <ClientOnly>
             <p v-if="promoActive" class="alert alert-success" style="margin-bottom: 20px">
                 {{ plans[promo.plan].name }} is free for every family until {{ formatDateTime(promo.endsAt) }} while we test {{ config.public.appName }}. No payment needed, just sign up.

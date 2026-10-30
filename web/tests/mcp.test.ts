@@ -59,8 +59,8 @@ describe("session token", () => {
 
     test("only the Max plan limits include MCP", () => {
         expect(planLimits({plan: "free"}).mcp).toBe(false)
-        expect(planLimits({plan: "plus", stripeSubscriptionStatus: "active"}).mcp).toBe(false)
-        expect(planLimits({plan: "max", stripeSubscriptionStatus: "active"}).mcp).toBe(true)
+        expect(planLimits({plan: "plus", creemSubscriptionStatus: "active"}).mcp).toBe(false)
+        expect(planLimits({plan: "max", creemSubscriptionStatus: "active"}).mcp).toBe(true)
     })
 
     test("only the family owner passes assertFamilyOwner", () => {

@@ -168,24 +168,24 @@ export async function getFamily(id: string): Promise<Doc<FamilyDocument> | null>
     return row ? familyFromRow(row) : null
 }
 
-export async function findFamilyByStripeCustomer(customerId: string): Promise<Doc<FamilyDocument> | null> {
-    const row = await one<FamilyRow>(`SELECT * FROM families WHERE stripe_customer_id = ?`, [customerId])
+export async function findFamilyByCreemCustomer(customerId: string): Promise<Doc<FamilyDocument> | null> {
+    const row = await one<FamilyRow>(`SELECT * FROM families WHERE creem_customer_id = ?`, [customerId])
     return row ? familyFromRow(row) : null
 }
 
 export async function insertFamily(family: Doc<FamilyDocument>): Promise<void> {
     await execute(
-        `INSERT INTO families (id, name, owner_user_id, timezone, plan, stripe_customer_id, stripe_subscription_id, stripe_subscription_status, stripe_price_id, plan_period_end, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO families (id, name, owner_user_id, timezone, plan, creem_customer_id, creem_subscription_id, creem_subscription_status, creem_product_id, plan_period_end, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
             family._id,
             family.name,
             family.ownerUserId,
             family.timezone,
             family.plan,
-            family.stripeCustomerId ?? null,
-            family.stripeSubscriptionId ?? null,
-            family.stripeSubscriptionStatus ?? null,
-            family.stripePriceId ?? null,
+            family.creemCustomerId ?? null,
+            family.creemSubscriptionId ?? null,
+            family.creemSubscriptionStatus ?? null,
+            family.creemProductId ?? null,
             family.planPeriodEnd ? iso(family.planPeriodEnd) : null,
             iso(family.createdAt),
             iso(family.updatedAt)
@@ -197,10 +197,10 @@ export interface FamilyPatch {
     name?: string
     timezone?: string
     plan?: PlanId
-    stripeCustomerId?: string | null
-    stripeSubscriptionId?: string | null
-    stripeSubscriptionStatus?: string | null
-    stripePriceId?: string | null
+    creemCustomerId?: string | null
+    creemSubscriptionId?: string | null
+    creemSubscriptionStatus?: string | null
+    creemProductId?: string | null
     planPeriodEnd?: Date | null
     updatedAt?: Date
 }
@@ -218,10 +218,10 @@ export async function updateFamily(id: string, patch: FamilyPatch): Promise<void
     add("name", patch.name)
     add("timezone", patch.timezone)
     add("plan", patch.plan)
-    add("stripe_customer_id", patch.stripeCustomerId)
-    add("stripe_subscription_id", patch.stripeSubscriptionId)
-    add("stripe_subscription_status", patch.stripeSubscriptionStatus)
-    add("stripe_price_id", patch.stripePriceId)
+    add("creem_customer_id", patch.creemCustomerId)
+    add("creem_subscription_id", patch.creemSubscriptionId)
+    add("creem_subscription_status", patch.creemSubscriptionStatus)
+    add("creem_product_id", patch.creemProductId)
     if (patch.planPeriodEnd !== undefined) {
         add("plan_period_end", patch.planPeriodEnd ? iso(patch.planPeriodEnd) : null)
     }
@@ -480,7 +480,7 @@ export async function clearSchedulesIfUnentitled(familyId: string, plans: readon
     }
     const planList = [...plans]
     const statusList = [...statuses]
-    return execute(`${clear} AND EXISTS (SELECT 1 FROM families WHERE id = ? AND (stripe_subscription_status IS NULL OR stripe_subscription_status NOT IN (${placeholders(statusList)}) OR plan NOT IN (${placeholders(planList)})))`, [
+    return execute(`${clear} AND EXISTS (SELECT 1 FROM families WHERE id = ? AND (creem_subscription_status IS NULL OR creem_subscription_status NOT IN (${placeholders(statusList)}) OR plan NOT IN (${placeholders(planList)})))`, [
         iso(now),
         familyId,
         familyId,

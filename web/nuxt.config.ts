@@ -5,7 +5,7 @@ import {getSettings, loginFlags} from "./server/utils/settings"
 const settings = getSettings()
 const appHost = new URL(settings.app.url).hostname
 
-// Only expose the plan attributes the browser needs (limits and prices, never Stripe identifiers).
+// Only expose the plan attributes the browser needs (limits and prices, never Creem identifiers).
 const publicPlans = Object.fromEntries(
     Object.entries(settings.plans).map(([id, plan]) => [id, {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, mcp: plan.mcp, priceEur: plan.priceEur}])
 )
@@ -46,7 +46,6 @@ export default defineNuxtConfig({
             // settings schema in server/utils/settings.ts).
             mapboxDefaultCenter: [13.405, 52.52],
             timezoneFallbacks: ["UTC", "Europe/Berlin", "Europe/Lisbon", "America/New_York"],
-            stripePublishableKey: settings.stripe.publishableKey,
             plans: publicPlans,
             promo: settings.promo,
             extraTimePresets: settings.screenTime.extraTimePresets,

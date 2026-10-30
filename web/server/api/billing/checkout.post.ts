@@ -1,7 +1,7 @@
-// Start a Stripe Checkout session for the Plus or Max plan.
+// Start a Creem checkout for the Plus or Max plan.
 import {z} from "zod"
 import {requireOwner} from "../../domain/auth/session"
-import {createCheckoutSession, isBillingConfigured} from "../../domain/billing/stripe"
+import {createCheckoutSession, isBillingConfigured} from "../../domain/billing/creem"
 
 const bodySchema = z.object({plan: z.enum(["plus", "max"])})
 
