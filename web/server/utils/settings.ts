@@ -31,7 +31,7 @@ const planSchema = z.object({
     customSchedules: bool,
     mcp: bool,
     priceEur: z.coerce.number().min(0),
-    stripePriceId: str.default("")
+    creemProductId: str.default("")
 })
 
 // One rate limit bucket: at most `maxAttempts` requests per key within `windowSeconds`.
@@ -132,11 +132,11 @@ export const settingsSchema = z.object({
         secret: str,
         schedules: z.record(z.string(), str)
     }),
-    stripe: z.object({
-        secretKey: str,
-        publishableKey: str,
+    // Creem (merchant of record): API key, webhook signing secret and the test or prod environment.
+    creem: z.object({
+        apiKey: str,
         webhookSecret: str,
-        currency: str.pipe(z.string().length(3))
+        server: z.enum(["test", "prod"]).default("test")
     }),
     firebase: z.object({
         projectId: str,

@@ -116,7 +116,7 @@
             "customSchedules": true,
             "mcp": false,
             "priceEur": 39,
-            "stripePriceId": ""
+            "creemProductId": ""
         },
         "max": {
             "name": "Max",
@@ -126,7 +126,7 @@
             "customSchedules": true,
             "mcp": true,
             "priceEur": 59,
-            "stripePriceId": ""
+            "creemProductId": ""
         }
     },
     "promo": {
@@ -144,11 +144,12 @@
             "promoExpiry": "0 * * * *"
         }
     },
-    "stripe": {
-        "secretKey": "",
-        "publishableKey": "",
+    "creem": {
+        // Creem (merchant of record): each paid plan is a separate product whose id goes to plans.<plan>.creemProductId.
+        "apiKey": "",
         "webhookSecret": "",
-        "currency": "eur"
+        // "test" hits https://test-api.creem.io, "prod" the live API.
+        "server": "test"
     },
     "firebase": {
         // Firebase project used for Cloud Messaging (FCM HTTP v1).

@@ -18,7 +18,7 @@ export async function serializeFamily(family: Doc<FamilyDocument>): Promise<Fami
         timezone: family.timezone,
         plan,
         limits,
-        subscriptionStatus: family.stripeSubscriptionStatus,
+        subscriptionStatus: family.creemSubscriptionStatus,
         planPeriodEnd: family.planPeriodEnd?.toISOString(),
         promoEndsAt: plan !== paidPlan(family) ? getSettings().promo.endsAt : undefined,
         members: members.map((member) => ({id: member._id, email: member.email, displayName: member.displayName, avatarUrl: member.avatarUrl, isOwner: family.ownerUserId === member._id})),

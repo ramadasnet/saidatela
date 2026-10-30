@@ -380,7 +380,7 @@ export const mcpTools: McpToolDefinition[] = [
     },
     {
         name: "get_checkout_link",
-        description: "Create a Stripe Checkout link to subscribe to the Plus or Max plan. Only the family owner can start checkout.",
+        description: "Create a Creem checkout link to subscribe to the Plus or Max plan. Only the family owner can start checkout.",
         inputSchema: {
             ...objectSchema,
             properties: {
@@ -392,7 +392,7 @@ export const mcpTools: McpToolDefinition[] = [
     },
     {
         name: "get_billing_portal_link",
-        description: "Create a Stripe Customer Portal link to manage or cancel the family subscription. Only the family owner can open it; requires an existing billing account.",
+        description: "Create a Creem customer portal link to manage or cancel the family subscription. Only the family owner can open it; requires an existing billing account.",
         inputSchema: {...objectSchema, properties: {}},
         annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false}
     }

@@ -131,10 +131,10 @@ export interface FamilyRow {
     owner_user_id: string
     timezone: string
     plan: PlanId
-    stripe_customer_id: string | null
-    stripe_subscription_id: string | null
-    stripe_subscription_status: string | null
-    stripe_price_id: string | null
+    creem_customer_id: string | null
+    creem_subscription_id: string | null
+    creem_subscription_status: string | null
+    creem_product_id: string | null
     plan_period_end: string | null
     promo_expired_at: string | null
     promo_expiry_claimed_at: string | null
@@ -152,17 +152,17 @@ export function familyFromRow(row: FamilyRow): Doc<FamilyDocument> {
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at)
     }
-    if (row.stripe_customer_id) {
-        family.stripeCustomerId = row.stripe_customer_id
+    if (row.creem_customer_id) {
+        family.creemCustomerId = row.creem_customer_id
     }
-    if (row.stripe_subscription_id) {
-        family.stripeSubscriptionId = row.stripe_subscription_id
+    if (row.creem_subscription_id) {
+        family.creemSubscriptionId = row.creem_subscription_id
     }
-    if (row.stripe_subscription_status) {
-        family.stripeSubscriptionStatus = row.stripe_subscription_status
+    if (row.creem_subscription_status) {
+        family.creemSubscriptionStatus = row.creem_subscription_status
     }
-    if (row.stripe_price_id) {
-        family.stripePriceId = row.stripe_price_id
+    if (row.creem_product_id) {
+        family.creemProductId = row.creem_product_id
     }
     const planPeriodEnd = dateOrUndefined(row.plan_period_end)
     if (planPeriodEnd) {

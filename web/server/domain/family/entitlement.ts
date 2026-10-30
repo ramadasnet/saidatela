@@ -9,8 +9,9 @@ import {getSettings, type PlanSettings} from "../../utils/settings"
 import {deleteChildRecords, deleteDeviceRecords} from "../children/remove"
 import {enqueueForChild} from "../devices/commands"
 
-// Subscription statuses that keep a paid plan active. The schedule prune SQL must use this same list.
-const activeSubscriptionStatuses = ["active", "trialing", "past_due"] as const
+// Subscription statuses that keep a paid plan active. scheduled_cancel still grants the plan until
+// the period ends. The schedule prune SQL must use this same list.
+const activeSubscriptionStatuses = ["active", "trialing", "past_due", "scheduled_cancel"] as const
 const activeStatuses = new Set<string>(activeSubscriptionStatuses)
 
 // Refusal shown when a family tries MCP on a plan that does not include it.
@@ -22,25 +23,25 @@ export function promoPlan(now = new Date()): PlanId | null {
     return endsAt && now.getTime() < Date.parse(endsAt) ? plan : null
 }
 
-// Paid plan: paid plans require an active Stripe subscription.
-export function paidPlan(family: Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus">): PlanId {
-    return family.stripeSubscriptionStatus && activeStatuses.has(family.stripeSubscriptionStatus) ? family.plan : "free"
+// Paid plan: paid plans require an active Creem subscription.
+export function paidPlan(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">): PlanId {
+    return family.creemSubscriptionStatus && activeStatuses.has(family.creemSubscriptionStatus) ? family.plan : "free"
 }
 
 // Effective plan: the paid plan, raised to the promo plan while the promo runs.
-export function effectivePlan(family: Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus">, now = new Date()): PlanId {
+export function effectivePlan(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">, now = new Date()): PlanId {
     const paid = paidPlan(family)
     const promo = promoPlan(now)
     return promo && !isPlanAtLeast(paid, promo) ? promo : paid
 }
 
 // Plan settings for a family.
-export function planSettings(family: Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus">): PlanSettings {
+export function planSettings(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">): PlanSettings {
     return getSettings().plans[effectivePlan(family)]
 }
 
 // Public limits payload for a family.
-export function planLimits(family: Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus">): PlanLimits {
+export function planLimits(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">): PlanLimits {
     const plan = planSettings(family)
     return {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, mcp: plan.mcp, priceEur: plan.priceEur}
 }
@@ -64,7 +65,7 @@ export async function assertCanAddDevice(family: Doc<FamilyDocument>, childId: s
 }
 
 // Fail when the plan does not include custom schedules.
-export function assertCustomSchedules(family: Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus">, scheduleCount: number): void {
+export function assertCustomSchedules(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">, scheduleCount: number): void {
     if (scheduleCount > 0 && !planLimits(family).customSchedules) {
         throw createError({statusCode: 403, statusMessage: "Custom schedules require the Plus or Max plan"})
     }
@@ -72,7 +73,7 @@ export function assertCustomSchedules(family: Pick<FamilyDocument, "plan" | "str
 
 // Schedules a plan may keep: an effective plan without custom schedules enforces none, whatever is
 // still stored on the child. Pure, so device state building can enforce it deterministically.
-export function schedulesForPlan<T>(family: Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus">, schedules: T[]): T[] {
+export function schedulesForPlan<T>(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">, schedules: T[]): T[] {
     return planLimits(family).customSchedules ? schedules : []
 }
 

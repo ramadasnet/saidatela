@@ -129,10 +129,10 @@ export interface FamilyDocument {
     ownerUserId: string
     timezone: string
     plan: PlanId
-    stripeCustomerId?: string
-    stripeSubscriptionId?: string
-    stripeSubscriptionStatus?: string
-    stripePriceId?: string
+    creemCustomerId?: string
+    creemSubscriptionId?: string
+    creemSubscriptionStatus?: string
+    creemProductId?: string
     planPeriodEnd?: Date
     // End of the free promo already processed for this family by the promoExpiry job.
     promoExpiredAt?: Date
