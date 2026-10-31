@@ -1931,9 +1931,14 @@ main {
     align-items: center;
     gap: 12px;
 }
+.child-card .child-head > div {
+    flex: 1;
+    min-width: 0;
+}
 .child-card .child-head h3 {
     margin: 0;
     font-size: 1.15rem;
+    overflow-wrap: anywhere;
 }
 .child-card .child-head small {
     color: var(--ink-2);
