@@ -15,7 +15,8 @@ const config = useRuntimeConfig()
         <div v-else class="card">
             <h3>Contact us</h3>
             <p class="muted">
-                The chat assistant is not configured yet. Send an email to <a :href="`mailto:${config.public.supportEmail}`" style="color: var(--blue)">{{ config.public.supportEmail }}</a> and we will get back to you.
+                The chat assistant is not configured yet. Send an email to
+                <a :href="`mailto:${config.public.supportEmail}`" style="color: var(--accent-deep); text-decoration: underline; text-underline-offset: 3px">{{ config.public.supportEmail }}</a> and we will get back to you.
             </p>
         </div>
     </div>
