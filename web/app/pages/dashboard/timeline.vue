@@ -23,7 +23,7 @@ const {data: events} = await useFetch<TimelineEvent[]>(() => (childId.value ? `/
     <div>
         <div class="page-heading">
             <p class="eyebrow">Activity</p>
-            <h2 style="margin: 0">Timeline</h2>
+            <h2>Timeline</h2>
         </div>
         <div v-if="!children.list.length" class="empty">Add a child to see their activity here.</div>
         <div v-else class="card">

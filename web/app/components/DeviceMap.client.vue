@@ -42,7 +42,7 @@ function render() {
         const element = document.createElement("div")
         element.style.cssText = "width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.3);display:grid;place-items:center;color:#fff;font-weight:900;font-size:12px"
         // Set through a style property so the child colour can never inject extra CSS.
-        element.style.backgroundColor = props.colors[device.childId] || "#2f5bea"
+        element.style.backgroundColor = props.colors[device.childId] || "#5b5f57"
         element.textContent = initials(props.names[device.childId] || device.name)
         markers.push(new mapboxgl.Marker({element}).setLngLat([location.longitude, location.latitude]).setPopup(popupFor(device)).addTo(map))
         bounds.extend([location.longitude, location.latitude])

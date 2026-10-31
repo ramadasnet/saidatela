@@ -9,10 +9,20 @@ const unread = computed(() => (data.value ?? []).filter((notification) => !notif
 
 // Refresh periodically so PIN unlock alerts show up while the dashboard is open.
 let timer: ReturnType<typeof setInterval> | undefined
+const root = ref<HTMLElement | null>(null)
+function onOutside(event: MouseEvent) {
+    if (open.value && root.value && !root.value.contains(event.target as Node)) {
+        open.value = false
+    }
+}
 onMounted(() => {
     timer = setInterval(() => refresh(), 60_000)
+    document.addEventListener("click", onOutside)
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+    clearInterval(timer)
+    document.removeEventListener("click", onOutside)
+})
 
 // Opening the menu marks everything as read.
 async function toggle() {
@@ -25,17 +35,17 @@ async function toggle() {
 </script>
 
 <template>
-    <div style="position: relative">
-        <button class="icon-button" type="button" title="Notifications" aria-label="Notifications" @click="toggle">
+    <div ref="root" style="position: relative">
+        <button class="icon-button" type="button" title="Notifications" aria-label="Notifications" @click="toggle" :aria-expanded="open">
             <Bell :size="18" />
             <span v-if="unread" class="bell-count">{{ unread }}</span>
         </button>
         <div v-if="open" class="notification-menu">
-            <p v-if="!data?.length" class="muted" style="margin: 8px">No notifications yet.</p>
+            <header>Notifications</header>
+            <p v-if="!data?.length" class="muted" style="margin: 4px 12px 12px; font-size: 0.88rem">Nothing yet. PIN unlocks, pairings and plan changes show up here.</p>
             <div v-for="notification in data" :key="notification.id" class="notification-item" :class="{unread: !notification.readAt}">
                 <strong>{{ notification.title }}</strong>
                 <span>{{ notification.message }}</span>
-                <br />
                 <time :datetime="notification.createdAt">{{ timeAgo(notification.createdAt) }}</time>
             </div>
         </div>

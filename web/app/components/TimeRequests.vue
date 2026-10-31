@@ -38,28 +38,29 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
-    <div v-if="data?.length" class="card">
+    <div v-if="data?.length" class="card requests-card">
         <div class="card-header">
             <h3>Extra-time requests</h3>
-            <span class="muted">{{ data.length }} pending</span>
+            <span class="badge badge-accent num">{{ data.length }} pending</span>
         </div>
-        <ul class="timeline">
+        <ul class="requests">
             <li v-for="request in data" :key="request.id">
+                <span class="avatar" :style="{background: children.byId(request.childId)?.color ?? 'var(--ink-3)'}">{{ initials(request.childName || "?") }}</span>
                 <div>
                     <div>
-                        <strong v-if="request.childName">{{ request.childName }} · </strong>
-                        <span>Asks for {{ request.minutes }} more minutes</span>
-                        <span v-if="request.deviceName" class="muted"> · {{ request.deviceName }}</span>
+                        <strong v-if="request.childName">{{ request.childName }}</strong> asks for <span class="minutes">{{ request.minutes }} min</span>
                     </div>
-                    <time :datetime="request.createdAt">{{ formatDateTime(request.createdAt) }}</time>
+                    <time :datetime="request.createdAt"
+                        >{{ timeAgo(request.createdAt) }}<template v-if="request.deviceName"> · {{ request.deviceName }}</template></time
+                    >
                 </div>
                 <div class="row" style="gap: 8px">
-                    <button class="button button-primary" type="button" :disabled="busy" @click="decide(request, 'approve')"><Check :size="15" /> Approve</button>
-                    <button class="button" type="button" :disabled="busy" @click="decide(request, 'deny')"><X :size="15" /> Deny</button>
+                    <button class="button button-primary button-small" type="button" :disabled="busy" @click="decide(request, 'approve')"><Check :size="15" /> Approve</button>
+                    <button class="button button-small" type="button" :disabled="busy" @click="decide(request, 'deny')"><X :size="15" /> Deny</button>
                 </div>
             </li>
         </ul>
-        <p v-if="success" class="alert alert-success">{{ success }}</p>
-        <p v-if="error" class="alert alert-error">{{ error }}</p>
+        <p v-if="success" class="alert alert-success" style="margin-top: 12px">{{ success }}</p>
+        <p v-if="error" class="alert alert-error" style="margin-top: 12px">{{ error }}</p>
     </div>
 </template>

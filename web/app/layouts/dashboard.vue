@@ -1,28 +1,40 @@
 <template>
     <div class="app-frame">
-        <AppHeader />
+        <AppHeader solid />
         <div class="dashboard-frame">
             <nav class="dashboard-nav" aria-label="Dashboard navigation">
-                <NuxtLink to="/dashboard"><LayoutDashboard :size="18" /> Overview</NuxtLink>
-                <NuxtLink to="/dashboard/map"><MapPin :size="18" /> Map</NuxtLink>
-                <NuxtLink to="/dashboard/timeline"><Activity :size="18" /> Timeline</NuxtLink>
-                <NuxtLink to="/dashboard/family"><Users :size="18" /> Family &amp; plan</NuxtLink>
-                <NuxtLink to="/dashboard/account"><UserRound :size="18" /> Account</NuxtLink>
-                <span class="nav-section">Children</span>
-                <NuxtLink v-for="child in children.list" :key="child.id" :to="`/dashboard/children/${child.id}`">
-                    <span class="avatar" :style="{background: child.color, width: '22px', height: '22px', fontSize: '0.65rem'}">{{ initials(child.name) }}</span>
-                    {{ child.name }}
-                </NuxtLink>
+                <NuxtLink v-for="item in navItems" :key="item.to" :to="item.to"><component :is="item.icon" :size="18" /> {{ item.label }}</NuxtLink>
+                <template v-if="children.list.length">
+                    <span class="nav-section"
+                        >Children <span class="num">{{ children.list.length }}</span></span
+                    >
+                    <NuxtLink v-for="child in children.list" :key="child.id" class="nav-child" :to="`/dashboard/children/${child.id}`">
+                        <span class="avatar" :style="{background: child.color}">{{ initials(child.name) }}</span>
+                        {{ child.name }}
+                        <span class="dot" :class="{online: child.devices.some((device) => device.online)}" :title="child.devices.some((device) => device.online) ? 'A device is online' : 'All devices offline'" />
+                    </NuxtLink>
+                </template>
             </nav>
             <main class="dashboard-main">
-                <p v-if="childrenFailed" class="alert alert-warn" style="margin-bottom: 20px" role="status">Could not load your children. <button class="button" type="button" style="margin-left: 12px" @click="loadChildren">Retry</button></p>
-                <p v-if="timeRequestBanner" class="alert" :class="`alert-${timeRequestBanner.tone}`" style="margin-bottom: 20px" role="status">
-                    {{ timeRequestBanner.message }}
-                    <button class="button" type="button" style="margin-left: 12px" @click="dismissTimeRequestBanner">Dismiss</button>
-                </p>
+                <div v-if="childrenFailed || timeRequestBanner" class="alerts">
+                    <div v-if="childrenFailed" class="alert alert-warn alert-row" role="status">
+                        Could not load your children.
+                        <button class="button button-small" type="button" @click="loadChildren">Retry</button>
+                    </div>
+                    <div v-if="timeRequestBanner" class="alert alert-row" :class="`alert-${timeRequestBanner.tone}`" role="status">
+                        {{ timeRequestBanner.message }}
+                        <button class="button button-small" type="button" @click="dismissTimeRequestBanner">Dismiss</button>
+                    </div>
+                </div>
                 <slot />
             </main>
         </div>
+        <nav class="mobile-tabs" aria-label="Dashboard sections">
+            <NuxtLink v-for="item in navItems" :key="item.to" :to="item.to" :class="{'child-active': item.to === '/dashboard' && route.path.startsWith('/dashboard/children')}">
+                <component :is="item.icon" :size="20" />
+                {{ item.short }}
+            </NuxtLink>
+        </nav>
     </div>
 </template>
 
@@ -30,6 +42,13 @@
 // Dashboard shell with the side navigation; children are loaded once and shared through the store.
 import {Activity, LayoutDashboard, MapPin, UserRound, Users} from "lucide-vue-next"
 
+const navItems = [
+    {to: "/dashboard", label: "Overview", short: "Overview", icon: LayoutDashboard},
+    {to: "/dashboard/map", label: "Map", short: "Map", icon: MapPin},
+    {to: "/dashboard/timeline", label: "Timeline", short: "Timeline", icon: Activity},
+    {to: "/dashboard/family", label: "Family & plan", short: "Family", icon: Users},
+    {to: "/dashboard/account", label: "Account", short: "Account", icon: UserRound}
+]
 const children = useChildrenStore()
 const auth = useAuthStore()
 const route = useRoute()

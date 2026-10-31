@@ -6,9 +6,9 @@ const props = defineProps<{days: UsageDaySummary[]}>()
 
 const maxSeconds = computed(() => Math.max(3600, ...props.days.map((day) => Math.max(day.usedSeconds, (day.dailyLimitMinutes ?? 0) * 60))))
 
-// Bar height in pixels, relative to the 110px tall bar area.
+// Bar height in pixels, relative to the 132px tall bar area.
 function height(day: UsageDaySummary): string {
-    return `${Math.max(2, Math.round((day.usedSeconds / maxSeconds.value) * 110))}px`
+    return `${Math.max(2, Math.round((day.usedSeconds / maxSeconds.value) * 132))}px`
 }
 
 function over(day: UsageDaySummary): boolean {
@@ -17,10 +17,16 @@ function over(day: UsageDaySummary): boolean {
 </script>
 
 <template>
-    <div class="usage-bars" role="img" aria-label="Daily usage chart">
-        <div v-for="day in days" :key="day.date" :title="`${day.date}: ${formatDuration(day.usedSeconds)} used, limit ${formatLimit(day.dailyLimitMinutes)}`">
-            <div class="bar-area"><span :class="{over: over(day)}" :style="{height: height(day)}" /></div>
-            <small>{{ day.date.slice(8) }}</small>
+    <div>
+        <div class="usage-bars" role="img" :aria-label="`Daily usage over the last ${days.length} days`">
+            <div v-for="(day, index) in days" :key="day.date" :class="{today: index === days.length - 1}" :title="`${day.date}: ${formatDuration(day.usedSeconds)} used, limit ${formatLimit(day.dailyLimitMinutes)}`">
+                <div class="bar-area"><span :class="{over: over(day), zero: !day.usedSeconds}" :style="{height: height(day)}" /></div>
+                <small>{{ day.date.slice(8) }}</small>
+            </div>
+        </div>
+        <div class="usage-legend">
+            <span><i /> Within the limit</span>
+            <span><i class="over" /> Over the limit</span>
         </div>
     </div>
 </template>
