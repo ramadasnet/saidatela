@@ -75,13 +75,13 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <template>
     <div v-if="child">
-        <div class="page-heading row spread">
-            <div class="row">
-                <span class="avatar" :style="{background: child.color}">{{ initials(child.name) }}</span>
-                <div>
-                    <h2 style="margin: 0">{{ child.name }}</h2>
-                    <span class="muted" style="font-size: 0.85rem">{{ child.devices.length }} device{{ child.devices.length === 1 ? "" : "s" }} · {{ family?.timezone }}</span>
-                </div>
+        <div class="page-heading row" style="gap: 16px">
+            <span class="avatar avatar-large" :style="{background: child.color}">{{ initials(child.name) }}</span>
+            <div>
+                <h2>{{ child.name }}</h2>
+                <span class="muted" style="font-size: 0.88rem"
+                    >{{ child.devices.length }} device{{ child.devices.length === 1 ? "" : "s" }}<template v-if="family"> · {{ family.timezone }}</template></span
+                >
             </div>
         </div>
 
@@ -95,10 +95,10 @@ onBeforeUnmount(() => clearInterval(timer))
                 <div class="card">
                     <div class="card-header">
                         <h3>Today</h3>
-                        <span class="muted">{{ child.today.date }}</span>
+                        <span class="muted num" style="font-size: 0.85rem">{{ new Date(`${child.today.date}T12:00:00`).toLocaleDateString(undefined, {weekday: "long", day: "numeric", month: "long"}) }}</span>
                     </div>
                     <TimeBudget :today="child.today" />
-                    <p class="eyebrow" style="margin: 18px 0 6px">Give extra time</p>
+                    <p class="eyebrow plain" style="margin: 22px 0 10px">Give extra time</p>
                     <ExtraTimeButtons :child="child" @changed="reload" />
                 </div>
                 <div class="card">
@@ -121,7 +121,7 @@ onBeforeUnmount(() => clearInterval(timer))
                 <button class="button button-primary" type="button" :disabled="!family || child.devices.length >= family.limits.devicesPerChild" @click="addingDevice = true"><Plus :size="17" /> Add device</button>
             </div>
             <div v-if="!child.devices.length" class="empty">No devices yet. Add one to receive a pairing QR code.</div>
-            <div class="grid grid-2">
+            <div v-else class="grid grid-2">
                 <DeviceCard v-for="device in child.devices" :key="device.id" :device="device" @changed="reload" />
             </div>
             <AddDeviceDialog v-if="addingDevice" :child-id="child.id" @close="addingDevice = false" @created="reload" />
@@ -130,7 +130,7 @@ onBeforeUnmount(() => clearInterval(timer))
         <div v-else-if="tab === 'timeline'" class="card">
             <div class="card-header">
                 <h3>Timeline</h3>
-                <select v-model="timelineDevice" class="select" style="width: auto">
+                <select v-model="timelineDevice" class="select compact" aria-label="Device">
                     <option value="">All devices</option>
                     <option v-for="device in child.devices" :key="device.id" :value="device.id">{{ device.name }}</option>
                 </select>
@@ -143,7 +143,26 @@ onBeforeUnmount(() => clearInterval(timer))
                 <div class="card-header"><h3>Profile</h3></div>
                 <div class="stack">
                     <label class="field">Name <input v-model="settings.name" class="input" type="text" required maxlength="60" /></label>
-                    <label class="field">Color <input v-model="settings.color" class="input compact" type="color" /></label>
+                    <div class="field">
+                        Color
+                        <div class="swatches" role="radiogroup" aria-label="Color">
+                            <button
+                                v-for="color in childColors"
+                                :key="color"
+                                type="button"
+                                class="swatch"
+                                :class="{active: settings.color === color}"
+                                :style="{background: color}"
+                                role="radio"
+                                :aria-checked="settings.color === color"
+                                :aria-label="color"
+                                @click="settings.color = color"
+                            />
+                            <label class="swatch swatch-custom" :class="{active: !childColors.includes(settings.color)}" :style="{background: childColors.includes(settings.color) ? undefined : settings.color}" title="Custom color">
+                                <input v-model="settings.color" class="sr-only" type="color" aria-label="Custom color" />
+                            </label>
+                        </div>
+                    </div>
                 </div>
                 <div class="form-actions">
                     <button class="button button-primary" type="submit" :disabled="busy">Save</button>
@@ -152,7 +171,7 @@ onBeforeUnmount(() => clearInterval(timer))
             </form>
             <div class="card">
                 <div class="card-header"><h3>Danger zone</h3></div>
-                <p class="muted" style="font-size: 0.9rem">Deleting {{ child.name }} removes all devices (the apps unlink themselves), usage history and events.</p>
+                <p class="card-note">Deleting {{ child.name }} removes all devices (the apps unlink themselves), usage history and events.</p>
                 <button class="button button-danger" type="button" :disabled="busy" @click="removeChild"><Trash2 :size="16" /> Delete child</button>
             </div>
         </div>

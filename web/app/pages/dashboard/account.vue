@@ -49,7 +49,7 @@ async function copyToken() {
     <div v-if="account">
         <div class="page-heading">
             <p class="eyebrow">Account</p>
-            <h2 style="margin: 0">{{ account.displayName || account.email }}</h2>
+            <h2>{{ account.displayName || account.email }}</h2>
         </div>
         <p v-if="error" class="alert alert-error" style="margin-bottom: 20px">{{ error }}</p>
         <p v-if="success" class="alert alert-success" style="margin-bottom: 20px">{{ success }}</p>

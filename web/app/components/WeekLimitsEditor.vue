@@ -67,21 +67,27 @@ async function save() {
             <h3>Daily limits and allowed hours</h3>
             <button class="button button-small" type="button" @click="applyToAll">Copy Monday to all days</button>
         </div>
-        <p class="muted" style="font-size: 0.9rem">The daily limit is shared across all of {{ child.name }}'s devices. Outside the allowed hours every device is blocked completely.</p>
+        <p class="card-note">The daily limit is shared across all of {{ child.name }}'s devices. Outside the allowed hours every device is blocked completely.</p>
         <div class="week-grid">
             <div v-for="day in weekdays" :key="day" class="week-row">
                 <label>{{ weekdayLabels[day] }}</label>
                 <div class="controls">
-                    <label class="checkbox"><input v-model="form[day].limited" type="checkbox" /> Limit</label>
-                    <template v-if="form[day].limited">
-                        <input v-model.number="form[day].hours" class="input compact" type="number" min="0" max="24" aria-label="Hours" style="width: 64px" /> h
-                        <input v-model.number="form[day].minutes" class="input compact" type="number" min="0" max="59" step="5" aria-label="Minutes" style="width: 64px" /> min
-                    </template>
-                    <span v-else class="muted">Unlimited</span>
-                    <span style="width: 12px" />
-                    <label class="checkbox"><input v-model="form[day].restricted" type="checkbox" /> Hours</label>
-                    <template v-if="form[day].restricted"> <input v-model="form[day].start" class="input compact" type="time" aria-label="Start" /> – <input v-model="form[day].end" class="input compact" type="time" aria-label="End" /> </template>
-                    <span v-else class="muted">Any time</span>
+                    <span class="group">
+                        <label class="checkbox"><input v-model="form[day].limited" type="checkbox" /> Limit</label>
+                        <template v-if="form[day].limited">
+                            <input v-model.number="form[day].hours" class="input compact" type="number" min="0" max="24" :aria-label="`${weekdayLabels[day]} hours`" style="width: 60px" /> h
+                            <input v-model.number="form[day].minutes" class="input compact" type="number" min="0" max="59" step="5" :aria-label="`${weekdayLabels[day]} minutes`" style="width: 60px" /> min
+                        </template>
+                        <span v-else>Unlimited</span>
+                    </span>
+                    <span class="group">
+                        <label class="checkbox"><input v-model="form[day].restricted" type="checkbox" /> Hours</label>
+                        <template v-if="form[day].restricted"
+                            ><input v-model="form[day].start" class="input compact" type="time" :aria-label="`${weekdayLabels[day]} start`" /> –
+                            <input v-model="form[day].end" class="input compact" type="time" :aria-label="`${weekdayLabels[day]} end`"
+                        /></template>
+                        <span v-else>Any time</span>
+                    </span>
                 </div>
             </div>
         </div>

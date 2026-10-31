@@ -37,7 +37,7 @@ onBeforeUnmount(() => clearInterval(timer))
         <div class="page-heading row spread">
             <div>
                 <p class="eyebrow">Where are they?</p>
-                <h2 style="margin: 0">Device map</h2>
+                <h2>Device map</h2>
             </div>
             <button class="button button-primary" type="button" :disabled="busy || !active.length" @click="locateAll"><MapPin :size="17" /> Locate all devices</button>
         </div>
@@ -45,11 +45,13 @@ onBeforeUnmount(() => clearInterval(timer))
         <p v-if="error" class="alert alert-error" style="margin-bottom: 14px">{{ error }}</p>
         <DeviceMap :devices="active" :colors="colors" :names="names" />
         <div class="map-legend">
-            <div v-for="device in active" :key="device.id" class="chip" style="cursor: default">
-                <span class="avatar" :style="{background: colors[device.childId], width: '18px', height: '18px', fontSize: '0.55rem'}">{{ initials(names[device.childId] || device.name) }}</span>
-                {{ device.name }}
-                <span class="muted" style="font-weight: 600">{{ device.lastLocation ? `located ${timeAgo(device.lastLocation.at)}` : "no location yet" }}</span>
-                <button class="button button-small" type="button" :disabled="busy" @click="locate(device)"><MapPin :size="13" /> Locate</button>
+            <div v-for="device in active" :key="device.id" class="legend-item">
+                <span class="avatar" :style="{background: colors[device.childId], width: '30px', height: '30px', fontSize: '0.7rem'}">{{ initials(names[device.childId] || device.name) }}</span>
+                <div>
+                    <strong>{{ device.name }}</strong>
+                    <small>{{ device.lastLocation ? `Located ${timeAgo(device.lastLocation.at)}` : "No location yet" }}</small>
+                </div>
+                <button class="button button-small" type="button" :disabled="busy" @click="locate(device)"><MapPin :size="14" /> Locate</button>
             </div>
             <p v-if="!active.length" class="muted">Pair a device first to see it on the map.</p>
         </div>

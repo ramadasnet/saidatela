@@ -56,13 +56,13 @@ async function save() {
             <h3>Holiday mode</h3>
             <button class="switch" :class="{on: form.enabled}" type="button" role="switch" :aria-checked="form.enabled" aria-label="Enable holiday mode" @click="form.enabled = !form.enabled" />
         </div>
-        <p class="muted" style="font-size: 0.9rem">Between the two dates the holiday limit and hours replace the weekly configuration. Holiday mode switches itself off once the end date has passed.</p>
+        <p class="card-note">Between the two dates the holiday limit and hours replace the weekly configuration. Holiday mode switches itself off once the end date has passed.</p>
         <p v-if="child.today.holiday" class="alert alert-warn">Holiday mode is active today.</p>
         <div class="form-row">
             <label class="field">Start date <input v-model="form.startDate" class="input" type="date" required /></label>
             <label class="field">End date <input v-model="form.endDate" class="input" type="date" required :min="form.startDate" /></label>
         </div>
-        <div class="form-row" style="margin-top: 14px">
+        <div class="form-row" style="margin-top: 16px; align-items: center">
             <label class="checkbox"><input v-model="form.limited" type="checkbox" /> Daily limit</label>
             <template v-if="form.limited">
                 <input v-model.number="form.hours" class="input compact" type="number" min="0" max="24" style="width: 64px" aria-label="Hours" /> h
@@ -70,7 +70,7 @@ async function save() {
             </template>
             <span v-else class="muted">Unlimited</span>
         </div>
-        <div class="form-row" style="margin-top: 14px">
+        <div class="form-row" style="margin-top: 16px; align-items: center">
             <label class="checkbox"><input v-model="form.restricted" type="checkbox" /> Allowed hours</label>
             <template v-if="form.restricted"> <input v-model="form.start" class="input compact" type="time" aria-label="Start" /> – <input v-model="form.end" class="input compact" type="time" aria-label="End" /> </template>
             <span v-else class="muted">Any time</span>

@@ -3,7 +3,34 @@
 import {Ban, Download, KeyRound, LockOpen, MapPin, Package, Plus, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
 import type {TimelineEvent} from "~~/shared/types/api"
 
-defineProps<{events: TimelineEvent[]; showChild?: boolean; childNames?: Record<string, string>}>()
+const props = defineProps<{events: TimelineEvent[]; showChild?: boolean; childNames?: Record<string, string>}>()
+
+// Day label such as "Today", "Yesterday" or "Monday, 12 October".
+function dayLabel(value: string): string {
+    const date = new Date(value)
+    const today = new Date()
+    const days = Math.round((new Date(today.toDateString()).getTime() - new Date(date.toDateString()).getTime()) / 86_400_000)
+    if (days === 0) {
+        return "Today"
+    }
+    if (days === 1) {
+        return "Yesterday"
+    }
+    return date.toLocaleDateString(undefined, {weekday: "long", day: "numeric", month: "long"})
+}
+
+// Events are already sorted newest first, so consecutive grouping keeps the order.
+const groups = computed(() => {
+    const result: {label: string; events: TimelineEvent[]}[] = []
+    for (const event of props.events) {
+        const label = dayLabel(event.at)
+        if (result.at(-1)?.label !== label) {
+            result.push({label, events: []})
+        }
+        result.at(-1)!.events.push(event)
+    }
+    return result
+})
 
 // Icon component and tone for each event type.
 const icons: Record<string, {icon: unknown; tone: string}> = {
@@ -68,21 +95,26 @@ function describe(event: TimelineEvent): string {
 </script>
 
 <template>
-    <div v-if="!events.length" class="empty">No events yet.</div>
-    <ul v-else class="timeline">
-        <li v-for="event in events" :key="event.id">
-            <span class="icon" :class="icons[event.type]?.tone">
-                <component :is="icons[event.type]?.icon ?? KeyRound" :size="17" />
-            </span>
-            <div>
-                <div>
-                    <strong v-if="showChild && childNames?.[event.childId]">{{ childNames[event.childId] }} · </strong>
-                    <span>{{ describe(event) }}</span>
-                </div>
-                <time :datetime="event.at"
-                    >{{ formatDateTime(event.at) }}<template v-if="event.deviceName"> · {{ event.deviceName }}</template></time
-                >
-            </div>
-        </li>
-    </ul>
+    <div v-if="!events.length" class="empty">No events yet. Installs, networks and protection changes appear here.</div>
+    <div v-else>
+        <template v-for="group in groups" :key="group.label">
+            <p class="timeline-day">{{ group.label }}</p>
+            <ul class="timeline">
+                <li v-for="event in group.events" :key="event.id">
+                    <span class="icon" :class="icons[event.type]?.tone">
+                        <component :is="icons[event.type]?.icon ?? KeyRound" :size="16" />
+                    </span>
+                    <div>
+                        <div>
+                            <strong v-if="showChild && childNames?.[event.childId]">{{ childNames[event.childId] }} · </strong>
+                            <span>{{ describe(event) }}</span>
+                        </div>
+                        <time :datetime="event.at" :title="formatDateTime(event.at)"
+                            >{{ new Date(event.at).toLocaleTimeString(undefined, {hour: "2-digit", minute: "2-digit"}) }}<template v-if="event.deviceName"> · {{ event.deviceName }}</template></time
+                        >
+                    </div>
+                </li>
+            </ul>
+        </template>
+    </div>
 </template>
