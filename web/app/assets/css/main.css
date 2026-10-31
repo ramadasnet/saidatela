@@ -1596,9 +1596,6 @@ main {
     border-bottom: none;
 }
 .compare thead th {
-    position: sticky;
-    top: var(--header-height);
-    z-index: 1;
     background: var(--paper-deep);
     font-family: var(--font-mono);
     font-size: 0.72rem;
