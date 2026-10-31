@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Feature matrix for Android and iOS.
-import {Check, Minus, TriangleAlert} from "lucide-vue-next"
+import {ArrowRight, Check, Info, Minus, TriangleAlert} from "lucide-vue-next"
+
+const config = useRuntimeConfig()
 
 useSeoMeta({title: "Features", description: "Everything Saidatela can do on Android and iOS devices."})
 
@@ -48,35 +50,36 @@ const rows: FeatureRow[] = [
     <div class="shell page-shell">
         <div class="page-heading">
             <p class="eyebrow">Features</p>
-            <h1 style="font-size: clamp(2rem, 4vw, 3rem)">What Saidatela does on each platform</h1>
-            <p>Android offers the deepest control because apps can act as a device administrator. On iOS Saidatela builds on Apple's Screen Time API, which is powerful but comes with a few platform limits, listed honestly below.</p>
+            <h1>What {{ config.public.appName }} does <em>on each platform.</em></h1>
+            <p>Android offers the deepest control because apps can act as a device administrator. On iOS {{ config.public.appName }} builds on Apple's Screen Time API, which is powerful but comes with a few platform limits, listed honestly below.</p>
         </div>
         <table class="compare">
             <thead>
                 <tr>
                     <th>Feature</th>
-                    <th style="width: 110px">Android</th>
-                    <th style="width: 110px">iOS</th>
+                    <th style="width: 130px">Android</th>
+                    <th style="width: 130px">iOS</th>
                 </tr>
             </thead>
             <tbody>
                 <tr v-for="row in rows" :key="row.name">
                     <td>
                         <strong>{{ row.name }}</strong>
-                        <p class="muted" style="margin: 4px 0 0; font-size: 0.9rem">{{ row.description }}</p>
-                        <p v-if="row.note" class="muted" style="margin: 6px 0 0; font-size: 0.82rem"><TriangleAlert :size="13" /> {{ row.note }}</p>
+                        <p class="muted" style="margin: 4px 0 0; font-size: 0.92rem">{{ row.description }}</p>
+                        <p v-if="row.note" class="feature-note"><Info :size="14" /> {{ row.note }}</p>
                     </td>
                     <td v-for="platform in ['android', 'ios'] as const" :key="platform">
+                        <span class="platform-label">{{ platform === "android" ? "Android" : "iOS" }}</span>
                         <span v-if="row[platform] === 'yes'" class="badge badge-teal"><Check :size="13" /> Yes</span>
                         <span v-else-if="row[platform] === 'partial'" class="badge badge-sun"><TriangleAlert :size="13" /> Partial</span>
-                        <span v-else class="badge badge-gray"><Minus :size="13" /> No</span>
+                        <span v-else class="badge"><Minus :size="13" /> No</span>
                     </td>
                 </tr>
             </tbody>
         </table>
-        <div class="form-actions" style="margin-top: 30px">
-            <NuxtLink class="button button-primary" to="/pricing">Compare plans</NuxtLink>
-            <NuxtLink class="button" to="/login">Start for free</NuxtLink>
+        <div class="form-actions" style="margin-top: 32px">
+            <NuxtLink class="button button-primary button-large" to="/pricing">Compare plans <ArrowRight class="arrow" :size="17" /></NuxtLink>
+            <NuxtLink class="button button-large" to="/login">Start for free</NuxtLink>
         </div>
     </div>
 </template>
