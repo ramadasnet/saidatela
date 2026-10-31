@@ -218,7 +218,7 @@ const hours = [
                         <span class="muted"><KeyRound :size="13" style="vertical-align: -2px" /> One time code · protection resumes at 18:30</span>
                     </div>
                     <h3>Pause with a PIN or a code</h3>
-                    <p>Unlock a device with its offline PIN or a one time code from the dashboard. Protection always switches itself back on, and you get notified.</p>
+                    <p>Unlock a device with its offline PIN or a one time code from the dashboard. PIN unlocks always switch protection back on by themselves, and you get notified.</p>
                 </article>
             </div>
         </div>
