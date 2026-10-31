@@ -1172,8 +1172,10 @@ main {
         z-index: 1;
     }
     .float-request {
+        order: -1;
         justify-self: start;
-        margin-bottom: -28px;
+        max-width: 100%;
+        margin-bottom: -24px;
     }
     .float-schedule {
         justify-self: end;
