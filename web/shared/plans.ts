@@ -13,6 +13,7 @@ export function planFeatureList(limits: {parents: number; children: number; devi
         {text: t("site.plans.devices", {count: limits.devicesPerChild}), included: true},
         {text: t(limits.customSchedules ? "site.plans.customSchedules" : "site.plans.noCustomSchedules"), included: limits.customSchedules},
         {text: t(limits.mcp ? "site.plans.mcp" : "site.plans.noMcp"), included: limits.mcp},
+        {text: t("site.plans.crossPlatform"), included: true},
         {text: t("site.plans.core"), included: true},
         {text: t("site.plans.location"), included: true}
     ]

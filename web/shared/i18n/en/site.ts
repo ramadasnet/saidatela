@@ -176,6 +176,7 @@ export default {
         noCustomSchedules: "No custom schedules",
         mcp: "MCP server for AI assistants",
         noMcp: "No MCP server",
+        crossPlatform: "Android, iOS, macOS, Windows",
         core: "Screen time, app policies, holiday mode",
         location: "Location requests and activity timeline"
     },

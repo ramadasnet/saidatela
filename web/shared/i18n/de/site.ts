@@ -178,6 +178,7 @@ const site: Messages["site"] = {
         noCustomSchedules: "Keine eigenen Zeitpläne",
         mcp: "MCP-Server für KI-Assistenten",
         noMcp: "Kein MCP-Server",
+        crossPlatform: "Android, iOS, macOS, Windows",
         core: "Bildschirmzeit, App-Regeln, Ferienmodus",
         location: "Standortabfragen und Aktivitätsverlauf"
     },

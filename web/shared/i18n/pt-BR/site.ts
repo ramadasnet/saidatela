@@ -183,6 +183,7 @@ const site: Messages["site"] = {
         noCustomSchedules: "Sem agendas personalizadas",
         mcp: "Servidor MCP para assistentes de IA",
         noMcp: "Sem servidor MCP",
+        crossPlatform: "Android, iOS, macOS, Windows",
         core: "Tempo de tela, regras de apps, modo férias",
         location: "Pedidos de localização e linha do tempo de atividades"
     },
