@@ -1,19 +1,20 @@
 // Plan helpers shared by the dashboard and the server.
+import type {MessageKey, MessageParams} from "./i18n"
 import type {PlanId} from "./types/domain"
 
 export const planIds: PlanId[] = ["free", "plus", "max"]
 
-// Human friendly summary of what a plan allows, used by the pricing and features pages.
-export function planFeatureList(limits: {parents: number; children: number; devicesPerChild: number; customSchedules: boolean; mcp: boolean}): string[] {
-    const plural = (count: number, singular: string, many: string) => `${count} ${count === 1 ? singular : many}`
+// What a plan allows, translated with `t`, used by the pricing page. `included` is false for the
+// features the plan lacks.
+export function planFeatureList(limits: {parents: number; children: number; devicesPerChild: number; customSchedules: boolean; mcp: boolean}, t: (key: MessageKey, params?: MessageParams) => string): {text: string; included: boolean}[] {
     return [
-        plural(limits.parents, "parent account", "linked parent accounts"),
-        plural(limits.children, "child", "children"),
-        `${plural(limits.devicesPerChild, "device", "devices")} per child`,
-        limits.customSchedules ? "Custom schedules" : "No custom schedules",
-        limits.mcp ? "MCP server for AI assistants" : "No MCP server",
-        "Screen time, app policies, holiday mode",
-        "Location requests and activity timeline"
+        {text: t("site.plans.parents", {count: limits.parents}), included: true},
+        {text: t("site.plans.children", {count: limits.children}), included: true},
+        {text: t("site.plans.devices", {count: limits.devicesPerChild}), included: true},
+        {text: t(limits.customSchedules ? "site.plans.customSchedules" : "site.plans.noCustomSchedules"), included: limits.customSchedules},
+        {text: t(limits.mcp ? "site.plans.mcp" : "site.plans.noMcp"), included: limits.mcp},
+        {text: t("site.plans.core"), included: true},
+        {text: t("site.plans.location"), included: true}
     ]
 }
 

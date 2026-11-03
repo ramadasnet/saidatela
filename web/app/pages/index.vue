@@ -4,11 +4,9 @@ import {ArrowRight, BookOpen, Check, Download, KeyRound, ShieldOff, Wifi} from "
 
 const config = useRuntimeConfig()
 const auth = useAuthStore()
+const {t} = useI18n()
 
-useSeoMeta({
-    title: "Screen time and app control for your kids' devices",
-    description: "Saidatela pairs a child app for Android and iOS with a parents dashboard: screen time limits synced across devices, allowed hours, app policies, schedules, holiday mode, location and an activity timeline."
-})
+useSeoMeta({title: () => t("site.home.seoTitle"), description: () => t("site.home.seoDescription")})
 
 // Geometry of the 24 hour dial in the hero: angle 0 is midnight at the top.
 const point = (hour: number, radius: number) => {
@@ -28,34 +26,33 @@ const budgetRing = {radius: 64, used: 0.6}
 const ringLength = (radius: number) => 2 * Math.PI * radius
 const now = point(16.6, windowRing.radius)
 const hours = [
-    {day: "Mo", start: 7.5, end: 20},
-    {day: "Tu", start: 7.5, end: 20},
-    {day: "We", start: 7.5, end: 20},
-    {day: "Th", start: 7.5, end: 20},
-    {day: "Fr", start: 7.5, end: 21.5},
-    {day: "Sa", start: 9, end: 22},
-    {day: "Su", start: 9, end: 20}
-]
+    {day: "mon", start: 7.5, end: 20},
+    {day: "tue", start: 7.5, end: 20},
+    {day: "wed", start: 7.5, end: 20},
+    {day: "thu", start: 7.5, end: 20},
+    {day: "fri", start: 7.5, end: 21.5},
+    {day: "sat", start: 9, end: 22},
+    {day: "sun", start: 9, end: 20}
+] as const
 </script>
 
 <template>
     <section class="hero">
         <div class="shell hero-content">
             <div>
-                <p class="eyebrow">Parental controls for Android &amp; iOS</p>
-                <h1>Less screen, more <em>everything else.</em></h1>
-                <p class="hero-copy">
-                    {{ config.public.appName }} keeps an eye on the screens, so you can keep an eye on the kids. One daily time budget per child, shared across every phone and tablet they own, plus allowed hours, app rules and schedules you set in a
-                    minute.
-                </p>
+                <p class="eyebrow">{{ t("site.home.hero.eyebrow") }}</p>
+                <h1>
+                    {{ t("site.home.hero.titleLead") }} <em>{{ t("site.home.hero.titleEmphasis") }}</em>
+                </h1>
+                <p class="hero-copy">{{ t("site.home.hero.copy", {app: config.public.appName}) }}</p>
                 <div class="hero-actions">
-                    <NuxtLink class="button button-accent button-large" :to="auth.user ? '/dashboard' : '/login'">{{ auth.user ? "Open the dashboard" : "Start for free" }} <ArrowRight class="arrow" :size="18" /></NuxtLink>
-                    <NuxtLink class="button button-link" to="/features">See what it does</NuxtLink>
+                    <NuxtLink class="button button-accent button-large" :to="auth.user ? '/dashboard' : '/login'">{{ auth.user ? t("site.home.hero.openDashboard") : t("site.home.hero.startFree") }} <ArrowRight class="arrow" :size="18" /></NuxtLink>
+                    <NuxtLink class="button button-link" to="/features">{{ t("site.home.hero.seeFeatures") }}</NuxtLink>
                 </div>
                 <ul class="hero-meta">
-                    <li><Check :size="16" /> Free for one child and one device</li>
-                    <li><Check :size="16" /> No credit card</li>
-                    <li><Check :size="16" /> Works offline on the device</li>
+                    <li><Check :size="16" /> {{ t("site.home.hero.freePlan") }}</li>
+                    <li><Check :size="16" /> {{ t("site.home.hero.noCard") }}</li>
+                    <li><Check :size="16" /> {{ t("site.home.hero.offline") }}</li>
                 </ul>
             </div>
 
@@ -94,24 +91,27 @@ const hours = [
                         <circle :cx="now.x" :cy="now.y" r="6" fill="#fffdf9" stroke="#1b1e1a" stroke-width="2.4" />
                     </svg>
                     <div class="dial-center">
-                        <small>Lucas · today</small>
+                        <small>{{ t("site.home.dial.child") }}</small>
                         <strong>1h 12m</strong>
-                        <span>left of 3h</span>
+                        <span>{{ t("site.home.dial.left", {total: "3h"}) }}</span>
                     </div>
                 </div>
                 <div class="float-card float-request">
                     <span class="avatar" style="background: #3d6fb6">M</span>
                     <div>
-                        <strong>Mia asks for 20 minutes</strong>
-                        <span>From the block screen</span>
+                        <strong>{{ t("site.home.request.title") }}</strong>
+                        <span>{{ t("site.home.request.source") }}</span>
                     </div>
-                    <div class="mini-actions"><span>Approve</span><span>Deny</span></div>
+                    <div class="mini-actions">
+                        <span>{{ t("site.home.request.approve") }}</span
+                        ><span>{{ t("site.home.request.deny") }}</span>
+                    </div>
                 </div>
                 <div class="float-card float-schedule">
                     <span class="icon-chip"><BookOpen :size="16" /></span>
                     <div>
-                        <strong>Homework, 15:00 – 17:00</strong>
-                        <span>Only school apps are open</span>
+                        <strong>{{ t("site.home.homework.title", {time: "15:00 – 17:00"}) }}</strong>
+                        <span>{{ t("site.home.homework.detail") }}</span>
                     </div>
                 </div>
             </div>
@@ -121,41 +121,43 @@ const hours = [
     <section class="band band-alt">
         <div class="shell">
             <div class="section-intro">
-                <p class="eyebrow">Everything in one place</p>
-                <h2>The rules you already have in your head, <em>written down once.</em></h2>
-                <p class="muted">The controls you expect from Qustodio or Xbox Family Settings, for phones and tablets, with one screen time budget per child no matter how many devices they use.</p>
+                <p class="eyebrow">{{ t("site.home.overview.eyebrow") }}</p>
+                <h2>
+                    {{ t("site.home.overview.titleLead") }} <em>{{ t("site.home.overview.titleEmphasis") }}</em>
+                </h2>
+                <p class="muted">{{ t("site.home.overview.intro") }}</p>
             </div>
             <div class="feature-grid">
                 <article class="feature wide">
                     <div class="vignette v-budget">
                         <div class="v-row">
-                            <span>Phone</span>
+                            <span>{{ t("site.home.budget.phone") }}</span>
                             <div class="v-track"><i style="width: 38%" /></div>
                             <span>1h 08m</span>
                         </div>
                         <div class="v-row">
-                            <span>Tablet</span>
+                            <span>{{ t("site.home.budget.tablet") }}</span>
                             <div class="v-track"><i style="width: 22%" /></div>
                             <span>0h 40m</span>
                         </div>
                         <div class="v-row">
-                            <strong>Together</strong>
+                            <strong>{{ t("site.home.budget.together") }}</strong>
                             <div class="v-track"><i style="width: 60%; background: var(--accent)" /></div>
                             <span>1h 48m</span>
                         </div>
                     </div>
-                    <h3>One time budget per child</h3>
-                    <p>Daily limits are shared across all of a child's devices. Extend with 10 to 60 extra minutes in one tap, or answer their request by email.</p>
+                    <h3>{{ t("site.home.budget.title") }}</h3>
+                    <p>{{ t("site.home.budget.text") }}</p>
                 </article>
                 <article class="feature wide">
                     <div class="vignette v-hours">
                         <div v-for="entry in hours" :key="entry.day" class="v-row">
-                            <span>{{ entry.day }}</span>
+                            <span>{{ t(`common.weekdaysShort.${entry.day}`) }}</span>
                             <div class="v-track"><i :style="{left: `${(entry.start / 24) * 100}%`, width: `${((entry.end - entry.start) / 24) * 100}%`}" /></div>
                         </div>
                     </div>
-                    <h3>Allowed hours</h3>
-                    <p>Devices are fully blocked outside the hours you set, per weekday. Holiday mode relaxes the rules between two dates and switches itself off.</p>
+                    <h3>{{ t("site.home.hours.title") }}</h3>
+                    <p>{{ t("site.home.hours.text") }}</p>
                 </article>
                 <article class="feature">
                     <div class="vignette">
@@ -168,57 +170,60 @@ const hours = [
                             <span class="v-pill">Spotify</span>
                         </div>
                     </div>
-                    <h3>App policies</h3>
-                    <p>Always allow, always block, or follow the budget. Block Settings and the app store, and route DNS through NextDNS.</p>
+                    <h3>{{ t("site.home.apps.title") }}</h3>
+                    <p>{{ t("site.home.apps.text") }}</p>
                 </article>
                 <article class="feature">
                     <div class="vignette v-map">
                         <span class="pin" />
-                        <span class="pin-label">Mia · 3 min ago</span>
+                        <span class="pin-label">Mia · {{ t("common.time.minutesAgo", {count: 3}) }}</span>
                     </div>
-                    <h3>Where are they?</h3>
-                    <p>Ask any paired device for its position and see it on the map, with its accuracy and when it answered.</p>
+                    <h3>{{ t("site.home.location.title") }}</h3>
+                    <p>{{ t("site.home.location.text") }}</p>
                 </article>
                 <article class="feature">
                     <div class="vignette">
                         <div class="v-pills">
-                            <span class="v-pill"><BookOpen :size="13" /> Homework</span>
-                            <span class="v-pill">Mon – Fri</span>
+                            <span class="v-pill"><BookOpen :size="13" /> {{ t("site.home.schedules.homework") }}</span>
+                            <span class="v-pill">{{ t("common.weekdaysShort.mon") }} – {{ t("common.weekdaysShort.fri") }}</span>
                             <span class="v-pill">15:00 – 17:00</span>
                         </div>
                         <div class="v-pills">
-                            <span class="v-pill block" style="text-decoration: none">Block all</span>
-                            <span class="v-pill">Sunday</span>
+                            <span class="v-pill block" style="text-decoration: none">{{ t("site.home.schedules.blockAll") }}</span>
+                            <span class="v-pill">{{ t("common.weekdays.sun") }}</span>
                             <span class="v-pill">19:00 – 21:00</span>
                         </div>
                     </div>
-                    <h3>Schedules</h3>
-                    <p>Homework time with only school apps, or no screens at all on Sunday evenings. Pick the days and hours, done.</p>
+                    <h3>{{ t("site.home.schedules.title") }}</h3>
+                    <p>{{ t("site.home.schedules.text") }}</p>
                 </article>
                 <article class="feature wide">
                     <div class="vignette v-feed">
                         <div>
-                            <span class="icon-chip"><Download :size="14" /></span><span>Installed <strong>Minecraft</strong></span
+                            <span class="icon-chip"><Download :size="14" /></span><span>{{ t("site.home.timeline.installed") }} <strong>Minecraft</strong></span
                             ><time>16:42</time>
                         </div>
                         <div>
-                            <span class="icon-chip"><Wifi :size="14" /></span><span>Joined Wi-Fi <strong>Grandma's house</strong></span
+                            <span class="icon-chip"><Wifi :size="14" /></span
+                            ><span
+                                >{{ t("site.home.timeline.wifi") }} <strong>{{ t("site.home.timeline.wifiName") }}</strong></span
                             ><time>14:05</time>
                         </div>
                         <div>
-                            <span class="icon-chip" style="background: var(--sun-soft); color: #8a5a0c"><ShieldOff :size="14" /></span><span>VPN connected</span><time>11:30</time>
+                            <span class="icon-chip" style="background: var(--sun-soft); color: #8a5a0c"><ShieldOff :size="14" /></span><span>{{ t("site.home.timeline.vpn") }}</span
+                            ><time>11:30</time>
                         </div>
                     </div>
-                    <h3>Activity timeline</h3>
-                    <p>New apps, Wi-Fi networks, VPNs, protection pauses and extra time, all in one feed per device.</p>
+                    <h3>{{ t("site.home.timeline.title") }}</h3>
+                    <p>{{ t("site.home.timeline.text") }}</p>
                 </article>
                 <article class="feature wide">
                     <div class="vignette" style="justify-items: start">
                         <span class="pair-code">482913</span>
-                        <span class="muted"><KeyRound :size="13" style="vertical-align: -2px" /> One time code · protection resumes at 18:30</span>
+                        <span class="muted"><KeyRound :size="13" style="vertical-align: -2px" /> {{ t("site.home.pause.code", {time: "18:30"}) }}</span>
                     </div>
-                    <h3>Pause with a PIN or a code</h3>
-                    <p>Unlock a device with its offline PIN or a one time code from the dashboard. PIN unlocks always switch protection back on by themselves, and you get notified.</p>
+                    <h3>{{ t("site.home.pause.title") }}</h3>
+                    <p>{{ t("site.home.pause.text") }}</p>
                 </article>
             </div>
         </div>
@@ -227,24 +232,24 @@ const hours = [
     <section class="band">
         <div class="shell">
             <div class="section-intro">
-                <p class="eyebrow">Up and running in minutes</p>
-                <h2>How it works</h2>
+                <p class="eyebrow">{{ t("site.home.steps.eyebrow") }}</p>
+                <h2>{{ t("site.home.steps.title") }}</h2>
             </div>
             <ol class="steps">
                 <li>
                     <span>01</span>
-                    <strong>Add your child</strong>
-                    <p class="muted">Sign in with Google, Microsoft, Apple or an email link, add a child and pick their daily limits and hours.</p>
+                    <strong>{{ t("site.home.steps.addTitle") }}</strong>
+                    <p class="muted">{{ t("site.home.steps.addText") }}</p>
                 </li>
                 <li>
                     <span>02</span>
-                    <strong>Pair the device</strong>
-                    <p class="muted">Install the app on the child's Android or iOS device and scan the QR code shown in your dashboard.</p>
+                    <strong>{{ t("site.home.steps.pairTitle") }}</strong>
+                    <p class="muted">{{ t("site.home.steps.pairText") }}</p>
                 </li>
                 <li>
                     <span>03</span>
-                    <strong>Get on with your day</strong>
-                    <p class="muted">Rules apply instantly. Adjust anything from the dashboard, give extra time, or pause protection with a code.</p>
+                    <strong>{{ t("site.home.steps.relaxTitle") }}</strong>
+                    <p class="muted">{{ t("site.home.steps.relaxText") }}</p>
                 </li>
             </ol>
         </div>
@@ -253,12 +258,14 @@ const hours = [
     <section class="band band-dark">
         <div class="shell cta-band">
             <div>
-                <p class="eyebrow light">Free to start</p>
-                <h2>One child, one device, <em>zero cost.</em> Upgrade when the family grows.</h2>
+                <p class="eyebrow light">{{ t("site.home.cta.eyebrow") }}</p>
+                <h2>
+                    {{ t("site.home.cta.titleLead") }} <em>{{ t("site.home.cta.titleEmphasis") }}</em> {{ t("site.home.cta.titleTail") }}
+                </h2>
             </div>
             <div class="hero-actions">
-                <NuxtLink class="button button-accent button-large" :to="auth.user ? '/dashboard' : '/login'">{{ auth.user ? "Open the dashboard" : "Create your family" }} <ArrowRight class="arrow" :size="18" /></NuxtLink>
-                <NuxtLink class="button button-ghost-light button-large" to="/pricing">Compare plans</NuxtLink>
+                <NuxtLink class="button button-accent button-large" :to="auth.user ? '/dashboard' : '/login'">{{ auth.user ? t("site.home.hero.openDashboard") : t("site.home.cta.create") }} <ArrowRight class="arrow" :size="18" /></NuxtLink>
+                <NuxtLink class="button button-ghost-light button-large" to="/pricing">{{ t("site.home.cta.compare") }}</NuxtLink>
             </div>
         </div>
     </section>

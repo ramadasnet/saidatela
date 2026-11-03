@@ -1,0 +1,234 @@
+// German texts of the public website: landing pages, login, invitation and error page.
+import type {Messages} from "../en"
+
+const site: Messages["site"] = {
+    nav: {
+        features: "Funktionen",
+        pricing: "Preise",
+        support: "Support",
+        dashboard: "Dashboard",
+        login: "Eltern-Login"
+    },
+    header: {
+        home: "{app} Startseite",
+        navigation: "Hauptnavigation",
+        toggle: "Navigation ein- oder ausblenden",
+        logout: "Abmelden",
+        logoutConfirm: "Möchtest du dich wirklich abmelden?"
+    },
+    footer: {
+        about: "Bildschirmzeit, App-Regeln und ein gutes Gefühl für Familien mit Android- und iOS-Geräten.",
+        navigation: "Footer-Navigation"
+    },
+    home: {
+        seoTitle: "Bildschirmzeit und App-Kontrolle für die Geräte deiner Kinder",
+        seoDescription: "Saidatela verbindet eine Kinder-App für Android und iOS mit einem Eltern-Dashboard: geräteübergreifende Bildschirmzeit-Limits, erlaubte Zeiten, App-Regeln, Zeitpläne, Ferienmodus, Standort und ein Aktivitätsverlauf.",
+        hero: {
+            eyebrow: "Kindersicherung für Android & iOS",
+            titleLead: "Weniger Bildschirm,",
+            titleEmphasis: "mehr Leben.",
+            copy: "{app} behält die Bildschirme im Blick, damit du deine Kinder im Blick behalten kannst. Ein tägliches Zeitbudget pro Kind, gemeinsam für alle Handys und Tablets, dazu erlaubte Zeiten, App-Regeln und Zeitpläne – in einer Minute eingerichtet.",
+            openDashboard: "Zum Dashboard",
+            startFree: "Kostenlos starten",
+            seeFeatures: "Funktionen ansehen",
+            freePlan: "Kostenlos für ein Kind und ein Gerät",
+            noCard: "Keine Kreditkarte nötig",
+            offline: "Funktioniert auch offline auf dem Gerät"
+        },
+        dial: {
+            child: "Lucas · heute",
+            left: "von {total} übrig"
+        },
+        request: {
+            title: "Mia bittet um 20 Minuten",
+            source: "Vom Sperrbildschirm",
+            approve: "Erlauben",
+            deny: "Ablehnen"
+        },
+        homework: {
+            title: "Hausaufgaben, {time}",
+            detail: "Nur Schul-Apps sind offen"
+        },
+        overview: {
+            eyebrow: "Alles an einem Ort",
+            titleLead: "Die Regeln, die du längst im Kopf hast –",
+            titleEmphasis: "einmal festgehalten.",
+            intro: "Die Kontrollen, die du von Qustodio oder den Xbox-Familieneinstellungen kennst – für Handys und Tablets, mit einem Bildschirmzeit-Budget pro Kind, egal wie viele Geräte es nutzt."
+        },
+        budget: {
+            phone: "Handy",
+            tablet: "Tablet",
+            together: "Gesamt",
+            title: "Ein Zeitbudget pro Kind",
+            text: "Tageslimits gelten gemeinsam für alle Geräte eines Kindes. Mit einem Tipp gibst du 10 bis 60 Minuten extra – oder du beantwortest die Anfrage per E-Mail."
+        },
+        hours: {
+            title: "Erlaubte Zeiten",
+            text: "Außerhalb der Zeiten, die du festlegst, sind die Geräte komplett gesperrt – für jeden Wochentag einzeln. Der Ferienmodus lockert die Regeln zwischen zwei Daten und schaltet sich danach von selbst ab."
+        },
+        apps: {
+            title: "App-Regeln",
+            text: "Immer erlauben, immer sperren oder nach Zeitbudget. Sperre die Einstellungen und den App Store und leite DNS über NextDNS."
+        },
+        location: {
+            title: "Wo sind die Kinder gerade?",
+            text: "Frag jedes gekoppelte Gerät nach seinem Standort und sieh ihn auf der Karte – mit Genauigkeit und Zeitpunkt der Antwort."
+        },
+        schedules: {
+            homework: "Hausaufgaben",
+            blockAll: "Alles sperren",
+            title: "Zeitpläne",
+            text: "Hausaufgabenzeit nur mit Schul-Apps oder sonntagabends gar keine Bildschirme. Tage und Uhrzeiten wählen, fertig."
+        },
+        timeline: {
+            installed: "Installiert:",
+            wifi: "WLAN verbunden:",
+            wifiName: "Bei Oma",
+            vpn: "VPN verbunden",
+            title: "Aktivitätsverlauf",
+            text: "Neue Apps, WLAN-Netze, VPNs, Schutzpausen und Extrazeit – alles in einem Verlauf pro Gerät."
+        },
+        pause: {
+            code: "Einmalcode · Schutz wieder aktiv um {time}",
+            title: "Pause per PIN oder Code",
+            text: "Entsperre ein Gerät mit seiner Offline-PIN oder einem Einmalcode aus dem Dashboard. Nach einer PIN-Entsperrung schaltet sich der Schutz immer von selbst wieder ein, und du bekommst eine Benachrichtigung."
+        },
+        steps: {
+            eyebrow: "In wenigen Minuten startklar",
+            title: "So funktioniert's",
+            addTitle: "Kind hinzufügen",
+            addText: "Melde dich mit Google, Microsoft, Apple oder per E-Mail-Link an, füge dein Kind hinzu und leg Tageslimits und Zeiten fest.",
+            pairTitle: "Gerät koppeln",
+            pairText: "Installiere die App auf dem Android- oder iOS-Gerät deines Kindes und scanne den QR-Code aus deinem Dashboard.",
+            relaxTitle: "Entspannt durch den Tag",
+            relaxText: "Die Regeln greifen sofort. Passe alles im Dashboard an, schenk Extrazeit oder pausiere den Schutz mit einem Code."
+        },
+        cta: {
+            eyebrow: "Kostenlos starten",
+            titleLead: "Ein Kind, ein Gerät,",
+            titleEmphasis: "null Kosten.",
+            titleTail: "Upgrade, wenn die Familie wächst.",
+            create: "Familie anlegen",
+            compare: "Pläne vergleichen"
+        }
+    },
+    features: {
+        seoTitle: "Funktionen",
+        seoDescription: "Alles, was Saidatela auf Android- und iOS-Geräten kann.",
+        eyebrow: "Funktionen",
+        titleLead: "Was {app}",
+        titleEmphasis: "auf jeder Plattform",
+        titleTail: "kann.",
+        intro: "Android bietet die umfassendste Kontrolle, weil Apps dort als Geräteadministrator arbeiten können. Unter iOS nutzt {app} Apples Bildschirmzeit-API – leistungsstark, aber mit ein paar Grenzen der Plattform, die wir unten offen auflisten.",
+        feature: "Funktion",
+        yes: "Ja",
+        partial: "Teilweise",
+        no: "Nein",
+        comparePlans: "Pläne vergleichen",
+        startFree: "Kostenlos starten",
+        rows: {
+            budget: {
+                name: "Tägliches Bildschirmzeit-Budget",
+                description: "Ein Limit pro Kind, synchron auf allen Geräten. Limits je Wochentag.",
+                note: "iOS misst die Nutzung über Bildschirmzeit-Schwellenwerte und ist daher minuten-, nicht sekundengenau."
+            },
+            extraTime: {name: "Extrazeit", description: "Eltern verlängern das heutige Kontingent um 10, 20, 30, 45 oder 60 Minuten."},
+            hours: {name: "Erlaubte Zeiten", description: "Außerhalb der erlaubten Tageszeit ist das Gerät komplett gesperrt."},
+            holiday: {name: "Ferienmodus", description: "Andere Limits und Zeiten zwischen zwei Daten, danach automatisch wieder aus."},
+            appPolicies: {
+                name: "App-Regeln: immer erlauben / immer sperren",
+                description: "Regeln pro App, die das Zeitbudget übergehen oder eine App ganz verbieten.",
+                note: "Unter iOS werden Apps auf dem Gerät des Kindes ausgewählt (Apple gibt App-Identitäten nicht ans Web weiter), alles andere steuerst du im Dashboard."
+            },
+            blockSettings: {name: "Systemeinstellungen sperren", description: "Verhindert, dass dein Kind die Systemeinstellungen öffnet.", note: "Apples Bildschirmzeit-API kann die Einstellungen-App nicht sperren."},
+            blockStore: {name: "App Store sperren", description: "Verhindert, dass neue Apps installiert werden."},
+            nextdns: {name: "NextDNS-Integration", description: "Verschlüsseltes DNS über deine NextDNS-Konfiguration zum Filtern.", note: "iOS installiert ein DNS-Profil, das einmalig in den Einstellungen aktiviert werden muss."},
+            schedules: {name: "Zeitpläne", description: "Nur bestimmte Apps erlauben oder alles sperren – an festgelegten Wochentagen und Uhrzeiten."},
+            location: {name: "Standortabfragen", description: "Frag ein Gerät nach seinem Standort und sieh ihn auf der Karte."},
+            timeline: {name: "Aktivitätsverlauf", description: "App-Installationen, WLAN-Netze, VPN-Verbindungen, Schutzpausen, Extrazeit.", note: "iOS kann installierte Apps nicht melden."},
+            tamper: {name: "Manipulationsschutz", description: "Geräteadministrator, geschützte Einstellungsseiten, Schutz vor Deinstallation.", note: "iOS setzt auf die eingebaute Bildschirmzeit-Sperre gegen das Löschen von Apps."},
+            pin: {name: "Offline-PIN und Online-Codes", description: "Pausiere den Schutz mit einer PIN, die auf dem Gerät festgelegt ist, oder mit einem Einmalcode aus dem Dashboard."},
+            notifications: {name: "Hinweise für Kinder", description: "15 und 5 Minuten bevor das Budget aufgebraucht ist oder das Gerät sperrt. Erhaltene Extrazeit."},
+            mcp: {name: "MCP-Server", description: "Lass MCP-Clients wie KI-Assistenten die Familie verwalten: Antworten zur Bildschirmzeit, Regeln, Geräte und Anfragen nach Extrazeit. Nur im Max-Plan."}
+        }
+    },
+    pricing: {
+        seoTitle: "Preise",
+        seoDescription: "Die Pläne Free, Plus und Max von Saidatela.",
+        eyebrow: "Preise",
+        titleLead: "Einfache Jahrespläne,",
+        titleEmphasis: "keine Überraschungen.",
+        intro: "Starte kostenlos mit einem Kind und einem Gerät. Upgrade, wenn die Familie wächst. Bezahlpläne werden jährlich über Creem abgerechnet und sind jederzeit kündbar.",
+        promo: "{plan} ist für alle Familien kostenlos bis {date}",
+        promoTail: "– solange wir {app} testen. Keine Zahlung nötig, einfach registrieren.",
+        mostFamilies: "Beliebteste Wahl",
+        includesMcp: "Inklusive MCP",
+        perYear: "pro Jahr",
+        freeForever: "Für immer kostenlos",
+        perMonth: "Etwa {price} im Monat",
+        startFree: "Kostenlos starten",
+        choose: "{plan} wählen",
+        vatNote: "Preise inkl. MwSt., sofern anfallend. Dein Abo verwaltest oder kündigst du auf der Familienseite im Dashboard."
+    },
+    plans: {
+        parents: {one: "{count} Elternkonto", other: "{count} verknüpfte Elternkonten"},
+        children: {one: "{count} Kind", other: "{count} Kinder"},
+        devices: {one: "{count} Gerät pro Kind", other: "{count} Geräte pro Kind"},
+        customSchedules: "Eigene Zeitpläne",
+        noCustomSchedules: "Keine eigenen Zeitpläne",
+        mcp: "MCP-Server für KI-Assistenten",
+        noMcp: "Kein MCP-Server",
+        core: "Bildschirmzeit, App-Regeln, Ferienmodus",
+        location: "Standortabfragen und Aktivitätsverlauf"
+    },
+    support: {
+        seoTitle: "Support",
+        seoDescription: "Hilfe rund um Saidatela.",
+        eyebrow: "Support",
+        title: "Wie können wir helfen?",
+        intro: "Frag unseren Assistenten alles rund um die Einrichtung von Geräten, die Pläne oder die Regeln, die du festlegen kannst. Wenn er nicht weiterweiß, verweist er dich an uns.",
+        chatTitle: "{app} Support-Chat",
+        contactTitle: "Schreib uns",
+        contactLead: "Der Chat-Assistent ist noch nicht eingerichtet. Schick eine E-Mail an",
+        contactTail: "und wir melden uns bei dir."
+    },
+    login: {
+        seoTitle: "Anmelden",
+        eyebrow: "Eltern",
+        titleLead: "Willkommen",
+        titleEmphasis: "zurück.",
+        titleTail: "Oder einfach: willkommen.",
+        intro: "Melde dich an oder erstelle dein Konto in einem Schritt. Keine Passwörter zum Merken: Bei der ersten Anmeldung wird deine Familie angelegt, weitere Elternteile kommen per Einladung dazu.",
+        providers: "Google-, private Microsoft- und Apple-Konten oder ein einmaliger E-Mail-Link",
+        sameEmail: "Konten mit derselben E-Mail-Adresse führen zum selben Elternkonto",
+        free: "Kostenlos für ein Kind und ein Gerät, Upgrade jederzeit möglich",
+        inviteNotice: "Du nimmst gerade eine Einladung an. Melde dich mit der E-Mail-Adresse an, an die die Einladung geschickt wurde.",
+        continueWith: "Weiter mit {provider}",
+        orEmail: "oder mit deiner E-Mail",
+        email: "E-Mail-Adresse",
+        emailPlaceholder: "du@beispiel.de",
+        sendLink: "Anmeldelink schicken",
+        linkSent: "Schau in dein Postfach: Wir haben dir einen Anmeldelink geschickt.",
+        noMethods: "Es ist noch keine Anmeldemethode eingerichtet. Hinterlege die Client-IDs für Google, Microsoft oder Apple oder das SMTP-Passwort."
+    },
+    invite: {
+        seoTitle: "Einladung",
+        title: "Familieneinladung",
+        missingToken: "In diesem Einladungslink fehlt der Token.",
+        joined: "Du bist der Familie beigetreten.",
+        acceptText: "Nimm die Einladung an, um die einladende Familie gemeinsam mit den anderen Eltern zu verwalten. Deine eigene Familie muss dafür leer sein (keine Kinder und keine weiteren Elternteile).",
+        accept: "Einladung annehmen",
+        signInText: "Melde dich mit der E-Mail-Adresse an, an die die Einladung geschickt wurde – sie wird dann automatisch angenommen.",
+        signIn: "Anmelden und annehmen"
+    },
+    error: {
+        eyebrow: "Fehler",
+        notFoundTitle: "Seite nicht gefunden",
+        notFoundText: "Die Seite, die du suchst, gibt es nicht oder sie ist umgezogen.",
+        text: "Ein unerwarteter Fehler ist aufgetreten. Bitte versuch es noch einmal.",
+        backHome: "Zur Startseite",
+        contactSupport: "Support kontaktieren"
+    }
+}
+
+export default site
