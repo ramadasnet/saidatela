@@ -2,7 +2,7 @@
 // Register a new device for a child and show its pairing QR.
 import type {DeviceSummary} from "~~/shared/types/api"
 
-const props = defineProps<{childId: string}>()
+const props = defineProps<{childId: string; childName: string}>()
 const emit = defineEmits<{close: []; created: [device: DeviceSummary]}>()
 const {t, dateTime} = useI18n()
 const {busy, error, run} = useApiAction()
@@ -21,12 +21,14 @@ async function submit() {
 <template>
     <OverlayDialog :title="t(created ? 'dashboard.devices.pairTitle' : 'dashboard.devices.addTitle')" @close="emit('close')">
         <form v-if="!created" class="stack" @submit.prevent="submit">
-            <label class="field">{{ t("dashboard.devices.name") }} <input v-model="form.name" class="input" type="text" required maxlength="60" :placeholder="t('dashboard.devices.namePlaceholder')" /></label>
+            <label class="field">{{ t("dashboard.devices.name") }} <input v-model="form.name" class="input" type="text" required maxlength="60" :placeholder="t('dashboard.devices.namePlaceholder', {name: childName})" /></label>
             <label class="field">
                 {{ t("dashboard.devices.platform") }}
                 <select v-model="form.platform" class="select">
                     <option value="android">{{ t("dashboard.devices.android") }}</option>
                     <option value="ios">{{ t("dashboard.devices.ios") }}</option>
+                    <option value="macos" disabled>{{ t("dashboard.devices.macos") }}</option>
+                    <option value="windows" disabled>{{ t("dashboard.devices.windows") }}</option>
                 </select>
             </label>
             <p v-if="error" class="alert alert-error">{{ error }}</p>
