@@ -3,6 +3,7 @@
 import type {UsageDaySummary} from "~~/shared/types/api"
 
 const props = defineProps<{days: UsageDaySummary[]}>()
+const {t, limit} = useI18n()
 
 const maxSeconds = computed(() => Math.max(3600, ...props.days.map((day) => Math.max(day.usedSeconds, (day.dailyLimitMinutes ?? 0) * 60))))
 
@@ -18,15 +19,15 @@ function over(day: UsageDaySummary): boolean {
 
 <template>
     <div>
-        <div class="usage-bars" role="img" :aria-label="`Daily usage over the last ${days.length} days`">
-            <div v-for="(day, index) in days" :key="day.date" :class="{today: index === days.length - 1}" :title="`${day.date}: ${formatDuration(day.usedSeconds)} used, limit ${formatLimit(day.dailyLimitMinutes)}`">
+        <div class="usage-bars" role="img" :aria-label="t('dashboard.usageChart.label', {count: days.length})">
+            <div v-for="(day, index) in days" :key="day.date" :class="{today: index === days.length - 1}" :title="t('dashboard.usageChart.dayTitle', {date: day.date, used: formatDuration(day.usedSeconds), limit: limit(day.dailyLimitMinutes)})">
                 <div class="bar-area"><span :class="{over: over(day), zero: !day.usedSeconds}" :style="{height: height(day)}" /></div>
                 <small>{{ day.date.slice(8) }}</small>
             </div>
         </div>
         <div class="usage-legend">
-            <span><i /> Within the limit</span>
-            <span><i class="over" /> Over the limit</span>
+            <span><i /> {{ t("dashboard.usageChart.within") }}</span>
+            <span><i class="over" /> {{ t("dashboard.usageChart.over") }}</span>
         </div>
     </div>
 </template>

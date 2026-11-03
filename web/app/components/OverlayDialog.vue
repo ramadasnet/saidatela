@@ -4,6 +4,7 @@ import {X} from "lucide-vue-next"
 
 defineProps<{title: string}>()
 const emit = defineEmits<{close: []}>()
+const {t} = useI18n()
 
 function onKey(event: KeyboardEvent) {
     if (event.key === "Escape") {
@@ -19,7 +20,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey))
         <div class="dialog" role="dialog" aria-modal="true" :aria-label="title">
             <div class="dialog-head">
                 <h3>{{ title }}</h3>
-                <button class="icon-button" type="button" aria-label="Close" @click="emit('close')"><X :size="18" /></button>
+                <button class="icon-button" type="button" :aria-label="t('dashboard.actions.close')" @click="emit('close')"><X :size="18" /></button>
             </div>
             <slot />
         </div>

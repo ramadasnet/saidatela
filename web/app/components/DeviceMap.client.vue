@@ -6,6 +6,7 @@ import type {DeviceSummary} from "~~/shared/types/api"
 
 const props = defineProps<{devices: DeviceSummary[]; colors: Record<string, string>; names: Record<string, string>}>()
 const config = useRuntimeConfig()
+const {t, dateTime} = useI18n()
 const container = ref<HTMLDivElement | null>(null)
 let map: mapboxgl.Map | undefined
 let markers: mapboxgl.Marker[] = []
@@ -21,7 +22,7 @@ function popupFor(device: DeviceSummary): mapboxgl.Popup {
     const child = document.createElement("div")
     child.textContent = props.names[device.childId] || ""
     const meta = document.createElement("small")
-    meta.textContent = `${formatDateTime(location.at)} · ±${Math.round(location.accuracyMeters)} m`
+    meta.textContent = `${dateTime(location.at)} · ±${Math.round(location.accuracyMeters)} m`
     content.append(name, document.createElement("br"), child, document.createElement("br"), meta)
     return new mapboxgl.Popup({offset: 20}).setDOMContent(content)
 }
@@ -71,7 +72,7 @@ onBeforeUnmount(() => map?.remove())
 
 <template>
     <div class="map-frame">
-        <div v-if="!config.public.mapboxToken" class="empty" style="height: 100%; display: grid; place-items: center">Configure the Mapbox token (mapbox.token) to display the map.</div>
+        <div v-if="!config.public.mapboxToken" class="empty" style="height: 100%; display: grid; place-items: center">{{ t("dashboard.map.noToken") }}</div>
         <div v-else ref="container" class="map-inner" />
     </div>
 </template>

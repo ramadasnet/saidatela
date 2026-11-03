@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // Render timeline events with an icon and a readable description.
 import {Ban, Download, KeyRound, LockOpen, MapPin, Package, Plus, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
+import type {MessageKey} from "~~/shared/i18n"
 import type {TimelineEvent} from "~~/shared/types/api"
 
 const props = defineProps<{events: TimelineEvent[]; showChild?: boolean; childNames?: Record<string, string>}>()
+const {t, locale, dateTime} = useI18n()
 
 // Day label such as "Today", "Yesterday" or "Monday, 12 October".
 function dayLabel(value: string): string {
@@ -11,12 +13,12 @@ function dayLabel(value: string): string {
     const today = new Date()
     const days = Math.round((new Date(today.toDateString()).getTime() - new Date(date.toDateString()).getTime()) / 86_400_000)
     if (days === 0) {
-        return "Today"
+        return t("dashboard.timeline.today")
     }
     if (days === 1) {
-        return "Yesterday"
+        return t("dashboard.timeline.yesterday")
     }
-    return date.toLocaleDateString(undefined, {weekday: "long", day: "numeric", month: "long"})
+    return date.toLocaleDateString(locale.value, {weekday: "long", day: "numeric", month: "long"})
 }
 
 // Events are already sorted newest first, so consecutive grouping keeps the order.
@@ -49,53 +51,72 @@ const icons: Record<string, {icon: unknown; tone: string}> = {
     apps_allowed: {icon: LockOpen, tone: "ok"}
 }
 
-// Human readable sentence for an event.
+// Human readable sentence for an event; the "By" variants name the parent who acted.
 function describe(event: TimelineEvent): string {
     const data = event.data as Record<string, string | number | null | undefined>
+    const by = data.by ? String(data.by) : ""
+    const count = Number(data.minutes ?? 0)
     switch (event.type) {
         case "app_installed":
-            return `Installed ${data.name || data.appId}`
+            return t("dashboard.timeline.events.appInstalled", {app: String(data.name || data.appId)})
         case "wifi_connected":
-            return `Connected to Wi-Fi ${data.ssid || "unknown network"}`
+            return t("dashboard.timeline.events.wifiConnected", {ssid: String(data.ssid || t("dashboard.timeline.events.unknownNetwork"))})
         case "vpn_connected":
-            return `VPN connected${data.name ? `: ${data.name}` : ""}`
-        case "protection_disabled":
+            return data.name ? t("dashboard.timeline.events.vpnConnectedNamed", {name: String(data.name)}) : t("dashboard.timeline.events.vpnConnected")
+        case "protection_disabled": {
             if (data.method === "device_admin_removed") {
-                return "Protection disabled: the device administrator was deactivated"
+                return t("dashboard.timeline.events.deviceAdminRemoved")
             }
             if (data.method === "accessibility_disabled") {
-                return "Protection disabled: the accessibility service was turned off"
+                return t("dashboard.timeline.events.accessibilityDisabled")
             }
             if (data.method === "authorization_revoked") {
-                return "Protection disabled: Screen Time authorization was revoked"
+                return t("dashboard.timeline.events.authorizationRevoked")
             }
-            return `Protection paused with ${data.method === "pin" ? "the offline PIN" : "an online code"}${data.reactivateAt ? `, resumes ${formatDateTime(String(data.reactivateAt))}` : ""}`
+            const pin = data.method === "pin"
+            if (data.reactivateAt) {
+                return t(pin ? "dashboard.timeline.events.pausedPinUntil" : "dashboard.timeline.events.pausedCodeUntil", {time: dateTime(String(data.reactivateAt))})
+            }
+            return t(pin ? "dashboard.timeline.events.pausedPin" : "dashboard.timeline.events.pausedCode")
+        }
         case "protection_enabled":
-            return `Protection resumed (${data.method || "manual"})`
+            return t(resumedKeys[String(data.method)] ?? "dashboard.timeline.events.resumed")
         case "extra_time":
-            return `${data.minutes} minutes of extra time given${data.by ? ` by ${data.by}` : ""}`
+            return by ? t("dashboard.timeline.events.extraTimeBy", {count, by}) : t("dashboard.timeline.events.extraTime", {count})
         case "time_requested":
-            return `Asked for ${data.minutes} more minutes${data.deviceName ? ` on ${data.deviceName}` : ""}`
+            return data.deviceName ? t("dashboard.timeline.events.timeRequestedOn", {count, device: String(data.deviceName)}) : t("dashboard.timeline.events.timeRequested", {count})
         case "time_request_decided":
-            return data.decision === "deny" ? `Extra-time request denied${data.by ? ` by ${data.by}` : ""}` : `${data.minutes} minutes of extra time approved${data.by ? ` by ${data.by}` : ""}`
+            if (data.decision === "deny") {
+                return by ? t("dashboard.timeline.events.requestDeniedBy", {by}) : t("dashboard.timeline.events.requestDenied")
+            }
+            return by ? t("dashboard.timeline.events.requestApprovedBy", {count, by}) : t("dashboard.timeline.events.requestApproved", {count})
         case "device_paired":
-            return `Device paired${data.model ? ` (${data.model})` : ""}`
+            return data.model ? t("dashboard.timeline.events.devicePairedModel", {model: String(data.model)}) : t("dashboard.timeline.events.devicePaired")
         case "device_removed":
-            return `Device removed${data.by ? ` by ${data.by}` : ""}`
+            return by ? t("dashboard.timeline.events.deviceRemovedBy", {by}) : t("dashboard.timeline.events.deviceRemoved")
         case "location_updated":
-            return "Location reported"
-        case "app_blocked":
-            return `Blocked ${data.name || data.appId || "an app"} via MCP${data.by ? `, by ${data.by}` : ""}`
+            return t("dashboard.timeline.events.locationUpdated")
+        case "app_blocked": {
+            const app = String(data.name || data.appId || t("dashboard.timeline.events.anApp"))
+            return by ? t("dashboard.timeline.events.appBlockedBy", {app, by}) : t("dashboard.timeline.events.appBlocked", {app})
+        }
         case "apps_allowed":
-            return `All apps allowed for the rest of the day via MCP${data.by ? `, by ${data.by}` : ""}`
+            return by ? t("dashboard.timeline.events.appsAllowedBy", {by}) : t("dashboard.timeline.events.appsAllowed")
         default:
             return event.type
     }
 }
+
+// Who or what resumed protection (see enableProtection on the server).
+const resumedKeys: Record<string, MessageKey> = {
+    auto: "dashboard.timeline.events.resumedAuto",
+    manual: "dashboard.timeline.events.resumedManual",
+    parent: "dashboard.timeline.events.resumedParent"
+}
 </script>
 
 <template>
-    <div v-if="!events.length" class="empty">No events yet. Installs, networks and protection changes appear here.</div>
+    <div v-if="!events.length" class="empty">{{ t("dashboard.timeline.empty") }}</div>
     <div v-else>
         <template v-for="group in groups" :key="group.label">
             <p class="timeline-day">{{ group.label }}</p>
@@ -109,8 +130,8 @@ function describe(event: TimelineEvent): string {
                             <strong v-if="showChild && childNames?.[event.childId]">{{ childNames[event.childId] }} · </strong>
                             <span>{{ describe(event) }}</span>
                         </div>
-                        <time :datetime="event.at" :title="formatDateTime(event.at)"
-                            >{{ new Date(event.at).toLocaleTimeString(undefined, {hour: "2-digit", minute: "2-digit"}) }}<template v-if="event.deviceName"> · {{ event.deviceName }}</template></time
+                        <time :datetime="event.at" :title="dateTime(event.at)"
+                            >{{ new Date(event.at).toLocaleTimeString(locale, {hour: "2-digit", minute: "2-digit"}) }}<template v-if="event.deviceName"> · {{ event.deviceName }}</template></time
                         >
                     </div>
                 </li>

@@ -4,6 +4,7 @@ import type {DeviceSummary} from "~~/shared/types/api"
 
 const props = defineProps<{childId: string}>()
 const emit = defineEmits<{close: []; created: [device: DeviceSummary]}>()
+const {t, dateTime} = useI18n()
 const {busy, error, run} = useApiAction()
 const form = ref({name: "", platform: "android" as "android" | "ios"})
 const created = ref<DeviceSummary | null>(null)
@@ -18,30 +19,30 @@ async function submit() {
 </script>
 
 <template>
-    <OverlayDialog :title="created ? 'Pair the device' : 'Add a device'" @close="emit('close')">
+    <OverlayDialog :title="t(created ? 'dashboard.devices.pairTitle' : 'dashboard.devices.addTitle')" @close="emit('close')">
         <form v-if="!created" class="stack" @submit.prevent="submit">
-            <label class="field">Device name <input v-model="form.name" class="input" type="text" required maxlength="60" placeholder="Lucas' phone" /></label>
+            <label class="field">{{ t("dashboard.devices.name") }} <input v-model="form.name" class="input" type="text" required maxlength="60" :placeholder="t('dashboard.devices.namePlaceholder')" /></label>
             <label class="field">
-                Platform
+                {{ t("dashboard.devices.platform") }}
                 <select v-model="form.platform" class="select">
-                    <option value="android">Android phone or tablet</option>
-                    <option value="ios">iPhone or iPad</option>
+                    <option value="android">{{ t("dashboard.devices.android") }}</option>
+                    <option value="ios">{{ t("dashboard.devices.ios") }}</option>
                 </select>
             </label>
             <p v-if="error" class="alert alert-error">{{ error }}</p>
             <div class="form-actions">
-                <button class="button button-primary" type="submit" :disabled="busy">Create pairing code</button>
-                <button class="button" type="button" @click="emit('close')">Cancel</button>
+                <button class="button button-primary" type="submit" :disabled="busy">{{ t("dashboard.devices.createCode") }}</button>
+                <button class="button" type="button" @click="emit('close')">{{ t("dashboard.actions.cancel") }}</button>
             </div>
         </form>
         <div v-else class="qr-box">
-            <img :src="created.pairing!.qr" alt="Pairing QR code" />
+            <img :src="created.pairing!.qr" :alt="t('dashboard.devices.qrAlt')" />
             <span class="pair-code">{{ created.pairing!.code }}</span>
             <p class="muted" style="font-size: 0.9rem">
-                Install the Saidatela app on <strong>{{ created.name }}</strong
-                >, open it and scan this QR code or type the code. It expires at {{ formatDateTime(created.pairing!.expiresAt) }}; you can generate a new one from the device card.
+                {{ t("dashboard.devices.installOn") }} <strong>{{ created.name }}</strong
+                >{{ t("dashboard.devices.installSteps", {time: dateTime(created.pairing!.expiresAt)}) }}
             </p>
-            <button class="button button-primary" type="button" @click="emit('close')">Done</button>
+            <button class="button button-primary" type="button" @click="emit('close')">{{ t("dashboard.actions.done") }}</button>
         </div>
     </OverlayDialog>
 </template>

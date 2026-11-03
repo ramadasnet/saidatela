@@ -6,6 +6,7 @@ import type {AppPolicyEntry} from "~~/shared/types/domain"
 
 const props = defineProps<{child: ChildSummary}>()
 const children = useChildrenStore()
+const {t} = useI18n()
 const {busy, error, success, run} = useApiAction()
 
 const search = ref("")
@@ -49,7 +50,7 @@ async function save() {
     const sent = JSON.parse(JSON.stringify(form.value))
     const updated = await run(
         () => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {apps: entries, system: form.value.system, nextDns: form.value.nextDns.enabled || form.value.nextDns.code ? form.value.nextDns : null}}}),
-        "App rules saved."
+        t("dashboard.apps.saved")
     )
     if (updated) {
         children.upsert(updated)
@@ -62,16 +63,18 @@ async function save() {
     <form class="stack" style="gap: 20px" @submit.prevent="save">
         <div class="card">
             <div class="card-header">
-                <h3>System apps and DNS</h3>
+                <h3>{{ t("dashboard.apps.systemTitle") }}</h3>
             </div>
             <div class="stack">
-                <label class="checkbox"><input v-model="form.system.settingsBlocked" type="checkbox" /> Block the system Settings app <small class="muted">(Android only)</small></label>
-                <label class="checkbox"><input v-model="form.system.storeBlocked" type="checkbox" /> Block Play Store / App Store</label>
+                <label class="checkbox"
+                    ><input v-model="form.system.settingsBlocked" type="checkbox" /> {{ t("dashboard.apps.blockSettings") }} <small class="muted">{{ t("dashboard.apps.androidOnly") }}</small></label
+                >
+                <label class="checkbox"><input v-model="form.system.storeBlocked" type="checkbox" /> {{ t("dashboard.apps.blockStore") }}</label>
                 <div class="row" style="margin-top: 8px">
-                    <label class="checkbox"><input v-model="form.nextDns.enabled" type="checkbox" /> Use NextDNS</label>
-                    <input v-model="form.nextDns.code" class="input compact" type="text" placeholder="NextDNS ID" :required="form.nextDns.enabled" maxlength="12" />
+                    <label class="checkbox"><input v-model="form.nextDns.enabled" type="checkbox" /> {{ t("dashboard.apps.useNextDns") }}</label>
+                    <input v-model="form.nextDns.code" class="input compact" type="text" :placeholder="t('dashboard.apps.nextDnsId')" :required="form.nextDns.enabled" maxlength="12" />
                     <small class="muted"
-                        >The device will use the encrypted endpoint <span class="mono">https://dns.nextdns.io/{{ form.nextDns.code || "id" }}</span></small
+                        >{{ t("dashboard.apps.nextDnsEndpoint") }} <span class="mono">https://dns.nextdns.io/{{ form.nextDns.code || "id" }}</span></small
                     >
                 </div>
             </div>
@@ -79,21 +82,21 @@ async function save() {
 
         <div class="card">
             <div class="card-header">
-                <h3>App policies</h3>
-                <label class="row" style="gap: 6px"><Search :size="16" /> <input v-model="search" class="input compact" type="search" placeholder="Search apps" /></label>
+                <h3>{{ t("dashboard.apps.policiesTitle") }}</h3>
+                <label class="row" style="gap: 6px"><Search :size="16" /> <input v-model="search" class="input compact" type="search" :placeholder="t('dashboard.apps.search')" :aria-label="t('dashboard.apps.search')" /></label>
             </div>
             <p class="muted" style="font-size: 0.9rem">
-                By default an app can be used while {{ child.name }} still has screen time and is within the allowed hours. <strong>Always allow</strong> ignores the daily limit (allowed hours still apply). <strong>Always block</strong> closes the
-                app immediately if it is opened.
+                {{ t("dashboard.apps.defaultHelp", {name: child.name}) }} <strong>{{ t("dashboard.apps.alwaysAllow") }}</strong> {{ t("dashboard.apps.alwaysAllowHelp") }} <strong>{{ t("dashboard.apps.alwaysBlock") }}</strong>
+                {{ t("dashboard.apps.alwaysBlockHelp") }}
             </p>
-            <p v-if="iosOnly" class="alert alert-info">iOS does not expose app identities. Choose which apps to block or always allow on the device itself, in the Saidatela parent area.</p>
-            <div v-if="!apps.length" class="empty">No apps reported yet. Apps appear here after a device has been paired and synced.</div>
+            <p v-if="iosOnly" class="alert alert-info">{{ t("dashboard.apps.iosOnly") }}</p>
+            <div v-if="!apps.length" class="empty">{{ t("dashboard.apps.empty") }}</div>
             <table v-else class="table">
                 <thead>
                     <tr>
-                        <th>App</th>
-                        <th>Platforms</th>
-                        <th style="width: 200px">Policy</th>
+                        <th>{{ t("dashboard.apps.app") }}</th>
+                        <th>{{ t("dashboard.apps.platforms") }}</th>
+                        <th style="width: 200px">{{ t("dashboard.apps.policy") }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -108,9 +111,9 @@ async function save() {
                         </td>
                         <td>
                             <select class="select" :value="policyOf(app.appId)" @change="setPolicy(app.appId, $event)">
-                                <option value="default">Default</option>
-                                <option value="allow_always">Always allow</option>
-                                <option value="block">Always block</option>
+                                <option value="default">{{ t("dashboard.apps.default") }}</option>
+                                <option value="allow_always">{{ t("dashboard.apps.alwaysAllow") }}</option>
+                                <option value="block">{{ t("dashboard.apps.alwaysBlock") }}</option>
                             </select>
                         </td>
                     </tr>
@@ -118,7 +121,7 @@ async function save() {
             </table>
         </div>
         <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy">Save app rules</button>
+            <button class="button button-primary" type="submit" :disabled="busy">{{ t("dashboard.apps.save") }}</button>
             <span v-if="success" class="alert alert-success">{{ success }}</span>
             <span v-if="error" class="alert alert-error">{{ error }}</span>
         </div>
