@@ -5,6 +5,7 @@ import type {Doc} from "~~/shared/types/domain"
 import {getActiveDeviceByTokenHash, getChild, getFamily} from "../../data/records"
 import {hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
+import {localizedError} from "../../utils/i18n"
 
 export interface DeviceContext {
     device: Doc<DeviceDocument>
@@ -17,17 +18,17 @@ export async function requireDevice(event: H3Event): Promise<DeviceContext> {
     const header = getHeader(event, "authorization") ?? ""
     const token = header.startsWith("Bearer ") ? header.slice(7).trim() : ""
     if (!token) {
-        throw createError({statusCode: 401, statusMessage: "Device token required"})
+        throw localizedError(401, "server.errors.deviceTokenRequired")
     }
     const device = await getActiveDeviceByTokenHash(hashSecret(token))
     if (!device) {
         logger.warn("DeviceAuth", "Unknown or revoked device token")
-        throw createError({statusCode: 401, statusMessage: "Device is not linked"})
+        throw localizedError(401, "server.errors.deviceNotLinked")
     }
     const [child, family] = await Promise.all([getChild(device.childId), getFamily(device.familyId)])
     if (!child || !family) {
         logger.warn("DeviceAuth", `Device ${device._id}`, "Child or family no longer exists")
-        throw createError({statusCode: 401, statusMessage: "Device is not linked"})
+        throw localizedError(401, "server.errors.deviceNotLinked")
     }
     return {device, child, family}
 }

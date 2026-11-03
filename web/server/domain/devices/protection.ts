@@ -6,15 +6,16 @@ import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 import {recordEvent} from "../events/record"
 import {addNotification} from "../notifications/notify"
+import {localizedError} from "../../utils/i18n"
 
 // Validate the auto reactivation preset for the method used.
 export function assertReactivatePreset(method: ProtectionMethod, minutes: number | undefined): void {
     const presets = method === "pin" ? getSettings().screenTime.reactivatePresetsPin : getSettings().screenTime.reactivatePresetsCode
     if (method === "pin" && minutes === undefined) {
-        throw createError({statusCode: 400, statusMessage: "Auto reactivation is mandatory when unlocking with a PIN"})
+        throw localizedError(400, "server.errors.pinNeedsReactivation")
     }
     if (minutes !== undefined && !presets.includes(minutes)) {
-        throw createError({statusCode: 400, statusMessage: `Auto reactivation must be one of ${presets.join(", ")} minutes`})
+        throw localizedError(400, "server.errors.reactivationPreset", {presets: presets.join(", ")})
     }
 }
 
@@ -50,8 +51,9 @@ export async function disableProtection(device: Doc<DeviceDocument>, method: Pro
     if (method === "pin") {
         await addNotification(device.familyId, {
             type: "protection_disabled_pin",
-            title: "Device unblocked with PIN",
-            message: `${device.name} was unblocked with the offline PIN. Protection resumes automatically in ${reactivateAfterMinutes} minutes.`,
+            title: "server.notifications.pinUnlock.title",
+            message: "server.notifications.pinUnlock.message",
+            params: {device: device.name, minutes: reactivateAfterMinutes ?? 0},
             childId: device.childId,
             deviceId: device._id
         })
@@ -99,8 +101,9 @@ export async function applyProtectionReport(device: Doc<DeviceDocument>, report:
     await recordEvent(device.familyId, device.childId, {type: "protection_disabled", deviceId: device._id, data: {method: "pin", reactivateAt: protection.reactivateAt?.toISOString() ?? null}})
     await addNotification(device.familyId, {
         type: "protection_disabled_pin",
-        title: "Device unblocked with PIN",
-        message: `${device.name} was unblocked with the offline PIN.${reactivateAt ? ` Protection resumes automatically at ${reactivateAt.toISOString()}.` : ""}`,
+        title: "server.notifications.pinUnlock.title",
+        message: reactivateAt ? "server.notifications.pinUnlock.messageUntil" : "server.notifications.pinUnlock.messageManual",
+        params: reactivateAt ? {device: device.name, reactivateAt: reactivateAt.toISOString()} : {device: device.name},
         childId: device.childId,
         deviceId: device._id
     })

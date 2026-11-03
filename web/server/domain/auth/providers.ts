@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs"
 import type {AuthProvider} from "~~/shared/types/domain"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
+import {localizedError} from "../../utils/i18n"
 
 export interface OAuthProfile {
     id: string
@@ -38,7 +39,7 @@ async function fetchJson<T>(url: string, accessToken: string, provider: AuthProv
     const response = await fetch(url, {headers: {Authorization: `Bearer ${accessToken}`}})
     if (!response.ok) {
         logger.error("OAuth.fetchProfile", provider, `Profile endpoint returned ${response.status}`)
-        throw createError({statusCode: 502, statusMessage: `Could not read the ${provider} profile`})
+        throw localizedError(502, "server.errors.profileUnreadable", {provider})
     }
     return (await response.json()) as T
 }
@@ -82,7 +83,7 @@ export function assertMicrosoftConsumer(idToken: string | undefined, clientId: s
     const claims = idTokenClaims<{aud: string; tid: string}>(idToken)
     if (claims.aud !== clientId || claims.tid !== microsoftConsumerTenant) {
         logger.warn("OAuth.fetchProfile", "microsoft", `Rejected tenant ${claims.tid ?? "unknown"}`)
-        throw createError({statusCode: 403, statusMessage: "Only personal Microsoft accounts are supported. Use another sign in option for work or school accounts."})
+        throw localizedError(403, "server.errors.microsoftPersonalOnly")
     }
 }
 
@@ -131,7 +132,7 @@ export function appleProfileFromIdToken(idToken: string | undefined, clientId: s
     const audienceMatches = Array.isArray(audience) ? audience.includes(clientId) : audience === clientId
     if (claims.iss !== appleIssuer || !audienceMatches || !claims.sub || !claims.exp || claims.exp * 1000 < now || !nonce || claims.nonce !== nonce) {
         logger.error("OAuth.fetchProfile", "apple", "Invalid ID token")
-        throw createError({statusCode: 502, statusMessage: "Could not read the apple profile"})
+        throw localizedError(502, "server.errors.profileUnreadable", {provider: "apple"})
     }
     const email = claims.email?.trim() || undefined
     return {id: claims.sub, email, emailVerified: Boolean(email) && (claims.email_verified === true || claims.email_verified === "true")}
@@ -162,10 +163,10 @@ export function getOAuthProvider(provider: string): OAuthProviderDefinition {
     const definitions: Record<AuthProvider, () => OAuthProviderDefinition> = {google: googleDefinition, microsoft: microsoftDefinition, apple: appleDefinition}
     const definition = Object.hasOwn(definitions, provider) ? definitions[provider as AuthProvider]() : null
     if (!definition) {
-        throw createError({statusCode: 404, statusMessage: "Unknown login provider"})
+        throw localizedError(404, "server.errors.unknownProvider")
     }
     if (!definition.clientId || !definition.clientSecret) {
-        throw createError({statusCode: 503, statusMessage: `${definition.label} login is not configured`})
+        throw localizedError(503, "server.errors.providerNotConfigured", {provider: definition.label})
     }
     return definition
 }

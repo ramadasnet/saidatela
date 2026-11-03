@@ -29,7 +29,9 @@ export default defineNuxtConfig({
     },
     nitro: {
         preset: "bun",
-        sourceMap: false
+        sourceMap: false,
+        // useEvent() lets server code read the request language (server/plugins/i18n.ts).
+        experimental: {asyncContext: true}
     },
     runtimeConfig: {
         public: {

@@ -11,6 +11,7 @@ import {getSettings} from "../../utils/settings"
 import {acceptInvite, findOrCreateUser, identityFromProfile, signupTimezone} from "../family/account"
 import {getOAuthProvider, type OAuthTokens} from "./providers"
 import {createSession, normalizeRedirect} from "./session"
+import {localizedError} from "../../utils/i18n"
 
 // Build the callback URL registered for a provider.
 function callbackUrl(provider: AuthProvider): string {
@@ -74,7 +75,7 @@ async function exchangeCode(provider: AuthProvider, code: string, codeVerifier: 
     const response = await fetch(definition.tokenUrl, {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body})
     if (!response.ok) {
         logger.error("OAuth.exchangeCode", provider, `Provider returned status ${response.status}`)
-        throw createError({statusCode: 502, statusMessage: `Login with ${definition.label} failed (${response.status})`})
+        throw localizedError(502, "server.errors.providerFailed", {provider: definition.label, status: response.status})
     }
     return (await response.json()) as OAuthTokens
 }
@@ -85,7 +86,7 @@ export async function finishOAuth(event: H3Event, provider: AuthProvider, code: 
     const transaction = await consumeOAuthTransaction(provider, hashSecret(state), new Date())
     if (!transaction) {
         logger.warn("OAuth.finish", provider, "OAuth transaction is invalid or expired")
-        throw createError({statusCode: 400, statusMessage: "Login session is invalid or expired, please try again"})
+        throw localizedError(400, "server.errors.loginSessionExpired")
     }
     const tokens = await exchangeCode(provider, code, transaction.codeVerifier)
     const profile = await getOAuthProvider(provider).fetchProfile(tokens, transaction.nonce)

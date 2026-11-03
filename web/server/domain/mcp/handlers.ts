@@ -362,9 +362,9 @@ async function timeline(context: AuthContext, args: z.infer<typeof timelineSchem
 
 // --- Notifications ---
 
-// Recent dashboard notifications of the family.
+// Recent dashboard notifications of the family, in English like the rest of the MCP output.
 async function notificationsList(context: AuthContext): Promise<string> {
-    return JSON.stringify(await listFamilyNotifications(context.family._id))
+    return JSON.stringify(await listFamilyNotifications(context.family, "en"))
 }
 
 // Mark all dashboard notifications as read.

@@ -1,0 +1,117 @@
+// English texts produced by the server: API errors, emails and dashboard notifications.
+export default {
+    errors: {
+        tooManyRequests: "Too many requests, please retry later",
+        invalidId: "Invalid identifier",
+        invalidRequest: "Some of the submitted values are invalid",
+        authRequired: "Authentication required",
+        ownerOnly: "Only the family owner can do this",
+        familyMissing: "Family record is missing",
+        unknownProvider: "Unknown login provider",
+        missingLoginToken: "Missing login token",
+        loginFailed: "Login failed",
+        loginCancelled: "Login was cancelled or denied",
+        emailLoginNotConfigured: "Email login is not configured",
+        loginLinkInvalid: "This login link is invalid or has expired",
+        providerFailed: "Login with {provider} failed ({status})",
+        loginSessionExpired: "Login session is invalid or expired, please try again",
+        profileUnreadable: "Could not read the {provider} profile",
+        microsoftPersonalOnly: "Only personal Microsoft accounts are supported. Use another sign in option for work or school accounts.",
+        providerNotConfigured: "{provider} login is not configured",
+        mcpDisabled: "MCP access is disabled. Enable it in account preferences.",
+        mcpPlan: "MCP is available on the Max plan. Upgrade to use it.",
+        mcpSessionInvalid: "This assistant session is no longer valid. Create a new one in account preferences.",
+        mcpEnableFirst: "Enable MCP in account preferences before connecting an assistant.",
+        noVerifiedEmail: "Your account does not have a verified email address",
+        parentLimit: {one: "Your {plan} plan allows {count} parent account", other: "Your {plan} plan allows {count} parent accounts"},
+        alreadyMember: "This parent is already part of your family",
+        inviteInvalid: "This invitation is invalid or has expired",
+        inviteWrongEmail: "This invitation was sent to {email}",
+        inviteFamilyGone: "The inviting family no longer exists",
+        inviteFamilyFull: "The inviting family has reached its parent account limit",
+        leaveFamilyFirst: "Remove your children and other parents from your current family before joining another one",
+        ownerCannotBeRemoved: "The family owner cannot be removed",
+        parentNotFound: "Parent not found in this family",
+        inviteNotFound: "Invitation not found",
+        childLimit: {one: "Your {plan} plan allows {count} child. Upgrade to add more.", other: "Your {plan} plan allows {count} children. Upgrade to add more."},
+        deviceLimit: {one: "Your {plan} plan allows {count} device per child. Upgrade to add more.", other: "Your {plan} plan allows {count} devices per child. Upgrade to add more."},
+        schedulesRequirePlan: "Custom schedules require the Plus or Max plan",
+        extraTimePreset: "Extra time must be one of {presets} minutes",
+        childNotFound: "Child not found",
+        deviceNotFound: "Device not found",
+        requestNotFound: "Request not found",
+        requestAlreadyApproved: "This request was already approved",
+        requestAlreadyDenied: "This request was already denied",
+        requestExpired: "This request has expired",
+        billingNotConfigured: "Billing is not configured yet",
+        checkoutFailed: "Creem did not return a checkout URL",
+        noBillingAccount: "This family has no billing account yet",
+        pinNeedsReactivation: "Auto reactivation is mandatory when unlocking with a PIN",
+        reactivationPreset: "Auto reactivation must be one of {presets} minutes",
+        deviceAlreadyPaired: "This device is already paired",
+        deviceNotPaired: "This device has not been paired yet",
+        deviceNotCovered: "This device is not covered by your plan. Upgrade to use it again.",
+        pairingCodeInvalid: "Invalid or expired pairing code",
+        pairingCodeUsed: "This pairing code was already used",
+        wrongPlatform: "This device was registered as {platform}",
+        childGone: "The child for this device no longer exists",
+        deactivationCodeInvalid: "Invalid or expired deactivation code",
+        commandNotFound: "Command not found",
+        deviceTokenRequired: "Device token required",
+        deviceNotLinked: "Device is not linked"
+    },
+    mail: {
+        linkFallback: "If the button does not work, open this link: {url}",
+        magicLink: {
+            subject: "Sign in to {app}",
+            text: "Use this link to sign in to {app}: {link}\n\nThe link expires in {minutes} minutes. If you did not request it, you can ignore this email.",
+            title: "Sign in",
+            body: "Use the button below to sign in. The link expires in {minutes} minutes. If you did not request it, you can ignore this email.",
+            action: "Sign in to {app}"
+        },
+        invite: {
+            subject: "{inviter} invited you to {family} on {app}",
+            text: "{inviter} invited you to manage {family} on {app}. Accept the invitation here: {link}",
+            title: "You have been invited",
+            body: "{inviter} invited you to help manage {family} on {app}. Sign in with the email address this invitation was sent to.",
+            action: "Accept invitation"
+        },
+        timeRequest: {
+            subject: "{child} asks for {minutes} more minutes on {app}",
+            title: "{child} asks for {minutes} more minutes",
+            body: "{child} ran out of screen time and asks for {minutes} more minutes. Use one of the buttons below: the request can only be decided once.",
+            bodyOnDevice: "{child} ran out of screen time on {device} and asks for {minutes} more minutes. Use one of the buttons below: the request can only be decided once.",
+            expires: "The links expire in {expiry} minutes.",
+            approve: "Approve {minutes} min",
+            deny: "Deny request",
+            approveLink: "Approve ({minutes} min): {url}",
+            denyLink: "Deny: {url}"
+        }
+    },
+    notifications: {
+        devicePaired: {title: "Device paired", message: "{device} is now protected by Saidatela."},
+        memberJoined: {title: "Parent joined", message: "{name} joined your family"},
+        planChanged: {title: "Plan updated", message: "Your family is now on the {plan} plan."},
+        promoEnded: {
+            title: "Free {promo} ended",
+            message: "Your family is now on the {plan} plan: only the first {children} and {devices} per child stay protected. Subscribe to protect everyone again.",
+            children: {one: "child", other: "{count} children"},
+            devices: {one: "device", other: "{count} devices"}
+        },
+        pinUnlock: {
+            title: "Device unblocked with PIN",
+            message: "{device} was unblocked with the offline PIN. Protection resumes automatically in {minutes} minutes.",
+            messageUntil: "{device} was unblocked with the offline PIN. Protection resumes automatically at {reactivateAt}.",
+            messageManual: "{device} was unblocked with the offline PIN."
+        },
+        tampered: {
+            title: "Protection tampered",
+            device_admin_removed: "On {device} the device administrator was deactivated. Please check the device.",
+            accessibility_disabled: "On {device} the accessibility service was turned off. Please check the device.",
+            authorization_revoked: "On {device} the Screen Time authorization was revoked. Please check the device."
+        },
+        timeRequested: {title: "Extra time requested", message: "{child} asks for {minutes} more minutes"},
+        timeApproved: {title: "Extra time approved", message: "{child} received {minutes} more minutes ({by})", messageViaLink: "{child} received {minutes} more minutes (email link)"},
+        timeDenied: {title: "Extra time denied", message: "{child}'s request for {minutes} minutes was denied ({by})", messageViaLink: "{child}'s request for {minutes} minutes was denied (email link)"}
+    }
+}

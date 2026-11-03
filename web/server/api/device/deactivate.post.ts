@@ -8,6 +8,7 @@ import {hashSecret, normalizeShortCode} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {enforceRateLimit} from "../../utils/rate-limit"
 import {getSettings} from "../../utils/settings"
+import {localizedError} from "../../utils/i18n"
 
 const bodySchema = z.object({
     code: z.string().min(6).max(20),
@@ -24,7 +25,7 @@ export default defineEventHandler(async (event) => {
     const consumed = await consumeDeactivationCode(device._id, hashSecret(normalizeShortCode(body.code)), new Date())
     if (!consumed) {
         logger.warn("Device.deactivate", `Device ${device._id}`, "Invalid or expired deactivation code")
-        throw createError({statusCode: 403, statusMessage: "Invalid or expired deactivation code"})
+        throw localizedError(403, "server.errors.deactivationCodeInvalid")
     }
     const protection = await disableProtection(device, "code", body.reactivateAfterMinutes)
     return {protection: serializeProtection(protection)}

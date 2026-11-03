@@ -17,6 +17,7 @@ import type {
     InstalledApp,
     LoginTokenDocument,
     NotificationDocument,
+    NotificationI18n,
     NotificationType,
     OAuthTransactionDocument,
     PlanId,
@@ -669,6 +670,7 @@ export interface NotificationRow {
     device_id: string | null
     created_at: string
     read_at: string | null
+    i18n: string | null
 }
 
 export function notificationFromRow(row: NotificationRow): Doc<NotificationDocument> {
@@ -682,6 +684,9 @@ export function notificationFromRow(row: NotificationRow): Doc<NotificationDocum
     const readAt = dateOrUndefined(row.read_at)
     if (readAt) {
         notification.readAt = readAt
+    }
+    if (row.i18n) {
+        notification.i18n = jsonParse(row.i18n, undefined) as NotificationI18n | undefined
     }
     return notification
 }

@@ -11,6 +11,7 @@ import {acceptInvite, findOrCreateUser, signupTimezone} from "../family/account"
 import {isMailConfigured, sendMail} from "../mail/send"
 import {magicLinkEmail} from "../mail/templates"
 import {createSession, normalizeRedirect} from "./session"
+import {currentLocale, localizedError} from "../../utils/i18n"
 
 // Create a login token and email the link. Always responds the same way to avoid leaking accounts.
 // Requests are throttled per client IP and per target address to prevent email bombing.
@@ -18,7 +19,7 @@ export async function requestMagicLink(event: H3Event, email: string, redirect: 
     const normalized = email.trim().toLowerCase()
     enforceRateLimit(event, getSettings().rateLimit.magicLink, "magicLink", [`email:${normalized}`])
     if (!isMailConfigured()) {
-        throw createError({statusCode: 503, statusMessage: "Email login is not configured"})
+        throw localizedError(503, "server.errors.emailLoginNotConfigured")
     }
     const settings = getSettings()
     const token = generateOpaqueToken(32)
@@ -35,7 +36,7 @@ export async function requestMagicLink(event: H3Event, email: string, redirect: 
         expiresAt: new Date(now.getTime() + settings.auth.magicLinkMinutes * 60 * 1000)
     })
     const link = `${settings.app.url}/api/auth/magic-link/verify?token=${encodeURIComponent(token)}`
-    await sendMail({to: normalized, ...magicLinkEmail(link, settings.auth.magicLinkMinutes)})
+    await sendMail({to: normalized, ...magicLinkEmail(link, settings.auth.magicLinkMinutes, currentLocale())})
     logger.info("MagicLink.request", `Sent to ${normalized}`)
 }
 
@@ -44,7 +45,7 @@ export async function verifyMagicLink(event: H3Event, token: string): Promise<st
     const record = await consumeLoginToken(hashSecret(token), new Date())
     if (!record) {
         logger.warn("MagicLink.verify", "Token is invalid or expired")
-        throw createError({statusCode: 400, statusMessage: "This login link is invalid or has expired"})
+        throw localizedError(400, "server.errors.loginLinkInvalid")
     }
     const user = await findOrCreateUser({email: record.email}, signupTimezone(event, record.timezone))
     if (record.inviteToken) {

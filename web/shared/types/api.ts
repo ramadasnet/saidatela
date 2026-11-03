@@ -1,4 +1,5 @@
 // JSON payloads exchanged between the server, the dashboard and the child apps.
+import type {Locale} from "../i18n"
 import type {AppPolicy, ChildConfig, ClockWindow, DeviceCommandType, EventType, NotificationType, PlanId, Platform, ProtectionMethod, Weekday} from "./domain"
 
 // ---- Parent dashboard ----
@@ -20,6 +21,7 @@ export interface AccountSummary {
     mcpEnabled: boolean
     mcpAvailable: boolean
     mcpEndpoint: string
+    locale?: Locale
 }
 
 export interface PlanLimits {

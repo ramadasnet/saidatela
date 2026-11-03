@@ -1,4 +1,5 @@
 // Accept a batch of timeline events from a device.
+import type {MessageKey} from "~~/shared/i18n"
 import {z} from "zod"
 import {getDevice, updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
@@ -15,11 +16,11 @@ const eventSchema = z.object({
 
 const bodySchema = z.object({events: z.array(eventSchema).min(1).max(100)})
 
-// Human readable description of the tamper methods a client may report.
-const tamperMethods: Record<string, string> = {
-    device_admin_removed: "the device administrator was deactivated",
-    accessibility_disabled: "the accessibility service was turned off",
-    authorization_revoked: "the Screen Time authorization was revoked"
+// Notification text of each tamper method a client may report.
+const tamperMethods: Record<string, MessageKey> = {
+    device_admin_removed: "server.notifications.tampered.device_admin_removed",
+    accessibility_disabled: "server.notifications.tampered.accessibility_disabled",
+    authorization_revoked: "server.notifications.tampered.authorization_revoked"
 }
 
 export default defineEventHandler(async (event) => {
@@ -45,7 +46,7 @@ export default defineEventHandler(async (event) => {
         for (const entry of reported) {
             const method = entry.type === "protection_disabled" ? String(entry.data.method ?? "") : ""
             if (tamperMethods[method]) {
-                await addNotification(family._id, {type: "protection_tampered", title: "Protection tampered", message: `On ${device.name} ${tamperMethods[method]}. Please check the device.`, childId: device.childId, deviceId: device._id})
+                await addNotification(family._id, {type: "protection_tampered", title: "server.notifications.tampered.title", message: tamperMethods[method], params: {device: device.name}, childId: device.childId, deviceId: device._id})
             }
         }
         setResponseStatus(event, 202)

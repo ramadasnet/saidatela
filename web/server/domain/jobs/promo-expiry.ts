@@ -49,8 +49,9 @@ export async function expirePromo(): Promise<number> {
                     family._id,
                     {
                         type: "plan_changed",
-                        title: `Free ${settings.plans[promo.plan].name} ended`,
-                        message: `Your family is now on the ${limits.name} plan: only the first ${limits.children === 1 ? "child" : `${limits.children} children`} and ${limits.devicesPerChild === 1 ? "device" : `${limits.devicesPerChild} devices`} per child stay protected. Subscribe to protect everyone again.`
+                        title: "server.notifications.promoEnded.title",
+                        message: "server.notifications.promoEnded.message",
+                        params: {promo: settings.plans[promo.plan].name, plan: limits.name, children: limits.children, devices: limits.devicesPerChild}
                     },
                     `promo-expiry:${family._id}:${endsAt.toISOString()}`
                 )

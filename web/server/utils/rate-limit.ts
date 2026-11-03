@@ -5,6 +5,7 @@
 import type {H3Event} from "h3"
 import logger from "./logger"
 import {getSettings} from "./settings"
+import {localizedError} from "./i18n"
 
 // A rate limit bucket: at most `maxAttempts` requests per key within a fixed `windowSeconds` window.
 export interface RateLimitBucket {
@@ -87,6 +88,6 @@ export function enforceRateLimit(event: H3Event, bucket: RateLimitBucket, scope:
     if (!result.allowed) {
         setResponseHeader(event, "Retry-After", result.retryAfterSeconds)
         logger.warn("RateLimit", scope, ip, `Too many requests, retry in ${result.retryAfterSeconds}s`)
-        throw createError({statusCode: 429, statusMessage: "Too many requests, please retry later"})
+        throw localizedError(429, "server.errors.tooManyRequests")
     }
 }

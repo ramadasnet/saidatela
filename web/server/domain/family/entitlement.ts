@@ -8,14 +8,12 @@ import logger from "../../utils/logger"
 import {getSettings, type PlanSettings} from "../../utils/settings"
 import {deleteChildRecords, deleteDeviceRecords} from "../children/remove"
 import {enqueueForChild} from "../devices/commands"
+import {localizedError} from "../../utils/i18n"
 
 // Subscription statuses that keep a paid plan active. scheduled_cancel still grants the plan until
 // the period ends. The schedule prune SQL must use this same list.
 const activeSubscriptionStatuses = ["active", "trialing", "past_due", "scheduled_cancel"] as const
 const activeStatuses = new Set<string>(activeSubscriptionStatuses)
-
-// Refusal shown when a family tries MCP on a plan that does not include it.
-export const mcpPlanMessage = "MCP is available on the Max plan. Upgrade to use it."
 
 // Plan granted to every family by the free promo while it runs, otherwise null.
 export function promoPlan(now = new Date()): PlanId | null {
@@ -51,7 +49,7 @@ export async function assertCanAddChild(family: Doc<FamilyDocument>): Promise<vo
     const limits = planLimits(family)
     const count = await countChildren(family._id)
     if (count >= limits.children) {
-        throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.children} child${limits.children === 1 ? "" : "ren"}. Upgrade to add more.`})
+        throw localizedError(403, "server.errors.childLimit", {plan: limits.name, count: limits.children})
     }
 }
 
@@ -60,14 +58,14 @@ export async function assertCanAddDevice(family: Doc<FamilyDocument>, childId: s
     const limits = planLimits(family)
     const count = await countDevices(family._id, childId)
     if (count >= limits.devicesPerChild) {
-        throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.devicesPerChild} device${limits.devicesPerChild === 1 ? "" : "s"} per child. Upgrade to add more.`})
+        throw localizedError(403, "server.errors.deviceLimit", {plan: limits.name, count: limits.devicesPerChild})
     }
 }
 
 // Fail when the plan does not include custom schedules.
 export function assertCustomSchedules(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">, scheduleCount: number): void {
     if (scheduleCount > 0 && !planLimits(family).customSchedules) {
-        throw createError({statusCode: 403, statusMessage: "Custom schedules require the Plus or Max plan"})
+        throw localizedError(403, "server.errors.schedulesRequirePlan")
     }
 }
 
@@ -116,7 +114,7 @@ export async function enforceChildLimit(family: Doc<FamilyDocument>, childId: st
         await deleteChildRecords(id)
     }
     if (!all.slice(0, limits.children).some((id) => id === childId)) {
-        throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.children} child${limits.children === 1 ? "" : "ren"}. Upgrade to add more.`})
+        throw localizedError(403, "server.errors.childLimit", {plan: limits.name, count: limits.children})
     }
 }
 
@@ -128,7 +126,7 @@ export async function enforceDeviceLimit(family: Doc<FamilyDocument>, childId: s
         await deleteDeviceRecords(id)
     }
     if (!all.slice(0, limits.devicesPerChild).some((id) => id === deviceId)) {
-        throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.devicesPerChild} device${limits.devicesPerChild === 1 ? "" : "s"} per child. Upgrade to add more.`})
+        throw localizedError(403, "server.errors.deviceLimit", {plan: limits.name, count: limits.devicesPerChild})
     }
 }
 

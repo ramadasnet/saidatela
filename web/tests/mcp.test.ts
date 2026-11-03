@@ -39,7 +39,7 @@ describe("session token", () => {
 
     test("assistant sessions are refused on the dashboard and revoked when MCP is off", () => {
         expect(decideSessionAccess({audience: "dashboard", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: true})
-        expect(decideSessionAccess({scope: "mcp", audience: "dashboard", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: false, statusCode: 401, statusMessage: "Authentication required", revoke: false})
+        expect(decideSessionAccess({scope: "mcp", audience: "dashboard", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: false, statusCode: 401, statusMessage: "Authentication required", messageKey: "server.errors.authRequired", revoke: false})
         expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: true})
         expect(decideSessionAccess({audience: "mcp", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: true})
         expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: false, planAllowsMcp: true})).toMatchObject({ok: false, statusCode: 403, revoke: true})
@@ -51,8 +51,20 @@ describe("session token", () => {
     })
 
     test("a plan without MCP is refused, and assistant sessions are revoked like the MCP off case", () => {
-        expect(decideSessionAccess({audience: "mcp", mcpEnabled: true, planAllowsMcp: false})).toEqual({ok: false, statusCode: 403, statusMessage: "MCP is available on the Max plan. Upgrade to use it.", revoke: false})
-        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true, planAllowsMcp: false})).toEqual({ok: false, statusCode: 403, statusMessage: "MCP is available on the Max plan. Upgrade to use it.", revoke: true})
+        expect(decideSessionAccess({audience: "mcp", mcpEnabled: true, planAllowsMcp: false})).toEqual({
+            ok: false,
+            statusCode: 403,
+            statusMessage: "MCP is available on the Max plan. Upgrade to use it.",
+            messageKey: "server.errors.mcpPlan",
+            revoke: false
+        })
+        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true, planAllowsMcp: false})).toEqual({
+            ok: false,
+            statusCode: 403,
+            statusMessage: "MCP is available on the Max plan. Upgrade to use it.",
+            messageKey: "server.errors.mcpPlan",
+            revoke: true
+        })
         expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: false, planAllowsMcp: false})).toMatchObject({ok: false, statusCode: 403, statusMessage: "MCP access is disabled. Enable it in account preferences.", revoke: true})
         expect(decideSessionAccess({audience: "dashboard", mcpEnabled: true, planAllowsMcp: false})).toEqual({ok: true})
     })

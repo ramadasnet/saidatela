@@ -12,6 +12,7 @@ import {getSettings, requireSetting} from "../../utils/settings"
 import {disableMcpForFamily} from "../account/preferences"
 import {addNotification} from "../notifications/notify"
 import {planLimits, pruneCustomSchedules} from "../family/entitlement"
+import {localizedError} from "../../utils/i18n"
 
 // Subscription fields the billing flow reads. Webhook objects and API entities both satisfy it.
 type CreemSubscription = Pick<SubscriptionEntity, "id" | "customer" | "product" | "status"> & Partial<Pick<SubscriptionEntity, "items" | "currentPeriodEndDate" | "metadata">>
@@ -58,7 +59,7 @@ export async function createCheckoutSession(family: Doc<FamilyDocument>, owner: 
         metadata: {familyId: family._id, plan}
     })
     if (!checkout.checkoutUrl) {
-        throw createError({statusCode: 502, statusMessage: "Creem did not return a checkout URL"})
+        throw localizedError(502, "server.errors.checkoutFailed")
     }
     logger.info("Billing.checkout", `Family ${family._id}`, plan, `Checkout ${checkout.id}`)
     return checkout.checkoutUrl
@@ -67,7 +68,7 @@ export async function createCheckoutSession(family: Doc<FamilyDocument>, owner: 
 // Create a Creem customer portal link so the owner can manage or cancel the subscription.
 export async function createPortalSession(family: Doc<FamilyDocument>): Promise<string> {
     if (!family.creemCustomerId) {
-        throw createError({statusCode: 400, statusMessage: "This family has no billing account yet"})
+        throw localizedError(400, "server.errors.noBillingAccount")
     }
     const links = await getCreem().customers.generateBillingLinks({customerId: family.creemCustomerId})
     return links.customerPortalLink
@@ -96,7 +97,7 @@ export async function applySubscription(subscription: CreemSubscription, status:
         updatedAt: new Date()
     })
     if (family.plan !== nextPlan) {
-        await addNotification(family._id, {type: "plan_changed", title: "Plan updated", message: `Your family is now on the ${getSettings().plans[nextPlan].name} plan.`})
+        await addNotification(family._id, {type: "plan_changed", title: "server.notifications.planChanged.title", message: "server.notifications.planChanged.message", params: {plan: getSettings().plans[nextPlan].name}})
     }
     // Entitlements can shrink on downgrade or subscription end: prune what the new effective plan
     // no longer allows (custom schedules) so nothing keeps being enforced without entitlement.
