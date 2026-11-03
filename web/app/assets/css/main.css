@@ -383,6 +383,16 @@ main {
     border-top: 1px solid rgba(245, 241, 234, 0.12);
     font-size: 0.8rem;
     font-family: var(--font-mono);
+    align-items: center;
+}
+.language-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.site-footer .language-select .select {
+    font-family: var(--font-sans);
+    color: var(--ink);
 }
 @media (max-width: 700px) {
     .footer-inner {

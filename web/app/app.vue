@@ -7,11 +7,27 @@
 
 <script setup lang="ts">
 // Application shell. The session itself is loaded by the session plugin.
+import {locales} from "~~/shared/i18n"
+
+const {locale, t} = useI18n()
+const config = useRuntimeConfig()
+const route = useRoute()
+
+// Every language of a public page, so search engines can index and offer each one.
+const alternates = computed(() => {
+    if (route.path.startsWith("/dashboard")) {
+        return []
+    }
+    const url = (lang?: string) => `${config.public.siteUrl}${route.path}${lang ? `?lang=${lang}` : ""}`
+    return [...locales.map((code) => ({rel: "alternate" as const, hreflang: code, href: url(code)})), {rel: "alternate" as const, hreflang: "x-default", href: url()}]
+})
+
 useHead({
-    titleTemplate: (title) => (title ? `${title} · Saidatela` : "Saidatela - Protect your child devices"),
-    htmlAttrs: {lang: "en"},
+    titleTemplate: (title) => (title ? `${title} · Saidatela` : `Saidatela - ${t("common.tagline")}`),
+    htmlAttrs: {lang: locale},
     meta: [{name: "theme-color", content: "#f5f1ea"}],
-    link: [
+    link: () => [
+        ...alternates.value,
         {rel: "icon", type: "image/svg+xml", href: "/favicon.svg"},
         {rel: "preconnect", href: "https://fonts.googleapis.com"},
         {rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: ""},
