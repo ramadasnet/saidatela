@@ -51,7 +51,7 @@ final class PairingViewModel: ObservableObject {
     /// Handles a raw scanned string.
     func handleScanned(_ raw: String) {
         guard let payload = PairingPayload.parse(raw) else {
-            errorMessage = "This QR code is not a Saidatela pairing code."
+            errorMessage = String(localized: "This QR code is not a Saidatela pairing code.")
             showScanner = false
             return
         }
@@ -69,8 +69,8 @@ final class PairingViewModel: ObservableObject {
             return true
         } catch let error as APIError {
             switch error {
-            case .conflict: errorMessage = "This code was already used. Generate a new one in the dashboard."
-            case .forbidden: errorMessage = "Invalid or expired code."
+            case .conflict: errorMessage = String(localized: "This code was already used. Generate a new one in the dashboard.")
+            case .forbidden: errorMessage = String(localized: "Invalid or expired code.")
             default: errorMessage = error.localizedDescription
             }
             return false

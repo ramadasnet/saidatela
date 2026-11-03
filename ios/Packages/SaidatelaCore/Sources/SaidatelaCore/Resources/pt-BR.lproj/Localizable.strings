@@ -1,0 +1,48 @@
+/* API errors */
+"This device is no longer linked." = "Este dispositivo não está mais vinculado.";
+"Not allowed." = "Não permitido.";
+"This code was already used." = "Este código já foi usado.";
+"Too many requests, retry in %lld s." = "Muitas solicitações. Tente de novo em %lld s.";
+"Too many requests, please retry later." = "Muitas solicitações. Tente de novo mais tarde.";
+"Server error (%lld)." = "Erro do servidor (%lld).";
+"Network error: %@" = "Erro de rede: %@";
+"Unexpected server response: %@" = "Resposta inesperada do servidor: %@";
+"Device is not paired." = "O dispositivo não está pareado.";
+"Invalid server address." = "Endereço do servidor inválido.";
+
+/* Durations (hours are plural rules in Localizable.stringsdict) */
+"Unlimited" = "Ilimitado";
+"< 1m" = "< 1 min";
+"%lldh %lldm" = "%lld h %lld min";
+"%lldh" = "%lld h";
+"%lldm" = "%lld min";
+"%lld min" = "%lld min";
+
+/* Child notifications */
+"15 minutes left" = "Faltam 15 minutos";
+"5 minutes left" = "Faltam 5 minutos";
+"Device locks in 15 minutes" = "O dispositivo será bloqueado em 15 minutos";
+"Device locks in 5 minutes" = "O dispositivo será bloqueado em 5 minutos";
+"Extra time" = "Tempo extra";
+"Protection incomplete" = "Proteção incompleta";
+"You have less than 15 minutes of screen time left today." = "Restam menos de 15 minutos do seu tempo de tela hoje.";
+"You have less than 5 minutes of screen time left today." = "Restam menos de 5 minutos do seu tempo de tela hoje.";
+"Your allowed hours end in less than 15 minutes." = "Seu horário permitido termina em menos de 15 minutos.";
+"Your allowed hours end in less than 5 minutes." = "Seu horário permitido termina em menos de 5 minutos.";
+"Your parents gave you extra time." = "Seus pais deram tempo extra para você.";
+"Screen Time permission was removed. Open Saidatela to restore the protection." = "A permissão do Tempo de Uso foi removida. Abra o Saidatela para restaurar a proteção.";
+"Your parents gave you %@ of extra screen time." = "Seus pais deram a você %@ de tempo de tela extra.";
+
+/* Block reasons */
+"Time is up" = "O tempo acabou";
+"Outside allowed hours" = "Fora do horário permitido";
+"App blocked by parents" = "App bloqueado pelos seus pais";
+"Schedule active" = "Programação ativa";
+"Schedule: %@" = "Programação: %@";
+"Store blocked by parents" = "Loja bloqueada pelos seus pais";
+"Your screen time for today is used up." = "Seu tempo de tela de hoje acabou.";
+"This device can only be used during the allowed hours." = "Este dispositivo só pode ser usado no horário permitido.";
+"Your parents blocked this app." = "Seus pais bloquearam este app.";
+"A schedule set by your parents is active right now." = "Uma programação definida pelos seus pais está ativa agora.";
+"The \"%@\" schedule is active right now." = "A programação \"%@\" está ativa agora.";
+"Your parents blocked the App Store." = "Seus pais bloquearam a App Store.";

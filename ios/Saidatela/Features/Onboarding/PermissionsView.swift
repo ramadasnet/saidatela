@@ -42,7 +42,7 @@ struct PermissionsView: View {
                         requesting = false
                     }
                 } label: {
-                    Text(requesting ? "Requesting…" : "Grant all")
+                    Text(requesting ? LocalizedStringKey("Requesting…") : LocalizedStringKey("Grant all"))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -90,8 +90,8 @@ struct PermissionsView: View {
 /// One permission line with its request button.
 struct PermissionRow: View {
     let icon: String
-    let title: String
-    let detail: String
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
     let done: Bool
     let action: () async -> Void
 

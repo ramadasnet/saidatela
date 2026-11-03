@@ -351,4 +351,6 @@ public struct CurrentTimeRequestResponse: Codable, Equatable, Sendable {
 public struct ServerErrorBody: Codable, Equatable, Sendable {
     public var statusCode: Int?
     public var statusMessage: String?
+    /// `statusMessage` localized per `Accept-Language`.
+    public var message: String?
 }

@@ -39,25 +39,30 @@ public enum ChildNotification: String, Codable, Equatable, Sendable, CaseIterabl
     /// Notification title.
     public var title: String {
         switch self {
-        case .allowanceBelow15: return "15 minutes left"
-        case .allowanceBelow5: return "5 minutes left"
-        case .windowEndsIn15: return "Device locks in 15 minutes"
-        case .windowEndsIn5: return "Device locks in 5 minutes"
-        case .extraTime: return "Extra time"
-        case .protectionIncomplete: return "Protection incomplete"
+        case .allowanceBelow15: return String(localized: "15 minutes left", bundle: .module)
+        case .allowanceBelow5: return String(localized: "5 minutes left", bundle: .module)
+        case .windowEndsIn15: return String(localized: "Device locks in 15 minutes", bundle: .module)
+        case .windowEndsIn5: return String(localized: "Device locks in 5 minutes", bundle: .module)
+        case .extraTime: return String(localized: "Extra time", bundle: .module)
+        case .protectionIncomplete: return String(localized: "Protection incomplete", bundle: .module)
         }
     }
 
     /// Notification body.
     public var body: String {
         switch self {
-        case .allowanceBelow15: return "You have less than 15 minutes of screen time left today."
-        case .allowanceBelow5: return "You have less than 5 minutes of screen time left today."
-        case .windowEndsIn15: return "Your allowed hours end in less than 15 minutes."
-        case .windowEndsIn5: return "Your allowed hours end in less than 5 minutes."
-        case .extraTime: return "Your parents gave you extra time."
-        case .protectionIncomplete: return "Screen Time permission was removed. Open Saidatela to restore the protection."
+        case .allowanceBelow15: return String(localized: "You have less than 15 minutes of screen time left today.", bundle: .module)
+        case .allowanceBelow5: return String(localized: "You have less than 5 minutes of screen time left today.", bundle: .module)
+        case .windowEndsIn15: return String(localized: "Your allowed hours end in less than 15 minutes.", bundle: .module)
+        case .windowEndsIn5: return String(localized: "Your allowed hours end in less than 5 minutes.", bundle: .module)
+        case .extraTime: return String(localized: "Your parents gave you extra time.", bundle: .module)
+        case .protectionIncomplete: return String(localized: "Screen Time permission was removed. Open Saidatela to restore the protection.", bundle: .module)
         }
+    }
+
+    /// Body of the extra time notification with the amount given.
+    public static func extraTimeBody(minutes: Int) -> String {
+        return String(localized: "Your parents gave you \(DurationFormatting.preset(minutes: minutes)) of extra screen time.", bundle: .module)
     }
 }
 

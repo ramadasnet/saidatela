@@ -125,6 +125,7 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(Self.acceptLanguage, forHTTPHeaderField: "Accept-Language")
         if authenticated {
             guard let token = tokenProvider(), !token.isEmpty else { throw APIError.notPaired }
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -167,10 +168,14 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
         }
     }
 
-    /// Maps non 2xx statuses to typed errors.
+    /// Language the app UI runs in, so the server localizes its error messages the same way.
+    static let acceptLanguage = Bundle.main.preferredLocalizations.first { $0 != "Base" } ?? "en"
+
+    /// Maps non 2xx statuses to typed errors. The localized `message` wins over the English `statusMessage`.
     static func validate(status: Int, headers: [AnyHashable: Any], data: Data) throws {
         guard !(200...299).contains(status) else { return }
-        let message = (try? JSONCoding.decoder.decode(ServerErrorBody.self, from: data))?.statusMessage
+        let body = try? JSONCoding.decoder.decode(ServerErrorBody.self, from: data)
+        let message = [body?.message, body?.statusMessage].compactMap { $0 }.first { !$0.isEmpty }
         switch status {
         case 401: throw APIError.unauthorized
         case 403: throw APIError.forbidden(message: message)

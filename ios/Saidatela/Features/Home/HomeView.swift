@@ -15,7 +15,7 @@ struct HomeView: View {
                     StatusCard(title: "Allowed hours today", value: windowLabel, icon: "clock", tint: .blue)
                     StatusCard(title: "Protection", value: protectionLabel, icon: protectionActive ? "lock.shield.fill" : "lock.open", tint: protectionActive ? .green : .orange)
                     if let schedule = model.decision?.activeSchedule {
-                        StatusCard(title: "Active schedule", value: schedule.name.isEmpty ? schedule.action.rawValue : schedule.name, icon: "calendar", tint: .purple)
+                        StatusCard(title: "Active schedule", value: schedule.name.isEmpty ? String(localized: "Schedule") : schedule.name, icon: "calendar", tint: .purple)
                     }
                     if let error = model.lastSyncError {
                         Text("Offline: \(error)")
@@ -50,8 +50,14 @@ struct HomeView: View {
     /// Child name.
     private var greeting: some View {
         VStack(spacing: 4) {
-            Text("Hi \(model.state?.device.childName ?? "there")!")
-                .font(.largeTitle.bold())
+            Group {
+                if let childName = model.state?.device.childName {
+                    Text("Hi \(childName)!")
+                } else {
+                    Text("Hi there!")
+                }
+            }
+            .font(.largeTitle.bold())
             Text(model.state?.device.name ?? "")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -79,16 +85,15 @@ struct HomeView: View {
     }
 
     private var protectionLabel: String {
-        guard let protection = model.decision?.protection else { return "Active" }
-        if protection.active { return "Active" }
+        guard let protection = model.decision?.protection, !protection.active else { return String(localized: "Active") }
         if let at = protection.reactivateAt {
-            return "Paused until \(at.formatted(date: .omitted, time: .shortened))"
+            return String(localized: "Paused until \(at.formatted(date: .omitted, time: .shortened))")
         }
-        return "Paused"
+        return String(localized: "Paused")
     }
 
     private var windowLabel: String {
-        guard let window = model.decision?.rules.window else { return "Any time" }
+        guard let window = model.decision?.rules.window else { return String(localized: "Any time") }
         return window.label
     }
 
@@ -102,7 +107,7 @@ struct HomeView: View {
 
 /// Card with an icon, a title and a value.
 struct StatusCard: View {
-    let title: String
+    let title: LocalizedStringKey
     let value: String
     let icon: String
     let tint: Color

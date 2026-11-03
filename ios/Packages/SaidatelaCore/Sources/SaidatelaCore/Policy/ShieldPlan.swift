@@ -39,22 +39,22 @@ public enum BlockReason: Hashable, Codable, Sendable {
     /// Short title for the UI.
     public var title: String {
         switch self {
-        case .timeUp: return "Time is up"
-        case .outsideAllowedHours: return "Outside allowed hours"
-        case .blockedByParents: return "App blocked by parents"
-        case .schedule(let name): return name.isEmpty ? "Schedule active" : "Schedule: \(name)"
-        case .storeBlocked: return "Store blocked by parents"
+        case .timeUp: return String(localized: "Time is up", bundle: .module)
+        case .outsideAllowedHours: return String(localized: "Outside allowed hours", bundle: .module)
+        case .blockedByParents: return String(localized: "App blocked by parents", bundle: .module)
+        case .schedule(let name): return name.isEmpty ? String(localized: "Schedule active", bundle: .module) : String(localized: "Schedule: \(name)", bundle: .module)
+        case .storeBlocked: return String(localized: "Store blocked by parents", bundle: .module)
         }
     }
 
     /// Longer explanation for the UI.
     public var message: String {
         switch self {
-        case .timeUp: return "Your screen time for today is used up."
-        case .outsideAllowedHours: return "This device can only be used during the allowed hours."
-        case .blockedByParents: return "Your parents blocked this app."
-        case .schedule(let name): return name.isEmpty ? "A schedule set by your parents is active right now." : "The \"\(name)\" schedule is active right now."
-        case .storeBlocked: return "Your parents blocked the App Store."
+        case .timeUp: return String(localized: "Your screen time for today is used up.", bundle: .module)
+        case .outsideAllowedHours: return String(localized: "This device can only be used during the allowed hours.", bundle: .module)
+        case .blockedByParents: return String(localized: "Your parents blocked this app.", bundle: .module)
+        case .schedule(let name): return name.isEmpty ? String(localized: "A schedule set by your parents is active right now.", bundle: .module) : String(localized: "The \"\(name)\" schedule is active right now.", bundle: .module)
+        case .storeBlocked: return String(localized: "Your parents blocked the App Store.", bundle: .module)
         }
     }
 }

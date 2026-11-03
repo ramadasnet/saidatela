@@ -58,17 +58,17 @@ struct PinSetupView: View {
     private func save() async {
         guard !saving else { return }
         guard model.services.pin.isValid(pin) else {
-            error = "The PIN must have 4 to 8 digits."
+            error = String(localized: "The PIN must have 4 to 8 digits.")
             return
         }
         guard pin == confirmation else {
-            error = "The PINs do not match."
+            error = String(localized: "The PINs do not match.")
             return
         }
         saving = true
         defer { saving = false }
         guard await model.services.pin.set(pin) else {
-            error = "The PIN could not be saved."
+            error = String(localized: "The PIN could not be saved.")
             return
         }
         onFinished()

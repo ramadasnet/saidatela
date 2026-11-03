@@ -179,10 +179,10 @@ private struct TimeRequestSection: View {
     /// Message for the current request status.
     private var statusMessage: String {
         switch status {
-        case "approved": return "Approved! Your extra time is on its way."
-        case "denied": return "Your parents denied the request."
-        case "expired": return "The request expired. You can ask again."
-        default: return "Request sent! Waiting for your parents."
+        case "approved": return String(localized: "Approved! Your extra time is on its way.")
+        case "denied": return String(localized: "Your parents denied the request.")
+        case "expired": return String(localized: "The request expired. You can ask again.")
+        default: return String(localized: "Request sent! Waiting for your parents.")
         }
     }
 

@@ -6,6 +6,7 @@ import PackageDescription
 // The package must stay free of iOS-only frameworks so it can be built and tested on a macOS host.
 let package = Package(
     name: "SaidatelaCore",
+    defaultLocalization: "en",
     platforms: [
         .iOS(.v16),
         .macOS(.v13)
@@ -16,7 +17,8 @@ let package = Package(
     targets: [
         .target(
             name: "SaidatelaCore",
-            path: "Sources/SaidatelaCore"
+            path: "Sources/SaidatelaCore",
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "SaidatelaCoreTests",

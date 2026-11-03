@@ -23,7 +23,7 @@ final class LocalNotifier {
 
     /// Extra time notification with the amount given.
     func postExtraTime(minutes: Int) {
-        post(.extraTime, body: "Your parents gave you \(DurationFormatting.preset(minutes: minutes)) of extra screen time.")
+        post(.extraTime, body: ChildNotification.extraTimeBody(minutes: minutes))
     }
 
     // MARK: - Scheduled

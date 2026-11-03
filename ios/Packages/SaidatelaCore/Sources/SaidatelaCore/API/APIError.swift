@@ -25,17 +25,17 @@ public enum APIError: Error, LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .unauthorized: return "This device is no longer linked."
-        case .forbidden(let message): return message ?? "Not allowed."
-        case .conflict(let message): return message ?? "This code was already used."
+        case .unauthorized: return String(localized: "This device is no longer linked.", bundle: .module)
+        case .forbidden(let message): return message ?? String(localized: "Not allowed.", bundle: .module)
+        case .conflict(let message): return message ?? String(localized: "This code was already used.", bundle: .module)
         case .rateLimited(let seconds):
-            if let seconds = seconds { return "Too many requests, retry in \(seconds) s." }
-            return "Too many requests, please retry later."
-        case .server(let code, let message): return message ?? "Server error (\(code))."
-        case .network(let description): return "Network error: \(description)"
-        case .decoding(let description): return "Unexpected server response: \(description)"
-        case .notPaired: return "Device is not paired."
-        case .invalidBaseURL: return "Invalid server address."
+            if let seconds = seconds { return String(localized: "Too many requests, retry in \(seconds) s.", bundle: .module) }
+            return String(localized: "Too many requests, please retry later.", bundle: .module)
+        case .server(let code, let message): return message ?? String(localized: "Server error (\(code)).", bundle: .module)
+        case .network(let description): return String(localized: "Network error: \(description)", bundle: .module)
+        case .decoding(let description): return String(localized: "Unexpected server response: \(description)", bundle: .module)
+        case .notPaired: return String(localized: "Device is not paired.", bundle: .module)
+        case .invalidBaseURL: return String(localized: "Invalid server address.", bundle: .module)
         }
     }
 

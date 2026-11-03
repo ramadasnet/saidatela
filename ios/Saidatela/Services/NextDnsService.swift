@@ -74,5 +74,5 @@ final class NextDnsService {
     }
 
     /// Instructions shown to the parent.
-    static let enableInstructions = "Open Settings > General > VPN & Device Management > DNS and select \"Saidatela (NextDNS)\"."
+    static let enableInstructions = String(localized: "Open Settings > General > VPN & Device Management > DNS and select \"Saidatela (NextDNS)\".")
 }

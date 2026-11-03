@@ -15,8 +15,8 @@ final class ProtectionService {
 
         var errorDescription: String? {
             switch self {
-            case .wrongPin: return "Wrong PIN."
-            case .invalidReactivation: return "Choose when protection should resume."
+            case .wrongPin: return String(localized: "Wrong PIN.")
+            case .invalidReactivation: return String(localized: "Choose when protection should resume.")
             case .api(let error): return error.errorDescription
             }
         }

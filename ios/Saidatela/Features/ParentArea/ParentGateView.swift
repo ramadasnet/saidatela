@@ -22,7 +22,7 @@ struct ParentGateView: View {
                     codeGate
                 }
             }
-            .navigationTitle(unlocked || protectionPaused ? "Parent area" : "Parents only")
+            .navigationTitle(unlocked || protectionPaused ? LocalizedStringKey("Parent area") : LocalizedStringKey("Parents only"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -87,7 +87,7 @@ struct ParentGateView: View {
             unlocked = true
             error = nil
         } else {
-            error = "Wrong PIN."
+            error = String(localized: "Wrong PIN.")
             pin = ""
         }
     }

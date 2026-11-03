@@ -11,7 +11,7 @@ struct NextDnsStatusView: View {
         List {
             Section("Configuration") {
                 let config = model.state?.config.nextDns
-                LabeledContent("Enabled in dashboard", value: config?.isEffective == true ? "Yes" : "No")
+                LabeledContent("Enabled in dashboard", value: config?.isEffective == true ? String(localized: "Yes") : String(localized: "No"))
                 if let url = config?.dohURL {
                     LabeledContent("DoH endpoint", value: url.absoluteString)
                         .font(.footnote)
