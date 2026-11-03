@@ -28,7 +28,7 @@ struct ParentAreaView: View {
                 NavigationLink {
                     PinManagementView()
                 } label: {
-                    Label(model.pinConfigured ? "Change or remove PIN" : "Set an offline PIN", systemImage: "key")
+                    Label(model.pinConfigured ? LocalizedStringKey("Change or remove PIN") : LocalizedStringKey("Set an offline PIN"), systemImage: "key")
                 }
                 NavigationLink {
                     NextDnsStatusView()
@@ -46,7 +46,7 @@ struct ParentAreaView: View {
     private var protectionSection: some View {
         Section("Protection") {
             if let protection = model.decision?.protection, !protection.active {
-                Label(protection.reactivateAt.map { "Paused until \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Paused until re-enabled", systemImage: "lock.open")
+                Label(protection.reactivateAt.map { String(localized: "Paused until \($0.formatted(date: .abbreviated, time: .shortened))") } ?? String(localized: "Paused until re-enabled"), systemImage: "lock.open")
                     .foregroundStyle(.orange)
                 Button {
                     Task {
@@ -90,7 +90,7 @@ struct ParentAreaView: View {
             }
             .disabled(model.isSyncing)
             LabeledContent("Server", value: model.services.container.apiBaseURL.host ?? "-")
-            LabeledContent("Last heartbeat", value: model.services.container.store.lastHeartbeatAt?.formatted(date: .abbreviated, time: .shortened) ?? "never")
+            LabeledContent("Last heartbeat", value: model.services.container.store.lastHeartbeatAt?.formatted(date: .abbreviated, time: .shortened) ?? String(localized: "never"))
             LabeledContent("Revision", value: model.state?.revision ?? "-")
             LabeledContent("Family timezone", value: model.state?.timezone ?? "-")
             LabeledContent("Used today (this device)", value: DurationFormatting.remaining(model.services.container.store.usageLedger?.usedSeconds ?? 0))

@@ -53,9 +53,10 @@
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Saidatela"
-        tools:targetApi="31">
+        tools:targetApi="33">
 
         <!-- Main entry: pairing, onboarding and the child home screen. Also handles the pairing deep link. -->
         <activity
@@ -134,6 +135,7 @@
         <!-- Device admin receiver: makes deactivation harder and reports tampering. -->
         <receiver
             android:name=".service.SaidatelaDeviceAdminReceiver"
+            android:description="@string/device_admin_description"
             android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data

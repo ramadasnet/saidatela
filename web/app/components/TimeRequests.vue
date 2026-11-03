@@ -7,6 +7,7 @@ import type {ChildSummary, TimeRequestSummary} from "~~/shared/types/api"
 const props = defineProps<{childId?: string}>()
 const emit = defineEmits<{changed: []}>()
 const children = useChildrenStore()
+const {t, timeAgo} = useI18n()
 const {busy, error, success, run} = useApiAction()
 
 const query = computed(() => (props.childId ? `?childId=${props.childId}&status=pending` : "?status=pending"))
@@ -22,7 +23,7 @@ async function refreshChild(childId: string) {
 }
 
 async function decide(request: TimeRequestSummary, action: "approve" | "deny") {
-    const updated = await run(() => api<TimeRequestSummary>(`/api/time-requests/${request.id}/${action}`, {method: "POST"}), action === "approve" ? `Approved ${request.minutes} minutes.` : "Request denied.")
+    const updated = await run(() => api<TimeRequestSummary>(`/api/time-requests/${request.id}/${action}`, {method: "POST"}), action === "approve" ? t("dashboard.timeRequests.approved", {count: request.minutes}) : t("dashboard.timeRequests.denied"))
     if (updated) {
         await Promise.all([refresh(), refreshChild(request.childId)])
         emit("changed")
@@ -40,23 +41,23 @@ onBeforeUnmount(() => clearInterval(timer))
 <template>
     <div v-if="data?.length" class="card requests-card">
         <div class="card-header">
-            <h3>Extra-time requests</h3>
-            <span class="badge badge-accent num">{{ data.length }} pending</span>
+            <h3>{{ t("dashboard.timeRequests.title") }}</h3>
+            <span class="badge badge-accent num">{{ t("dashboard.timeRequests.pending", {count: data.length}) }}</span>
         </div>
         <ul class="requests">
             <li v-for="request in data" :key="request.id">
                 <span class="avatar" :style="{background: children.byId(request.childId)?.color ?? 'var(--ink-3)'}">{{ initials(request.childName || "?") }}</span>
                 <div>
                     <div>
-                        <strong v-if="request.childName">{{ request.childName }}</strong> asks for <span class="minutes">{{ request.minutes }} min</span>
+                        <strong v-if="request.childName">{{ request.childName }}</strong> {{ t("dashboard.timeRequests.asksFor") }} <span class="minutes">{{ t("common.time.minutesShort", {count: request.minutes}) }}</span>
                     </div>
                     <time :datetime="request.createdAt"
                         >{{ timeAgo(request.createdAt) }}<template v-if="request.deviceName"> · {{ request.deviceName }}</template></time
                     >
                 </div>
                 <div class="row" style="gap: 8px">
-                    <button class="button button-primary button-small" type="button" :disabled="busy" @click="decide(request, 'approve')"><Check :size="15" /> Approve</button>
-                    <button class="button button-small" type="button" :disabled="busy" @click="decide(request, 'deny')"><X :size="15" /> Deny</button>
+                    <button class="button button-primary button-small" type="button" :disabled="busy" @click="decide(request, 'approve')"><Check :size="15" /> {{ t("dashboard.timeRequests.approve") }}</button>
+                    <button class="button button-small" type="button" :disabled="busy" @click="decide(request, 'deny')"><X :size="15" /> {{ t("dashboard.timeRequests.deny") }}</button>
                 </div>
             </li>
         </ul>

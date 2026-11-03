@@ -2,6 +2,7 @@
 // Google and Microsoft return with a GET query; Apple posts a form (`response_mode=form_post`).
 import {z} from "zod"
 import {finishOAuth} from "../../../domain/auth/oauth"
+import {errorText, tr} from "../../../utils/i18n"
 import logger from "../../../utils/logger"
 import {getProviderParam} from "../../../utils/provider-param"
 
@@ -32,14 +33,14 @@ export default defineEventHandler(async (event) => {
     const status = event.method === "POST" ? 303 : 302
     if (typeof params?.error === "string") {
         logger.warn("OAuth.callback", provider, `Provider error ${params.error}`)
-        return sendRedirect(event, `/login?error=${encodeURIComponent("Login was cancelled or denied")}`, status)
+        return sendRedirect(event, `/login?error=${encodeURIComponent(tr("server.errors.loginCancelled"))}`, status)
     }
     try {
         const parsed = callbackSchema.parse(params)
         const redirect = await finishOAuth(event, provider, parsed.code, parsed.state, postedName(parsed.user))
         return sendRedirect(event, redirect, status)
     } catch (error) {
-        const message = error && typeof error === "object" && "statusMessage" in error ? String(error.statusMessage) : "Login failed"
+        const message = errorText(error, "server.errors.loginFailed")
         logger.warn("OAuth.callback", provider, message)
         return sendRedirect(event, `/login?error=${encodeURIComponent(message)}`, status)
     }

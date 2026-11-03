@@ -3,7 +3,8 @@
 import type {AccountSummary} from "~~/shared/types/api"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
-useSeoMeta({title: "Account"})
+const {t, dateTime} = useI18n()
+useSeoMeta({title: () => t("dashboard.account.title")})
 
 const {data: account} = await useFetch<AccountSummary>("/api/account")
 const {busy, error, success, run} = useApiAction()
@@ -15,7 +16,7 @@ async function toggleMcp() {
         return
     }
     const mcpEnabled = !account.value.mcpEnabled
-    const updated = await run(() => $fetch<AccountSummary>("/api/account", {method: "PATCH", body: {mcpEnabled}}), mcpEnabled ? "MCP is on." : "MCP is off.")
+    const updated = await run(() => $fetch<AccountSummary>("/api/account", {method: "PATCH", body: {mcpEnabled}}), t(mcpEnabled ? "dashboard.account.mcpOn" : "dashboard.account.mcpOff"))
     if (updated) {
         account.value = updated
         if (!mcpEnabled) {
@@ -25,7 +26,7 @@ async function toggleMcp() {
 }
 
 async function createAgentSession() {
-    const created = await run(() => $fetch<{token: string; expiresAt: string; endpoint: string}>("/api/account/agent-session", {method: "POST"}), "Session created. Copy it now; it will not be shown again.")
+    const created = await run(() => $fetch<{token: string; expiresAt: string; endpoint: string}>("/api/account/agent-session", {method: "POST"}), t("dashboard.account.sessionCreated"))
     if (created) {
         agent.value = created
         copied.value = false
@@ -48,11 +49,21 @@ async function copyToken() {
 <template>
     <div v-if="account">
         <div class="page-heading">
-            <p class="eyebrow">Account</p>
+            <p class="eyebrow">{{ t("dashboard.account.title") }}</p>
             <h2>{{ account.displayName || account.email }}</h2>
         </div>
         <p v-if="error" class="alert alert-error" style="margin-bottom: 20px">{{ error }}</p>
         <p v-if="success" class="alert alert-success" style="margin-bottom: 20px">{{ success }}</p>
+
+        <div class="card" style="margin-bottom: 20px">
+            <div class="card-header">
+                <h3>{{ t("common.language") }}</h3>
+            </div>
+            <div class="row spread">
+                <p class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.languageHelp") }}</p>
+                <LanguageSelect />
+            </div>
+        </div>
 
         <div class="card">
             <div class="card-header">
@@ -61,50 +72,48 @@ async function copyToken() {
             <template v-if="account.mcpAvailable">
                 <div class="row spread">
                     <div>
-                        <strong>Enable MCP</strong>
-                        <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">
-                            When this is on, MCP clients such as AI assistants can manage your family: check screen time, change rules and manage devices. When it is off, MCP sessions are revoked and every MCP request is refused.
-                        </p>
+                        <strong>{{ t("dashboard.account.enableMcp") }}</strong>
+                        <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">{{ t("dashboard.account.mcpHelp") }}</p>
                     </div>
-                    <button class="switch" :class="{on: account.mcpEnabled}" type="button" role="switch" :aria-checked="account.mcpEnabled" aria-label="Enable MCP" :disabled="busy" @click="toggleMcp"></button>
+                    <button class="switch" :class="{on: account.mcpEnabled}" type="button" role="switch" :aria-checked="account.mcpEnabled" :aria-label="t('dashboard.account.enableMcp')" :disabled="busy" @click="toggleMcp"></button>
                 </div>
 
                 <div v-if="account.mcpEnabled" class="stack" style="margin-top: 18px">
                     <p class="muted" style="margin: 0; font-size: 0.9rem">
-                        Point the MCP client at <span class="mono">{{ account.mcpEndpoint }}</span
-                        >. You can send the dashboard cookie, or <span class="mono">Authorization: Bearer</span> with a session from the button below. A session from that button only works for this endpoint. It cannot open the dashboard. Turning this
-                        switch off revokes it.
+                        {{ t("dashboard.account.endpointIntro") }} <span class="mono">{{ account.mcpEndpoint }}</span
+                        >. {{ t("dashboard.account.endpointAuth") }} <span class="mono">Authorization: Bearer</span>
+                        {{ t("dashboard.account.endpointSession") }}
                     </p>
                     <div class="form-actions" style="margin-top: 0">
-                        <button class="button button-primary" type="button" :disabled="busy" @click="createAgentSession">Create an MCP session</button>
+                        <button class="button button-primary" type="button" :disabled="busy" @click="createAgentSession">{{ t("dashboard.account.createSession") }}</button>
                     </div>
                     <div v-if="agent" class="stack">
                         <label class="field">
-                            Session token
+                            {{ t("dashboard.account.sessionToken") }}
                             <input class="input" type="text" readonly :value="agent.token" />
                         </label>
                         <p class="muted" style="margin: 0; font-size: 0.9rem">
-                            Expires {{ formatDateTime(agent.expiresAt) }}. Send it as <span class="mono">Authorization: Bearer</span> to <span class="mono">{{ agent.endpoint }}</span
+                            {{ t("dashboard.account.tokenExpires", {time: dateTime(agent.expiresAt)}) }} <span class="mono">Authorization: Bearer</span> {{ t("dashboard.account.tokenTo") }} <span class="mono">{{ agent.endpoint }}</span
                             >.
                         </p>
                         <div class="form-actions" style="margin-top: 0">
-                            <button class="button" type="button" @click="copyToken">{{ copied ? "Copied" : "Copy token" }}</button>
+                            <button class="button" type="button" @click="copyToken">{{ t(copied ? "dashboard.account.copied" : "dashboard.account.copyToken") }}</button>
                         </div>
                     </div>
                 </div>
             </template>
             <div v-else>
-                <strong>MCP is available on the Max plan</strong>
-                <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">Upgrade to let MCP clients such as AI assistants manage your family.</p>
+                <strong>{{ t("dashboard.account.maxOnly") }}</strong>
+                <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">{{ t("dashboard.account.upgradeHelp") }}</p>
                 <div v-if="account.mcpEnabled" class="row spread" style="margin-top: 16px">
                     <div>
-                        <strong>Enable MCP</strong>
-                        <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">MCP is switched on, but your plan does not include it, so requests are refused. Turn it off here, or upgrade to keep using it.</p>
+                        <strong>{{ t("dashboard.account.enableMcp") }}</strong>
+                        <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">{{ t("dashboard.account.notIncluded") }}</p>
                     </div>
-                    <button class="switch" :class="{on: account.mcpEnabled}" type="button" role="switch" :aria-checked="account.mcpEnabled" aria-label="Enable MCP" :disabled="busy" @click="toggleMcp"></button>
+                    <button class="switch" :class="{on: account.mcpEnabled}" type="button" role="switch" :aria-checked="account.mcpEnabled" :aria-label="t('dashboard.account.enableMcp')" :disabled="busy" @click="toggleMcp"></button>
                 </div>
                 <div class="form-actions" style="margin-top: 14px">
-                    <NuxtLink class="button button-primary" to="/pricing">Upgrade</NuxtLink>
+                    <NuxtLink class="button button-primary" to="/pricing">{{ t("dashboard.actions.upgrade") }}</NuxtLink>
                 </div>
             </div>
         </div>

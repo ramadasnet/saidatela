@@ -12,9 +12,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import net.ramadasnet.saidatela.AppGraph
+import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.domain.PinHasher
 import net.ramadasnet.saidatela.ui.components.ErrorText
 import net.ramadasnet.saidatela.ui.components.PageScaffold
@@ -23,19 +25,19 @@ import net.ramadasnet.saidatela.ui.components.PageScaffold
  * Optional offline PIN (4 to 8 digits). Used during onboarding (skippable) and from the parent area to change it.
  */
 @Composable
-fun PinSetupScreen(title: String = "Offline PIN", allowSkip: Boolean = true, onDone: () -> Unit) {
+fun PinSetupScreen(title: String = stringResource(R.string.pin_title), allowSkip: Boolean = true, onDone: () -> Unit) {
     var pin by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
-    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    var error by rememberSaveable { mutableStateOf<Int?>(null) }
 
     PageScaffold(
         title = title,
-        subtitle = "Parents can use this PIN to pause the protection when the device is offline. It is optional and only stored on this device as a hash."
+        subtitle = stringResource(R.string.pin_subtitle)
     ) {
         OutlinedTextField(
             value = pin,
             onValueChange = { pin = it.filter { c -> c.isDigit() }.take(8); error = null },
-            label = { Text("PIN (4-8 digits)") },
+            label = { Text(stringResource(R.string.pin_label_digits)) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -44,27 +46,27 @@ fun PinSetupScreen(title: String = "Offline PIN", allowSkip: Boolean = true, onD
         OutlinedTextField(
             value = confirm,
             onValueChange = { confirm = it.filter { c -> c.isDigit() }.take(8); error = null },
-            label = { Text("Confirm PIN") },
+            label = { Text(stringResource(R.string.pin_confirm)) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             modifier = Modifier.fillMaxWidth()
         )
-        ErrorText(error)
+        ErrorText(error?.let { stringResource(it) })
         Button(
             onClick = {
                 when {
-                    !PinHasher.isValidPin(pin) -> error = "The PIN must have 4 to 8 digits"
-                    pin != confirm -> error = "The PINs do not match"
-                    !AppGraph.protection.setPin(pin) -> error = "Could not save the PIN"
+                    !PinHasher.isValidPin(pin) -> error = R.string.pin_error_invalid
+                    pin != confirm -> error = R.string.pin_error_mismatch
+                    !AppGraph.protection.setPin(pin) -> error = R.string.pin_error_save
                     else -> onDone()
                 }
             },
             enabled = pin.isNotBlank() && confirm.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Save PIN") }
+        ) { Text(stringResource(R.string.pin_save)) }
         if (allowSkip) {
-            TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Skip for now") }
+            TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pin_skip)) }
         }
     }
 }

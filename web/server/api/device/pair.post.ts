@@ -10,6 +10,7 @@ import {generateOpaqueToken, hashSecret, normalizeShortCode} from "../../utils/c
 import logger from "../../utils/logger"
 import {enforceRateLimit} from "../../utils/rate-limit"
 import {getSettings} from "../../utils/settings"
+import {localizedError} from "../../utils/i18n"
 
 const bodySchema = z.object({
     code: z.string().min(6).max(20),
@@ -29,10 +30,10 @@ export default defineEventHandler(async (event) => {
     const device = await findDeviceByPairingCode(code)
     if (!device) {
         logger.warn("Device.pair", "Invalid or expired pairing code")
-        throw createError({statusCode: 403, statusMessage: "Invalid or expired pairing code"})
+        throw localizedError(403, "server.errors.pairingCodeInvalid")
     }
     if (device.platform !== body.platform) {
-        throw createError({statusCode: 400, statusMessage: `This device was registered as ${device.platform}`})
+        throw localizedError(400, "server.errors.wrongPlatform", {platform: device.platform})
     }
     const token = generateOpaqueToken(48)
     const now = new Date()
@@ -56,17 +57,17 @@ export default defineEventHandler(async (event) => {
         "AND status = 'pending'"
     )
     if (!claimed.device) {
-        throw createError({statusCode: 409, statusMessage: "This pairing code was already used"})
+        throw localizedError(409, "server.errors.pairingCodeUsed")
     }
     const [child, family] = await Promise.all([getChild(device.childId), getFamily(device.familyId)])
     if (!child || !family) {
         // The claim above already activated the device: remove it again so no orphaned active device
         // is left behind when the child or family disappeared between creation and pairing.
         await deleteDevice(device._id)
-        throw createError({statusCode: 410, statusMessage: "The child for this device no longer exists"})
+        throw localizedError(410, "server.errors.childGone")
     }
     await recordEvent(device.familyId, device.childId, {type: "device_paired", deviceId: device._id, data: {name: device.name, platform: device.platform, model: body.model}})
-    await addNotification(device.familyId, {type: "device_paired", title: "Device paired", message: `${device.name} is now protected by Saidatela.`, childId: device.childId, deviceId: device._id})
+    await addNotification(device.familyId, {type: "device_paired", title: "server.notifications.devicePaired.title", message: "server.notifications.devicePaired.message", params: {device: device.name}, childId: device.childId, deviceId: device._id})
     logger.info("Device.pair", `Device ${device._id}`, body.platform, body.model ?? "")
     const state = await buildDeviceState(claimed.device, child, family)
     setResponseStatus(event, 201)

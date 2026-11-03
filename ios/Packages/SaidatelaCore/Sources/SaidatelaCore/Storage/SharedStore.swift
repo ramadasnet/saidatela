@@ -95,8 +95,8 @@ public final class SharedStore: @unchecked Sendable {
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("saidatela.") {
             defaults.removeObject(forKey: key)
         }
-        eventsFile?.write(nil)
-        protectionFile?.write(nil)
+        try? eventsFile?.write(nil)
+        try? protectionFile?.write(nil)
     }
 
     // MARK: - Typed accessors

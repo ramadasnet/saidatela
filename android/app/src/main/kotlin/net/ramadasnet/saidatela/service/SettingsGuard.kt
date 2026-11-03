@@ -92,7 +92,24 @@ class SettingsGuard(
             "clear storage",
             "clear data",
             "stop",
-            "use " // "Use Saidatela protection" accessibility toggle
+            "use ", // "Use Saidatela protection" accessibility toggle
+            // Settings follow the system language: German and Brazilian Portuguese equivalents.
+            "deinstallieren",
+            "deaktivieren",
+            "ausschalten",
+            "entfernen",
+            "speicher leeren",
+            "daten löschen",
+            "beenden",
+            "verwenden",
+            "desinstalar",
+            "forçar parada",
+            "forçar interrupção",
+            "desativar",
+            "limpar armazenamento",
+            "limpar dados",
+            "parar",
+            "usar "
         )
     }
 }

@@ -28,9 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import net.ramadasnet.saidatela.AppGraph
+import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.system.PermissionKind
 import net.ramadasnet.saidatela.system.PermissionStatus
 import net.ramadasnet.saidatela.ui.components.PageScaffold
@@ -78,17 +80,17 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
 
     val requiredMissing = items.any { it.required && !it.granted }
 
-    PageScaffold(title = "Permissions", subtitle = "Saidatela needs these permissions to protect the device. Required ones are marked; the others improve the experience.") {
+    PageScaffold(title = stringResource(R.string.permissions_title), subtitle = stringResource(R.string.permissions_subtitle)) {
         items.forEach { item ->
             PermissionCard(item = item, onRequest = { request(item) })
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             if (requiredMissing) {
-                Text(text = "Grant all required permissions to continue.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                Text(text = stringResource(R.string.permissions_missing_required), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
-            Button(onClick = onDone, enabled = !requiredMissing, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
+            Button(onClick = onDone, enabled = !requiredMissing, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_continue)) }
             if (onBack != null) {
-                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_back)) }
             }
         }
     }
@@ -101,16 +103,17 @@ private fun PermissionCard(item: PermissionStatus, onRequest: () -> Unit) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(
                 imageVector = if (item.granted) Icons.Filled.CheckCircle else Icons.Filled.Warning,
-                contentDescription = if (item.granted) "Granted" else "Missing",
+                contentDescription = stringResource(if (item.granted) R.string.permissions_granted else R.string.permissions_missing),
                 tint = if (item.granted) BrandGreen else BrandAmber,
                 modifier = Modifier.size(28.dp)
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = item.title + if (item.required) " (required)" else "", style = MaterialTheme.typography.titleMedium)
-                Text(text = item.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val title = stringResource(item.title)
+                Text(text = if (item.required) stringResource(R.string.permissions_required, title) else title, style = MaterialTheme.typography.titleMedium)
+                Text(text = stringResource(item.description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!item.granted) {
-                OutlinedButton(onClick = onRequest) { Text("Grant") }
+                OutlinedButton(onClick = onRequest) { Text(stringResource(R.string.permissions_grant)) }
             }
         }
     }

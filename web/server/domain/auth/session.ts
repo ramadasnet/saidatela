@@ -1,15 +1,17 @@
 // Create, validate, and serialize the parents dashboard cookie-backed sessions.
 import type {H3Event} from "h3"
+import {defaultLocale, localeCookie, matchLocale, type MessageKey} from "~~/shared/i18n"
 import type {SessionUser} from "~~/shared/types/api"
 import type {FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
-import {deleteSession, deleteSessionByTokenHash, getFamily, getSessionByTokenHash, getUser, insertSession, setLastLogin} from "../../data/records"
+import {deleteSession, deleteSessionByTokenHash, getFamily, getSessionByTokenHash, getUser, insertSession, setLastLogin, setUserLocale} from "../../data/records"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 import {disableMcpForFamily, isMcpEnabled} from "../account/preferences"
-import {mcpPlanMessage, planLimits} from "../family/entitlement"
+import {planLimits} from "../family/entitlement"
+import {localizedError, requestLocale, tr} from "../../utils/i18n"
 
 export interface AuthContext {
     user: Doc<UserDocument>
@@ -18,7 +20,12 @@ export interface AuthContext {
 
 export type SessionAudience = "dashboard" | "mcp"
 
-export type SessionAccess = {ok: true} | {ok: false; statusCode: 401 | 403; statusMessage: string; revoke: boolean}
+export type SessionAccess = {ok: true} | {ok: false; statusCode: 401 | 403; statusMessage: string; messageKey: MessageKey; revoke: boolean}
+
+// A refused access with the English status text and the key of its translated message.
+function denied(statusCode: 401 | 403, messageKey: MessageKey, revoke: boolean): SessionAccess {
+    return {ok: false, statusCode, statusMessage: tr(messageKey, undefined, defaultLocale), messageKey, revoke}
+}
 
 interface LoadedSession {
     user: Doc<UserDocument>
@@ -39,20 +46,19 @@ export function assistantSessionMatches(input: {mcpEnabled: boolean; sessionGene
 export function decideSessionAccess(input: {scope?: "mcp"; audience: SessionAudience; mcpEnabled: boolean; planAllowsMcp: boolean; sessionGeneration?: number; userGeneration?: number}): SessionAccess {
     if (input.audience === "dashboard") {
         if (input.scope === "mcp") {
-            return {ok: false, statusCode: 401, statusMessage: "Authentication required", revoke: false}
+            return denied(401, "server.errors.authRequired", false)
         }
         return {ok: true}
     }
     if (input.scope === "mcp" && !assistantSessionMatches({mcpEnabled: input.mcpEnabled && input.planAllowsMcp, sessionGeneration: input.sessionGeneration, userGeneration: input.userGeneration})) {
-        const statusMessage = !input.mcpEnabled ? "MCP access is disabled. Enable it in account preferences." : !input.planAllowsMcp ? mcpPlanMessage : "This assistant session is no longer valid. Create a new one in account preferences."
-        return {ok: false, statusCode: 403, statusMessage, revoke: true}
+        return denied(403, !input.mcpEnabled ? "server.errors.mcpDisabled" : !input.planAllowsMcp ? "server.errors.mcpPlan" : "server.errors.mcpSessionInvalid", true)
     }
     if (input.scope !== "mcp") {
         if (!input.mcpEnabled) {
-            return {ok: false, statusCode: 403, statusMessage: "MCP access is disabled. Enable it in account preferences.", revoke: false}
+            return denied(403, "server.errors.mcpDisabled", false)
         }
         if (!input.planAllowsMcp) {
-            return {ok: false, statusCode: 403, statusMessage: mcpPlanMessage, revoke: false}
+            return denied(403, "server.errors.mcpPlan", false)
         }
     }
     return {ok: true}
@@ -88,11 +94,11 @@ export async function issueAssistantSession(userId: string): Promise<{token: str
     const settings = getSettings().auth
     const current = await getUser(userId)
     if (!current || !isMcpEnabled(current)) {
-        throw createError({statusCode: 403, statusMessage: "Enable MCP in account preferences before connecting an assistant."})
+        throw localizedError(403, "server.errors.mcpEnableFirst")
     }
     const family = await getFamily(current.familyId)
     if (!family || !planLimits(family).mcp) {
-        throw createError({statusCode: 403, statusMessage: mcpPlanMessage})
+        throw localizedError(403, "server.errors.mcpPlan")
     }
     const generation = current.preferences?.mcpGeneration ?? 0
     const token = generateOpaqueToken(32)
@@ -104,7 +110,7 @@ export async function issueAssistantSession(userId: string): Promise<{token: str
     if (!confirmed || !assistantSessionMatches({mcpEnabled: isMcpEnabled(confirmed), sessionGeneration: generation, userGeneration: confirmed.preferences?.mcpGeneration})) {
         await deleteSession(sessionId)
         logger.info("Session.create", `User ${userId}`, "Assistant session discarded because MCP was turned off")
-        throw createError({statusCode: 403, statusMessage: "Enable MCP in account preferences before connecting an assistant."})
+        throw localizedError(403, "server.errors.mcpEnableFirst")
     }
     logger.info("Session.create", `User ${userId}`, "Assistant session")
     return {token, expiresAt}
@@ -116,6 +122,7 @@ export async function createSession(event: H3Event, userId: string): Promise<voi
     const {token} = await issueSession(userId)
     const durationSeconds = settings.sessionDays * 24 * 60 * 60
     await setLastLogin(userId, new Date())
+    await syncLocale(event, userId)
     setCookie(event, settings.sessionCookie, token, {
         httpOnly: true,
         secure: getSettings().app.url.startsWith("https://"),
@@ -123,6 +130,26 @@ export async function createSession(event: H3Event, userId: string): Promise<voi
         path: "/",
         maxAge: durationSeconds
     })
+}
+
+// Keep the browser and account languages in step at login: a language picked in this browser is
+// saved, otherwise the saved language is restored, otherwise the browser language is saved.
+async function syncLocale(event: H3Event, userId: string): Promise<void> {
+    const user = await getUser(userId)
+    if (!user) {
+        return
+    }
+    const chosen = matchLocale(getCookie(event, localeCookie))
+    const saved = matchLocale(user.preferences?.locale)
+    if (!chosen && saved) {
+        setCookie(event, localeCookie, saved, {sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365})
+        event.context.locale = saved
+        return
+    }
+    const locale = chosen ?? requestLocale(event)
+    if (locale !== user.preferences?.locale) {
+        await setUserLocale(userId, locale, new Date())
+    }
 }
 
 // Load the session behind the cookie or bearer token. Unknown and expired tokens are cleared from the cookie.
@@ -171,12 +198,12 @@ export async function getCurrentUser(event: H3Event): Promise<Doc<UserDocument> 
 export async function requireSession(event: H3Event, audience: SessionAudience): Promise<AuthContext> {
     const loaded = await loadSession(event)
     if (!loaded) {
-        throw createError({statusCode: 401, statusMessage: "Authentication required"})
+        throw localizedError(401, "server.errors.authRequired")
     }
     const family = await getFamily(loaded.user.familyId)
     if (!family) {
         logger.error("Session.requireAuth", `User ${loaded.user._id}`, "Family is missing")
-        throw createError({statusCode: 500, statusMessage: "Family record is missing"})
+        throw localizedError(500, "server.errors.familyMissing")
     }
     const planAllowsMcp = planLimits(family).mcp
     const decision = decideSessionAccess({scope: loaded.scope, audience, mcpEnabled: isMcpEnabled(loaded.user), planAllowsMcp, sessionGeneration: loaded.mcpGeneration, userGeneration: loaded.user.preferences?.mcpGeneration})
@@ -193,7 +220,7 @@ export async function requireSession(event: H3Event, audience: SessionAudience):
             }
         }
         clearAssistantCookie(event, loaded)
-        throw createError({statusCode: decision.statusCode, statusMessage: decision.statusMessage})
+        throw localizedError(decision.statusCode, decision.messageKey)
     }
     return {user: loaded.user, family}
 }
@@ -206,7 +233,7 @@ export async function requireAuth(event: H3Event): Promise<AuthContext> {
 // Fail unless the signed-in parent owns the family (billing and member management).
 export function assertFamilyOwner(context: AuthContext): void {
     if (context.family.ownerUserId !== context.user._id) {
-        throw createError({statusCode: 403, statusMessage: "Only the family owner can do this"})
+        throw localizedError(403, "server.errors.ownerOnly")
     }
 }
 

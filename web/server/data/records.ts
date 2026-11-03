@@ -149,6 +149,11 @@ export async function setLastLogin(id: string, at: Date): Promise<void> {
     await execute(`UPDATE users SET last_login_at = ? WHERE id = ?`, [iso(at), id])
 }
 
+// Remember the parent's language for emails and the dashboard.
+export async function setUserLocale(id: string, locale: string, now: Date): Promise<void> {
+    await execute(`UPDATE users SET preferences = json_set(COALESCE(preferences, '{}'), '$.locale', ?), updated_at = ? WHERE id = ?`, [locale, iso(now), id])
+}
+
 // Turn MCP on, or turn it off and bump the generation so existing assistant sessions stop matching.
 export async function setMcpEnabled(id: string, enabled: boolean, now: Date): Promise<void> {
     if (enabled) {
@@ -865,7 +870,7 @@ export async function deleteEventsByChild(childId: string): Promise<void> {
 }
 
 export async function insertNotification(notification: Doc<NotificationDocument>): Promise<void> {
-    await execute(`INSERT INTO notifications (id, family_id, type, title, message, child_id, device_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [
+    await execute(`INSERT INTO notifications (id, family_id, type, title, message, child_id, device_id, created_at, i18n) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
         notification._id,
         notification.familyId,
         notification.type,
@@ -873,7 +878,8 @@ export async function insertNotification(notification: Doc<NotificationDocument>
         notification.message,
         notification.childId ?? null,
         notification.deviceId ?? null,
-        iso(notification.createdAt)
+        iso(notification.createdAt),
+        notification.i18n ? jsonText(notification.i18n) : null
     ])
 }
 

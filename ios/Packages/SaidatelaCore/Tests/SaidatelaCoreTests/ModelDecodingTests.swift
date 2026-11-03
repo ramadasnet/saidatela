@@ -122,6 +122,14 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertThrowsError(try APIClient.validate(status: 403, headers: [:], data: body)) { error in
             XCTAssertEqual(error as? APIError, .forbidden(message: "Invalid pairing code"))
         }
+        let localized = Data("{\"statusCode\": 403, \"statusMessage\": \"Invalid pairing code\", \"message\": \"Código de pareamento inválido\"}".utf8)
+        XCTAssertThrowsError(try APIClient.validate(status: 403, headers: [:], data: localized)) { error in
+            XCTAssertEqual(error as? APIError, .forbidden(message: "Código de pareamento inválido"))
+        }
+        let emptyMessage = Data("{\"statusCode\": 409, \"statusMessage\": \"Code already used\", \"message\": \"\"}".utf8)
+        XCTAssertThrowsError(try APIClient.validate(status: 409, headers: [:], data: emptyMessage)) { error in
+            XCTAssertEqual(error as? APIError, .conflict(message: "Code already used"))
+        }
         XCTAssertThrowsError(try APIClient.validate(status: 429, headers: ["Retry-After": "30"], data: Data())) { error in
             XCTAssertEqual(error as? APIError, .rateLimited(retryAfterSeconds: 30))
         }
@@ -163,7 +171,8 @@ final class ModelDecodingTests: XCTestCase {
     }
 
     func testPinHashingCanLeaveTheCaller() async throws {
-        let record = try XCTUnwrap(await PinHasher.makeDetached(pin: "246810"))
+        let made = await PinHasher.makeDetached(pin: "246810")
+        let record = try XCTUnwrap(made)
         let matches = await PinHasher.verifyDetached(pin: "246810", record: record)
         let wrong = await PinHasher.verifyDetached(pin: "246811", record: record)
         XCTAssertTrue(matches)

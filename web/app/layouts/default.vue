@@ -9,18 +9,19 @@
                 <div class="footer-inner">
                     <div>
                         <NuxtLink class="brand" to="/"><BrandMark /> {{ config.public.appName }}</NuxtLink>
-                        <p>Screen time, app rules and peace of mind for families with Android and iOS devices.</p>
+                        <p>{{ t("site.footer.about") }}</p>
                     </div>
-                    <nav aria-label="Footer navigation">
-                        <NuxtLink to="/features">Features</NuxtLink>
-                        <NuxtLink to="/pricing">Pricing</NuxtLink>
-                        <NuxtLink to="/support">Support</NuxtLink>
-                        <NuxtLink to="/login">Parents login</NuxtLink>
+                    <nav :aria-label="t('site.footer.navigation')">
+                        <NuxtLink to="/features">{{ t("site.nav.features") }}</NuxtLink>
+                        <NuxtLink to="/pricing">{{ t("site.nav.pricing") }}</NuxtLink>
+                        <NuxtLink to="/support">{{ t("site.nav.support") }}</NuxtLink>
+                        <NuxtLink to="/login">{{ t("site.nav.login") }}</NuxtLink>
                     </nav>
                 </div>
                 <div class="footer-base">
                     <span>© {{ new Date().getFullYear() }} {{ config.public.appName }}</span>
                     <a :href="`mailto:${config.public.supportEmail}`">{{ config.public.supportEmail }}</a>
+                    <LanguageSelect />
                 </div>
             </div>
         </footer>
@@ -29,4 +30,5 @@
 
 <script setup lang="ts">
 const config = useRuntimeConfig()
+const {t} = useI18n()
 </script>

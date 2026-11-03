@@ -1,42 +1,73 @@
 // Persist dashboard notifications for the parents of a family.
+import {defaultLocale, type Locale, type MessageKey, type MessageParams} from "~~/shared/i18n"
 import type {DashboardNotification} from "~~/shared/types/api"
-import type {NotificationType} from "~~/shared/types/domain"
+import type {Doc, NotificationDocument, NotificationI18n, NotificationType} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
 import {insertNotification, listNotifications, markNotificationsRead} from "../../data/records"
 import {isUniqueViolation} from "../../data/sql"
+import {currentLocale, tr} from "../../utils/i18n"
 import logger from "../../utils/logger"
 
+// Title and message are translation keys under `server.notifications`, filled with `params`.
 export interface NotificationInput {
     type: NotificationType
-    title: string
-    message: string
+    title: MessageKey
+    message: MessageKey
+    params?: MessageParams
     childId?: string
     deviceId?: string
 }
 
 // Store a notification that the dashboard shows in the bell menu. With `dedupeKey` the notification
 // id doubles as the unique marker, so a retry after a partial failure (a job rerun, for example)
-// can never post it twice.
+// can never post it twice. The keys are stored so every parent reads it in their own language.
 export async function addNotification(familyId: string, input: NotificationInput, dedupeKey?: string): Promise<void> {
+    const {title, message, params, ...rest} = input
+    const i18n: NotificationI18n = {title, message, params}
+    const english = renderNotification(i18n, defaultLocale, "UTC")
     try {
-        await insertNotification({_id: dedupeKey ?? createId(), familyId, ...input, createdAt: new Date()})
+        await insertNotification({_id: dedupeKey ?? createId(), familyId, ...rest, ...english, i18n, createdAt: new Date()})
     } catch (error: unknown) {
         if (dedupeKey && isUniqueViolation(error)) {
             return
         }
         throw error
     }
-    logger.info("Notifications.add", `Family ${familyId}`, input.type, input.title)
+    logger.info("Notifications.add", `Family ${familyId}`, input.type, english.title)
 }
 
-// Recent dashboard notifications of a family, serialized. Shared by the API route and MCP.
-export async function listFamilyNotifications(familyId: string): Promise<DashboardNotification[]> {
-    const notifications = await listNotifications(familyId, 50)
+// Render stored keys in a language. A number param with a plural sibling key of the message (for
+// example `promoEnded.children`) becomes that phrase; params ending in "At" are dates in the family timezone.
+export function renderNotification(i18n: NotificationI18n, locale: Locale, timeZone: string): {title: string; message: string} {
+    const parent = i18n.message.slice(0, i18n.message.lastIndexOf("."))
+    const params: MessageParams = {}
+    for (const [name, value] of Object.entries(i18n.params ?? {})) {
+        const phraseKey = `${parent}.${name}` as MessageKey
+        const phrase = typeof value === "number" ? tr(phraseKey, {count: value}, locale) : undefined
+        if (phrase !== undefined && phrase !== phraseKey) {
+            params[name] = phrase
+        } else if (name.endsWith("At") && typeof value === "string" && !Number.isNaN(Date.parse(value))) {
+            params[name] = new Date(value).toLocaleString(locale, {dateStyle: "medium", timeStyle: "short", timeZone})
+        } else {
+            params[name] = value
+        }
+    }
+    return {title: tr(i18n.title, params, locale), message: tr(i18n.message, params, locale)}
+}
+
+// Text of a stored notification in a language, falling back to the stored English text.
+function localized(notification: Doc<NotificationDocument>, locale: Locale, timeZone: string): {title: string; message: string} {
+    return notification.i18n ? renderNotification(notification.i18n, locale, timeZone) : {title: notification.title, message: notification.message}
+}
+
+// Recent dashboard notifications of a family, serialized in the requested language (by default the
+// language of the current request). Shared by the API route and MCP.
+export async function listFamilyNotifications(family: {_id: string; timezone: string}, locale: Locale = currentLocale()): Promise<DashboardNotification[]> {
+    const notifications = await listNotifications(family._id, 50)
     return notifications.map((notification) => ({
         id: notification._id,
         type: notification.type,
-        title: notification.title,
-        message: notification.message,
+        ...localized(notification, locale, family.timezone),
         childId: notification.childId,
         deviceId: notification.deviceId,
         createdAt: notification.createdAt.toISOString(),

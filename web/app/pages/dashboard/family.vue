@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // Family settings: name, timezone, linked parents, invitations, plan and billing.
 import {CreditCard, Mail, Trash2} from "lucide-vue-next"
+import type {MessageKey} from "~~/shared/i18n"
 import type {FamilySummary, PlanLimits} from "~~/shared/types/api"
 import type {PlanId} from "~~/shared/types/domain"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
-useSeoMeta({title: "Family & plan"})
+const {t, dateTime, price} = useI18n()
+useSeoMeta({title: () => t("dashboard.family.title")})
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -20,14 +22,14 @@ const {busy, error, success, run} = useApiAction()
 const timezones = (typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : config.public.timezoneFallbacks) as string[]
 
 async function saveSettings() {
-    const updated = await run(() => $fetch<FamilySummary>("/api/family", {method: "PATCH", body: settings.value}), "Family settings saved.")
+    const updated = await run(() => $fetch<FamilySummary>("/api/family", {method: "PATCH", body: settings.value}), t("dashboard.family.saved"))
     if (updated) {
         family.value = updated
     }
 }
 
 async function invite() {
-    const result = await run(() => $fetch<{family: FamilySummary; link?: string}>("/api/family/invites", {method: "POST", body: {email: inviteEmail.value}}), "Invitation created.")
+    const result = await run(() => $fetch<{family: FamilySummary; link?: string}>("/api/family/invites", {method: "POST", body: {email: inviteEmail.value}}), t("dashboard.family.inviteCreated"))
     if (result) {
         family.value = result.family
         inviteLink.value = result.link ?? ""
@@ -41,11 +43,24 @@ async function cancelInvite(id: string) {
 }
 
 async function removeMember(id: string, email: string) {
-    if (!confirm(`Remove ${email} from your family?`)) {
+    if (!confirm(t("dashboard.family.removeConfirm", {email}))) {
         return
     }
-    await run(() => api(`/api/family/members/${id}`, {method: "DELETE"}), "Parent removed.")
+    await run(() => api(`/api/family/members/${id}`, {method: "DELETE"}), t("dashboard.family.removed"))
     await refresh()
+}
+
+// Creem subscription status in words; unknown statuses are shown as they come.
+function statusLabel(status: string): string {
+    const key = `dashboard.family.statuses.${status}` as MessageKey
+    const label = t(key)
+    return label === key ? status : label
+}
+
+// Checkout button label, for example "Upgrade to Plus · 39 €/year".
+function checkoutLabel(plan: PlanLimits): string {
+    const action = family.value?.promoEndsAt ? "subscribeTo" : family.value?.plan === "free" ? "upgradeTo" : "switchTo"
+    return t(`dashboard.family.${action}`, {plan: plan.name, price: t("common.time.perYear", {price: price(plan.priceEur)})})
 }
 
 async function checkout(plan: PlanId) {
@@ -66,71 +81,84 @@ async function portal() {
 <template>
     <div v-if="family">
         <div class="page-heading">
-            <p class="eyebrow">Family</p>
+            <p class="eyebrow">{{ t("dashboard.family.eyebrow") }}</p>
             <h2>{{ family.name }}</h2>
         </div>
-        <p v-if="route.query.checkout === 'success'" class="alert alert-success" style="margin-bottom: 20px">Thank you! Your subscription is being activated; the plan updates as soon as Creem confirms the payment.</p>
+        <p v-if="route.query.checkout === 'success'" class="alert alert-success" style="margin-bottom: 20px">{{ t("dashboard.family.checkoutSuccess") }}</p>
         <p v-if="error" class="alert alert-error" style="margin-bottom: 20px">{{ error }}</p>
         <p v-if="success" class="alert alert-success" style="margin-bottom: 20px">{{ success }}</p>
 
         <div class="grid grid-2">
             <form class="card" @submit.prevent="saveSettings">
-                <div class="card-header"><h3>Settings</h3></div>
+                <div class="card-header">
+                    <h3>{{ t("dashboard.family.settings") }}</h3>
+                </div>
                 <div class="stack">
-                    <label class="field">Family name <input v-model="settings.name" class="input" type="text" required maxlength="80" /></label>
+                    <label class="field">{{ t("dashboard.family.familyName") }} <input v-model="settings.name" class="input" type="text" required maxlength="80" /></label>
                     <label class="field">
-                        Timezone <small>All limits, hours and schedules are interpreted in this timezone.</small>
+                        {{ t("dashboard.family.timezone") }} <small>{{ t("dashboard.family.timezoneHelp") }}</small>
                         <select v-model="settings.timezone" class="select">
                             <option v-for="zone in timezones" :key="zone" :value="zone">{{ zone }}</option>
                         </select>
                     </label>
                 </div>
-                <div class="form-actions"><button class="button button-primary" type="submit" :disabled="busy">Save</button></div>
+                <div class="form-actions">
+                    <button class="button button-primary" type="submit" :disabled="busy">{{ t("dashboard.actions.save") }}</button>
+                </div>
             </form>
 
             <div class="card">
                 <div class="card-header">
-                    <h3>Plan</h3>
+                    <h3>{{ t("dashboard.family.plan") }}</h3>
                     <span class="badge" :class="{'badge-teal': family.plan === 'plus', 'badge-sun': family.plan === 'max'}">{{ family.limits.name }}</span>
                 </div>
                 <div class="stats">
                     <div class="stat">
                         <strong>{{ family.usage.children }} / {{ family.limits.children }}</strong
-                        ><small>Children</small>
+                        ><small>{{ t("dashboard.family.children") }}</small>
                     </div>
                     <div class="stat">
                         <strong>{{ family.usage.parents }} / {{ family.limits.parents }}</strong
-                        ><small>Parents</small>
+                        ><small>{{ t("dashboard.family.parents") }}</small>
                     </div>
                     <div class="stat">
                         <strong>{{ family.limits.devicesPerChild }}</strong
-                        ><small>Devices per child</small>
+                        ><small>{{ t("dashboard.family.devicesPerChild") }}</small>
                     </div>
                 </div>
                 <p v-if="family.promoEndsAt" class="alert alert-info" style="margin-top: 14px">
-                    {{ family.limits.name }} is free until {{ formatDateTime(family.promoEndsAt) }} while we test {{ config.public.appName }}. Subscribe before then to keep it, otherwise your family moves to the {{ plans.free.name }} plan.
+                    {{ t("dashboard.family.promo", {plan: family.limits.name, date: dateTime(family.promoEndsAt), app: config.public.appName, free: plans.free.name}) }}
                 </p>
                 <p v-if="family.usage.children > family.limits.children || family.usage.unprotectedDevices > 0" class="alert alert-error" style="margin-top: 14px">
-                    Your plan protects only the first {{ family.limits.children }} child{{ family.limits.children === 1 ? "" : "ren" }} and {{ family.limits.devicesPerChild }} device{{ family.limits.devicesPerChild === 1 ? "" : "s" }} per child. The
-                    other devices enforce nothing until you upgrade.
+                    {{
+                        t("dashboard.family.overLimit", {
+                            children: t("dashboard.family.childrenCount", {count: family.limits.children}),
+                            devices: t("dashboard.family.devicesCount", {count: family.limits.devicesPerChild})
+                        })
+                    }}
                 </p>
                 <p v-if="family.subscriptionStatus" class="muted" style="margin-top: 14px; font-size: 0.9rem">
-                    Subscription {{ family.subscriptionStatus }}<template v-if="family.planPeriodEnd">, renews or ends {{ formatDateTime(family.planPeriodEnd) }}</template
-                    >.
+                    {{
+                        family.planPeriodEnd
+                            ? t("dashboard.family.subscriptionRenews", {status: statusLabel(family.subscriptionStatus), date: dateTime(family.planPeriodEnd)})
+                            : t("dashboard.family.subscription", {status: statusLabel(family.subscriptionStatus)})
+                    }}
                 </p>
                 <div v-if="auth.user?.isOwner" class="form-actions">
-                    <button v-if="family.subscriptionStatus" class="button" type="button" :disabled="busy" @click="portal"><CreditCard :size="16" /> Manage billing</button>
+                    <button v-if="family.subscriptionStatus" class="button" type="button" :disabled="busy" @click="portal"><CreditCard :size="16" /> {{ t("dashboard.family.manageBilling") }}</button>
                     <template v-for="(plan, id) in plans" :key="id">
                         <button v-if="id !== 'free' && (id !== family.plan || family.promoEndsAt)" class="button button-primary" type="button" :disabled="busy" @click="checkout(id as PlanId)">
-                            {{ family.promoEndsAt ? "Subscribe" : family.plan === "free" ? "Upgrade" : "Switch" }} to {{ plan.name }} · {{ plan.priceEur }} €/year
+                            {{ checkoutLabel(plan) }}
                         </button>
                     </template>
                 </div>
-                <p v-else class="muted" style="font-size: 0.9rem">Only the family owner can change the plan.</p>
+                <p v-else class="muted" style="font-size: 0.9rem">{{ t("dashboard.family.ownerOnly") }}</p>
             </div>
 
             <div class="card">
-                <div class="card-header"><h3>Parents</h3></div>
+                <div class="card-header">
+                    <h3>{{ t("dashboard.family.parents") }}</h3>
+                </div>
                 <table class="table">
                     <tbody>
                         <tr v-for="member in family.members" :key="member.id">
@@ -139,9 +167,19 @@ async function portal() {
                                 <br />
                                 <span class="muted" style="font-size: 0.85rem">{{ member.email }}</span>
                             </td>
-                            <td><span v-if="member.isOwner" class="badge">Owner</span></td>
+                            <td>
+                                <span v-if="member.isOwner" class="badge">{{ t("dashboard.family.owner") }}</span>
+                            </td>
                             <td style="text-align: right">
-                                <button v-if="auth.user?.isOwner && !member.isOwner" class="icon-button" type="button" title="Remove parent" aria-label="Remove parent" :disabled="busy" @click="removeMember(member.id, member.email)">
+                                <button
+                                    v-if="auth.user?.isOwner && !member.isOwner"
+                                    class="icon-button"
+                                    type="button"
+                                    :title="t('dashboard.family.removeParent')"
+                                    :aria-label="t('dashboard.family.removeParent')"
+                                    :disabled="busy"
+                                    @click="removeMember(member.id, member.email)"
+                                >
                                     <Trash2 :size="15" />
                                 </button>
                             </td>
@@ -150,24 +188,35 @@ async function portal() {
                             <td>
                                 <strong>{{ pending.email }}</strong>
                                 <br />
-                                <span class="muted" style="font-size: 0.85rem">Invited, expires {{ formatDateTime(pending.expiresAt) }}</span>
+                                <span class="muted" style="font-size: 0.85rem">{{ t("dashboard.family.invited", {date: dateTime(pending.expiresAt)}) }}</span>
                             </td>
-                            <td><span class="badge badge-sun">Pending</span></td>
+                            <td>
+                                <span class="badge badge-sun">{{ t("dashboard.family.pending") }}</span>
+                            </td>
                             <td style="text-align: right">
-                                <button v-if="auth.user?.isOwner" class="icon-button" type="button" title="Cancel invitation" aria-label="Cancel invitation" :disabled="busy" @click="cancelInvite(pending.id)"><Trash2 :size="15" /></button>
+                                <button v-if="auth.user?.isOwner" class="icon-button" type="button" :title="t('dashboard.family.cancelInvite')" :aria-label="t('dashboard.family.cancelInvite')" :disabled="busy" @click="cancelInvite(pending.id)">
+                                    <Trash2 :size="15" />
+                                </button>
                             </td>
                         </tr>
                     </tbody>
                 </table>
                 <form v-if="auth.user?.isOwner" class="form-row" style="margin-top: 16px" @submit.prevent="invite">
-                    <label class="field">Invite another parent <input v-model="inviteEmail" class="input" type="email" required placeholder="partner@example.com" /></label>
-                    <button class="button button-primary" type="submit" :disabled="busy || family.members.length + family.invites.length >= family.limits.parents"><Mail :size="16" /> Invite</button>
+                    <label class="field">{{ t("dashboard.family.inviteLabel") }} <input v-model="inviteEmail" class="input" type="email" required :placeholder="t('dashboard.family.invitePlaceholder')" /></label>
+                    <button class="button button-primary" type="submit" :disabled="busy || family.members.length + family.invites.length >= family.limits.parents"><Mail :size="16" /> {{ t("dashboard.family.invite") }}</button>
                 </form>
                 <p v-if="family.members.length + family.invites.length >= family.limits.parents" class="muted" style="font-size: 0.85rem; margin-top: 10px">
-                    Your plan allows {{ family.limits.parents }} parent account{{ family.limits.parents === 1 ? "" : "s" }}.
+                    {{ t("dashboard.family.parentsLimit", {count: family.limits.parents}) }}
                 </p>
-                <p v-if="inviteLink" class="alert alert-info" style="margin-top: 12px; word-break: break-all">Email is not configured, share this link with the invited parent: {{ inviteLink }}</p>
+                <p v-if="inviteLink" class="alert alert-info" style="margin-top: 12px; word-break: break-all">{{ t("dashboard.family.inviteLink", {link: inviteLink}) }}</p>
             </div>
         </div>
     </div>
 </template>
+
+<style scoped>
+/* Wider tiles so long translated labels (Elternteile, Responsáveis) fit on phones. */
+.stats {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+}
+</style>

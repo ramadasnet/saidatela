@@ -17,6 +17,7 @@ import {addExtraTime} from "../usage/usage"
 import {applyConfigPatch, type ChildConfigPatch} from "./config"
 import {deleteChildRecords} from "./remove"
 import {serializeChild} from "./serialize"
+import {localizedError} from "../../utils/i18n"
 
 // Register a child with the default screen time configuration and return its summary.
 export async function createChildEntry(context: AuthContext, input: {name: string; color: string}): Promise<ChildSummary> {
@@ -60,7 +61,7 @@ export async function grantExtraTime(event: H3Event, context: AuthContext, child
     const {family, user} = context
     const presets = getSettings().screenTime.extraTimePresets
     if (!presets.includes(minutes)) {
-        throw createError({statusCode: 400, statusMessage: `Extra time must be one of ${presets.join(", ")} minutes`})
+        throw localizedError(400, "server.errors.extraTimePreset", {presets: presets.join(", ")})
     }
     const today = localDate(new Date(), family.timezone)
     await addExtraTime(family._id, child._id, today, minutes)

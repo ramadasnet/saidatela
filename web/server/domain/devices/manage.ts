@@ -18,6 +18,7 @@ import {issuePairingCode} from "./pairing"
 import {enableProtection} from "./protection"
 import {pushToDevice} from "./push"
 import {serializeDevice} from "./serialize"
+import {localizedError} from "../../utils/i18n"
 
 // Every device of the family, serialized (used by the map and the tools).
 export async function listFamilyDevices(context: AuthContext): Promise<DeviceSummary[]> {
@@ -62,7 +63,7 @@ export async function updateDeviceDetails(event: H3Event, context: AuthContext, 
     if (input.childId && input.childId !== device.childId) {
         const child = await getChildInFamily(input.childId, family._id)
         if (!child) {
-            throw createError({statusCode: 404, statusMessage: "Child not found"})
+            throw localizedError(404, "server.errors.childNotFound")
         }
         await assertCanAddDevice(family, input.childId)
         update.childId = input.childId
@@ -93,7 +94,7 @@ export async function issueNewPairingCode(event: H3Event, context: AuthContext, 
     // One time codes are short secrets: throttle their generation per user and per device.
     enforceRateLimit(event, getSettings().rateLimit.codeIssue, "codeIssue", [`user:${context.user._id}`, `device:${device._id}`])
     if (device.status !== "pending") {
-        throw createError({statusCode: 409, statusMessage: "This device is already paired"})
+        throw localizedError(409, "server.errors.deviceAlreadyPaired")
     }
     const pairing = await issuePairingCode(device._id)
     return serializeDevice(device, pairing)
@@ -102,10 +103,10 @@ export async function issueNewPairingCode(event: H3Event, context: AuthContext, 
 // Ask a device to report its current location.
 export async function requestDeviceLocation(context: AuthContext, device: Doc<DeviceDocument>): Promise<DeviceSummary> {
     if (device.status !== "active") {
-        throw createError({statusCode: 409, statusMessage: "This device has not been paired yet"})
+        throw localizedError(409, "server.errors.deviceNotPaired")
     }
     if (!(await isDeviceEntitled(context.family, device._id))) {
-        throw createError({statusCode: 403, statusMessage: "This device is not covered by your plan. Upgrade to use it again."})
+        throw localizedError(403, "server.errors.deviceNotCovered")
     }
     const now = new Date()
     await updateDevice(device._id, {locationRequestedAt: now})
@@ -119,7 +120,7 @@ export async function createDeactivationCode(event: H3Event, context: AuthContex
     // One time codes are short secrets: throttle their generation per user and per device.
     enforceRateLimit(event, getSettings().rateLimit.codeIssue, "codeIssue", [`user:${user._id}`, `device:${device._id}`])
     if (device.status !== "active") {
-        throw createError({statusCode: 409, statusMessage: "This device has not been paired yet"})
+        throw localizedError(409, "server.errors.deviceNotPaired")
     }
     const code = generateShortCode()
     const now = new Date()

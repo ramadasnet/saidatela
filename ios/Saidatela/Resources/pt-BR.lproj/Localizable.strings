@@ -1,0 +1,183 @@
+/* Home */
+"Saidatela" = "Saidatela";
+"Hi %@!" = "Oi, %@!";
+"Hi there!" = "Oi!";
+"Time left today" = "Tempo restante hoje";
+"Allowed hours today" = "Horário permitido hoje";
+"Protection" = "Proteção";
+"Active schedule" = "Programação ativa";
+"Schedule" = "Programação";
+"Offline: %@" = "Offline: %@";
+"Parent area" = "Área dos pais";
+"Active" = "Ativa";
+"Paused" = "Pausada";
+"Paused until %@" = "Pausada até %@";
+"Any time" = "Qualquer horário";
+
+/* Protection incomplete screen */
+"Protection incomplete" = "Proteção incompleta";
+"Saidatela lost the Screen Time permission, so apps and time limits are not enforced right now. A parent needs to grant it again." = "O Saidatela perdeu a permissão do Tempo de Uso, então os apps e os limites de tempo não estão sendo aplicados agora. Um dos pais precisa conceder a permissão de novo.";
+"Grant Screen Time permission" = "Conceder permissão do Tempo de Uso";
+"Check again" = "Verificar de novo";
+
+/* Blocked screen */
+"Blocked" = "Bloqueado";
+"Parents: tap five times quickly to unlock" = "Pais: toquem cinco vezes rapidamente para desbloquear";
+"OK" = "OK";
+"Allowed hours today: %@" = "Horário permitido hoje: %@";
+"Time left today: %@" = "Tempo restante hoje: %@";
+"Need more time?" = "Precisa de mais tempo?";
+"Extra-time requests are not currently available." = "Pedidos de tempo extra não estão disponíveis no momento.";
+"Ask your parents: they receive an email with one-click approve and deny links." = "Peça aos seus pais: eles recebem um e-mail com links para aprovar ou recusar com um clique.";
+"%lld min" = "%lld min";
+"Ask parents for %lld min" = "Pedir %lld min aos seus pais";
+"Ask again" = "Pedir de novo";
+"Approved! Your extra time is on its way." = "Aprovado! Seu tempo extra já está a caminho.";
+"Your parents denied the request." = "Seus pais recusaram o pedido.";
+"The request expired. You can ask again." = "O pedido expirou. Você pode pedir de novo.";
+"Request sent! Waiting for your parents." = "Pedido enviado! Aguardando seus pais.";
+
+/* Unlock form */
+"Method" = "Método";
+"Offline PIN" = "PIN offline";
+"Online code" = "Código online";
+"Pause protection" = "Pausar proteção";
+"Parent PIN" = "PIN dos pais";
+"Protection resumes automatically after:" = "A proteção volta automaticamente após:";
+"Resume after" = "Retomar após";
+"Parents receive a notification on their dashboard when the PIN is used." = "Os pais recebem uma notificação no painel quando o PIN é usado.";
+"Deactivation code" = "Código de desativação";
+"Generate the code in the parents dashboard. Protection resumes after:" = "Gere o código no painel dos pais. A proteção volta após:";
+"Manually" = "Manualmente";
+"Wrong PIN." = "PIN incorreto.";
+"Choose when protection should resume." = "Escolha quando a proteção deve voltar.";
+
+/* Pairing */
+"Pair this device" = "Parear este dispositivo";
+"Ask a parent to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code." = "Peça para um dos seus pais adicionar este dispositivo no painel do Saidatela e digite o código de 10 caracteres mostrado lá, ou escaneie o QR code.";
+"Pairing…" = "Pareando…";
+"Pair device" = "Parear dispositivo";
+"Scan QR code" = "Escanear QR code";
+"Server: %@" = "Servidor: %@";
+"This QR code is not a Saidatela pairing code." = "Este QR code não é um código de pareamento do Saidatela.";
+"This code was already used. Generate a new one in the dashboard." = "Este código já foi usado. Gere um novo no painel.";
+"Invalid or expired code." = "Código inválido ou expirado.";
+"Scan pairing QR" = "Escanear QR de pareamento";
+"Cancel" = "Cancelar";
+"Camera unavailable." = "Câmera indisponível.";
+"Allow camera access in Settings to scan the QR code." = "Permita o acesso à câmera nos Ajustes para escanear o QR code.";
+
+/* Permissions */
+"Permissions" = "Permissões";
+"Saidatela needs a few permissions to protect this device." = "O Saidatela precisa de algumas permissões para proteger este dispositivo.";
+"Screen Time" = "Tempo de Uso";
+"Required. Lets Saidatela limit apps and screen time on this device." = "Obrigatório. Permite que o Saidatela limite os apps e o tempo de tela neste dispositivo.";
+"Notifications" = "Notificações";
+"Warns when screen time is about to end and shows extra time." = "Avisa quando o tempo de tela está acabando e mostra o tempo extra.";
+"Location" = "Localização";
+"Lets parents locate this device from the dashboard and detects the Wi-Fi network name." = "Permite que os pais localizem este dispositivo pelo painel e detecta o nome da rede Wi-Fi.";
+"Screen Time permission is mandatory. Without it apps and time limits cannot be enforced." = "A permissão do Tempo de Uso é obrigatória. Sem ela, os apps e os limites de tempo não podem ser aplicados.";
+"Requesting…" = "Solicitando…";
+"Grant all" = "Permitir tudo";
+"Continue" = "Continuar";
+"Allow" = "Permitir";
+
+/* NextDNS */
+"NextDNS" = "NextDNS";
+"Safe browsing with NextDNS" = "Navegação segura com NextDNS";
+"Your parents enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:" = "Seus pais ativaram o filtro NextDNS. O Saidatela instalou um perfil DNS, mas o iOS exige que ele seja ativado manualmente uma vez:";
+"Open Settings > General > VPN & Device Management > DNS and select \"Saidatela (NextDNS)\"." = "Abra Ajustes > Geral > VPN e Gerenciamento de Dispositivos > DNS e selecione \"Saidatela (NextDNS)\".";
+"Open Settings" = "Abrir Ajustes";
+"DNS profile is active" = "O perfil DNS está ativo";
+"Profile installed, not enabled yet" = "Perfil instalado, ainda não ativado";
+"Profile not installed yet" = "Perfil ainda não instalado";
+"Configuration" = "Configuração";
+"Enabled in dashboard" = "Ativado no painel";
+"Yes" = "Sim";
+"No" = "Não";
+"DoH endpoint" = "Endpoint DoH";
+"Device profile" = "Perfil do dispositivo";
+"Active (code %@)" = "Ativo (código %@)";
+"Installed (code %@) but not enabled" = "Instalado (código %@), mas não ativado";
+"No profile installed" = "Nenhum perfil instalado";
+"Re-apply configuration" = "Reaplicar configuração";
+"The DNS profile requires the Network Extension (dns-settings) capability granted by Apple. Only DNS queries are filtered; the profile is not a VPN." = "O perfil DNS exige a capacidade Network Extension (dns-settings) concedida pela Apple. Apenas as consultas DNS são filtradas; o perfil não é uma VPN.";
+
+/* Offline PIN setup */
+"Parents can set an offline PIN to pause the protection temporarily when the device has no internet. This step is optional: without a PIN, a one time code from the dashboard is required." = "Os pais podem definir um PIN offline para pausar a proteção temporariamente quando o dispositivo estiver sem internet. Esta etapa é opcional: sem um PIN, é preciso um código de uso único do painel.";
+"PIN (4-8 digits)" = "PIN (4 a 8 dígitos)";
+"Repeat PIN" = "Repita o PIN";
+"Save PIN" = "Salvar PIN";
+"Skip for now" = "Pular por enquanto";
+"The PIN must have 4 to 8 digits." = "O PIN precisa ter de 4 a 8 dígitos.";
+"The PINs do not match." = "Os PINs não coincidem.";
+"The PIN could not be saved." = "Não foi possível salvar o PIN.";
+
+/* Parent area */
+"Parents only" = "Só para os pais";
+"Close" = "Fechar";
+"Enter the parent PIN" = "Digite o PIN dos pais";
+"PIN" = "PIN";
+"Unlock" = "Desbloquear";
+"No offline PIN is configured on this device. Enter a one time code from the parents dashboard; this pauses the protection while you make changes." = "Nenhum PIN offline está configurado neste dispositivo. Digite um código de uso único do painel dos pais; isso pausa a proteção enquanto você faz alterações.";
+"Apps on this device" = "Apps neste dispositivo";
+"App selections" = "Seleção de apps";
+"iOS app identities are chosen here, on the device. The dashboard controls the time limits, hours and schedules." = "No iOS, os apps são escolhidos aqui, no próprio dispositivo. O painel controla os limites de tempo, os horários e as programações.";
+"Setup" = "Configuração inicial";
+"Permissions checklist" = "Lista de permissões";
+"Change or remove PIN" = "Alterar ou remover PIN";
+"Set an offline PIN" = "Definir um PIN offline";
+"Paused until re-enabled" = "Pausada até ser reativada";
+"Re-enable protection now" = "Reativar proteção agora";
+"Use the dashboard, the offline PIN or a one time code from the blocked screen to pause it." = "Use o painel, o PIN offline ou um código de uso único na tela de bloqueio para pausá-la.";
+"Blocking the Settings app is not supported on iOS" = "Bloquear o app Ajustes não é possível no iOS";
+"Sync" = "Sincronização";
+"Sync now" = "Sincronizar agora";
+"Server" = "Servidor";
+"Last heartbeat" = "Último sinal";
+"never" = "nunca";
+"Revision" = "Revisão";
+"Family timezone" = "Fuso horário da família";
+"Used today (this device)" = "Usado hoje (este dispositivo)";
+
+/* App selections */
+"Policies" = "Regras";
+"Blocked apps" = "Apps bloqueados";
+"Never allowed to open." = "Nunca podem ser abertos.";
+"Always allowed apps" = "Apps sempre permitidos";
+"Usable even when the screen time is used up (allowed hours still apply)." = "Podem ser usados mesmo quando o tempo de tela acabou (o horário permitido continua valendo).";
+"Apps that count as screen time" = "Apps que contam como tempo de tela";
+"Select all categories to count everything. Needed for the time limit to be enforced." = "Selecione todas as categorias para contar tudo. Necessário para aplicar o limite de tempo.";
+"App identities never leave this device. Time limits, hours and schedules are configured in the dashboard." = "A identificação dos apps nunca sai deste dispositivo. Limites de tempo, horários e programações são configurados no painel.";
+"Allow-only schedules" = "Programações com apps permitidos";
+
+/* Permissions checklist */
+"Required" = "Obrigatórias";
+"Screen Time (Family Controls)" = "Tempo de Uso (Family Controls)";
+"Approved" = "Aprovado";
+"Not approved: apps and limits are not enforced" = "Não aprovado: os apps e limites não são aplicados";
+"Counted apps selected" = "Apps contabilizados selecionados";
+"Needed for usage thresholds" = "Necessário para os limites de uso";
+"Recommended" = "Recomendadas";
+"Push notifications" = "Notificações push";
+"Registered" = "Registrado";
+"Waiting for token" = "Aguardando token";
+"Firebase not configured" = "Firebase não configurado";
+"NextDNS profile" = "Perfil NextDNS";
+"The Screen Time passcode of this device must stay unknown to the child: with it, Screen Time restrictions can be changed or removed." = "A criança não pode saber o código do Tempo de Uso deste dispositivo: com ele, as restrições do Tempo de Uso podem ser alteradas ou removidas.";
+"Allowed" = "Permitido";
+"Denied in Settings" = "Negado nos Ajustes";
+"Not requested" = "Não solicitado";
+"Always" = "Sempre";
+"While using the app" = "Durante o uso do app";
+"Enabled" = "Ativado";
+"Installed, enable it in Settings" = "Instalado, ative nos Ajustes";
+"Not installed" = "Não instalado";
+"Fix" = "Corrigir";
+
+/* PIN management */
+"Remove PIN" = "Remover PIN";
+"Remove the offline PIN?" = "Remover o PIN offline?";
+"Without a PIN, pausing the protection requires a one time code from the dashboard." = "Sem um PIN, pausar a proteção exige um código de uso único do painel.";
+"Change PIN" = "Alterar PIN";
+"Set PIN" = "Definir PIN";

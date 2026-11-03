@@ -1,0 +1,230 @@
+// English texts of the public website: landing pages, login, invitation and error page.
+export default {
+    nav: {
+        features: "Features",
+        pricing: "Pricing",
+        support: "Support",
+        dashboard: "Dashboard",
+        login: "Parents login"
+    },
+    header: {
+        home: "{app} home",
+        navigation: "Primary navigation",
+        toggle: "Toggle navigation",
+        logout: "Log out",
+        logoutConfirm: "Log out of your account?"
+    },
+    footer: {
+        about: "Screen time, app rules and peace of mind for families with Android and iOS devices.",
+        navigation: "Footer navigation"
+    },
+    home: {
+        seoTitle: "Screen time and app control for your kids' devices",
+        seoDescription: "Saidatela pairs a child app for Android and iOS with a parents dashboard: screen time limits synced across devices, allowed hours, app policies, schedules, holiday mode, location and an activity timeline.",
+        hero: {
+            eyebrow: "Parental controls for Android & iOS",
+            titleLead: "Less screen, more",
+            titleEmphasis: "everything else.",
+            copy: "{app} keeps an eye on the screens, so you can keep an eye on the kids. One daily time budget per child, shared across every phone and tablet they own, plus allowed hours, app rules and schedules you set in a minute.",
+            openDashboard: "Open the dashboard",
+            startFree: "Start for free",
+            seeFeatures: "See what it does",
+            freePlan: "Free for one child and one device",
+            noCard: "No credit card",
+            offline: "Works offline on the device"
+        },
+        dial: {
+            child: "Lucas · today",
+            left: "left of {total}"
+        },
+        request: {
+            title: "Mia asks for 20 minutes",
+            source: "From the block screen",
+            approve: "Approve",
+            deny: "Deny"
+        },
+        homework: {
+            title: "Homework, {time}",
+            detail: "Only school apps are open"
+        },
+        overview: {
+            eyebrow: "Everything in one place",
+            titleLead: "The rules you already have in your head,",
+            titleEmphasis: "written down once.",
+            intro: "The controls you expect from Qustodio or Xbox Family Settings, for phones and tablets, with one screen time budget per child no matter how many devices they use."
+        },
+        budget: {
+            phone: "Phone",
+            tablet: "Tablet",
+            together: "Together",
+            title: "One time budget per child",
+            text: "Daily limits are shared across all of a child's devices. Extend with 10 to 60 extra minutes in one tap, or answer their request by email."
+        },
+        hours: {
+            title: "Allowed hours",
+            text: "Devices are fully blocked outside the hours you set, per weekday. Holiday mode relaxes the rules between two dates and switches itself off."
+        },
+        apps: {
+            title: "App policies",
+            text: "Always allow, always block, or follow the budget. Block Settings and the app store, and route DNS through NextDNS."
+        },
+        location: {
+            title: "Where are they?",
+            text: "Ask any paired device for its position and see it on the map, with its accuracy and when it answered."
+        },
+        schedules: {
+            homework: "Homework",
+            blockAll: "Block all",
+            title: "Schedules",
+            text: "Homework time with only school apps, or no screens at all on Sunday evenings. Pick the days and hours, done."
+        },
+        timeline: {
+            installed: "Installed",
+            wifi: "Joined Wi-Fi",
+            wifiName: "Grandma's house",
+            vpn: "VPN connected",
+            title: "Activity timeline",
+            text: "New apps, Wi-Fi networks, VPNs, protection pauses and extra time, all in one feed per device."
+        },
+        pause: {
+            code: "One time code · protection resumes at {time}",
+            title: "Pause with a PIN or a code",
+            text: "Unlock a device with its offline PIN or a one time code from the dashboard. PIN unlocks always switch protection back on by themselves, and you get notified."
+        },
+        steps: {
+            eyebrow: "Up and running in minutes",
+            title: "How it works",
+            addTitle: "Add your child",
+            addText: "Sign in with Google, Microsoft, Apple or an email link, add a child and pick their daily limits and hours.",
+            pairTitle: "Pair the device",
+            pairText: "Install the app on the child's Android or iOS device and scan the QR code shown in your dashboard.",
+            relaxTitle: "Get on with your day",
+            relaxText: "Rules apply instantly. Adjust anything from the dashboard, give extra time, or pause protection with a code."
+        },
+        cta: {
+            eyebrow: "Free to start",
+            titleLead: "One child, one device,",
+            titleEmphasis: "zero cost.",
+            titleTail: "Upgrade when the family grows.",
+            create: "Create your family",
+            compare: "Compare plans"
+        }
+    },
+    features: {
+        seoTitle: "Features",
+        seoDescription: "Everything Saidatela can do on Android and iOS devices.",
+        eyebrow: "Features",
+        titleLead: "What {app} does",
+        titleEmphasis: "on each platform.",
+        titleTail: "",
+        intro: "Android offers the deepest control because apps can act as a device administrator. On iOS {app} builds on Apple's Screen Time API, which is powerful but comes with a few platform limits, listed honestly below.",
+        feature: "Feature",
+        yes: "Yes",
+        partial: "Partial",
+        no: "No",
+        comparePlans: "Compare plans",
+        startFree: "Start for free",
+        rows: {
+            budget: {
+                name: "Daily screen time budget",
+                description: "One limit per child, synced across every device. Per weekday limits.",
+                note: "iOS measures usage through Screen Time thresholds, so it is accurate to the minute rather than the second."
+            },
+            extraTime: {name: "Extra time", description: "Parents extend today's allowance by 10, 20, 30, 45 or 60 minutes."},
+            hours: {name: "Allowed hours", description: "Outside the allowed time of day the device is completely blocked."},
+            holiday: {name: "Holiday mode", description: "Different limits and hours between two dates, disabled automatically afterwards."},
+            appPolicies: {
+                name: "App policies: always allow / always block",
+                description: "Per app rules that override the budget or forbid an app entirely.",
+                note: "On iOS apps are selected on the child device (Apple does not expose app identities to the web), the rest is managed from the dashboard."
+            },
+            blockSettings: {name: "Block system Settings", description: "Prevent the child from opening the OS settings.", note: "Apple's Screen Time API cannot block the Settings app."},
+            blockStore: {name: "Block the app store", description: "Prevent installing new apps."},
+            nextdns: {name: "NextDNS integration", description: "Encrypted DNS through your NextDNS configuration for filtering.", note: "iOS installs a DNS profile that must be enabled once in Settings."},
+            schedules: {name: "Schedules", description: "Allow only specific apps, or block everything, on given weekdays and hours."},
+            location: {name: "Location requests", description: "Ask a device for its position and see it on the map."},
+            timeline: {name: "Activity timeline", description: "App installs, Wi-Fi networks, VPN connections, protection pauses, extra time.", note: "iOS cannot report installed apps."},
+            tamper: {name: "Tamper resistance", description: "Device administrator, protected settings screens, uninstall protection.", note: "iOS relies on Screen Time's built in app removal restriction."},
+            pin: {name: "Offline PIN and online codes", description: "Pause protection with a PIN set on the device, or with a one time code from the dashboard."},
+            notifications: {name: "Child notifications", description: "15 and 5 minutes before the budget runs out or the device locks. Extra time received."},
+            mcp: {name: "MCP server", description: "Let MCP clients such as AI assistants manage the family: screen time answers, rules, devices and extra-time requests. Max plan only."}
+        }
+    },
+    pricing: {
+        seoTitle: "Pricing",
+        seoDescription: "Free, Plus and Max plans for Saidatela.",
+        eyebrow: "Pricing",
+        titleLead: "Simple yearly plans,",
+        titleEmphasis: "no surprises.",
+        intro: "Start free with one child and one device. Upgrade when the family grows. Paid plans are billed yearly through Creem and can be cancelled at any time.",
+        promo: "{plan} is free for every family until {date}",
+        promoTail: "while we test {app}. No payment needed, just sign up.",
+        mostFamilies: "Most families",
+        includesMcp: "Includes MCP",
+        perYear: "per year",
+        freeForever: "Free forever",
+        perMonth: "About {price} a month",
+        startFree: "Start for free",
+        choose: "Choose {plan}",
+        vatNote: "Prices include VAT where applicable. You can manage or cancel your subscription from the family page of the dashboard."
+    },
+    plans: {
+        parents: {one: "{count} parent account", other: "{count} linked parent accounts"},
+        children: {one: "{count} child", other: "{count} children"},
+        devices: {one: "{count} device per child", other: "{count} devices per child"},
+        customSchedules: "Custom schedules",
+        noCustomSchedules: "No custom schedules",
+        mcp: "MCP server for AI assistants",
+        noMcp: "No MCP server",
+        core: "Screen time, app policies, holiday mode",
+        location: "Location requests and activity timeline"
+    },
+    support: {
+        seoTitle: "Support",
+        seoDescription: "Get help with Saidatela.",
+        eyebrow: "Support",
+        title: "How can we help?",
+        intro: "Ask our assistant anything about setting up devices, plans or the rules you can configure. If it cannot help, it will point you to us.",
+        chatTitle: "{app} support chat",
+        contactTitle: "Contact us",
+        contactLead: "The chat assistant is not configured yet. Send an email to",
+        contactTail: "and we will get back to you."
+    },
+    login: {
+        seoTitle: "Login",
+        eyebrow: "Parents",
+        titleLead: "Welcome",
+        titleEmphasis: "back.",
+        titleTail: "Or welcome, full stop.",
+        intro: "Sign in or create your account in one step. No passwords to remember: the first sign in creates your family, and linked parents join through an invitation.",
+        providers: "Google, personal Microsoft and Apple accounts, or a one time email link",
+        sameEmail: "Accounts with the same email address sign in to the same parent account",
+        free: "Free for one child and one device, upgrade any time",
+        inviteNotice: "You are accepting an invitation. Sign in with the email address the invitation was sent to.",
+        continueWith: "Continue with {provider}",
+        orEmail: "or use your email",
+        email: "Email address",
+        emailPlaceholder: "you@example.com",
+        sendLink: "Send me a sign in link",
+        linkSent: "Check your inbox: we sent you a sign in link.",
+        noMethods: "No login method is configured yet. Set the Google, Microsoft or Apple client ids, or the SMTP password."
+    },
+    invite: {
+        seoTitle: "Invitation",
+        title: "Family invitation",
+        missingToken: "This invitation link is missing its token.",
+        joined: "You joined the family.",
+        acceptText: "Accept the invitation to manage the inviting family together with the other parents. Your own family must be empty (no children or other parents) to join.",
+        accept: "Accept invitation",
+        signInText: "Sign in with the email address the invitation was sent to and it will be accepted automatically.",
+        signIn: "Sign in to accept"
+    },
+    error: {
+        eyebrow: "Error",
+        notFoundTitle: "Page not found",
+        notFoundText: "The page you are looking for does not exist or has moved.",
+        text: "An unexpected error occurred. Please try again.",
+        backHome: "Back to home",
+        contactSupport: "Contact support"
+    }
+}

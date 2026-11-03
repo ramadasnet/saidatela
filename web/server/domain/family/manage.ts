@@ -9,6 +9,7 @@ import {isMailConfigured, sendMail} from "../mail/send"
 import {inviteEmail} from "../mail/templates"
 import {createInvite} from "./account"
 import {serializeFamily} from "./serialize"
+import {currentLocale, localizedError} from "../../utils/i18n"
 
 // Update the family name and/or timezone and return the updated summary.
 export async function updateFamilyDetails(context: AuthContext, input: {name?: string; timezone?: string}): Promise<FamilySummary> {
@@ -30,7 +31,7 @@ export async function inviteParent(context: AuthContext, email: string): Promise
     await createInvite(family, user._id, email, token)
     const link = `${getSettings().app.url}/invite?token=${encodeURIComponent(token)}`
     if (isMailConfigured()) {
-        await sendMail({to: email, ...inviteEmail(link, user.displayName || user.email, family.name)})
+        await sendMail({to: email, ...inviteEmail(link, user.displayName || user.email, family.name, currentLocale())})
     }
     return {family: await serializeFamily(family), link: isMailConfigured() ? undefined : link}
 }
@@ -39,6 +40,6 @@ export async function inviteParent(context: AuthContext, email: string): Promise
 export async function cancelFamilyInvite(context: AuthContext, inviteId: string): Promise<void> {
     const deleted = await deleteFamilyInvite(inviteId, context.family._id)
     if (!deleted) {
-        throw createError({statusCode: 404, statusMessage: "Invitation not found"})
+        throw localizedError(404, "server.errors.inviteNotFound")
     }
 }

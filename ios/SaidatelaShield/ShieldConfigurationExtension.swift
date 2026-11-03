@@ -48,11 +48,11 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
             backgroundBlurStyle: .systemUltraThinMaterialDark,
             backgroundColor: UIColor(red: 0.10, green: 0.12, blue: 0.20, alpha: 1),
             icon: UIImage(systemName: "hand.raised.fill"),
-            title: ShieldConfiguration.Label(text: "Blocked", color: .white),
+            title: ShieldConfiguration.Label(text: String(localized: "Blocked"), color: .white),
             subtitle: ShieldConfiguration.Label(text: "\(reason.title). \(reason.message)", color: UIColor(white: 0.85, alpha: 1)),
-            primaryButtonLabel: ShieldConfiguration.Label(text: "OK", color: .black),
+            primaryButtonLabel: ShieldConfiguration.Label(text: String(localized: "OK"), color: .black),
             primaryButtonBackgroundColor: .white,
-            secondaryButtonLabel: ShieldConfiguration.Label(text: "Parent unlock", color: UIColor(white: 0.85, alpha: 1))
+            secondaryButtonLabel: ShieldConfiguration.Label(text: String(localized: "Parent unlock"), color: UIColor(white: 0.85, alpha: 1))
         )
     }
 }

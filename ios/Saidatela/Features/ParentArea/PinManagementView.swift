@@ -37,6 +37,6 @@ struct PinManagementView: View {
                 }
             }
         }
-        .navigationTitle(model.pinConfigured ? "Change PIN" : "Set PIN")
+        .navigationTitle(model.pinConfigured ? LocalizedStringKey("Change PIN") : LocalizedStringKey("Set PIN"))
     }
 }

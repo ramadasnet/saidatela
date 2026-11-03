@@ -12,9 +12,9 @@ struct AppSelectionsView: View {
     var body: some View {
         List {
             Section {
-                row(.blocked, title: "Blocked apps", detail: "Never allowed to open.", icon: "nosign")
-                row(.allowAlways, title: "Always allowed apps", detail: "Usable even when the screen time is used up (allowed hours still apply).", icon: "checkmark.seal")
-                row(.counted, title: "Apps that count as screen time", detail: "Select all categories to count everything. Needed for the time limit to be enforced.", icon: "hourglass")
+                row(.blocked, title: String(localized: "Blocked apps"), detail: String(localized: "Never allowed to open."), icon: "nosign")
+                row(.allowAlways, title: String(localized: "Always allowed apps"), detail: String(localized: "Usable even when the screen time is used up (allowed hours still apply)."), icon: "checkmark.seal")
+                row(.counted, title: String(localized: "Apps that count as screen time"), detail: String(localized: "Select all categories to count everything. Needed for the time limit to be enforced."), icon: "hourglass")
             } header: {
                 Text("Policies")
             } footer: {
@@ -25,7 +25,7 @@ struct AppSelectionsView: View {
             if !schedules.isEmpty {
                 Section("Allow-only schedules") {
                     ForEach(schedules) { schedule in
-                        row(.schedule(id: schedule.id), title: schedule.name.isEmpty ? "Schedule" : schedule.name, detail: "\(schedule.days.map { $0.label }.joined(separator: ", ")) · \(schedule.window.label)", icon: "calendar")
+                        row(.schedule(id: schedule.id), title: schedule.name.isEmpty ? String(localized: "Schedule") : schedule.name, detail: "\(schedule.days.map { $0.label }.joined(separator: ", ")) · \(schedule.window.label)", icon: "calendar")
                     }
                 }
             }

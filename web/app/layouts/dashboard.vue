@@ -2,37 +2,37 @@
     <div class="app-frame">
         <AppHeader solid />
         <div class="dashboard-frame">
-            <nav class="dashboard-nav" aria-label="Dashboard navigation">
-                <NuxtLink v-for="item in navItems" :key="item.to" :to="item.to"><component :is="item.icon" :size="18" /> {{ item.label }}</NuxtLink>
+            <nav class="dashboard-nav" :aria-label="t('dashboard.nav.label')">
+                <NuxtLink v-for="item in navItems" :key="item.to" :to="item.to"><component :is="item.icon" :size="18" /> {{ t(item.label) }}</NuxtLink>
                 <template v-if="children.list.length">
                     <span class="nav-section"
-                        >Children <span class="num">{{ children.list.length }}</span></span
+                        >{{ t("dashboard.nav.children") }} <span class="num">{{ children.list.length }}</span></span
                     >
                     <NuxtLink v-for="child in children.list" :key="child.id" class="nav-child" :to="`/dashboard/children/${child.id}`">
                         <span class="avatar" :style="{background: child.color}">{{ initials(child.name) }}</span>
                         {{ child.name }}
-                        <span class="dot" :class="{online: child.devices.some((device) => device.online)}" :title="child.devices.some((device) => device.online) ? 'A device is online' : 'All devices offline'" />
+                        <span class="dot" :class="{online: child.devices.some((device) => device.online)}" :title="t(child.devices.some((device) => device.online) ? 'dashboard.nav.someOnline' : 'dashboard.nav.allOffline')" />
                     </NuxtLink>
                 </template>
             </nav>
             <main class="dashboard-main">
                 <div v-if="childrenFailed || timeRequestBanner" class="alerts">
                     <div v-if="childrenFailed" class="alert alert-warn alert-row" role="status">
-                        Could not load your children.
-                        <button class="button button-small" type="button" @click="loadChildren">Retry</button>
+                        {{ t("dashboard.layout.childrenFailed") }}
+                        <button class="button button-small" type="button" @click="loadChildren">{{ t("dashboard.actions.retry") }}</button>
                     </div>
                     <div v-if="timeRequestBanner" class="alert alert-row" :class="`alert-${timeRequestBanner.tone}`" role="status">
-                        {{ timeRequestBanner.message }}
-                        <button class="button button-small" type="button" @click="dismissTimeRequestBanner">Dismiss</button>
+                        {{ t(timeRequestBanner.message) }}
+                        <button class="button button-small" type="button" @click="dismissTimeRequestBanner">{{ t("dashboard.actions.dismiss") }}</button>
                     </div>
                 </div>
                 <slot />
             </main>
         </div>
-        <nav class="mobile-tabs" aria-label="Dashboard sections">
+        <nav class="mobile-tabs" :aria-label="t('dashboard.nav.mobileLabel')">
             <NuxtLink v-for="item in navItems" :key="item.to" :to="item.to" :class="{'child-active': item.to === '/dashboard' && route.path.startsWith('/dashboard/children')}">
                 <component :is="item.icon" :size="20" />
-                {{ item.short }}
+                {{ t(item.short) }}
             </NuxtLink>
         </nav>
     </div>
@@ -41,13 +41,17 @@
 <script setup lang="ts">
 // Dashboard shell with the side navigation; children are loaded once and shared through the store.
 import {Activity, LayoutDashboard, MapPin, UserRound, Users} from "lucide-vue-next"
+import type {Component} from "vue"
+import type {MessageKey} from "~~/shared/i18n"
 
-const navItems = [
-    {to: "/dashboard", label: "Overview", short: "Overview", icon: LayoutDashboard},
-    {to: "/dashboard/map", label: "Map", short: "Map", icon: MapPin},
-    {to: "/dashboard/timeline", label: "Timeline", short: "Timeline", icon: Activity},
-    {to: "/dashboard/family", label: "Family & plan", short: "Family", icon: Users},
-    {to: "/dashboard/account", label: "Account", short: "Account", icon: UserRound}
+const {t} = useI18n()
+// The mobile bottom bar uses the short labels.
+const navItems: {to: string; label: MessageKey; short: MessageKey; icon: Component}[] = [
+    {to: "/dashboard", label: "dashboard.nav.overview", short: "dashboard.nav.overviewShort", icon: LayoutDashboard},
+    {to: "/dashboard/map", label: "dashboard.nav.map", short: "dashboard.nav.mapShort", icon: MapPin},
+    {to: "/dashboard/timeline", label: "dashboard.nav.timeline", short: "dashboard.nav.timelineShort", icon: Activity},
+    {to: "/dashboard/family", label: "dashboard.nav.family", short: "dashboard.nav.familyShort", icon: Users},
+    {to: "/dashboard/account", label: "dashboard.nav.account", short: "dashboard.nav.accountShort", icon: UserRound}
 ]
 const children = useChildrenStore()
 const auth = useAuthStore()
@@ -74,15 +78,14 @@ onMounted(() => {
     }
 })
 
-// Banner for one-click email decisions (?timeRequest=approved / already-approved / ...).
-// Mirrors timeRequestAlert() in server/domain/mail/templates.ts (kept local so no server code ships to the browser).
-const timeRequestMessages: Record<string, {tone: string; message: string}> = {
-    approved: {tone: "success", message: "Extra time approved and sent to the child's devices."},
-    denied: {tone: "info", message: "The extra-time request was denied."},
-    "already-approved": {tone: "info", message: "This request was already approved by the other parent."},
-    "already-denied": {tone: "info", message: "This request was already denied by the other parent."},
-    expired: {tone: "error", message: "This extra-time request has expired."},
-    invalid: {tone: "error", message: "This extra-time link is invalid."}
+// Banner for one-click email decisions: the email links land on ?timeRequest=approved / already-approved / ...
+const timeRequestMessages: Record<string, {tone: string; message: MessageKey}> = {
+    approved: {tone: "success", message: "dashboard.timeRequestBanner.approved"},
+    denied: {tone: "info", message: "dashboard.timeRequestBanner.denied"},
+    "already-approved": {tone: "info", message: "dashboard.timeRequestBanner.alreadyApproved"},
+    "already-denied": {tone: "info", message: "dashboard.timeRequestBanner.alreadyDenied"},
+    expired: {tone: "error", message: "dashboard.timeRequestBanner.expired"},
+    invalid: {tone: "error", message: "dashboard.timeRequestBanner.invalid"}
 }
 const timeRequestBanner = computed(() => {
     const value = route.query.timeRequest

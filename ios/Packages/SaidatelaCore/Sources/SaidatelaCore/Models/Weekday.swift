@@ -20,16 +20,10 @@ public enum Weekday: String, Codable, CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// Human readable short label.
+    /// Short label in the user's language (`Mon`, `seg.`, `Mo.`).
     public var label: String {
-        switch self {
-        case .mon: return "Mon"
-        case .tue: return "Tue"
-        case .wed: return "Wed"
-        case .thu: return "Thu"
-        case .fri: return "Fri"
-        case .sat: return "Sat"
-        case .sun: return "Sun"
-        }
+        // `shortWeekdaySymbols` starts on Sunday, `allCases` on Monday.
+        let index = ((Weekday.allCases.firstIndex(of: self) ?? 0) + 1) % 7
+        return Calendar.current.shortWeekdaySymbols[index]
     }
 }

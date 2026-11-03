@@ -11,7 +11,8 @@ definePageMeta({
     }
 })
 
-useSeoMeta({title: "Login"})
+const {t} = useI18n()
+useSeoMeta({title: () => t("site.login.seoTitle")})
 
 const config = useRuntimeConfig()
 // Which login methods are configured is resolved per request: build time config misses secrets
@@ -49,7 +50,7 @@ function providerUrl(provider: string): string {
 }
 
 async function sendLink() {
-    await run(() => api<{sent: boolean}>("/api/auth/magic-link", {method: "POST", body: {email: email.value, redirect: redirect.value, invite: invite.value, timezone: timezone.value}}), "Check your inbox: we sent you a sign in link.")
+    await run(() => api<{sent: boolean}>("/api/auth/magic-link", {method: "POST", body: {email: email.value, redirect: redirect.value, invite: invite.value, timezone: timezone.value}}), t("site.login.linkSent"))
 }
 </script>
 
@@ -57,18 +58,20 @@ async function sendLink() {
     <div class="shell page-shell">
         <div class="auth-layout">
             <section>
-                <p class="eyebrow">Parents</p>
-                <h1>Welcome <em>back.</em> Or welcome, full stop.</h1>
-                <p class="muted" style="font-size: 1.05rem; max-width: 520px">Sign in or create your account in one step. No passwords to remember: the first sign in creates your family, and linked parents join through an invitation.</p>
+                <p class="eyebrow">{{ t("site.login.eyebrow") }}</p>
+                <h1>
+                    {{ t("site.login.titleLead") }} <em>{{ t("site.login.titleEmphasis") }}</em> {{ t("site.login.titleTail") }}
+                </h1>
+                <p class="muted" style="font-size: 1.05rem; max-width: 520px">{{ t("site.login.intro") }}</p>
                 <ul class="auth-points">
-                    <li><Check :size="16" /> Google, personal Microsoft and Apple accounts, or a one time email link</li>
-                    <li><Check :size="16" /> Accounts with the same email address sign in to the same parent account</li>
-                    <li><Check :size="16" /> Free for one child and one device, upgrade any time</li>
+                    <li><Check :size="16" /> {{ t("site.login.providers") }}</li>
+                    <li><Check :size="16" /> {{ t("site.login.sameEmail") }}</li>
+                    <li><Check :size="16" /> {{ t("site.login.free") }}</li>
                 </ul>
             </section>
             <section class="card">
                 <div class="alerts" v-if="route.query.error || invite">
-                    <p v-if="invite" class="alert alert-info">You are accepting an invitation. Sign in with the email address the invitation was sent to.</p>
+                    <p v-if="invite" class="alert alert-info">{{ t("site.login.inviteNotice") }}</p>
                     <p v-if="route.query.error" class="alert alert-error">{{ route.query.error }}</p>
                 </div>
                 <div class="login-list">
@@ -81,7 +84,7 @@ async function sendLink() {
                                 <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.6 4.59 1.8l3.44-3.44A11.97 11.97 0 0 0 1.32 6.58l4.01 3.1A7.15 7.15 0 0 1 12 4.78z" />
                             </svg>
                         </span>
-                        <span>Continue with Google</span>
+                        <span>{{ t("site.login.continueWith", {provider: "Google"}) }}</span>
                         <ArrowRight :size="17" />
                     </a>
                     <a v-if="flags.microsoftLogin" class="login-option" :href="providerUrl('microsoft')">
@@ -93,7 +96,7 @@ async function sendLink() {
                                 <path fill="#FFB900" d="M12.5 12.5H23V23H12.5z" />
                             </svg>
                         </span>
-                        <span>Continue with Microsoft</span>
+                        <span>{{ t("site.login.continueWith", {provider: "Microsoft"}) }}</span>
                         <ArrowRight :size="17" />
                     </a>
                     <a v-if="flags.appleLogin" class="login-option" :href="providerUrl('apple')">
@@ -105,23 +108,23 @@ async function sendLink() {
                                 />
                             </svg>
                         </span>
-                        <span>Continue with Apple</span>
+                        <span>{{ t("site.login.continueWith", {provider: "Apple"}) }}</span>
                         <ArrowRight :size="17" />
                     </a>
                 </div>
                 <template v-if="flags.magicLinkLogin">
-                    <div v-if="flags.googleLogin || flags.microsoftLogin || flags.appleLogin" class="divider">or use your email</div>
+                    <div v-if="flags.googleLogin || flags.microsoftLogin || flags.appleLogin" class="divider">{{ t("site.login.orEmail") }}</div>
                     <form class="stack" @submit.prevent="sendLink">
                         <label class="field">
-                            Email address
-                            <input v-model="email" class="input" type="email" required autocomplete="email" placeholder="you@example.com" />
+                            {{ t("site.login.email") }}
+                            <input v-model="email" class="input" type="email" required autocomplete="email" :placeholder="t('site.login.emailPlaceholder')" />
                         </label>
-                        <button class="button button-primary button-large" type="submit" :disabled="busy || !email"><Mail :size="17" /> Send me a sign in link</button>
+                        <button class="button button-primary button-large" type="submit" :disabled="busy || !email"><Mail :size="17" /> {{ t("site.login.sendLink") }}</button>
                         <p v-if="success" class="alert alert-success">{{ success }}</p>
                         <p v-if="error" class="alert alert-error">{{ error }}</p>
                     </form>
                 </template>
-                <p v-if="!flags.googleLogin && !flags.microsoftLogin && !flags.appleLogin && !flags.magicLinkLogin" class="alert alert-warn">No login method is configured yet. Set the Google, Microsoft or Apple client ids, or the SMTP password.</p>
+                <p v-if="!flags.googleLogin && !flags.microsoftLogin && !flags.appleLogin && !flags.magicLinkLogin" class="alert alert-warn">{{ t("site.login.noMethods") }}</p>
             </section>
         </div>
     </div>

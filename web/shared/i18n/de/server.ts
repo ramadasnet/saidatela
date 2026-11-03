@@ -1,0 +1,121 @@
+// German texts produced by the server: API errors, emails and dashboard notifications.
+import type {Messages} from "../en"
+
+const server: Messages["server"] = {
+    errors: {
+        tooManyRequests: "Zu viele Anfragen, bitte versuche es später erneut",
+        invalidId: "Ungültige Kennung",
+        invalidRequest: "Einige der übermittelten Werte sind ungültig",
+        authRequired: "Anmeldung erforderlich",
+        ownerOnly: "Nur der Familienverwalter kann das tun",
+        familyMissing: "Der Familieneintrag fehlt",
+        unknownProvider: "Unbekannter Anmeldeanbieter",
+        missingLoginToken: "Anmeldetoken fehlt",
+        loginFailed: "Anmeldung fehlgeschlagen",
+        loginCancelled: "Die Anmeldung wurde abgebrochen oder abgelehnt",
+        emailLoginNotConfigured: "Die Anmeldung per E-Mail ist nicht eingerichtet",
+        loginLinkInvalid: "Dieser Anmeldelink ist ungültig oder abgelaufen",
+        providerFailed: "Anmeldung mit {provider} fehlgeschlagen ({status})",
+        loginSessionExpired: "Die Anmeldesitzung ist ungültig oder abgelaufen, bitte versuche es erneut",
+        profileUnreadable: "Das {provider}-Profil konnte nicht gelesen werden",
+        microsoftPersonalOnly: "Es werden nur private Microsoft-Konten unterstützt. Für Arbeits- oder Schulkonten nutze bitte eine andere Anmeldeoption.",
+        providerNotConfigured: "Die Anmeldung mit {provider} ist nicht eingerichtet",
+        mcpDisabled: "Der MCP-Zugriff ist deaktiviert. Aktiviere ihn in den Kontoeinstellungen.",
+        mcpPlan: "MCP ist im Max-Tarif verfügbar. Wechsle den Tarif, um es zu nutzen.",
+        mcpSessionInvalid: "Diese Assistenten-Sitzung ist nicht mehr gültig. Erstelle in den Kontoeinstellungen eine neue.",
+        mcpEnableFirst: "Aktiviere MCP in den Kontoeinstellungen, bevor du einen Assistenten verbindest.",
+        noVerifiedEmail: "Dein Konto hat keine bestätigte E-Mail-Adresse",
+        parentLimit: {one: "Dein {plan}-Tarif erlaubt {count} Elternkonto", other: "Dein {plan}-Tarif erlaubt {count} Elternkonten"},
+        alreadyMember: "Dieses Elternteil gehört bereits zu deiner Familie",
+        inviteInvalid: "Diese Einladung ist ungültig oder abgelaufen",
+        inviteWrongEmail: "Diese Einladung wurde an {email} gesendet",
+        inviteFamilyGone: "Die einladende Familie existiert nicht mehr",
+        inviteFamilyFull: "Die einladende Familie hat ihr Limit an Elternkonten erreicht",
+        leaveFamilyFirst: "Entferne deine Kinder und die anderen Elternteile aus deiner aktuellen Familie, bevor du einer anderen beitrittst",
+        ownerCannotBeRemoved: "Der Familienverwalter kann nicht entfernt werden",
+        parentNotFound: "Elternteil in dieser Familie nicht gefunden",
+        inviteNotFound: "Einladung nicht gefunden",
+        childLimit: {one: "Dein {plan}-Tarif erlaubt {count} Kind. Wechsle den Tarif, um weitere hinzuzufügen.", other: "Dein {plan}-Tarif erlaubt {count} Kinder. Wechsle den Tarif, um weitere hinzuzufügen."},
+        deviceLimit: {one: "Dein {plan}-Tarif erlaubt {count} Gerät pro Kind. Wechsle den Tarif, um weitere hinzuzufügen.", other: "Dein {plan}-Tarif erlaubt {count} Geräte pro Kind. Wechsle den Tarif, um weitere hinzuzufügen."},
+        schedulesRequirePlan: "Eigene Zeitpläne erfordern den Plus- oder Max-Tarif",
+        extraTimePreset: "Die Extrazeit muss {presets} Minuten betragen",
+        childNotFound: "Kind nicht gefunden",
+        deviceNotFound: "Gerät nicht gefunden",
+        requestNotFound: "Anfrage nicht gefunden",
+        requestAlreadyApproved: "Diese Anfrage wurde bereits genehmigt",
+        requestAlreadyDenied: "Diese Anfrage wurde bereits abgelehnt",
+        requestExpired: "Diese Anfrage ist abgelaufen",
+        billingNotConfigured: "Die Abrechnung ist noch nicht eingerichtet",
+        checkoutFailed: "Creem hat keinen Bezahllink zurückgegeben",
+        noBillingAccount: "Diese Familie hat noch kein Abrechnungskonto",
+        pinNeedsReactivation: "Beim Entsperren mit PIN ist die automatische Reaktivierung Pflicht",
+        reactivationPreset: "Die automatische Reaktivierung muss nach {presets} Minuten erfolgen",
+        deviceAlreadyPaired: "Dieses Gerät ist bereits gekoppelt",
+        deviceNotPaired: "Dieses Gerät wurde noch nicht gekoppelt",
+        deviceNotCovered: "Dieses Gerät ist nicht in deinem Tarif enthalten. Wechsle den Tarif, um es wieder zu nutzen.",
+        pairingCodeInvalid: "Ungültiger oder abgelaufener Kopplungscode",
+        pairingCodeUsed: "Dieser Kopplungscode wurde bereits verwendet",
+        wrongPlatform: "Dieses Gerät wurde als {platform} registriert",
+        childGone: "Das Kind dieses Geräts existiert nicht mehr",
+        deactivationCodeInvalid: "Ungültiger oder abgelaufener Deaktivierungscode",
+        commandNotFound: "Befehl nicht gefunden",
+        deviceTokenRequired: "Geräte-Token erforderlich",
+        deviceNotLinked: "Das Gerät ist nicht verknüpft"
+    },
+    mail: {
+        linkFallback: "Falls der Button nicht funktioniert, öffne diesen Link: {url}",
+        magicLink: {
+            subject: "Bei {app} anmelden",
+            text: "Melde dich mit diesem Link bei {app} an: {link}\n\nDer Link läuft in {minutes} Minuten ab. Falls du ihn nicht angefordert hast, kannst du diese E-Mail ignorieren.",
+            title: "Anmelden",
+            body: "Melde dich über den Button unten an. Der Link läuft in {minutes} Minuten ab. Falls du ihn nicht angefordert hast, kannst du diese E-Mail ignorieren.",
+            action: "Bei {app} anmelden"
+        },
+        invite: {
+            subject: "{inviter} hat dich zu {family} bei {app} eingeladen",
+            text: "{inviter} hat dich eingeladen, {family} bei {app} zu verwalten. Nimm die Einladung hier an: {link}",
+            title: "Du wurdest eingeladen",
+            body: "{inviter} hat dich eingeladen, {family} bei {app} mitzuverwalten. Melde dich mit der E-Mail-Adresse an, an die diese Einladung gesendet wurde.",
+            action: "Einladung annehmen"
+        },
+        timeRequest: {
+            subject: "{child} bittet bei {app} um {minutes} Minuten mehr",
+            title: "{child} bittet um {minutes} Minuten mehr",
+            body: "Die Bildschirmzeit von {child} ist aufgebraucht und {child} bittet um {minutes} Minuten mehr. Nutze einen der Buttons unten: Über die Anfrage kann nur einmal entschieden werden.",
+            bodyOnDevice: "Die Bildschirmzeit von {child} auf {device} ist aufgebraucht und {child} bittet um {minutes} Minuten mehr. Nutze einen der Buttons unten: Über die Anfrage kann nur einmal entschieden werden.",
+            expires: "Die Links laufen in {expiry} Minuten ab.",
+            approve: "{minutes} Min. genehmigen",
+            deny: "Anfrage ablehnen",
+            approveLink: "Genehmigen ({minutes} Min.): {url}",
+            denyLink: "Ablehnen: {url}"
+        }
+    },
+    notifications: {
+        devicePaired: {title: "Gerät gekoppelt", message: "{device} ist jetzt durch Saidatela geschützt."},
+        memberJoined: {title: "Elternteil beigetreten", message: "{name} ist deiner Familie beigetreten"},
+        planChanged: {title: "Tarif aktualisiert", message: "Deine Familie nutzt jetzt den {plan}-Tarif."},
+        promoEnded: {
+            title: "Kostenloses {promo} beendet",
+            message: "Deine Familie nutzt jetzt den {plan}-Tarif: Nur {children} und {devices} pro Kind bleiben geschützt. Schließe ein Abo ab, um wieder alle zu schützen.",
+            children: {one: "das erste Kind", other: "die ersten {count} Kinder"},
+            devices: {one: "das erste Gerät", other: "die ersten {count} Geräte"}
+        },
+        pinUnlock: {
+            title: "Gerät mit PIN entsperrt",
+            message: "{device} wurde mit der Offline-PIN entsperrt. Der Schutz wird in {minutes} Minuten automatisch wieder aktiviert.",
+            messageUntil: "{device} wurde mit der Offline-PIN entsperrt. Der Schutz wird am {reactivateAt} automatisch wieder aktiviert.",
+            messageManual: "{device} wurde mit der Offline-PIN entsperrt."
+        },
+        tampered: {
+            title: "Schutz manipuliert",
+            device_admin_removed: "Auf {device} wurde der Geräteadministrator deaktiviert. Bitte überprüfe das Gerät.",
+            accessibility_disabled: "Auf {device} wurde der Bedienungshilfen-Dienst ausgeschaltet. Bitte überprüfe das Gerät.",
+            authorization_revoked: "Auf {device} wurde die Bildschirmzeit-Berechtigung widerrufen. Bitte überprüfe das Gerät."
+        },
+        timeRequested: {title: "Extrazeit angefragt", message: "{child} bittet um {minutes} Minuten mehr"},
+        timeApproved: {title: "Extrazeit genehmigt", message: "{child} hat {minutes} Minuten mehr bekommen ({by})", messageViaLink: "{child} hat {minutes} Minuten mehr bekommen (E-Mail-Link)"},
+        timeDenied: {title: "Extrazeit abgelehnt", message: "Die Anfrage von {child} über {minutes} Minuten wurde abgelehnt ({by})", messageViaLink: "Die Anfrage von {child} über {minutes} Minuten wurde abgelehnt (E-Mail-Link)"}
+    }
+}
+
+export default server

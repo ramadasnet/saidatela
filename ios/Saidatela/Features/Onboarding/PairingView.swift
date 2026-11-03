@@ -95,7 +95,7 @@ struct PairingView: View {
             } label: {
                 HStack {
                     if viewModel.isPairing { ProgressView().tint(.white) }
-                    Text(viewModel.isPairing ? "Pairing…" : "Pair device")
+                    Text(viewModel.isPairing ? LocalizedStringKey("Pairing…") : LocalizedStringKey("Pair device"))
                 }
                 .frame(maxWidth: .infinity)
             }

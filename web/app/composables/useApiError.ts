@@ -1,12 +1,13 @@
-// Extract a readable message from a failed $fetch call.
-export function apiErrorMessage(error: unknown, fallback = "Something went wrong"): string {
+// Extract a readable message from a failed $fetch call. The API puts the text in the visitor's
+// language in `message`; `statusMessage` stays English because HTTP reason phrases must be ASCII.
+export function apiErrorMessage(error: unknown, fallback: string): string {
     if (error && typeof error === "object") {
         const data = (error as {data?: {statusMessage?: string; message?: string}}).data
-        if (data?.statusMessage) {
-            return data.statusMessage
-        }
         if (data?.message) {
             return data.message
+        }
+        if (data?.statusMessage) {
+            return data.statusMessage
         }
         if ("statusMessage" in error && typeof error.statusMessage === "string") {
             return error.statusMessage
@@ -26,6 +27,7 @@ export function api<T = {ok: boolean}>(url: string, options?: {method?: "GET" | 
 
 // Run an API call while tracking a busy flag and an error message.
 export function useApiAction() {
+    const {t} = useI18n()
     const busy = ref(false)
     const error = ref("")
     const success = ref("")
@@ -39,7 +41,7 @@ export function useApiAction() {
             success.value = successMessage
             return result
         } catch (cause) {
-            error.value = apiErrorMessage(cause)
+            error.value = apiErrorMessage(cause, t("common.errors.generic"))
             return undefined
         } finally {
             busy.value = false

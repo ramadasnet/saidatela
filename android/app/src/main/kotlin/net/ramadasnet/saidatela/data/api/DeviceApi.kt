@@ -1,6 +1,7 @@
 package net.ramadasnet.saidatela.data.api
 
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -88,7 +89,8 @@ class DeviceApi(
     /** Executes a JSON request and decodes the response, converting HTTP errors into ApiException. */
     private suspend fun <Req, Res> call(method: String, path: String, body: Req?, requestSerializer: KSerializer<Req>?, responseSerializer: KSerializer<Res>, authenticated: Boolean = true): Res = withContext(Dispatchers.IO) {
         val base = baseUrlProvider().trimEnd('/')
-        val builder = Request.Builder().url(base + path).header("Accept", "application/json")
+        // The server localizes error messages; the default locale follows the per-app language on Android 13+.
+        val builder = Request.Builder().url(base + path).header("Accept", "application/json").header("Accept-Language", Locale.getDefault().toLanguageTag())
         appVersionProvider?.invoke()?.let { builder.header("X-App-Version", it) }
         osVersionProvider?.invoke()?.let { builder.header("X-OS-Version", it) }
 
@@ -120,10 +122,11 @@ class DeviceApi(
         }
     }
 
-    /** Builds an ApiException from an error response body. */
+    /** Builds an ApiException from an error response body, preferring the localized `message`. */
     private fun toApiException(code: Int, text: String, retryAfter: String?): ApiException {
         val message = try {
-            json.decodeFromString(ApiErrorBody.serializer(), text).statusMessage.ifBlank { "HTTP $code" }
+            val body = json.decodeFromString(ApiErrorBody.serializer(), text)
+            body.message?.takeIf { it.isNotBlank() } ?: body.statusMessage.ifBlank { "HTTP $code" }
         } catch (ignored: Exception) {
             "HTTP $code"
         }

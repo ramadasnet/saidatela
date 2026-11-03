@@ -99,6 +99,19 @@ Plan limits are also enforced on read: devices beyond the plan (first children a
 - `shared/` - types and pure rules (time zones, effective daily limits, holiday mode, schedules) shared by server, client and tests.
 - `tests/` - `bun test` unit tests.
 
+## Translations
+
+The website, the dashboard, emails, notifications and API errors are translated without an i18n library. Supported languages are listed in `shared/i18n/index.ts` (`locales`: `en`, `pt-BR`, `de`); English is the fallback.
+
+- Dictionaries: `shared/i18n/<locale>/` with one file per area: `common` (shared words, relative times), `site` (public pages), `dashboard`, `server` (API errors, emails, notifications). English defines the keys; other languages are typed against it, so a missing or extra key fails `bun run typecheck`, and `tests/i18n.test.ts` checks that placeholders match.
+- Texts use `{name}` placeholders. Count dependent texts are objects with plural categories (`{one: "...", other: "..."}`) chosen by `Intl.PluralRules` from the `count` parameter.
+- Choosing the language: `?lang=<locale>` (also used by the `hreflang` links), then the `sdt_locale` cookie set by the language selector in the footer and the account page, then `Accept-Language`. A signed-in parent's choice is saved in the account (`PATCH /api/account {locale}`) and restored at login; emails to that parent use it.
+- Client code uses `useI18n()` (`t`, `locale`, `setLocale` and date, time, duration and price formatters). Server code uses `tr()` and `localizedError()` from `server/utils/i18n.ts`, which read the request language through Nitro's async context. Errors keep an English `statusMessage` and put the translated text in `message`.
+- Notifications store translation keys and parameters (`notifications.i18n`) and are rendered in the reader's language when listed.
+- MCP tools and responses stay in English.
+
+To add a language: add it to `locales` and `localeNames` in `shared/i18n/index.ts` (plus `matchLocale` aliases if needed) and to `messageLoaders`, copy `shared/i18n/en/` to `shared/i18n/<locale>/` and translate it, register it in `server/utils/i18n.ts`, then add the Android resources (`android/app/src/main/res/values-<lang>/strings.xml` and `res/xml/locales_config.xml`) and the iOS `<lang>.lproj` strings (see the app READMEs).
+
 ## Parent API
 
 All routes require the parent session unless noted. The dashboard sends it as a cookie. `POST /api/mcp` accepts that cookie or `Authorization: Bearer`. MCP is opt-in and requires the Max plan (`plans.<plan>.mcp`): a session created for an MCP client is accepted only by that endpoint, and turning MCP off or losing the plan revokes it. Responses are JSON.
@@ -106,7 +119,7 @@ All routes require the parent session unless noted. The dashboard sends it as a 
 | Route                                                                                                                                                          | Purpose                                                                          |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `GET /api/me`                                                                                                                                                  | Current parent (public)                                                          |
-| `GET/PATCH /api/account` · `POST /api/account/agent-session`                                                                                                   | Account preferences (MCP opt-in) and an MCP-only session                         |
+| `GET/PATCH /api/account` · `POST /api/account/agent-session`                                                                                                   | Account preferences (MCP opt-in, language) and an MCP-only session               |
 | `POST /api/mcp`                                                                                                                                                | MCP tools for the signed-in parent. Max plan only, refused unless MCP is enabled |
 | `GET /api/auth/{google,microsoft,apple}` · `GET /api/auth/providers` · `POST /api/auth/magic-link` · `POST /api/auth/logout`                                   | Authentication                                                                   |
 | `GET/PATCH /api/family` · `POST /api/family/invites` · `DELETE /api/family/invites/:id` · `POST /api/family/invites/accept` · `DELETE /api/family/members/:id` | Family and linked parents                                                        |

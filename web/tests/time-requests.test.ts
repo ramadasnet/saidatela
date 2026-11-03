@@ -3,7 +3,7 @@ import {describe, expect, test} from "bun:test"
 
 process.env.SDT_security_sessionSecret = "test-secret"
 
-const {timeRequestAlert, timeRequestEmail} = await import("../server/domain/mail/templates")
+const {timeRequestEmail} = await import("../server/domain/mail/templates")
 const {planTimeRequestDecision, timeRequestExpiryClause} = await import("../server/domain/time-requests/requests")
 const {parseSettings} = await import("../server/utils/settings")
 const {readFileSync} = await import("node:fs")
@@ -30,15 +30,13 @@ describe("time requests", () => {
         expect(email.html).toContain("https://app/deny")
     })
 
-    test("dashboard banners cover first and second clicks", () => {
-        expect(timeRequestAlert("approved")?.tone).toBe("success")
-        expect(timeRequestAlert("denied")?.message).toMatch(/denied/i)
-        expect(timeRequestAlert("already-approved")?.message).toMatch(/already approved/i)
-        expect(timeRequestAlert("already-denied")?.message).toMatch(/already denied/i)
-        expect(timeRequestAlert("expired")?.tone).toBe("error")
-        expect(timeRequestAlert("invalid")?.tone).toBe("error")
-        expect(timeRequestAlert("something-else")).toBeNull()
-        expect(timeRequestAlert(undefined)).toBeNull()
+    test("email is localized and escapes names", () => {
+        const email = timeRequestEmail("<b>Lia</b>", "", 15, "https://app/approve", "https://app/deny", 60, "de")
+        expect(email.subject).toContain("15")
+        expect(email.html).toContain('lang="de"')
+        expect(email.html).toContain("&lt;b&gt;Lia&lt;/b&gt;")
+        expect(email.html).not.toContain("<b>Lia</b>")
+        expect(email.text).toContain("<b>Lia</b>")
     })
 })
 

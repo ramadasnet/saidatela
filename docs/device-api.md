@@ -10,7 +10,8 @@ Contract between the child apps (Android, iOS) and the Saidatela web server. Thi
 - Weekdays are the strings `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`.
 - App identifiers (`appId`) are Android package names (`com.example.app`) or iOS bundle identifiers when known. iOS Screen Time tokens are opaque and never leave the device, see [iOS notes](#ios-notes).
 - Authentication: after pairing, every request sends `Authorization: Bearer <deviceToken>`. The token is a random 48 byte base64url string, stored securely on the device (Android Keystore backed EncryptedSharedPreferences / iOS Keychain).
-- Errors use standard HTTP codes with a JSON body `{"statusCode": 403, "statusMessage": "Invalid pairing code"}`.
+- Errors use standard HTTP codes with a JSON body `{"statusCode": 403, "statusMessage": "Invalid or expired pairing code", "message": "Ungültiger oder abgelaufener Kopplungscode"}`. `statusMessage` is always English (HTTP reason phrases are ASCII); `message` is the same text translated into the language the app asked for, and is the one to show to the user.
+- Language: apps send `Accept-Language` with the device languages (for example `pt-BR, en;q=0.8`). The server answers in English, Brazilian Portuguese or German, and falls back to English. Push messages are data only, so the apps localize every text they display themselves.
     - `401` on any authenticated call means the device was revoked or unlinked by the parent. The app must stop enforcing, clear its token and return to the pairing screen.
     - `409` on pairing means the code was already used.
     - `429` means the client should back off (retry after the `Retry-After` header, in seconds).

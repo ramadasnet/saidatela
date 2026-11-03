@@ -76,6 +76,26 @@ Everything environment specific lives in `Config/Settings.xcconfig` and is expos
 
 Override per configuration in `Debug.xcconfig` / `Release.xcconfig` or on the command line: `xcodebuild … SDT_API_BASE_URL='https:/$()/staging.example.com'` (the `$()` keeps `//` from being read as a comment).
 
+## Translations
+
+English is the development language (`options.developmentLanguage: en` in `project.yml`). The other languages are Brazilian Portuguese (`pt-BR`) and German (`de`). Each string uses its English source text as the key. Interpolated values become `%@` (String) or `%lld` (Int).
+
+| Strings                                                        | Location                                                                                          |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| App UI (SwiftUI literals and `String(localized:)`)             | `Saidatela/Resources/<lang>.lproj/Localizable.strings`                                            |
+| Permission prompts (Info.plist usage descriptions)             | `Saidatela/Resources/<lang>.lproj/InfoPlist.strings`                                              |
+| Shield screen buttons                                          | `SaidatelaShield/<lang>.lproj/Localizable.strings`                                                |
+| Shared texts (errors, durations, block reasons, notifications) | `Packages/SaidatelaCore/Sources/SaidatelaCore/Resources/<lang>.lproj/Localizable.strings(dict)`, looked up with `bundle: .module` |
+
+`Shared/` is compiled into the app and every extension. Text that `Shared/` shows must therefore come from `SaidatelaCore`, whose resource bundle is embedded in each target. Plurals live in `Localizable.stringsdict`. Dates, times and weekdays use locale-aware formatters. The device API sends `Accept-Language` with the app language, and server error texts (`message`) come back already translated.
+
+To add a language:
+
+1. Copy each `en.lproj` folder listed above to `<lang>.lproj` and translate every value.
+2. Add the code to `CFBundleLocalizations` in `Saidatela/Resources/Info.plist`, `SaidatelaShield/Info.plist` and `SaidatelaMonitor/Info.plist`.
+3. Run `xcodegen generate`. It picks up the new folders and known regions.
+4. Run `plutil -lint` on the files. Check that every language has the same keys and placeholders.
+
 ## Bundle ids, App Group and entitlements
 
 - App `net.ramadasnet.saidatela`, extensions `….monitor`, `….shield`, `….shieldaction`.

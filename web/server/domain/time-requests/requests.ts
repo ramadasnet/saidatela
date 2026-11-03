@@ -33,6 +33,7 @@ import {sendMail} from "../mail/send"
 import {timeRequestEmail, type TimeRequestRedirect} from "../mail/templates"
 import {addNotification} from "../notifications/notify"
 import {addTimeRequestExtraTime} from "../usage/usage"
+import {localizedError, preferredLocale} from "../../utils/i18n"
 
 export type TimeRequestDecision = "approve" | "deny"
 
@@ -99,7 +100,7 @@ export function planTimeRequestDecision(request: Pick<TimeRequestDocument, "stat
 export async function createTimeRequest(family: Doc<FamilyDocument>, child: Doc<ChildDocument>, device: Doc<DeviceDocument>, minutes: number): Promise<{request: Doc<TimeRequestDocument>; token: string | null; created: boolean}> {
     const presets = getSettings().screenTime.extraTimePresets
     if (!presets.includes(minutes)) {
-        throw createError({statusCode: 400, statusMessage: `Extra time must be one of ${presets.join(", ")} minutes`})
+        throw localizedError(400, "server.errors.extraTimePreset", {presets: presets.join(", ")})
     }
     const today = localDate(new Date(), family.timezone)
     let request: Doc<TimeRequestDocument>
@@ -143,7 +144,7 @@ export async function createTimeRequest(family: Doc<FamilyDocument>, child: Doc<
     }
     logger.info("TimeRequests.create", `Child ${child._id}`, `${minutes} minutes`)
     await recordEvent(family._id, child._id, {type: "time_requested", data: {minutes, deviceId: device._id, deviceName: device.name}, deviceId: device._id})
-    await addNotification(family._id, {type: "time_requested", title: "Extra time requested", message: `${child.name} asks for ${minutes} more minutes`, childId: child._id, deviceId: device._id})
+    await addNotification(family._id, {type: "time_requested", title: "server.notifications.timeRequested.title", message: "server.notifications.timeRequested.message", params: {child: child.name, minutes}, childId: child._id, deviceId: device._id})
     await emailParents(family, child, device, request, token)
     return {request, token, created: true}
 }
@@ -156,8 +157,13 @@ async function emailParents(family: Doc<FamilyDocument>, child: Doc<ChildDocumen
     }
     const {approveUrl, denyUrl} = timeRequestLinks(token)
     const expiryMinutes = getSettings().screenTime.timeRequestExpiryMinutes
-    const email = timeRequestEmail(child.name, device.name, request.minutes, approveUrl, denyUrl, expiryMinutes)
-    await Promise.all(parents.map((parent) => sendMail({to: parent.email, ...email}).catch((error) => logger.warn("TimeRequests.email", `To ${parent.email}`, String(error)))))
+    await Promise.all(
+        parents.map((parent) =>
+            sendMail({to: parent.email, ...timeRequestEmail(child.name, device.name, request.minutes, approveUrl, denyUrl, expiryMinutes, preferredLocale(parent.preferences?.locale))}).catch((error) =>
+                logger.warn("TimeRequests.email", `To ${parent.email}`, String(error))
+            )
+        )
+    )
 }
 
 export interface DecideOutcome {
@@ -234,7 +240,6 @@ async function completeApproval(request: Doc<TimeRequestDocument>, family: Doc<F
 async function afterDecision(request: Doc<TimeRequestDocument>, family: Doc<FamilyDocument> | null, decision: TimeRequestDecision, decidedByUserId?: string): Promise<void> {
     const [child, decider] = await Promise.all([getChild(request.childId), decidedByUserId ? getUser(decidedByUserId) : Promise.resolve(null)])
     const by = decider ? decider.displayName || decider.email : "email link"
-    const childName = child?.name ?? "The child"
     if (decision === "approve") {
         await completeApproval(request, family, by)
     }
@@ -242,8 +247,9 @@ async function afterDecision(request: Doc<TimeRequestDocument>, family: Doc<Fami
         await recordEvent(family._id, child._id, {type: "time_request_decided", data: {minutes: request.minutes, decision, by}, deviceId: request.deviceId})
         await addNotification(family._id, {
             type: "time_request_decided",
-            title: decision === "approve" ? "Extra time approved" : "Extra time denied",
-            message: decision === "approve" ? `${childName} received ${request.minutes} more minutes (${by})` : `${childName}'s request for ${request.minutes} minutes was denied (${by})`,
+            title: decision === "approve" ? "server.notifications.timeApproved.title" : "server.notifications.timeDenied.title",
+            message: `server.notifications.${decision === "approve" ? "timeApproved" : "timeDenied"}.${decider ? "message" : "messageViaLink"}`,
+            params: {child: child.name, minutes: request.minutes, by},
             childId: child._id,
             deviceId: request.deviceId
         })
@@ -262,12 +268,12 @@ export async function listFamilyTimeRequests(context: AuthContext, filter: {chil
 export async function decideFamilyTimeRequest(context: AuthContext, requestId: string, decision: TimeRequestDecision): Promise<TimeRequestSummary> {
     const request = await getTimeRequestInFamily(parseId(requestId, "time request"), context.family._id)
     if (!request) {
-        throw createError({statusCode: 404, statusMessage: "Request not found"})
+        throw localizedError(404, "server.errors.requestNotFound")
     }
     const outcome = await decideTimeRequest(request, decision, context.user._id)
     const [summary] = await serializeTimeRequests([outcome.request])
     if (!outcome.decidedNow || !summary) {
-        throw createError({statusCode: 409, statusMessage: outcome.redirect === "already-approved" ? "This request was already approved" : outcome.redirect === "already-denied" ? "This request was already denied" : "This request has expired"})
+        throw localizedError(409, outcome.redirect === "already-approved" ? "server.errors.requestAlreadyApproved" : outcome.redirect === "already-denied" ? "server.errors.requestAlreadyDenied" : "server.errors.requestExpired")
     }
     return summary
 }

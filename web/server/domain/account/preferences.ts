@@ -2,10 +2,12 @@
 import type {AccountSummary} from "~~/shared/types/api"
 import type {FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
-import {deleteMcpSessions, listUsersByFamily, setMcpEnabled as setMcpEnabledRow} from "../../data/records"
+import type {Locale} from "~~/shared/i18n"
+import {deleteMcpSessions, listUsersByFamily, setMcpEnabled as setMcpEnabledRow, setUserLocale} from "../../data/records"
 import {getSettings} from "../../utils/settings"
 import logger from "../../utils/logger"
-import {mcpPlanMessage, planLimits} from "../family/entitlement"
+import {planLimits} from "../family/entitlement"
+import {localizedError} from "../../utils/i18n"
 
 // MCP is opt-in. A missing preference is disabled.
 export function isMcpEnabled(user: Pick<UserDocument, "preferences">): boolean {
@@ -21,15 +23,26 @@ export function serializeAccount(user: Doc<UserDocument>, family: Doc<FamilyDocu
         displayName: user.displayName,
         mcpEnabled: isMcpEnabled(user),
         mcpAvailable: planLimits(family).mcp,
-        mcpEndpoint: `${getSettings().app.url}/api/mcp`
+        mcpEndpoint: `${getSettings().app.url}/api/mcp`,
+        locale: user.preferences?.locale
     }
+}
+
+// Persist the parent's language and return the updated user.
+export async function setLocale(user: Doc<UserDocument>, locale: Locale): Promise<Doc<UserDocument>> {
+    const now = new Date()
+    if (user.preferences?.locale !== locale) {
+        await setUserLocale(user._id, locale, now)
+        logger.info("Account.preferences", `User ${user._id}`, `Language ${locale}`)
+    }
+    return {...user, preferences: {mcpEnabled: false, ...user.preferences, locale}, updatedAt: now}
 }
 
 // Persist the MCP toggle and return the updated account. Turning MCP on requires a plan that
 // includes it; turning it off is always allowed so a downgraded family can still opt out.
 export async function setMcpEnabled(user: Doc<UserDocument>, family: Doc<FamilyDocument>, mcpEnabled: boolean): Promise<AccountSummary> {
     if (mcpEnabled && !planLimits(family).mcp) {
-        throw createError({statusCode: 403, statusMessage: mcpPlanMessage})
+        throw localizedError(403, "server.errors.mcpPlan")
     }
     const now = new Date()
     if (!mcpEnabled) {

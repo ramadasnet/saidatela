@@ -124,7 +124,7 @@ private struct AVFoundationScanner: UIViewControllerRepresentable {
         /// Configures the camera input and the metadata output.
         private func configureSession() {
             guard let device = AVCaptureDevice.default(for: .video), let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
-                showPermissionMessage(text: "Camera unavailable.")
+                showPermissionMessage(text: String(localized: "Camera unavailable."))
                 return
             }
             session.addInput(input)
@@ -143,7 +143,7 @@ private struct AVFoundationScanner: UIViewControllerRepresentable {
         }
 
         /// Shown when the camera cannot be used.
-        private func showPermissionMessage(text: String = "Allow camera access in Settings to scan the QR code.") {
+        private func showPermissionMessage(text: String = String(localized: "Allow camera access in Settings to scan the QR code.")) {
             let label = UILabel()
             label.text = text
             label.textColor = .white

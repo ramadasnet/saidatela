@@ -17,9 +17,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
+import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.ui.components.PageScaffold
 
 /**
@@ -32,7 +34,7 @@ fun ParentAreaScreen(onClose: () -> Unit) {
     var showPermissions by rememberSaveable { mutableStateOf(false) }
     var showPinSetup by rememberSaveable { mutableStateOf(false) }
     var hasPin by rememberSaveable { mutableStateOf(AppGraph.protection.hasPin) }
-    var message by rememberSaveable { mutableStateOf<String?>(null) }
+    var message by rememberSaveable { mutableStateOf<Int?>(null) }
     var syncing by rememberSaveable { mutableStateOf(false) }
 
     if (showPermissions) {
@@ -40,44 +42,44 @@ fun ParentAreaScreen(onClose: () -> Unit) {
         return
     }
     if (showPinSetup) {
-        PinSetupScreen(title = if (hasPin) "Change PIN" else "Set a PIN", allowSkip = false, onDone = {
+        PinSetupScreen(title = stringResource(if (hasPin) R.string.pin_change else R.string.pin_set), allowSkip = false, onDone = {
             hasPin = AppGraph.protection.hasPin
             showPinSetup = false
         })
         return
     }
 
-    PageScaffold(title = "Parent area", subtitle = "Tools for parents. Close this screen when you are done.") {
+    PageScaffold(title = stringResource(R.string.parent_area_title), subtitle = stringResource(R.string.parent_area_subtitle)) {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Permissions", style = MaterialTheme.typography.titleMedium)
-                Text("Check that every permission Saidatela needs is still granted.", style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = { showPermissions = true }, modifier = Modifier.fillMaxWidth()) { Text("Review permissions") }
+                Text(stringResource(R.string.permissions_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.parent_permissions_text), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = { showPermissions = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.parent_permissions_review)) }
             }
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Offline PIN", style = MaterialTheme.typography.titleMedium)
-                Text(if (hasPin) "A PIN is configured on this device." else "No PIN configured. Parents can still use an online code.", style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = { showPinSetup = true }, modifier = Modifier.fillMaxWidth()) { Text(if (hasPin) "Change PIN" else "Set a PIN") }
+                Text(stringResource(R.string.pin_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(if (hasPin) R.string.parent_pin_configured else R.string.parent_pin_none), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = { showPinSetup = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (hasPin) R.string.pin_change else R.string.pin_set)) }
                 if (hasPin) {
                     TextButton(
                         onClick = {
                             AppGraph.protection.clearPin()
                             hasPin = false
-                            message = "PIN removed"
+                            message = R.string.pin_removed
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Remove PIN") }
+                    ) { Text(stringResource(R.string.pin_remove)) }
                 }
             }
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Sync", style = MaterialTheme.typography.titleMedium)
-                Text("Fetch the latest configuration from the parents dashboard right now.", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.parent_sync_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.parent_sync_text), style = MaterialTheme.typography.bodyMedium)
                 OutlinedButton(
                     enabled = !syncing,
                     onClick = {
@@ -87,28 +89,28 @@ fun ParentAreaScreen(onClose: () -> Unit) {
                             val ok = AppGraph.sync.heartbeat("manual", force = true)
                             AppGraph.sync.syncApps(force = true)
                             syncing = false
-                            message = if (ok) "Synced with the server" else "Sync failed, check the connection"
+                            message = if (ok) R.string.parent_sync_ok else R.string.parent_sync_failed
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (syncing) "Syncing…" else "Force sync") }
+                ) { Text(stringResource(if (syncing) R.string.parent_sync_busy else R.string.parent_sync_force)) }
             }
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Unlink this device", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.parent_unlink_title), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "To remove Saidatela from this device, delete the device in the parents dashboard. The app will then clear its data, stop all protections and return to the pairing screen automatically. Afterwards you can uninstall it like any other app.",
+                    stringResource(R.string.parent_unlink_text),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
         }
 
-        if (message != null) {
-            Text(message.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        message?.let {
+            Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
 
-        Button(onClick = onClose, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Close parent area") }
+        Button(onClick = onClose, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(stringResource(R.string.parent_area_close)) }
     }
 }

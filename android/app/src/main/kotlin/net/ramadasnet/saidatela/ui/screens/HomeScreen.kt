@@ -22,10 +22,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlinx.coroutines.delay
 import net.ramadasnet.saidatela.AppGraph
+import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.domain.AllowanceCalculator
 import net.ramadasnet.saidatela.domain.TimeRules
 import net.ramadasnet.saidatela.ui.components.PageScaffold
@@ -54,54 +59,57 @@ fun HomeScreen(protectionIncomplete: Boolean, onFixPermissions: () -> Unit, onPa
     }
 
     val current = state
-    val childName = current?.device?.childName?.takeIf { it.isNotBlank() } ?: "there"
+    val childName = current?.device?.childName?.takeIf { it.isNotBlank() }
     val protection = current?.protection
+    val title = if (childName != null) stringResource(R.string.home_title, childName) else stringResource(R.string.home_title_anonymous)
 
-    PageScaffold(title = "Hi $childName!", subtitle = current?.device?.name?.let { "This device: $it" }) {
+    PageScaffold(title = title, subtitle = current?.device?.name?.let { stringResource(R.string.home_device, it) }) {
         if (protectionIncomplete) {
             Card(colors = CardDefaults.cardColors(containerColor = BrandAmber.copy(alpha = 0.15f)), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Protection incomplete", style = MaterialTheme.typography.titleMedium)
-                    Text("A required permission was turned off. Restore it so Saidatela can keep protecting this device.", style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = onFixPermissions) { Text("Fix permissions") }
+                    Text(stringResource(R.string.notification_incomplete_title), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.home_incomplete_text), style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = onFixPermissions) { Text(stringResource(R.string.home_fix_permissions)) }
                 }
             }
         }
 
-        InfoCard(title = "Time left today", value = allowance?.let { formatDuration(it.remainingSeconds) } ?: "…") {
+        InfoCard(title = stringResource(R.string.home_time_left), value = allowance?.let { formatDuration(it.remainingSeconds) } ?: "…") {
             val used = allowance?.usedSeconds
             val limit = allowance?.limitSeconds
             if (used != null) {
                 val extra = allowance?.extraSeconds ?: 0
+                val usedText = formatDuration(used)
+                val totalText = formatDuration(limit?.let { it + extra })
                 Text(
-                    text = "Used ${formatDuration(used)} of ${formatDuration(limit?.let { it + extra })}" + if (extra > 0) " (includes ${formatDuration(extra)} extra)" else "",
+                    text = if (extra > 0) stringResource(R.string.home_used_with_extra, usedText, totalText, formatDuration(extra)) else stringResource(R.string.home_used, usedText, totalText),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             if (allowance?.holiday == true) {
-                Text("Holiday mode", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.home_holiday), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
 
-        InfoCard(title = "Allowed hours today", value = allowance?.window?.let { "${it.start} - ${it.end}" } ?: "Any time") {
+        InfoCard(title = stringResource(R.string.home_allowed_hours), value = allowance?.window?.let { stringResource(R.string.time_range, formatClock(it.start), formatClock(it.end)) } ?: stringResource(R.string.home_any_time)) {
             current?.let { s ->
                 val now = TimeRules.now(s.timezone)
                 val activeSchedules = TimeRules.activeSchedules(s.config, now)
                 if (activeSchedules.isNotEmpty()) {
-                    Text("Active schedule: ${activeSchedules.joinToString { it.name.ifBlank { it.id } }}", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.home_active_schedule, activeSchedules.joinToString { it.name.ifBlank { it.id } }), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
 
         InfoCard(
-            title = "Protection",
+            title = stringResource(R.string.home_protection),
             value = when {
                 protection == null -> "…"
-                protection.active && protectionIncomplete -> "Incomplete"
-                protection.active -> "Active"
-                protection.reactivateAt != null -> "Paused until ${formatReactivation(protection.reactivateAt, current?.timezone ?: "UTC")}"
-                else -> "Paused"
+                protection.active && protectionIncomplete -> stringResource(R.string.home_protection_incomplete)
+                protection.active -> stringResource(R.string.home_protection_active)
+                protection.reactivateAt != null -> stringResource(R.string.home_protection_paused_until, formatReactivation(protection.reactivateAt, current?.timezone ?: "UTC"))
+                else -> stringResource(R.string.home_protection_paused)
             },
             valueColor = if (protection?.active == true && !protectionIncomplete) BrandGreen else BrandAmber
         ) { }
@@ -109,7 +117,7 @@ fun HomeScreen(protectionIncomplete: Boolean, onFixPermissions: () -> Unit, onPa
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
             OutlinedButton(onClick = { showUnlock = true }, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Filled.Lock, contentDescription = null)
-                Text("  Parent area")
+                Text(stringResource(R.string.parent_area_title), modifier = Modifier.padding(start = 8.dp))
             }
         }
     }
@@ -140,9 +148,17 @@ private fun InfoCard(title: String, value: String, valueColor: Color = MaterialT
     }
 }
 
-/** Formats a reactivation timestamp as a local clock time in the family timezone. */
+/** Formats a reactivation timestamp as a short clock time of the device locale, in the family timezone. */
 private fun formatReactivation(iso: String, timezone: String): String {
     val instant = TimeRules.parseInstant(iso) ?: return iso
-    val local = TimeRules.now(timezone, instant)
-    return "%02d:%02d".format(local.hour, local.minute)
+    return clockFormatter().format(TimeRules.now(timezone, instant))
 }
+
+/** Formats an "HH:MM" window bound in the device locale ("24:00" shows as midnight), keeping invalid values as is. */
+private fun formatClock(value: String): String {
+    val time = TimeRules.parseClock(value) ?: return value
+    return clockFormatter().format(if (time == LocalTime.MAX) LocalTime.MIDNIGHT else time)
+}
+
+/** Short localized time format ("8:00 PM", "20:00"...) of the current default locale. */
+private fun clockFormatter(): DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)

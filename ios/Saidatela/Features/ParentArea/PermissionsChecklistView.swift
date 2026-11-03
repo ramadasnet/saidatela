@@ -12,10 +12,10 @@ struct PermissionsChecklistView: View {
     var body: some View {
         List {
             Section("Required") {
-                ChecklistRow(title: "Screen Time (Family Controls)", ok: model.services.screenTime.isApproved, detail: model.services.screenTime.isApproved ? "Approved" : "Not approved: apps and limits are not enforced") {
+                ChecklistRow(title: "Screen Time (Family Controls)", ok: model.services.screenTime.isApproved, detail: model.services.screenTime.isApproved ? String(localized: "Approved") : String(localized: "Not approved: apps and limits are not enforced")) {
                     model.retryAuthorization()
                 }
-                ChecklistRow(title: "Counted apps selected", ok: model.services.container.selections.hasSelection(for: .counted), detail: "Needed for usage thresholds") {}
+                ChecklistRow(title: "Counted apps selected", ok: model.services.container.selections.hasSelection(for: .counted), detail: String(localized: "Needed for usage thresholds")) {}
             }
             Section("Recommended") {
                 ChecklistRow(title: "Notifications", ok: notifications == .authorized || notifications == .provisional, detail: describe(notifications)) {
@@ -24,7 +24,7 @@ struct PermissionsChecklistView: View {
                 ChecklistRow(title: "Location", ok: model.services.location.isAuthorized, detail: describe(model.services.location.authorizationStatus)) {
                     Task { _ = await model.services.location.requestPermissions() }
                 }
-                ChecklistRow(title: "Push notifications", ok: model.services.push.currentToken != nil, detail: model.services.push.isConfigured ? (model.services.push.currentToken != nil ? "Registered" : "Waiting for token") : "Firebase not configured") {}
+                ChecklistRow(title: "Push notifications", ok: model.services.push.currentToken != nil, detail: model.services.push.isConfigured ? (model.services.push.currentToken != nil ? String(localized: "Registered") : String(localized: "Waiting for token")) : String(localized: "Firebase not configured")) {}
                 if model.state?.config.nextDns?.isEffective == true {
                     ChecklistRow(title: "NextDNS profile", ok: { if case .active = dns { return true }; return false }(), detail: describe(dns)) {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -50,26 +50,26 @@ struct PermissionsChecklistView: View {
 
     private func describe(_ status: UNAuthorizationStatus) -> String {
         switch status {
-        case .authorized, .provisional, .ephemeral: return "Allowed"
-        case .denied: return "Denied in Settings"
-        default: return "Not requested"
+        case .authorized, .provisional, .ephemeral: return String(localized: "Allowed")
+        case .denied: return String(localized: "Denied in Settings")
+        default: return String(localized: "Not requested")
         }
     }
 
     private func describe(_ status: CLAuthorizationStatus) -> String {
         switch status {
-        case .authorizedAlways: return "Always"
-        case .authorizedWhenInUse: return "While using the app"
-        case .denied, .restricted: return "Denied in Settings"
-        default: return "Not requested"
+        case .authorizedAlways: return String(localized: "Always")
+        case .authorizedWhenInUse: return String(localized: "While using the app")
+        case .denied, .restricted: return String(localized: "Denied in Settings")
+        default: return String(localized: "Not requested")
         }
     }
 
     private func describe(_ status: NextDnsService.Status) -> String {
         switch status {
-        case .active: return "Enabled"
-        case .installedNotEnabled: return "Installed, enable it in Settings"
-        case .disabled: return "Not installed"
+        case .active: return String(localized: "Enabled")
+        case .installedNotEnabled: return String(localized: "Installed, enable it in Settings")
+        case .disabled: return String(localized: "Not installed")
         case .error(let message): return message
         }
     }
@@ -77,7 +77,7 @@ struct PermissionsChecklistView: View {
 
 /// One checklist line.
 struct ChecklistRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let ok: Bool
     let detail: String
     let fix: () -> Void

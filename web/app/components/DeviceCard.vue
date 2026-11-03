@@ -5,6 +5,7 @@ import type {DeviceSummary} from "~~/shared/types/api"
 
 const props = defineProps<{device: DeviceSummary}>()
 const emit = defineEmits<{changed: []}>()
+const {t, timeAgo, dateTime} = useI18n()
 const {busy, error, success, run} = useApiAction()
 
 const pairing = ref(props.device.pairing)
@@ -18,7 +19,7 @@ async function showPairing() {
 }
 
 async function locate() {
-    const updated = await run(() => $fetch<DeviceSummary>(`/api/devices/${props.device.id}/locate`, {method: "POST"}), "Location requested. The map updates when the device answers.")
+    const updated = await run(() => $fetch<DeviceSummary>(`/api/devices/${props.device.id}/locate`, {method: "POST"}), t("dashboard.devices.locationRequested"))
     if (updated) {
         emit("changed")
     }
@@ -29,14 +30,14 @@ async function createDeactivationCode() {
 }
 
 async function reactivate() {
-    const updated = await run(() => $fetch<DeviceSummary>(`/api/devices/${props.device.id}/reactivate`, {method: "POST"}), "Protection resumed.")
+    const updated = await run(() => $fetch<DeviceSummary>(`/api/devices/${props.device.id}/reactivate`, {method: "POST"}), t("dashboard.devices.resumed"))
     if (updated) {
         emit("changed")
     }
 }
 
 async function rename() {
-    const updated = await run(() => $fetch<DeviceSummary>(`/api/devices/${props.device.id}`, {method: "PATCH", body: {name: name.value}}), "Device renamed.")
+    const updated = await run(() => $fetch<DeviceSummary>(`/api/devices/${props.device.id}`, {method: "PATCH", body: {name: name.value}}), t("dashboard.devices.renamed"))
     if (updated) {
         renaming.value = false
         emit("changed")
@@ -44,7 +45,7 @@ async function rename() {
 }
 
 async function remove() {
-    if (!confirm(`Remove ${props.device.name}? The app will unlink itself and stop protecting the device.`)) {
+    if (!confirm(t("dashboard.devices.removeConfirm", {name: props.device.name}))) {
         return
     }
     const url: string = `/api/devices/${props.device.id}`
@@ -64,93 +65,93 @@ async function remove() {
             </span>
             <div style="flex: 1; min-width: 0">
                 <form v-if="renaming" class="row" style="gap: 6px" @submit.prevent="rename">
-                    <input v-model="name" class="input compact" type="text" required maxlength="60" aria-label="Device name" />
-                    <button class="button button-small button-primary" type="submit" :disabled="busy">Save</button>
-                    <button class="button button-small" type="button" @click="renaming = false">Cancel</button>
+                    <input v-model="name" class="input compact" type="text" required maxlength="60" :aria-label="t('dashboard.devices.name')" />
+                    <button class="button button-small button-primary" type="submit" :disabled="busy">{{ t("dashboard.actions.save") }}</button>
+                    <button class="button button-small" type="button" @click="renaming = false">{{ t("dashboard.actions.cancel") }}</button>
                 </form>
                 <h3 v-else style="margin: 0">
                     {{ device.name }}
-                    <button class="icon-button" type="button" title="Rename" aria-label="Rename device" @click="renaming = true"><Pencil :size="13" /></button>
+                    <button class="icon-button" type="button" :title="t('dashboard.devices.rename')" :aria-label="t('dashboard.devices.renameLabel')" @click="renaming = true"><Pencil :size="13" /></button>
                 </h3>
                 <div class="device-meta">
                     <span class="badge badge-gray">{{ device.platform === "ios" ? "iOS" : "Android" }}</span>
                     <span v-if="device.model">{{ device.model }}</span>
-                    <span v-if="device.osVersion">OS {{ device.osVersion }}</span>
+                    <span v-if="device.osVersion">{{ t("dashboard.devices.os", {version: device.osVersion}) }}</span>
                 </div>
             </div>
-            <span v-if="device.status === 'pending'" class="badge badge-sun">Waiting for pairing</span>
-            <span v-else-if="!device.protection.active" class="badge badge-coral">Paused</span>
-            <span v-else class="badge badge-teal"><ShieldCheck :size="13" /> Protected</span>
+            <span v-if="device.status === 'pending'" class="badge badge-sun">{{ t("dashboard.devices.waitingPairing") }}</span>
+            <span v-else-if="!device.protection.active" class="badge badge-coral">{{ t("dashboard.devices.paused") }}</span>
+            <span v-else class="badge badge-teal"><ShieldCheck :size="13" /> {{ t("dashboard.devices.protected") }}</span>
         </div>
 
         <dl v-if="device.status === 'active'" class="device-facts">
             <div>
-                <dt>Status</dt>
-                <dd><span class="dot" :class="{online: device.online}" /> {{ device.online ? "Online" : "Offline" }}</dd>
+                <dt>{{ t("dashboard.devices.status") }}</dt>
+                <dd><span class="dot" :class="{online: device.online}" /> {{ t(device.online ? "dashboard.devices.online" : "dashboard.devices.offline") }}</dd>
             </div>
             <div>
-                <dt>Last seen</dt>
+                <dt>{{ t("dashboard.devices.lastSeen") }}</dt>
                 <dd>{{ timeAgo(device.lastSeenAt) }}</dd>
             </div>
             <div v-if="device.lastHeartbeat?.batteryLevel !== undefined">
-                <dt>Battery</dt>
+                <dt>{{ t("dashboard.devices.battery") }}</dt>
                 <dd>{{ device.lastHeartbeat.batteryLevel }}%</dd>
             </div>
             <div v-if="device.lastHeartbeat?.network?.ssid">
-                <dt>Wi-Fi</dt>
+                <dt>{{ t("dashboard.devices.wifi") }}</dt>
                 <dd :title="device.lastHeartbeat.network.ssid">{{ device.lastHeartbeat.network.ssid }}</dd>
             </div>
             <div v-if="device.lastHeartbeat?.vpn?.active">
-                <dt>VPN</dt>
+                <dt>{{ t("dashboard.devices.vpn") }}</dt>
                 <dd>
-                    <span class="badge badge-sun">{{ device.lastHeartbeat.vpn.name || "Active" }}</span>
+                    <span class="badge badge-sun">{{ device.lastHeartbeat.vpn.name || t("dashboard.devices.vpnActive") }}</span>
                 </dd>
             </div>
             <div>
-                <dt>Offline PIN</dt>
-                <dd>{{ device.pinConfigured ? "Set" : "Not set" }}</dd>
+                <dt>{{ t("dashboard.devices.offlinePin") }}</dt>
+                <dd>{{ t(device.pinConfigured ? "dashboard.devices.pinSet" : "dashboard.devices.pinNotSet") }}</dd>
             </div>
             <div>
-                <dt>Apps</dt>
+                <dt>{{ t("dashboard.devices.apps") }}</dt>
                 <dd>{{ device.appsCount }}</dd>
             </div>
             <div v-if="device.appVersion">
-                <dt>App version</dt>
+                <dt>{{ t("dashboard.devices.appVersion") }}</dt>
                 <dd>{{ device.appVersion }}</dd>
             </div>
         </dl>
         <p v-if="device.allowAllAppsUntil" class="alert alert-info">
-            All apps are allowed on this device until {{ formatDateTime(device.allowAllAppsUntil) }}. Settings stays blocked. Daily screen time and allowed hours still apply, and the other rules return when this time passes, even if the device is
-            offline.
+            {{ t("dashboard.devices.allowAllUntil", {time: dateTime(device.allowAllAppsUntil)}) }}
         </p>
         <p v-if="!device.protection.active" class="alert alert-warn">
-            Paused with {{ device.protection.disabledBy === "pin" ? "the offline PIN" : "an online code" }} {{ timeAgo(device.protection.disabledAt) }}.
-            <template v-if="device.protection.reactivateAt">Resumes automatically at {{ formatDateTime(device.protection.reactivateAt) }}.</template>
-            <template v-else>It will not resume on its own.</template>
+            {{ t(device.protection.disabledBy === "pin" ? "dashboard.devices.pausedPin" : "dashboard.devices.pausedCode", {ago: timeAgo(device.protection.disabledAt)}) }}
+            {{ device.protection.reactivateAt ? t("dashboard.devices.resumesAt", {time: dateTime(device.protection.reactivateAt)}) : t("dashboard.devices.noAutoResume") }}
         </p>
 
         <div v-if="pairing && device.status === 'pending'" class="qr-box">
-            <img :src="pairing.qr" alt="Pairing QR code" />
+            <img :src="pairing.qr" :alt="t('dashboard.devices.qrAlt')" />
             <span class="pair-code">{{ pairing.code }}</span>
-            <p class="muted" style="margin: 0; font-size: 0.85rem">Open the Saidatela app on the device and scan the code or type it. Valid until {{ formatDateTime(pairing.expiresAt) }}.</p>
+            <p class="muted" style="margin: 0; font-size: 0.85rem">{{ t("dashboard.devices.pairingHint", {time: dateTime(pairing.expiresAt)}) }}</p>
         </div>
 
         <div v-if="deactivation" class="qr-box">
             <span class="pair-code">{{ deactivation.code }}</span>
-            <p class="muted" style="margin: 0; font-size: 0.85rem">Enter this code in the blocked screen of the device to pause protection. Valid until {{ formatDateTime(deactivation.expiresAt) }}.</p>
+            <p class="muted" style="margin: 0; font-size: 0.85rem">{{ t("dashboard.devices.pauseHint", {time: dateTime(deactivation.expiresAt)}) }}</p>
         </div>
 
         <p v-if="success" class="alert alert-success">{{ success }}</p>
         <p v-if="error" class="alert alert-error">{{ error }}</p>
 
         <div class="device-actions">
-            <button v-if="device.status === 'pending'" class="button button-small button-primary" type="button" :disabled="busy" @click="showPairing"><QrCode :size="15" /> {{ pairing ? "New pairing code" : "Show pairing code" }}</button>
+            <button v-if="device.status === 'pending'" class="button button-small button-primary" type="button" :disabled="busy" @click="showPairing">
+                <QrCode :size="15" /> {{ t(pairing ? "dashboard.devices.newPairingCode" : "dashboard.devices.showPairingCode") }}
+            </button>
             <template v-else>
-                <button v-if="!device.protection.active" class="button button-small button-teal" type="button" :disabled="busy" @click="reactivate"><ShieldCheck :size="15" /> Resume protection</button>
-                <button class="button button-small" type="button" :disabled="busy" @click="locate"><MapPin :size="15" /> Locate</button>
-                <button class="button button-small" type="button" :disabled="busy" @click="createDeactivationCode"><KeyRound :size="15" /> Pause code</button>
+                <button v-if="!device.protection.active" class="button button-small button-teal" type="button" :disabled="busy" @click="reactivate"><ShieldCheck :size="15" /> {{ t("dashboard.devices.resume") }}</button>
+                <button class="button button-small" type="button" :disabled="busy" @click="locate"><MapPin :size="15" /> {{ t("dashboard.actions.locate") }}</button>
+                <button class="button button-small" type="button" :disabled="busy" @click="createDeactivationCode"><KeyRound :size="15" /> {{ t("dashboard.devices.pauseCode") }}</button>
             </template>
-            <button class="button button-small button-danger" type="button" :disabled="busy" @click="remove"><Trash2 :size="15" /> Remove</button>
+            <button class="button button-small button-danger" type="button" :disabled="busy" @click="remove"><Trash2 :size="15" /> {{ t("dashboard.actions.remove") }}</button>
         </div>
     </article>
 </template>

@@ -1,0 +1,48 @@
+/* API errors */
+"This device is no longer linked." = "This device is no longer linked.";
+"Not allowed." = "Not allowed.";
+"This code was already used." = "This code was already used.";
+"Too many requests, retry in %lld s." = "Too many requests, retry in %lld s.";
+"Too many requests, please retry later." = "Too many requests, please retry later.";
+"Server error (%lld)." = "Server error (%lld).";
+"Network error: %@" = "Network error: %@";
+"Unexpected server response: %@" = "Unexpected server response: %@";
+"Device is not paired." = "Device is not paired.";
+"Invalid server address." = "Invalid server address.";
+
+/* Durations (hours are plural rules in Localizable.stringsdict) */
+"Unlimited" = "Unlimited";
+"< 1m" = "< 1m";
+"%lldh %lldm" = "%lldh %lldm";
+"%lldh" = "%lldh";
+"%lldm" = "%lldm";
+"%lld min" = "%lld min";
+
+/* Child notifications */
+"15 minutes left" = "15 minutes left";
+"5 minutes left" = "5 minutes left";
+"Device locks in 15 minutes" = "Device locks in 15 minutes";
+"Device locks in 5 minutes" = "Device locks in 5 minutes";
+"Extra time" = "Extra time";
+"Protection incomplete" = "Protection incomplete";
+"You have less than 15 minutes of screen time left today." = "You have less than 15 minutes of screen time left today.";
+"You have less than 5 minutes of screen time left today." = "You have less than 5 minutes of screen time left today.";
+"Your allowed hours end in less than 15 minutes." = "Your allowed hours end in less than 15 minutes.";
+"Your allowed hours end in less than 5 minutes." = "Your allowed hours end in less than 5 minutes.";
+"Your parents gave you extra time." = "Your parents gave you extra time.";
+"Screen Time permission was removed. Open Saidatela to restore the protection." = "Screen Time permission was removed. Open Saidatela to restore the protection.";
+"Your parents gave you %@ of extra screen time." = "Your parents gave you %@ of extra screen time.";
+
+/* Block reasons */
+"Time is up" = "Time is up";
+"Outside allowed hours" = "Outside allowed hours";
+"App blocked by parents" = "App blocked by parents";
+"Schedule active" = "Schedule active";
+"Schedule: %@" = "Schedule: %@";
+"Store blocked by parents" = "Store blocked by parents";
+"Your screen time for today is used up." = "Your screen time for today is used up.";
+"This device can only be used during the allowed hours." = "This device can only be used during the allowed hours.";
+"Your parents blocked this app." = "Your parents blocked this app.";
+"A schedule set by your parents is active right now." = "A schedule set by your parents is active right now.";
+"The \"%@\" schedule is active right now." = "The \"%@\" schedule is active right now.";
+"Your parents blocked the App Store." = "Your parents blocked the App Store.";

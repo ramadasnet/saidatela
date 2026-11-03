@@ -4,5 +4,5 @@ import {listFamilyNotifications} from "../../domain/notifications/notify"
 
 export default defineEventHandler(async (event) => {
     const {family} = await requireAuth(event)
-    return listFamilyNotifications(family._id)
+    return listFamilyNotifications(family)
 })

@@ -1,4 +1,5 @@
 // Domain types shared by the server, the dashboard and the device API.
+import type {Locale, MessageKey, MessageParams} from "../i18n"
 
 // A stored document. Identifiers are UUID strings.
 export type Doc<T> = T & {_id: string}
@@ -29,7 +30,6 @@ export type NotificationType = "protection_disabled_pin" | "protection_tampered"
 export type TimeRequestStatus = "pending" | "approved" | "denied" | "expired"
 
 export const weekdays: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-export const weekdayLabels: Record<Weekday, string> = {mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday"}
 
 // Allowed time of day, HH:MM inclusive start and exclusive end.
 export interface ClockWindow {
@@ -108,6 +108,8 @@ export interface UserPreferences {
     mcpEnabled: boolean
     // Increments each time MCP is turned off, so a session created during that change cannot survive it.
     mcpGeneration?: number
+    // Language of the emails and of the dashboard; set when the parent picks a language or signs in.
+    locale?: Locale
 }
 
 export interface UserDocument {
@@ -321,12 +323,21 @@ export interface EventDocument {
     dedupeKey?: string
 }
 
+// Translation keys and parameters of a notification, rendered in the reader's language.
+export interface NotificationI18n {
+    title: MessageKey
+    message: MessageKey
+    params?: MessageParams
+}
+
 export interface NotificationDocument {
     _id?: string
     familyId: string
     type: NotificationType
+    // English text, kept for notifications stored before translations and for logs.
     title: string
     message: string
+    i18n?: NotificationI18n
     childId?: string
     deviceId?: string
     createdAt: Date

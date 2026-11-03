@@ -41,6 +41,10 @@ android {
             useSupportLibrary = true
         }
 
+        // Only package the app's own languages so library translations do not advertise unsupported ones.
+        // Keep in sync with res/xml/locales_config.xml.
+        resourceConfigurations += listOf("en", "pt-rBR", "de")
+
         // The deep link scheme is needed by the manifest intent filter.
         manifestPlaceholders["pairScheme"] = pairScheme
 

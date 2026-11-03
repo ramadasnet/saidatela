@@ -30,6 +30,7 @@ import {getSettings} from "../../utils/settings"
 import type {OAuthProfile} from "../auth/providers"
 import {addNotification} from "../notifications/notify"
 import {planLimits} from "./entitlement"
+import {localizedError} from "../../utils/i18n"
 
 export interface LoginIdentity {
     email: string
@@ -41,7 +42,7 @@ export interface LoginIdentity {
 // Turn an OAuth profile into the identity used to find or create a user.
 export function identityFromProfile(provider: AuthProvider, profile: OAuthProfile): LoginIdentity {
     if (!profile.email || !profile.emailVerified) {
-        throw createError({statusCode: 400, statusMessage: "Your account does not have a verified email address"})
+        throw localizedError(400, "server.errors.noVerifiedEmail")
     }
     return {email: profile.email.trim().toLowerCase(), displayName: profile.displayName, avatarUrl: profile.avatarUrl, provider: {provider, externalId: profile.id}}
 }
@@ -99,11 +100,11 @@ export async function createInvite(family: Doc<FamilyDocument>, invitedBy: strin
     const now = new Date()
     const [members, pending] = await Promise.all([countUsers(family._id), countPendingInvites(family._id, now)])
     if (members + pending >= limits.parents) {
-        throw createError({statusCode: 403, statusMessage: `Your ${limits.name} plan allows ${limits.parents} parent account${limits.parents === 1 ? "" : "s"}`})
+        throw localizedError(403, "server.errors.parentLimit", {plan: limits.name, count: limits.parents})
     }
     const alreadyMember = await findFamilyMemberByEmail(normalized, family._id)
     if (alreadyMember) {
-        throw createError({statusCode: 409, statusMessage: "This parent is already part of your family"})
+        throw localizedError(409, "server.errors.alreadyMember")
     }
     await deleteInvitesForEmail(family._id, normalized)
     await insertInvite({_id: createId(), familyId: family._id, email: normalized, tokenHash: hashSecret(token), invitedByUserId: invitedBy, createdAt: now, expiresAt: new Date(now.getTime() + getSettings().auth.inviteDays * 24 * 60 * 60 * 1000)})
@@ -114,10 +115,10 @@ export async function createInvite(family: Doc<FamilyDocument>, invitedBy: strin
 export async function acceptInvite(user: Doc<UserDocument>, token: string): Promise<string> {
     const invite = await getInviteByTokenHash(hashSecret(token), new Date())
     if (!invite) {
-        throw createError({statusCode: 400, statusMessage: "This invitation is invalid or has expired"})
+        throw localizedError(400, "server.errors.inviteInvalid")
     }
     if (invite.email !== user.email) {
-        throw createError({statusCode: 403, statusMessage: `This invitation was sent to ${invite.email}`})
+        throw localizedError(403, "server.errors.inviteWrongEmail", {email: invite.email})
     }
     if (invite.familyId === user.familyId) {
         await deleteInvite(invite._id)
@@ -125,22 +126,22 @@ export async function acceptInvite(user: Doc<UserDocument>, token: string): Prom
     }
     const target = await getFamily(invite.familyId)
     if (!target) {
-        throw createError({statusCode: 400, statusMessage: "The inviting family no longer exists"})
+        throw localizedError(400, "server.errors.inviteFamilyGone")
     }
     const members = await countUsers(target._id)
     if (members >= planLimits(target).parents) {
-        throw createError({statusCode: 403, statusMessage: "The inviting family has reached its parent account limit"})
+        throw localizedError(403, "server.errors.inviteFamilyFull")
     }
     // The user can only leave a family that has nothing in it, otherwise data would be orphaned.
     const [ownFamilyMembers, ownChildren] = await Promise.all([countUsers(user.familyId), countChildren(user.familyId)])
     if (ownFamilyMembers > 1 || ownChildren > 0) {
-        throw createError({statusCode: 409, statusMessage: "Remove your children and other parents from your current family before joining another one"})
+        throw localizedError(409, "server.errors.leaveFamilyFirst")
     }
     const now = new Date()
     await setUserFamily(user._id, target._id, now)
     await deleteOwnedFamily(user.familyId, user._id)
     await deleteInvite(invite._id)
-    await addNotification(target._id, {type: "member_joined", title: "Parent joined", message: `${user.displayName || user.email} joined your family`})
+    await addNotification(target._id, {type: "member_joined", title: "server.notifications.memberJoined.title", message: "server.notifications.memberJoined.message", params: {name: user.displayName || user.email}})
     logger.info("Family.acceptInvite", `User ${user._id}`, `Joined family ${target._id}`)
     return target._id
 }
@@ -148,11 +149,11 @@ export async function acceptInvite(user: Doc<UserDocument>, token: string): Prom
 // Remove a linked parent from the family and give them an empty family of their own.
 export async function removeMember(family: Doc<FamilyDocument>, memberId: string): Promise<void> {
     if (family.ownerUserId === memberId) {
-        throw createError({statusCode: 400, statusMessage: "The family owner cannot be removed"})
+        throw localizedError(400, "server.errors.ownerCannotBeRemoved")
     }
     const member = await findUserInFamily(memberId, family._id)
     if (!member) {
-        throw createError({statusCode: 404, statusMessage: "Parent not found in this family"})
+        throw localizedError(404, "server.errors.parentNotFound")
     }
     const familyId = await createFamily(memberId, member.displayName ? `${member.displayName.split(" ")[0]}'s family` : "My family", family.timezone)
     await setUserFamily(memberId, familyId, new Date())

@@ -69,7 +69,7 @@ class ChildNotifications(private val context: Context) {
 
     /** "Your parents gave you N extra minutes". */
     fun showExtraTime(minutes: Int) {
-        post(ID_EXTRA_TIME, CHANNEL_ALLOWANCE, context.getString(R.string.notification_extra_time_title), context.getString(R.string.notification_extra_time_text, minutes))
+        post(ID_EXTRA_TIME, CHANNEL_ALLOWANCE, context.getString(R.string.notification_extra_time_title), context.resources.getQuantityString(R.plurals.notification_extra_time_text, minutes, minutes))
     }
 
     /** Persistent alert while a required permission is missing. */
