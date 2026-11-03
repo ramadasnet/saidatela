@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
+import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.data.api.ApiException
 import net.ramadasnet.saidatela.data.model.TimeRequestBody
 import net.ramadasnet.saidatela.domain.BlockReason
@@ -137,9 +138,9 @@ class BlockedActivity : ComponentActivity() {
             Result.success(response.status)
         } catch (error: ApiException) {
             if (error.isUnauthorized) AppGraph.unlinker.unlink("401 on time-request")
-            Result.failure(error)
+            Result.failure(IllegalStateException(error.statusMessage))
         } catch (error: Exception) {
-            Result.failure(error)
+            Result.failure(IllegalStateException(getString(R.string.error_network)))
         }
     }
 
@@ -149,9 +150,9 @@ class BlockedActivity : ComponentActivity() {
             Result.success(AppGraph.api.currentTimeRequest()?.status)
         } catch (error: ApiException) {
             if (error.isUnauthorized) AppGraph.unlinker.unlink("401 on time-request")
-            Result.failure(error)
+            Result.failure(IllegalStateException(error.statusMessage))
         } catch (error: Exception) {
-            Result.failure(error)
+            Result.failure(IllegalStateException(getString(R.string.error_network)))
         }
     }
 

@@ -19,11 +19,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import net.ramadasnet.saidatela.R
 
 /** How the parent area was unlocked. */
 enum class UnlockMethod {
@@ -50,23 +52,25 @@ fun UnlockDialog(
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val wrongPin = stringResource(R.string.error_wrong_pin)
+    val invalidCode = stringResource(R.string.error_invalid_code)
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Parent area") },
+        title = { Text(stringResource(R.string.parent_area_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (hasPin) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = usePin, onClick = { usePin = true; value = ""; error = null }, label = { Text("PIN") })
-                        FilterChip(selected = !usePin, onClick = { usePin = false; value = ""; error = null }, label = { Text("Online code") })
+                        FilterChip(selected = usePin, onClick = { usePin = true; value = ""; error = null }, label = { Text(stringResource(R.string.pin_label)) })
+                        FilterChip(selected = !usePin, onClick = { usePin = false; value = ""; error = null }, label = { Text(stringResource(R.string.unlock_online_code)) })
                     }
                 }
                 if (usePin) {
                     OutlinedTextField(
                         value = value,
                         onValueChange = { value = it.filter { c -> c.isDigit() }.take(8); error = null },
-                        label = { Text("PIN") },
+                        label = { Text(stringResource(R.string.pin_label)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -76,20 +80,20 @@ fun UnlockDialog(
                     OutlinedTextField(
                         value = value,
                         onValueChange = { value = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(10); error = null },
-                        label = { Text("Deactivation code") },
-                        supportingText = { Text("Generate it in the parents dashboard. Protection pauses while the parent area is open.") },
+                        label = { Text(stringResource(R.string.unlock_code_label)) },
+                        supportingText = { Text(stringResource(R.string.unlock_code_hint)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Resume protection automatically after:", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.unlock_resume_after), style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = minutes == 10, onClick = { minutes = 10 }, label = { Text("10 min") })
-                        FilterChip(selected = minutes == 60, onClick = { minutes = 60 }, label = { Text("1 h") })
+                        FilterChip(selected = minutes == 10, onClick = { minutes = 10 }, label = { Text(stringResource(R.string.duration_minutes, 10)) })
+                        FilterChip(selected = minutes == 60, onClick = { minutes = 60 }, label = { Text(stringResource(R.string.duration_hours, 1)) })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = minutes == 1440, onClick = { minutes = 1440 }, label = { Text("24 h") })
-                        FilterChip(selected = minutes == null, onClick = { minutes = null }, label = { Text("Never") })
+                        FilterChip(selected = minutes == 1440, onClick = { minutes = 1440 }, label = { Text(stringResource(R.string.duration_hours, 24)) })
+                        FilterChip(selected = minutes == null, onClick = { minutes = null }, label = { Text(stringResource(R.string.duration_never)) })
                     }
                 }
                 ErrorText(error)
@@ -100,20 +104,20 @@ fun UnlockDialog(
                 enabled = !busy && value.isNotBlank(),
                 onClick = {
                     if (usePin) {
-                        if (onVerifyPin(value)) onUnlocked(UnlockMethod.PIN) else error = "Wrong PIN"
+                        if (onVerifyPin(value)) onUnlocked(UnlockMethod.PIN) else error = wrongPin
                     } else {
                         busy = true
                         scope.launch {
                             val result = onVerifyCode(value, minutes)
                             busy = false
-                            if (result.isSuccess) onUnlocked(UnlockMethod.CODE) else error = result.exceptionOrNull()?.message ?: "Invalid code"
+                            if (result.isSuccess) onUnlocked(UnlockMethod.CODE) else error = result.exceptionOrNull()?.message ?: invalidCode
                         }
                     }
                 }
-            ) { Text(if (busy) "Checking…" else "Unlock") }
+            ) { Text(stringResource(if (busy) R.string.action_checking else R.string.unlock_submit)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") }
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

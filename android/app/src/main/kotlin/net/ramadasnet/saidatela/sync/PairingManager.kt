@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.BuildConfig
+import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.data.api.ApiException
 import net.ramadasnet.saidatela.data.api.DeviceApi
 import net.ramadasnet.saidatela.data.model.PairRequest
@@ -61,7 +62,7 @@ class PairingManager(
      */
     suspend fun pair(code: String, apiBaseUrl: String?): Result<Unit> {
         val normalized = normalizeCode(code)
-        if (!isValidCode(normalized)) return Result.failure(IllegalArgumentException("The code must have 10 letters or digits"))
+        if (!isValidCode(normalized)) return Result.failure(IllegalArgumentException(context.getString(R.string.pairing_code_format)))
 
         val previousBaseUrl = secureStore.apiBaseUrl
         if (!apiBaseUrl.isNullOrBlank()) {
@@ -94,15 +95,16 @@ class PairingManager(
         } catch (error: ApiException) {
             secureStore.apiBaseUrl = previousBaseUrl
             val message = when (error.statusCode) {
-                403, 404 -> "Invalid or expired code"
-                409 -> "This code was already used"
-                429 -> "Too many attempts, please wait a moment"
+                403, 404 -> context.getString(R.string.error_invalid_code)
+                409 -> context.getString(R.string.error_code_used)
+                429 -> context.getString(R.string.error_too_many_attempts)
                 else -> error.statusMessage
             }
             Result.failure(IllegalStateException(message))
         } catch (error: Exception) {
             secureStore.apiBaseUrl = previousBaseUrl
-            Result.failure(IllegalStateException("Could not reach the server: ${error.message ?: "network error"}"))
+            Log.w(TAG, "Pairing request failed: ${error.message}")
+            Result.failure(IllegalStateException(context.getString(R.string.error_network)))
         }
     }
 

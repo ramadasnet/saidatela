@@ -17,7 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import net.ramadasnet.saidatela.R
 
 /**
  * Responsive page wrapper: scrollable column limited to a comfortable width so phones and tablets both look good.
@@ -56,15 +58,16 @@ fun ErrorText(message: String?) {
     }
 }
 
-/** Formats seconds as "1 h 05 min" / "12 min" / "45 s". */
+/** Formats seconds as "1 h 05 min" / "12 min" / "45 s" in the app language. */
+@Composable
 fun formatDuration(seconds: Int?): String {
-    if (seconds == null) return "Unlimited"
-    if (seconds <= 0) return "0 min"
+    if (seconds == null) return stringResource(R.string.duration_unlimited)
+    if (seconds <= 0) return stringResource(R.string.duration_minutes, 0)
     val hours = seconds / 3600
     val minutes = (seconds % 3600) / 60
     return when {
-        hours > 0 -> "$hours h ${minutes.toString().padStart(2, '0')} min"
-        minutes > 0 -> "$minutes min"
-        else -> "$seconds s"
+        hours > 0 -> stringResource(R.string.duration_hours_minutes, hours, minutes)
+        minutes > 0 -> stringResource(R.string.duration_minutes, minutes)
+        else -> stringResource(R.string.duration_seconds, seconds)
     }
 }

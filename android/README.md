@@ -68,6 +68,19 @@ Push notifications use FCM. Download `google-services.json` for the Android app 
 
 The Google services Gradle plugin is applied **only when the file exists**, so the project builds without it; in that case Firebase is not initialised, the app reports no push token and relies on the periodic heartbeats only.
 
+## Translations
+
+English is the source language; Brazilian Portuguese (`pt-BR`) and German (`de`) are translated. Every user-visible text lives in `app/src/main/res/values/strings.xml` (English) with the same keys in `values-pt-rBR/` and `values-de/`. Kotlin code uses `stringResource(...)` / `context.getString(...)`, counts use `<plurals>`, and times are formatted with the device locale. Log messages and values sent to the server stay in English.
+
+On Android 13+ users can pick the app language in the system settings (per-app language, `res/xml/locales_config.xml`). API calls send the current locale as `Accept-Language`, so server error messages come back translated.
+
+To add a language (for example French):
+
+1. Copy `values/strings.xml` to `values-fr/strings.xml` (region-specific: `values-fr-rCA/`) and translate every string, keeping the format arguments (`%1$s`, `%1$d`) and the plural quantities required by that language. Do not copy `translatable="false"` strings.
+2. Add `<locale android:name="fr" />` to `res/xml/locales_config.xml`.
+3. Add `"fr"` to `resourceConfigurations` in `app/build.gradle.kts`.
+4. Run `./gradlew :app:lintDebug` and check that there are no `MissingTranslation` or `MissingQuantity` issues.
+
 ## Runtime behaviour
 
 - **Pairing**: 10 character code typed (auto uppercase) or scanned from the dashboard QR (`saidatela://pair?code=...&api=...`). `POST /api/device/pair`, token stored in EncryptedSharedPreferences, state stored in DataStore.

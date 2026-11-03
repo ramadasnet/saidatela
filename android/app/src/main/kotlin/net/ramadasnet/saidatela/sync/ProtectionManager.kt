@@ -1,9 +1,11 @@
 package net.ramadasnet.saidatela.sync
 
+import android.content.Context
 import android.util.Log
 import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.data.api.ApiException
 import net.ramadasnet.saidatela.data.api.DeviceApi
 import net.ramadasnet.saidatela.data.model.DeactivateRequest
@@ -22,6 +24,7 @@ import net.ramadasnet.saidatela.system.ProtectionScheduler
  * concurrent heartbeat can never lose the pause.
  */
 class ProtectionManager(
+    private val context: Context,
     private val api: DeviceApi,
     private val secureStore: SecureStore,
     private val stateStore: StateStore,
@@ -63,7 +66,7 @@ class ProtectionManager(
      */
     suspend fun disableWithPin(pin: String, reactivateAfterMinutes: Int): Result<Unit> {
         if (reactivateAfterMinutes != 10 && reactivateAfterMinutes != 60) return Result.failure(IllegalArgumentException("Auto reactivation must be 10 or 60 minutes"))
-        if (!verifyPin(pin)) return Result.failure(IllegalArgumentException("Wrong PIN"))
+        if (!verifyPin(pin)) return Result.failure(IllegalArgumentException(context.getString(R.string.error_wrong_pin)))
 
         val now = Instant.now()
         val reactivateAt = now.plusSeconds(reactivateAfterMinutes * 60L)
@@ -91,13 +94,14 @@ class ProtectionManager(
             if (error.isUnauthorized) onUnauthorized()
             // Friendly messages for the unlock dialogs (the server also rate limits deactivate with 429 + Retry-After).
             val message = when (error.statusCode) {
-                403, 404 -> "Invalid or expired code"
-                429 -> "Too many attempts, please wait a moment"
+                403, 404 -> context.getString(R.string.error_invalid_code)
+                429 -> context.getString(R.string.error_too_many_attempts)
                 else -> error.statusMessage
             }
             Result.failure(IllegalStateException(message))
         } catch (error: Exception) {
-            Result.failure(error)
+            Log.d(TAG, "Deactivation failed: ${error.message}")
+            Result.failure(IllegalStateException(context.getString(R.string.error_network)))
         }
     }
 

@@ -188,9 +188,10 @@ data class OkResponse(
     val ok: Boolean = true
 )
 
-/** Error body returned by the server. */
+/** Error body returned by the server. `message` is localized per Accept-Language, `statusMessage` is English. */
 @Serializable
 data class ApiErrorBody(
     val statusCode: Int = 0,
-    val statusMessage: String = ""
+    val statusMessage: String = "",
+    val message: String? = null
 )

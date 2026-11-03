@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Saidatela</string>
+    <string name="app_name" translatable="false">Saidatela</string>
 
     <!-- System components -->
     <string name="accessibility_service_label">Saidatela protection</string>
     <string name="accessibility_service_description">Saidatela uses this service to see which app is in the foreground so it can enforce the screen time, schedules and app rules set by the parents. It closes blocked apps and shows the blocked screen. No content is recorded or sent anywhere.</string>
     <string name="device_admin_description">Protects Saidatela from being deactivated or uninstalled by the child.</string>
     <string name="device_admin_disable_warning">Disabling Saidatela will remove the parental controls on this device. Parents will be notified.</string>
+    <string name="device_admin_explanation">Saidatela needs device admin rights so the child cannot remove the parental controls.</string>
 
     <!-- Notification channels -->
     <string name="channel_monitor_name">Protection status</string>
@@ -29,9 +30,138 @@
     <string name="notification_window_5_title">Locking very soon</string>
     <string name="notification_window_5_text">This device will lock in less than 5 minutes.</string>
     <string name="notification_extra_time_title">Extra time!</string>
-    <string name="notification_extra_time_text">Your parents gave you %1$d extra minutes today.</string>
+    <plurals name="notification_extra_time_text">
+        <item quantity="one">Your parents gave you %1$d extra minute today.</item>
+        <item quantity="other">Your parents gave you %1$d extra minutes today.</item>
+    </plurals>
     <string name="notification_incomplete_title">Protection incomplete</string>
     <string name="notification_incomplete_text">A required permission was turned off. Tap to restore it.</string>
+
+    <!-- Common actions, durations and errors -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_back">Back</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_checking">Checking…</string>
+    <string name="duration_unlimited">Unlimited</string>
+    <string name="duration_hours_minutes">%1$d h %2$02d min</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours">%1$d h</string>
+    <string name="duration_seconds">%1$d s</string>
+    <string name="duration_never">Never</string>
+    <plurals name="duration_minutes_long">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="duration_hours_long">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="time_range">%1$s – %2$s</string>
+    <string name="error_network">Could not reach the server. Check the internet connection.</string>
+    <string name="error_invalid_code">Invalid or expired code</string>
+    <string name="error_code_used">This code was already used</string>
+    <string name="error_too_many_attempts">Too many attempts, please wait a moment</string>
+    <string name="error_wrong_pin">Wrong PIN</string>
+
+    <!-- Pairing and QR scanner -->
+    <string name="pairing_title">Pair this device</string>
+    <string name="pairing_subtitle">Enter the 10 character code shown in the parents dashboard, or scan its QR code.</string>
+    <string name="pairing_code_label">Pairing code</string>
+    <string name="pairing_code_format">The code must have 10 letters or digits</string>
+    <string name="pairing_server">Server: %1$s</string>
+    <string name="pairing_scan">Scan QR</string>
+    <string name="pairing_submit">Pair</string>
+    <string name="pairing_busy">Pairing…</string>
+    <string name="pairing_failed">Pairing failed</string>
+    <string name="pairing_invalid_qr">This QR code is not a Saidatela pairing code</string>
+    <string name="qr_camera_denied">Camera permission is needed to scan the QR code.</string>
+    <string name="qr_camera_requesting">Requesting camera permission…</string>
+
+    <!-- Permissions -->
+    <string name="permissions_title">Permissions</string>
+    <string name="permissions_subtitle">Saidatela needs these permissions to protect the device. Required ones are marked; the others improve the experience.</string>
+    <string name="permissions_missing_required">Grant all required permissions to continue.</string>
+    <string name="permissions_required">%1$s (required)</string>
+    <string name="permissions_granted">Granted</string>
+    <string name="permissions_missing">Missing</string>
+    <string name="permissions_grant">Grant</string>
+    <string name="permission_usage_title">Usage access</string>
+    <string name="permission_usage_text">Lets Saidatela see which app is being used to count screen time.</string>
+    <string name="permission_accessibility_title">Accessibility service</string>
+    <string name="permission_accessibility_text">Lets Saidatela close blocked apps immediately and show the blocked screen.</string>
+    <string name="permission_overlay_title">Display over other apps</string>
+    <string name="permission_overlay_text">Needed to show the blocked screen on top of other apps.</string>
+    <string name="permission_device_admin_title">Device admin</string>
+    <string name="permission_device_admin_text">Makes it harder for the child to uninstall or deactivate Saidatela.</string>
+    <string name="permission_notifications_title">Notifications</string>
+    <string name="permission_notifications_text">Reminders about remaining time, lock times and extra time.</string>
+    <string name="permission_location_title">Location</string>
+    <string name="permission_location_text">Allows parents to see where the device is when they ask for it.</string>
+    <string name="permission_background_location_title">Background location</string>
+    <string name="permission_background_location_text">Lets location requests work while the app is not open. Choose \"Allow all the time\".</string>
+    <string name="permission_battery_title">Ignore battery optimizations</string>
+    <string name="permission_battery_text">Keeps the protection running reliably in the background.</string>
+    <string name="permission_vpn_title">DNS filtering (VPN)</string>
+    <string name="permission_vpn_text">Routes DNS requests through NextDNS as configured by the parents. Only DNS traffic is handled.</string>
+
+    <!-- Offline PIN -->
+    <string name="pin_title">Offline PIN</string>
+    <string name="pin_subtitle">Parents can use this PIN to pause the protection when the device is offline. It is optional and only stored on this device as a hash.</string>
+    <string name="pin_label">PIN</string>
+    <string name="pin_label_digits">PIN (4–8 digits)</string>
+    <string name="pin_confirm">Confirm PIN</string>
+    <string name="pin_error_invalid">The PIN must have 4 to 8 digits</string>
+    <string name="pin_error_mismatch">The PINs do not match</string>
+    <string name="pin_error_save">Could not save the PIN</string>
+    <string name="pin_save">Save PIN</string>
+    <string name="pin_skip">Skip for now</string>
+    <string name="pin_change">Change PIN</string>
+    <string name="pin_set">Set a PIN</string>
+    <string name="pin_remove">Remove PIN</string>
+    <string name="pin_removed">PIN removed</string>
+
+    <!-- Home -->
+    <string name="home_title">Hi %1$s!</string>
+    <string name="home_title_anonymous">Hi there!</string>
+    <string name="home_device">This device: %1$s</string>
+    <string name="home_incomplete_text">A required permission was turned off. Restore it so Saidatela can keep protecting this device.</string>
+    <string name="home_fix_permissions">Fix permissions</string>
+    <string name="home_time_left">Time left today</string>
+    <string name="home_used">Used %1$s of %2$s</string>
+    <string name="home_used_with_extra">Used %1$s of %2$s (includes %3$s extra)</string>
+    <string name="home_holiday">Holiday mode</string>
+    <string name="home_allowed_hours">Allowed hours today</string>
+    <string name="home_any_time">Any time</string>
+    <string name="home_active_schedule">Active schedule: %1$s</string>
+    <string name="home_protection">Protection</string>
+    <string name="home_protection_active">Active</string>
+    <string name="home_protection_incomplete">Incomplete</string>
+    <string name="home_protection_paused">Paused</string>
+    <string name="home_protection_paused_until">Paused until %1$s</string>
+
+    <!-- Parent area and unlock forms -->
+    <string name="parent_area_title">Parent area</string>
+    <string name="parent_area_subtitle">Tools for parents. Close this screen when you are done.</string>
+    <string name="parent_area_close">Close parent area</string>
+    <string name="parent_permissions_text">Check that every permission Saidatela needs is still granted.</string>
+    <string name="parent_permissions_review">Review permissions</string>
+    <string name="parent_pin_configured">A PIN is configured on this device.</string>
+    <string name="parent_pin_none">No PIN configured. Parents can still use an online code.</string>
+    <string name="parent_sync_title">Sync</string>
+    <string name="parent_sync_text">Fetch the latest configuration from the parents dashboard right now.</string>
+    <string name="parent_sync_force">Force sync</string>
+    <string name="parent_sync_busy">Syncing…</string>
+    <string name="parent_sync_ok">Synced with the server</string>
+    <string name="parent_sync_failed">Sync failed, check the connection</string>
+    <string name="parent_unlink_title">Unlink this device</string>
+    <string name="parent_unlink_text">To remove Saidatela from this device, delete the device in the parents dashboard. The app will then clear its data, stop all protections and return to the pairing screen automatically. Afterwards you can uninstall it like any other app.</string>
+    <string name="unlock_online_code">Online code</string>
+    <string name="unlock_code_label">Deactivation code</string>
+    <string name="unlock_code_hint">Generate it in the parents dashboard. Protection pauses while the parent area is open.</string>
+    <string name="unlock_resume_after">Resume protection automatically after:</string>
+    <string name="unlock_pin_resumes_after">Protection resumes automatically after:</string>
+    <string name="unlock_submit">Unlock</string>
+    <string name="unlock_failed">Could not unlock</string>
 
     <!-- Blocked screen -->
     <string name="blocked_title">Blocked</string>
@@ -43,6 +173,9 @@
     <string name="blocked_reason_store">The app store is blocked by your parents.</string>
     <string name="blocked_reason_protected">This setting is protected by Saidatela.</string>
     <string name="blocked_reason_incomplete">Saidatela needs a permission to be restored before this device can be used.</string>
+    <string name="blocked_open_app">Open Saidatela to restore it</string>
+    <string name="blocked_pause">Pause protection</string>
+    <string name="blocked_hide">Hide</string>
 
     <!-- Extra-time request (block screen when the allowance is exhausted) -->
     <string name="time_request_title">Need more time?</string>
@@ -55,4 +188,6 @@
     <string name="time_request_expired">The request expired. You can ask again.</string>
     <string name="time_request_refresh">Check again</string>
     <string name="time_request_again">Ask again</string>
+    <string name="time_request_send_failed">Could not send the request</string>
+    <string name="time_request_refresh_failed">Could not refresh the request</string>
 </resources>

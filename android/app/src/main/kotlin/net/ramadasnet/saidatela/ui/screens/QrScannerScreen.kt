@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -42,6 +43,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import net.ramadasnet.saidatela.R
 
 /** Full screen camera preview scanning QR codes with ML Kit; delivers the first decoded value once. */
 @Composable
@@ -68,12 +70,12 @@ fun QrScannerScreen(onResult: (String) -> Unit, onCancel: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = if (denied) "Camera permission is needed to scan the QR code." else "Requesting camera permission…",
+                    text = stringResource(if (denied) R.string.qr_camera_denied else R.string.qr_camera_requesting),
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
         }
-        Button(onClick = onCancel, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp)) { Text("Cancel") }
+        Button(onClick = onCancel, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp)) { Text(stringResource(R.string.action_cancel)) }
     }
 }
 

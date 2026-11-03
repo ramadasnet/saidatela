@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -76,6 +77,9 @@ fun BlockedScreen(
     var requestStatus by remember { mutableStateOf<String?>(null) }
     var requestBusy by remember { mutableStateOf(false) }
     var requestError by remember { mutableStateOf<String?>(null) }
+    val unlockFailed = stringResource(R.string.unlock_failed)
+    val sendFailed = stringResource(R.string.time_request_send_failed)
+    val refreshFailed = stringResource(R.string.time_request_refresh_failed)
 
     /** Counts taps on the title: 5 within 2 seconds reveals the parent controls. */
     fun onTitleTap() {
@@ -102,7 +106,7 @@ fun BlockedScreen(
                 UnlockForm.NONE -> Result.failure(IllegalStateException("Nothing to submit"))
             }
             busy = false
-            if (result.isFailure) error = result.exceptionOrNull()?.message ?: "Could not unlock"
+            if (result.isFailure) error = result.exceptionOrNull()?.message ?: unlockFailed
         }
     }
 
@@ -132,7 +136,7 @@ fun BlockedScreen(
             )
 
             if (reason == BlockReason.PROTECTION_INCOMPLETE) {
-                Button(onClick = onOpenApp) { Text("Open Saidatela to restore it") }
+                Button(onClick = onOpenApp) { Text(stringResource(R.string.blocked_open_app)) }
             }
 
             if (reason == BlockReason.TIME_UP && onRequestTime != null && presets.isNotEmpty()) {
@@ -152,7 +156,7 @@ fun BlockedScreen(
                             if (result.isSuccess) {
                                 requestStatus = result.getOrNull()
                             } else {
-                                requestError = result.exceptionOrNull()?.message ?: "Could not send the request"
+                                requestError = result.exceptionOrNull()?.message ?: sendFailed
                             }
                         }
                     },
@@ -166,7 +170,7 @@ fun BlockedScreen(
                                 if (result.isSuccess) {
                                     requestStatus = result.getOrNull()
                                 } else {
-                                    requestError = result.exceptionOrNull()?.message ?: "Could not refresh the request"
+                                    requestError = result.exceptionOrNull()?.message ?: refreshFailed
                                 }
                             }
                         }
@@ -177,43 +181,43 @@ fun BlockedScreen(
             if (revealed) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (hasPin) {
-                        FilterChip(selected = form == UnlockForm.PIN, onClick = { form = UnlockForm.PIN; value = ""; error = null; minutes = 10 }, label = { Text("Offline PIN") })
+                        FilterChip(selected = form == UnlockForm.PIN, onClick = { form = UnlockForm.PIN; value = ""; error = null; minutes = 10 }, label = { Text(stringResource(R.string.pin_title)) })
                     }
-                    FilterChip(selected = form == UnlockForm.CODE, onClick = { form = UnlockForm.CODE; value = ""; error = null; minutes = null }, label = { Text("Online code") })
+                    FilterChip(selected = form == UnlockForm.CODE, onClick = { form = UnlockForm.CODE; value = ""; error = null; minutes = null }, label = { Text(stringResource(R.string.unlock_online_code)) })
                 }
 
                 if (form == UnlockForm.PIN) {
                     OutlinedTextField(
                         value = value,
                         onValueChange = { value = it.filter { c -> c.isDigit() }.take(8); error = null },
-                        label = { Text("PIN", color = Color.White) },
+                        label = { Text(stringResource(R.string.pin_label), color = Color.White) },
                         singleLine = true,
                         enabled = !busy,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Protection resumes automatically after:", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.unlock_pin_resumes_after), color = Color.White, style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = minutes == 10, onClick = { minutes = 10 }, label = { Text("10 minutes") })
-                        FilterChip(selected = minutes == 60, onClick = { minutes = 60 }, label = { Text("1 hour") })
+                        FilterChip(selected = minutes == 10, onClick = { minutes = 10 }, label = { Text(pluralStringResource(R.plurals.duration_minutes_long, 10, 10)) })
+                        FilterChip(selected = minutes == 60, onClick = { minutes = 60 }, label = { Text(pluralStringResource(R.plurals.duration_hours_long, 1, 1)) })
                     }
                 } else if (form == UnlockForm.CODE) {
                     OutlinedTextField(
                         value = value,
                         onValueChange = { value = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(10); error = null },
-                        label = { Text("Deactivation code", color = Color.White) },
+                        label = { Text(stringResource(R.string.unlock_code_label), color = Color.White) },
                         singleLine = true,
                         enabled = !busy,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Resume protection automatically after:", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.unlock_resume_after), color = Color.White, style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        FilterChip(selected = minutes == 10, onClick = { minutes = 10 }, label = { Text("10 min") })
-                        FilterChip(selected = minutes == 60, onClick = { minutes = 60 }, label = { Text("1 h") })
-                        FilterChip(selected = minutes == 1440, onClick = { minutes = 1440 }, label = { Text("24 h") })
-                        FilterChip(selected = minutes == null, onClick = { minutes = null }, label = { Text("Never") })
+                        FilterChip(selected = minutes == 10, onClick = { minutes = 10 }, label = { Text(stringResource(R.string.duration_minutes, 10)) })
+                        FilterChip(selected = minutes == 60, onClick = { minutes = 60 }, label = { Text(stringResource(R.string.duration_hours, 1)) })
+                        FilterChip(selected = minutes == 1440, onClick = { minutes = 1440 }, label = { Text(stringResource(R.string.duration_hours, 24)) })
+                        FilterChip(selected = minutes == null, onClick = { minutes = null }, label = { Text(stringResource(R.string.duration_never)) })
                     }
                 }
 
@@ -222,10 +226,10 @@ fun BlockedScreen(
                 }
 
                 Button(onClick = { submit() }, enabled = !busy && value.isNotBlank() && form != UnlockForm.NONE, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (busy) "Checking…" else "Pause protection")
+                    Text(stringResource(if (busy) R.string.action_checking else R.string.blocked_pause))
                 }
                 TextButton(onClick = { revealed = false; form = UnlockForm.NONE; value = ""; error = null }) {
-                    Text("Hide", color = Color.White)
+                    Text(stringResource(R.string.blocked_hide), color = Color.White)
                 }
             }
         }
@@ -260,7 +264,7 @@ private fun TimeRequestSection(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 presets.forEach { preset ->
-                    FilterChip(selected = preset == selectedMinutes, onClick = { onSelectMinutes(preset) }, label = { Text("$preset min") })
+                    FilterChip(selected = preset == selectedMinutes, onClick = { onSelectMinutes(preset) }, label = { Text(stringResource(R.string.duration_minutes, preset)) })
                 }
             }
             Button(onClick = onAsk, enabled = !busy, modifier = Modifier.fillMaxWidth()) {

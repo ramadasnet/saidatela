@@ -17,10 +17,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
+import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.sync.PairingPayload
 import net.ramadasnet.saidatela.ui.components.ErrorText
 import net.ramadasnet.saidatela.ui.components.PageScaffold
@@ -38,6 +40,8 @@ fun PairingScreen(prefilled: PairingPayload?, onPrefilledConsumed: () -> Unit) {
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var scanning by rememberSaveable { mutableStateOf(false) }
+    val pairingFailed = stringResource(R.string.pairing_failed)
+    val invalidQr = stringResource(R.string.pairing_invalid_qr)
 
     // Apply a payload coming from the deep link / QR.
     LaunchedEffect(prefilled) {
@@ -57,7 +61,7 @@ fun PairingScreen(prefilled: PairingPayload?, onPrefilledConsumed: () -> Unit) {
         scope.launch {
             val result = pairing.pair(code, apiOverride)
             busy = false
-            if (result.isFailure) error = result.exceptionOrNull()?.message ?: "Pairing failed"
+            if (result.isFailure) error = result.exceptionOrNull()?.message ?: pairingFailed
         }
     }
 
@@ -72,7 +76,7 @@ fun PairingScreen(prefilled: PairingPayload?, onPrefilledConsumed: () -> Unit) {
                     error = null
                     submit()
                 } else {
-                    error = "This QR code is not a Saidatela pairing code"
+                    error = invalidQr
                 }
             },
             onCancel = { scanning = false }
@@ -80,11 +84,11 @@ fun PairingScreen(prefilled: PairingPayload?, onPrefilledConsumed: () -> Unit) {
         return
     }
 
-    PageScaffold(title = "Pair this device", subtitle = "Enter the 10 character code shown in the parents dashboard, or scan its QR code.") {
+    PageScaffold(title = stringResource(R.string.pairing_title), subtitle = stringResource(R.string.pairing_subtitle)) {
         OutlinedTextField(
             value = code,
             onValueChange = { code = pairing.normalizeCode(it); error = null },
-            label = { Text("Pairing code") },
+            label = { Text(stringResource(R.string.pairing_code_label)) },
             singleLine = true,
             enabled = !busy,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
@@ -92,13 +96,13 @@ fun PairingScreen(prefilled: PairingPayload?, onPrefilledConsumed: () -> Unit) {
             modifier = Modifier.fillMaxWidth()
         )
         if (apiOverride != null) {
-            Text(text = "Server: $apiOverride", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = stringResource(R.string.pairing_server, apiOverride.orEmpty()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ErrorText(error)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { scanning = true }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Scan QR") }
+            OutlinedButton(onClick = { scanning = true }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.pairing_scan)) }
             Button(onClick = { submit() }, enabled = !busy && pairing.isValidCode(code), modifier = Modifier.weight(1f)) {
-                Text(if (busy) "Pairing…" else "Pair")
+                Text(stringResource(if (busy) R.string.pairing_busy else R.string.pairing_submit))
             }
         }
     }

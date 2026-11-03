@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- System components -->
+    <string name="accessibility_service_label">Saidatela-Schutz</string>
+    <string name="accessibility_service_description">Saidatela nutzt diesen Dienst, um zu erkennen, welche App im Vordergrund ist. So kann die App die Bildschirmzeit, Zeitpläne und App-Regeln der Eltern durchsetzen. Sie schließt gesperrte Apps und zeigt den Sperrbildschirm an. Es werden keine Inhalte aufgezeichnet oder irgendwohin gesendet.</string>
+    <string name="device_admin_description">Schützt Saidatela davor, vom Kind deaktiviert oder deinstalliert zu werden.</string>
+    <string name="device_admin_disable_warning">Wenn Saidatela deaktiviert wird, wird die Kindersicherung auf diesem Gerät entfernt. Die Eltern werden benachrichtigt.</string>
+    <string name="device_admin_explanation">Saidatela braucht Geräteadministrator-Rechte, damit das Kind die Kindersicherung nicht entfernen kann.</string>
+
+    <!-- Notification channels -->
+    <string name="channel_monitor_name">Schutzstatus</string>
+    <string name="channel_monitor_description">Dauerhafte Benachrichtigung, solange Saidatela dieses Gerät schützt.</string>
+    <string name="channel_allowance_name">Bildschirmzeit</string>
+    <string name="channel_allowance_description">Erinnerungen an die verbleibende Bildschirmzeit und die Sperrzeiten.</string>
+    <string name="channel_alerts_name">Schutzwarnungen</string>
+    <string name="channel_alerts_description">Warnungen, wenn der Schutz unvollständig ist.</string>
+
+    <!-- Notifications -->
+    <string name="notification_monitor_title">Saidatela schützt dieses Gerät</string>
+    <string name="notification_monitor_text">Bildschirmzeit und App-Regeln sind aktiv.</string>
+    <string name="notification_monitor_paused">Der Schutz ist pausiert.</string>
+    <string name="notification_allowance_15_title">Noch 15 Minuten</string>
+    <string name="notification_allowance_15_text">Du hast heute noch weniger als 15 Minuten Bildschirmzeit.</string>
+    <string name="notification_allowance_5_title">Noch 5 Minuten</string>
+    <string name="notification_allowance_5_text">Du hast heute noch weniger als 5 Minuten Bildschirmzeit.</string>
+    <string name="notification_window_15_title">Bald gesperrt</string>
+    <string name="notification_window_15_text">Dieses Gerät wird in weniger als 15 Minuten gesperrt.</string>
+    <string name="notification_window_5_title">Gleich gesperrt</string>
+    <string name="notification_window_5_text">Dieses Gerät wird in weniger als 5 Minuten gesperrt.</string>
+    <string name="notification_extra_time_title">Extrazeit!</string>
+    <plurals name="notification_extra_time_text">
+        <item quantity="one">Deine Eltern haben dir heute %1$d Extraminute geschenkt.</item>
+        <item quantity="other">Deine Eltern haben dir heute %1$d Extraminuten geschenkt.</item>
+    </plurals>
+    <string name="notification_incomplete_title">Schutz unvollständig</string>
+    <string name="notification_incomplete_text">Eine erforderliche Berechtigung wurde deaktiviert. Tippe hier, um sie wiederherzustellen.</string>
+
+    <!-- Common actions, durations and errors -->
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_back">Zurück</string>
+    <string name="action_continue">Weiter</string>
+    <string name="action_checking">Wird geprüft…</string>
+    <string name="duration_unlimited">Unbegrenzt</string>
+    <string name="duration_hours_minutes">%1$d Std. %2$02d Min.</string>
+    <string name="duration_minutes">%1$d Min.</string>
+    <string name="duration_hours">%1$d Std.</string>
+    <string name="duration_seconds">%1$d Sek.</string>
+    <string name="duration_never">Nie</string>
+    <plurals name="duration_minutes_long">
+        <item quantity="one">%1$d Minute</item>
+        <item quantity="other">%1$d Minuten</item>
+    </plurals>
+    <plurals name="duration_hours_long">
+        <item quantity="one">%1$d Stunde</item>
+        <item quantity="other">%1$d Stunden</item>
+    </plurals>
+    <string name="time_range">%1$s – %2$s</string>
+    <string name="error_network">Der Server ist nicht erreichbar. Prüfe die Internetverbindung.</string>
+    <string name="error_invalid_code">Ungültiger oder abgelaufener Code</string>
+    <string name="error_code_used">Dieser Code wurde bereits verwendet</string>
+    <string name="error_too_many_attempts">Zu viele Versuche, bitte warte einen Moment</string>
+    <string name="error_wrong_pin">Falsche PIN</string>
+
+    <!-- Pairing and QR scanner -->
+    <string name="pairing_title">Dieses Gerät koppeln</string>
+    <string name="pairing_subtitle">Gib den 10-stelligen Code aus dem Eltern-Dashboard ein oder scanne den QR-Code.</string>
+    <string name="pairing_code_label">Kopplungscode</string>
+    <string name="pairing_code_format">Der Code muss aus 10 Buchstaben oder Ziffern bestehen</string>
+    <string name="pairing_server">Server: %1$s</string>
+    <string name="pairing_scan">QR scannen</string>
+    <string name="pairing_submit">Koppeln</string>
+    <string name="pairing_busy">Wird gekoppelt…</string>
+    <string name="pairing_failed">Kopplung fehlgeschlagen</string>
+    <string name="pairing_invalid_qr">Dieser QR-Code ist kein Saidatela-Kopplungscode</string>
+    <string name="qr_camera_denied">Zum Scannen des QR-Codes wird die Kameraberechtigung benötigt.</string>
+    <string name="qr_camera_requesting">Kameraberechtigung wird angefragt…</string>
+
+    <!-- Permissions -->
+    <string name="permissions_title">Berechtigungen</string>
+    <string name="permissions_subtitle">Saidatela braucht diese Berechtigungen, um das Gerät zu schützen. Erforderliche sind markiert, die anderen verbessern die Nutzung.</string>
+    <string name="permissions_missing_required">Erteile alle erforderlichen Berechtigungen, um fortzufahren.</string>
+    <string name="permissions_required">%1$s (erforderlich)</string>
+    <string name="permissions_granted">Erteilt</string>
+    <string name="permissions_missing">Fehlt</string>
+    <string name="permissions_grant">Erteilen</string>
+    <string name="permission_usage_title">Nutzungszugriff</string>
+    <string name="permission_usage_text">Damit sieht Saidatela, welche App gerade genutzt wird, und kann die Bildschirmzeit zählen.</string>
+    <string name="permission_accessibility_title">Bedienungshilfe</string>
+    <string name="permission_accessibility_text">Damit kann Saidatela gesperrte Apps sofort schließen und den Sperrbildschirm anzeigen.</string>
+    <string name="permission_overlay_title">Über anderen Apps einblenden</string>
+    <string name="permission_overlay_text">Wird benötigt, um den Sperrbildschirm über anderen Apps anzuzeigen.</string>
+    <string name="permission_device_admin_title">Geräteadministrator</string>
+    <string name="permission_device_admin_text">Erschwert es dem Kind, Saidatela zu deinstallieren oder zu deaktivieren.</string>
+    <string name="permission_notifications_title">Benachrichtigungen</string>
+    <string name="permission_notifications_text">Erinnerungen an die verbleibende Zeit, Sperrzeiten und Extrazeit.</string>
+    <string name="permission_location_title">Standort</string>
+    <string name="permission_location_text">Damit können Eltern auf Anfrage sehen, wo sich das Gerät befindet.</string>
+    <string name="permission_background_location_title">Standort im Hintergrund</string>
+    <string name="permission_background_location_text">Damit funktionieren Standortanfragen auch, wenn die App nicht geöffnet ist. Wähle „Immer zulassen“.</string>
+    <string name="permission_battery_title">Akkuoptimierung ignorieren</string>
+    <string name="permission_battery_text">Sorgt dafür, dass der Schutz im Hintergrund zuverlässig läuft.</string>
+    <string name="permission_vpn_title">DNS-Filter (VPN)</string>
+    <string name="permission_vpn_text">Leitet DNS-Anfragen wie von den Eltern eingestellt über NextDNS. Es wird nur DNS-Verkehr verarbeitet.</string>
+
+    <!-- Offline PIN -->
+    <string name="pin_title">Offline-PIN</string>
+    <string name="pin_subtitle">Mit dieser PIN können Eltern den Schutz pausieren, wenn das Gerät offline ist. Sie ist optional und wird nur als Hash auf diesem Gerät gespeichert.</string>
+    <string name="pin_label">PIN</string>
+    <string name="pin_label_digits">PIN (4–8 Ziffern)</string>
+    <string name="pin_confirm">PIN bestätigen</string>
+    <string name="pin_error_invalid">Die PIN muss 4 bis 8 Ziffern haben</string>
+    <string name="pin_error_mismatch">Die PINs stimmen nicht überein</string>
+    <string name="pin_error_save">Die PIN konnte nicht gespeichert werden</string>
+    <string name="pin_save">PIN speichern</string>
+    <string name="pin_skip">Jetzt überspringen</string>
+    <string name="pin_change">PIN ändern</string>
+    <string name="pin_set">PIN festlegen</string>
+    <string name="pin_remove">PIN entfernen</string>
+    <string name="pin_removed">PIN entfernt</string>
+
+    <!-- Home -->
+    <string name="home_title">Hallo %1$s!</string>
+    <string name="home_title_anonymous">Hallo!</string>
+    <string name="home_device">Dieses Gerät: %1$s</string>
+    <string name="home_incomplete_text">Eine erforderliche Berechtigung wurde deaktiviert. Stelle sie wieder her, damit Saidatela dieses Gerät weiter schützen kann.</string>
+    <string name="home_fix_permissions">Berechtigungen korrigieren</string>
+    <string name="home_time_left">Verbleibende Zeit heute</string>
+    <string name="home_used">%1$s von %2$s genutzt</string>
+    <string name="home_used_with_extra">%1$s von %2$s genutzt (inklusive %3$s Extrazeit)</string>
+    <string name="home_holiday">Ferienmodus</string>
+    <string name="home_allowed_hours">Erlaubte Zeiten heute</string>
+    <string name="home_any_time">Jederzeit</string>
+    <string name="home_active_schedule">Aktiver Zeitplan: %1$s</string>
+    <string name="home_protection">Schutz</string>
+    <string name="home_protection_active">Aktiv</string>
+    <string name="home_protection_incomplete">Unvollständig</string>
+    <string name="home_protection_paused">Pausiert</string>
+    <string name="home_protection_paused_until">Pausiert bis %1$s</string>
+
+    <!-- Parent area and unlock forms -->
+    <string name="parent_area_title">Elternbereich</string>
+    <string name="parent_area_subtitle">Werkzeuge für Eltern. Schließe diesen Bildschirm, wenn du fertig bist.</string>
+    <string name="parent_area_close">Elternbereich schließen</string>
+    <string name="parent_permissions_text">Prüfe, ob alle Berechtigungen, die Saidatela braucht, noch erteilt sind.</string>
+    <string name="parent_permissions_review">Berechtigungen prüfen</string>
+    <string name="parent_pin_configured">Auf diesem Gerät ist eine PIN eingerichtet.</string>
+    <string name="parent_pin_none">Keine PIN eingerichtet. Eltern können weiterhin einen Online-Code verwenden.</string>
+    <string name="parent_sync_title">Synchronisieren</string>
+    <string name="parent_sync_text">Ruft sofort die neueste Konfiguration aus dem Eltern-Dashboard ab.</string>
+    <string name="parent_sync_force">Jetzt synchronisieren</string>
+    <string name="parent_sync_busy">Wird synchronisiert…</string>
+    <string name="parent_sync_ok">Mit dem Server synchronisiert</string>
+    <string name="parent_sync_failed">Synchronisierung fehlgeschlagen, prüfe die Verbindung</string>
+    <string name="parent_unlink_title">Dieses Gerät entkoppeln</string>
+    <string name="parent_unlink_text">Um Saidatela von diesem Gerät zu entfernen, lösche das Gerät im Eltern-Dashboard. Die App löscht dann ihre Daten, beendet alle Schutzfunktionen und kehrt automatisch zum Kopplungsbildschirm zurück. Danach kannst du sie wie jede andere App deinstallieren.</string>
+    <string name="unlock_online_code">Online-Code</string>
+    <string name="unlock_code_label">Deaktivierungscode</string>
+    <string name="unlock_code_hint">Erstelle ihn im Eltern-Dashboard. Der Schutz ist pausiert, solange der Elternbereich geöffnet ist.</string>
+    <string name="unlock_resume_after">Schutz automatisch fortsetzen nach:</string>
+    <string name="unlock_pin_resumes_after">Der Schutz wird automatisch fortgesetzt nach:</string>
+    <string name="unlock_submit">Entsperren</string>
+    <string name="unlock_failed">Entsperren fehlgeschlagen</string>
+
+    <!-- Blocked screen -->
+    <string name="blocked_title">Gesperrt</string>
+    <string name="blocked_reason_time_up">Deine Bildschirmzeit für heute ist aufgebraucht.</string>
+    <string name="blocked_reason_outside_window">Dieses Gerät kann zu dieser Tageszeit nicht benutzt werden.</string>
+    <string name="blocked_reason_app_blocked">Diese App wurde von deinen Eltern gesperrt.</string>
+    <string name="blocked_reason_schedule">Gerade ist ein Zeitplan aktiv.</string>
+    <string name="blocked_reason_settings">Die Einstellungen wurden von deinen Eltern gesperrt.</string>
+    <string name="blocked_reason_store">Der App-Store wurde von deinen Eltern gesperrt.</string>
+    <string name="blocked_reason_protected">Diese Einstellung ist durch Saidatela geschützt.</string>
+    <string name="blocked_reason_incomplete">Eine Berechtigung für Saidatela muss wiederhergestellt werden, bevor dieses Gerät benutzt werden kann.</string>
+    <string name="blocked_open_app">Saidatela öffnen, um sie wiederherzustellen</string>
+    <string name="blocked_pause">Schutz pausieren</string>
+    <string name="blocked_hide">Ausblenden</string>
+
+    <!-- Extra-time request (block screen when the allowance is exhausted) -->
+    <string name="time_request_title">Brauchst du mehr Zeit?</string>
+    <string name="time_request_text">Frag deine Eltern: Sie bekommen eine E-Mail, in der sie mit einem Klick zustimmen oder ablehnen können.</string>
+    <string name="time_request_ask">Eltern um %1$d Min. bitten</string>
+    <string name="time_request_sending">Wird gesendet…</string>
+    <string name="time_request_pending">Anfrage gesendet! Warte auf deine Eltern.</string>
+    <string name="time_request_approved">Genehmigt! Deine Extrazeit ist unterwegs.</string>
+    <string name="time_request_denied">Deine Eltern haben die Anfrage abgelehnt.</string>
+    <string name="time_request_expired">Die Anfrage ist abgelaufen. Du kannst noch einmal fragen.</string>
+    <string name="time_request_refresh">Erneut prüfen</string>
+    <string name="time_request_again">Noch einmal fragen</string>
+    <string name="time_request_send_failed">Die Anfrage konnte nicht gesendet werden</string>
+    <string name="time_request_refresh_failed">Die Anfrage konnte nicht aktualisiert werden</string>
+</resources>

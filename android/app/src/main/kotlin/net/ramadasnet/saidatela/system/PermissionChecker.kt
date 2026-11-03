@@ -12,8 +12,10 @@ import android.net.VpnService
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.service.AppAccessibilityService
 import net.ramadasnet.saidatela.service.SaidatelaDeviceAdminReceiver
 
@@ -37,11 +39,11 @@ enum class PermissionKind {
     VPN_CONSENT
 }
 
-/** Status of one permission for the onboarding list. */
+/** Status of one permission for the onboarding list. `title` and `description` are string resources. */
 data class PermissionStatus(
     val id: PermissionId,
-    val title: String,
-    val description: String,
+    @StringRes val title: Int,
+    @StringRes val description: Int,
     val granted: Boolean,
     val required: Boolean,
     val kind: PermissionKind,
@@ -57,17 +59,17 @@ class PermissionChecker(private val context: Context) {
     /** All permissions with their current status. VPN consent is only listed when NextDNS is enabled. */
     fun all(nextDnsEnabled: Boolean): List<PermissionStatus> {
         val list = mutableListOf(
-            PermissionStatus(PermissionId.USAGE_ACCESS, "Usage access", "Lets Saidatela see which app is being used to count screen time.", isUsageAccessGranted(), required = true, kind = PermissionKind.SETTINGS),
-            PermissionStatus(PermissionId.ACCESSIBILITY, "Accessibility service", "Lets Saidatela close blocked apps immediately and show the blocked screen.", isAccessibilityEnabled(), required = true, kind = PermissionKind.SETTINGS),
-            PermissionStatus(PermissionId.OVERLAY, "Display over other apps", "Needed to show the blocked screen on top of other apps.", canDrawOverlays(), required = true, kind = PermissionKind.SETTINGS),
-            PermissionStatus(PermissionId.DEVICE_ADMIN, "Device admin", "Makes it harder for the child to uninstall or deactivate Saidatela.", isDeviceAdminActive(), required = true, kind = PermissionKind.SETTINGS),
-            PermissionStatus(PermissionId.NOTIFICATIONS, "Notifications", "Reminders about remaining time, lock times and extra time.", areNotificationsEnabled(), required = false, kind = if (Build.VERSION.SDK_INT >= 33) PermissionKind.RUNTIME else PermissionKind.SETTINGS, runtimePermissions = if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()),
-            PermissionStatus(PermissionId.LOCATION, "Location", "Allows parents to see where the device is when they ask for it.", hasFineLocation(), required = false, kind = PermissionKind.RUNTIME, runtimePermissions = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
-            PermissionStatus(PermissionId.BACKGROUND_LOCATION, "Background location", "Lets location requests work while the app is not open. Choose \"Allow all the time\".", hasBackgroundLocation(), required = false, kind = if (Build.VERSION.SDK_INT >= 29) PermissionKind.RUNTIME else PermissionKind.SETTINGS, runtimePermissions = if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else emptyList()),
-            PermissionStatus(PermissionId.BATTERY, "Ignore battery optimizations", "Keeps the protection running reliably in the background.", isIgnoringBatteryOptimizations(), required = false, kind = PermissionKind.SETTINGS)
+            PermissionStatus(PermissionId.USAGE_ACCESS, R.string.permission_usage_title, R.string.permission_usage_text, isUsageAccessGranted(), required = true, kind = PermissionKind.SETTINGS),
+            PermissionStatus(PermissionId.ACCESSIBILITY, R.string.permission_accessibility_title, R.string.permission_accessibility_text, isAccessibilityEnabled(), required = true, kind = PermissionKind.SETTINGS),
+            PermissionStatus(PermissionId.OVERLAY, R.string.permission_overlay_title, R.string.permission_overlay_text, canDrawOverlays(), required = true, kind = PermissionKind.SETTINGS),
+            PermissionStatus(PermissionId.DEVICE_ADMIN, R.string.permission_device_admin_title, R.string.permission_device_admin_text, isDeviceAdminActive(), required = true, kind = PermissionKind.SETTINGS),
+            PermissionStatus(PermissionId.NOTIFICATIONS, R.string.permission_notifications_title, R.string.permission_notifications_text, areNotificationsEnabled(), required = false, kind = if (Build.VERSION.SDK_INT >= 33) PermissionKind.RUNTIME else PermissionKind.SETTINGS, runtimePermissions = if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()),
+            PermissionStatus(PermissionId.LOCATION, R.string.permission_location_title, R.string.permission_location_text, hasFineLocation(), required = false, kind = PermissionKind.RUNTIME, runtimePermissions = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
+            PermissionStatus(PermissionId.BACKGROUND_LOCATION, R.string.permission_background_location_title, R.string.permission_background_location_text, hasBackgroundLocation(), required = false, kind = if (Build.VERSION.SDK_INT >= 29) PermissionKind.RUNTIME else PermissionKind.SETTINGS, runtimePermissions = if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else emptyList()),
+            PermissionStatus(PermissionId.BATTERY, R.string.permission_battery_title, R.string.permission_battery_text, isIgnoringBatteryOptimizations(), required = false, kind = PermissionKind.SETTINGS)
         )
         if (nextDnsEnabled) {
-            list.add(PermissionStatus(PermissionId.VPN, "DNS filtering (VPN)", "Routes DNS requests through NextDNS as configured by the parents. Only DNS traffic is handled.", isVpnPrepared(), required = true, kind = PermissionKind.VPN_CONSENT))
+            list.add(PermissionStatus(PermissionId.VPN, R.string.permission_vpn_title, R.string.permission_vpn_text, isVpnPrepared(), required = true, kind = PermissionKind.VPN_CONSENT))
         }
         return list
     }
@@ -138,7 +140,7 @@ class PermissionChecker(private val context: Context) {
             PermissionId.OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
             PermissionId.DEVICE_ADMIN -> Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                 .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
-                .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Saidatela needs device admin rights so the child cannot remove the parental controls.")
+                .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, context.getString(R.string.device_admin_explanation))
             PermissionId.NOTIFICATIONS -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             PermissionId.LOCATION, PermissionId.BACKGROUND_LOCATION -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
             PermissionId.BATTERY -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
