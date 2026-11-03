@@ -27,9 +27,9 @@ export function currentLocale(): Locale {
     return resolver() ?? defaultLocale
 }
 
-// A stored preference when valid, otherwise the request locale.
+// A stored preference when valid, otherwise English (the recipient is not necessarily the one making the request).
 export function preferredLocale(value: unknown): Locale {
-    return isLocale(value) ? value : currentLocale()
+    return isLocale(value) ? value : defaultLocale
 }
 
 // Translate a key, in the current request language unless `locale` is given.

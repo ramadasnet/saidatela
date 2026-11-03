@@ -5,6 +5,8 @@ import {formatDuration} from "~~/shared/time"
 
 export default defineNuxtPlugin(async () => {
     const cookie = useCookie<string | null>(localeCookie, {maxAge: 60 * 60 * 24 * 365, sameSite: "lax", path: "/"})
+    const route = useRoute()
+    const router = useRouter()
     const header = useRequestHeaders(["accept-language"])["accept-language"]
     const queryLocale = matchLocale(langParam(useRequestURL()))
     const locale = useState<Locale>("locale", () => queryLocale ?? matchLocale(cookie.value) ?? negotiateLocale(import.meta.client ? navigator.languages : header) ?? defaultLocale)
@@ -21,6 +23,11 @@ export default defineNuxtPlugin(async () => {
         messages.value = await messageLoaders[next]()
         locale.value = next
         cookie.value = next
+        // A `?lang=` in the address would win over the new cookie on the next load.
+        if (route.query.lang) {
+            const {lang: _lang, ...query} = route.query
+            await router.replace({query})
+        }
         if (useAuthStore().user) {
             await $fetch("/api/account", {method: "PATCH", body: {locale: next}}).catch(() => undefined)
         }

@@ -3,9 +3,10 @@
 import {Bell} from "lucide-vue-next"
 import type {DashboardNotification} from "~~/shared/types/api"
 
-const {t, timeAgo} = useI18n()
+const {t, timeAgo, locale} = useI18n()
 const open = ref(false)
 const {data, refresh} = await useFetch<DashboardNotification[]>("/api/notifications", {default: () => [], server: false, lazy: true})
+watch(locale, () => refresh())
 const unread = computed(() => (data.value ?? []).filter((notification) => !notification.readAt).length)
 
 // Refresh periodically so PIN unlock alerts show up while the dashboard is open.
