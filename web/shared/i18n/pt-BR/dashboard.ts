@@ -267,6 +267,7 @@ const dashboard: Messages["dashboard"] = {
         showPairingCode: "Mostrar código de pareamento",
         resume: "Retomar proteção",
         pauseCode: "Código de pausa",
+        remove: "Remover dispositivo",
         removeConfirm: "Remover {name}? O app vai se desvincular e deixar de proteger o dispositivo.",
         locationRequested: "Localização solicitada. O mapa é atualizado quando o dispositivo responder.",
         resumed: "Proteção retomada.",

@@ -7,6 +7,7 @@ import type {PlanId} from "~~/shared/types/domain"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
 const {t, dateTime, price} = useI18n()
+const {confirm} = useConfirm()
 useSeoMeta({title: () => t("dashboard.family.title")})
 
 const auth = useAuthStore()
@@ -43,7 +44,7 @@ async function cancelInvite(id: string) {
 }
 
 async function removeMember(id: string, email: string) {
-    if (!confirm(t("dashboard.family.removeConfirm", {email}))) {
+    if (!(await confirm({title: t("dashboard.family.removeParent"), message: t("dashboard.family.removeConfirm", {email}), danger: true}))) {
         return
     }
     await run(() => api(`/api/family/members/${id}`, {method: "DELETE"}), t("dashboard.family.removed"))

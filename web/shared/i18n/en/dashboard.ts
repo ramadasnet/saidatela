@@ -265,6 +265,7 @@ export default {
         showPairingCode: "Show pairing code",
         resume: "Resume protection",
         pauseCode: "Pause code",
+        remove: "Remove device",
         removeConfirm: "Remove {name}? The app will unlink itself and stop protecting the device.",
         locationRequested: "Location requested. The map updates when the device answers.",
         resumed: "Protection resumed.",

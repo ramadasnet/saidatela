@@ -2760,6 +2760,10 @@ main {
 .dialog-head .icon-button {
     margin: -6px -8px -6px 0;
 }
+.confirm-message {
+    margin: 0;
+    line-height: 1.55;
+}
 @keyframes fade-in {
     from {
         opacity: 0;

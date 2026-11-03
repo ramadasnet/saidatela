@@ -6,6 +6,7 @@ import type {DeviceSummary} from "~~/shared/types/api"
 const props = defineProps<{device: DeviceSummary}>()
 const emit = defineEmits<{changed: []}>()
 const {t, timeAgo, dateTime} = useI18n()
+const {confirm} = useConfirm()
 const {busy, error, success, run} = useApiAction()
 
 const pairing = ref(props.device.pairing)
@@ -45,7 +46,7 @@ async function rename() {
 }
 
 async function remove() {
-    if (!confirm(t("dashboard.devices.removeConfirm", {name: props.device.name}))) {
+    if (!(await confirm({title: t("dashboard.devices.remove"), message: t("dashboard.devices.removeConfirm", {name: props.device.name}), danger: true}))) {
         return
     }
     const url: string = `/api/devices/${props.device.id}`

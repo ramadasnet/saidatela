@@ -5,6 +5,7 @@ import {ArrowRight, LogOut, Menu, X} from "lucide-vue-next"
 const props = defineProps<{solid?: boolean}>()
 const auth = useAuthStore()
 const {t} = useI18n()
+const {confirm} = useConfirm()
 const config = useRuntimeConfig()
 const open = ref(false)
 const scrolled = ref(false)
@@ -25,8 +26,8 @@ onMounted(() => {
 })
 onBeforeUnmount(() => window.removeEventListener("scroll", onScroll))
 
-function confirmLogout() {
-    if (confirm(t("site.header.logoutConfirm"))) {
+async function confirmLogout() {
+    if (await confirm({title: t("site.header.logout"), message: t("site.header.logoutConfirm")})) {
         void auth.logout()
     }
 }

@@ -12,6 +12,7 @@ const child = computed(() => children.byId(childId.value))
 const {data: family} = await useFetch<FamilySummary>("/api/family")
 
 const {t, locale} = useI18n()
+const {confirm} = useConfirm()
 useSeoMeta({title: () => child.value?.name ?? t("dashboard.child.fallbackTitle")})
 
 const tabs = ["time", "apps", "schedules", "holiday", "devices", "timeline", "settings"] as const
@@ -48,7 +49,7 @@ async function saveSettings() {
 }
 
 async function removeChild() {
-    if (!child.value || !confirm(t("dashboard.child.deleteConfirm", {name: child.value.name}))) {
+    if (!child.value || !(await confirm({title: t("dashboard.child.deleteChild"), message: t("dashboard.child.deleteConfirm", {name: child.value.name}), danger: true}))) {
         return
     }
     const result = await run(() => api(`/api/children/${childId.value}`, {method: "DELETE"}))

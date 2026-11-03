@@ -3,6 +3,7 @@
     <NuxtLayout>
         <NuxtPage />
     </NuxtLayout>
+    <ConfirmDialog />
 </template>
 
 <script setup lang="ts">

@@ -266,6 +266,7 @@ const dashboard: Messages["dashboard"] = {
         showPairingCode: "Kopplungscode anzeigen",
         resume: "Schutz fortsetzen",
         pauseCode: "Pause-Code",
+        remove: "Gerät entfernen",
         removeConfirm: "{name} entfernen? Die App koppelt sich ab und schützt das Gerät nicht mehr.",
         locationRequested: "Standort angefragt. Die Karte aktualisiert sich, sobald das Gerät antwortet.",
         resumed: "Schutz fortgesetzt.",
