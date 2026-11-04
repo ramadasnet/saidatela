@@ -22,7 +22,7 @@ struct ParentGateView: View {
                     codeGate
                 }
             }
-            .navigationTitle(unlocked || protectionPaused ? LocalizedStringKey("Parent area") : LocalizedStringKey("Parents only"))
+            .navigationTitle(unlocked || protectionPaused ? LocalizedStringKey("Guardian area") : LocalizedStringKey("Guardians only"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -38,7 +38,7 @@ struct ParentGateView: View {
     private var pinGate: some View {
         VStack(spacing: 16) {
             Image(systemName: "lock.fill").font(.system(size: 48)).foregroundStyle(.tint)
-            Text("Enter the parent PIN").font(.headline)
+            Text("Enter the guardian PIN").font(.headline)
             SecureField("PIN", text: $pin)
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.center)
@@ -62,7 +62,7 @@ struct ParentGateView: View {
     private var codeGate: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("No offline PIN is configured on this device. Enter a one time code from the parents dashboard; this pauses the protection while you make changes.")
+                Text("No offline PIN is configured on this device. Enter a one time code from the guardian dashboard; this pauses the protection while you make changes.")
                     .foregroundStyle(.secondary)
                 UnlockView(onUnlocked: { unlocked = true }, initialMode: .code)
             }

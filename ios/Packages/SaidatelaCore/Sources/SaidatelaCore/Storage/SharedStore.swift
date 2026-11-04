@@ -187,7 +187,7 @@ public final class SharedStore: @unchecked Sendable {
         set { write(newValue, .notificationFlags) }
     }
 
-    /// Set by the ShieldAction extension when the parent taps "Parent unlock" on a shield.
+    /// Set by the ShieldAction extension when the parent taps "Guardian unlock" on a shield.
     public var parentUnlockRequested: Bool {
         get { return read(Bool.self, .parentUnlockRequested) ?? false }
         set { write(newValue ? true : nil, .parentUnlockRequested) }

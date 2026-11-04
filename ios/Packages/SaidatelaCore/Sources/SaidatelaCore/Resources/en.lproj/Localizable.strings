@@ -29,20 +29,20 @@
 "You have less than 5 minutes of screen time left today." = "You have less than 5 minutes of screen time left today.";
 "Your allowed hours end in less than 15 minutes." = "Your allowed hours end in less than 15 minutes.";
 "Your allowed hours end in less than 5 minutes." = "Your allowed hours end in less than 5 minutes.";
-"Your parents gave you extra time." = "Your parents gave you extra time.";
+"Your guardians gave you extra time." = "Your guardians gave you extra time.";
 "Screen Time permission was removed. Open Saidatela to restore the protection." = "Screen Time permission was removed. Open Saidatela to restore the protection.";
-"Your parents gave you %@ of extra screen time." = "Your parents gave you %@ of extra screen time.";
+"Your guardians gave you %@ of extra screen time." = "Your guardians gave you %@ of extra screen time.";
 
 /* Block reasons */
 "Time is up" = "Time is up";
 "Outside allowed hours" = "Outside allowed hours";
-"App blocked by parents" = "App blocked by parents";
+"App blocked by guardians" = "App blocked by guardians";
 "Schedule active" = "Schedule active";
 "Schedule: %@" = "Schedule: %@";
-"Store blocked by parents" = "Store blocked by parents";
+"Store blocked by guardians" = "Store blocked by guardians";
 "Your screen time for today is used up." = "Your screen time for today is used up.";
 "This device can only be used during the allowed hours." = "This device can only be used during the allowed hours.";
-"Your parents blocked this app." = "Your parents blocked this app.";
-"A schedule set by your parents is active right now." = "A schedule set by your parents is active right now.";
+"Your guardians blocked this app." = "Your guardians blocked this app.";
+"A schedule set by your guardians is active right now." = "A schedule set by your guardians is active right now.";
 "The \"%@\" schedule is active right now." = "The \"%@\" schedule is active right now.";
-"Your parents blocked the App Store." = "Your parents blocked the App Store.";
+"Your guardians blocked the App Store." = "Your guardians blocked the App Store.";

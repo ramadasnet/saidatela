@@ -3,7 +3,7 @@ import SaidatelaCore
 
 /// Full screen "Blocked" view shown while the device is blocked or after the child hit a shield over a blocked
 /// app. Tapping the title 5 times within 2 seconds reveals the parent unlock form; when the shield's
-/// "Parent unlock" button requested it, the form is shown right away.
+/// "Guardian unlock" button requested it, the form is shown right away.
 struct BlockedView: View {
     @EnvironmentObject private var model: AppModel
     @State private var detector = SecretTapDetector()
@@ -26,7 +26,7 @@ struct BlockedView: View {
                     .font(.system(size: 44, weight: .heavy))
                     .contentShape(Rectangle())
                     .onTapGesture { titleTapped() }
-                    .accessibilityHint("Parents: tap five times quickly to unlock")
+                    .accessibilityHint("Guardians: tap five times quickly to unlock")
                 Text(reason.title)
                     .font(.title2.bold())
                 Text(reason.message)
@@ -64,7 +64,7 @@ struct BlockedView: View {
         .background(Color(.systemBackground))
         .animation(.easeInOut, value: showUnlock)
         .onAppear {
-            // The shield's "Parent unlock" already revealed the parent flow: show the form directly.
+            // The shield's "Guardian unlock" already revealed the parent flow: show the form directly.
             if model.services.container.store.parentUnlockRequested {
                 showUnlock = true
             }
@@ -125,7 +125,7 @@ private struct TimeRequestSection: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 } else {
-                    Text("Ask your parents: they receive an email with one-click approve and deny links.")
+                    Text("Ask your guardians: they receive an email with one-click approve and deny links.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -139,7 +139,7 @@ private struct TimeRequestSection: View {
                     Button {
                         ask()
                     } label: {
-                        if busy { ProgressView() } else { Text("Ask parents for \(selectedMinutes) min").frame(maxWidth: .infinity) }
+                        if busy { ProgressView() } else { Text("Ask guardians for \(selectedMinutes) min").frame(maxWidth: .infinity) }
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(busy)
@@ -180,9 +180,9 @@ private struct TimeRequestSection: View {
     private var statusMessage: String {
         switch status {
         case "approved": return String(localized: "Approved! Your extra time is on its way.")
-        case "denied": return String(localized: "Your parents denied the request.")
+        case "denied": return String(localized: "Your guardians denied the request.")
         case "expired": return String(localized: "The request expired. You can ask again.")
-        default: return String(localized: "Request sent! Waiting for your parents.")
+        default: return String(localized: "Request sent! Waiting for your guardians.")
         }
     }
 

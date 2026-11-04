@@ -64,7 +64,7 @@ struct PairingView: View {
                 .foregroundStyle(.tint)
             Text("Saidatela")
                 .font(.largeTitle.bold())
-            Text("Ask a parent to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code.")
+            Text("Ask a guardian to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

@@ -25,7 +25,7 @@ struct PermissionsView: View {
                 PermissionRow(icon: "bell.badge", title: "Notifications", detail: "Warns when screen time is about to end and shows extra time.", done: notificationsGranted == true) {
                     notificationsGranted = await model.services.push.requestNotificationPermission()
                 }
-                PermissionRow(icon: "location", title: "Location", detail: "Lets parents locate this device from the dashboard and detects the Wi-Fi network name.", done: locationStatus == .authorizedAlways || locationStatus == .authorizedWhenInUse) {
+                PermissionRow(icon: "location", title: "Location", detail: "Lets guardians locate this device from the dashboard and detects the Wi-Fi network name.", done: locationStatus == .authorizedAlways || locationStatus == .authorizedWhenInUse) {
                     locationStatus = await model.services.location.requestPermissions()
                 }
 

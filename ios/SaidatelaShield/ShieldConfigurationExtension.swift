@@ -4,7 +4,7 @@ import UIKit
 import SaidatelaCore
 
 /// Appearance of the system shield. The reason comes from the cached state evaluated right now; the secondary
-/// button hands over to the ShieldAction extension ("Parent unlock").
+/// button hands over to the ShieldAction extension ("Guardian unlock").
 final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     private let container = SharedContainer.shared
 
@@ -42,7 +42,7 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
         return decision.plan.reason ?? .blockedByParents
     }
 
-    /// Shield with the Saidatela look, "OK" and "Parent unlock" buttons.
+    /// Shield with the Saidatela look, "OK" and "Guardian unlock" buttons.
     private func makeConfiguration(reason: BlockReason) -> ShieldConfiguration {
         return ShieldConfiguration(
             backgroundBlurStyle: .systemUltraThinMaterialDark,
@@ -52,7 +52,7 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
             subtitle: ShieldConfiguration.Label(text: "\(reason.title). \(reason.message)", color: UIColor(white: 0.85, alpha: 1)),
             primaryButtonLabel: ShieldConfiguration.Label(text: String(localized: "OK"), color: .black),
             primaryButtonBackgroundColor: .white,
-            secondaryButtonLabel: ShieldConfiguration.Label(text: String(localized: "Parent unlock"), color: UIColor(white: 0.85, alpha: 1))
+            secondaryButtonLabel: ShieldConfiguration.Label(text: String(localized: "Guardian unlock"), color: UIColor(white: 0.85, alpha: 1))
         )
     }
 }

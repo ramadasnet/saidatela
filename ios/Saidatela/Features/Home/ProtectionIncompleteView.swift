@@ -11,7 +11,7 @@ struct ProtectionIncompleteView: View {
                 .foregroundStyle(.orange)
             Text("Protection incomplete")
                 .font(.largeTitle.bold())
-            Text("Saidatela lost the Screen Time permission, so apps and time limits are not enforced right now. A parent needs to grant it again.")
+            Text("Saidatela lost the Screen Time permission, so apps and time limits are not enforced right now. A guardian needs to grant it again.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             Button("Grant Screen Time permission") {

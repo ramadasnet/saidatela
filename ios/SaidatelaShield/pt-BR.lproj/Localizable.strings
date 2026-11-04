@@ -1,4 +1,4 @@
 /* System shield */
 "Blocked" = "Bloqueado";
 "OK" = "OK";
-"Parent unlock" = "Desbloqueio dos pais";
+"Guardian unlock" = "Desbloqueio do responsável";

@@ -17,7 +17,7 @@ struct PinSetupView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Parents can set an offline PIN to pause the protection temporarily when the device has no internet. This step is optional: without a PIN, a one time code from the dashboard is required.")
+                Text("Guardians can set an offline PIN to pause the protection temporarily when the device has no internet. This step is optional: without a PIN, a one time code from the dashboard is required.")
                     .foregroundStyle(.secondary)
 
                 SecureField("PIN (4-8 digits)", text: $pin)
