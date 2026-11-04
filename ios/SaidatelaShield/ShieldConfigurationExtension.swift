@@ -11,36 +11,24 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     // MARK: - Applications
 
     override func configuration(shielding application: Application) -> ShieldConfiguration {
-        return makeConfiguration(reason: reason(forApplication: application.token))
+        return makeConfiguration(reason: container.blockReason(forApplication: application.token))
     }
 
     override func configuration(shielding application: Application, in category: ActivityCategory) -> ShieldConfiguration {
-        return makeConfiguration(reason: reason(forApplication: application.token))
+        return makeConfiguration(reason: container.blockReason(forApplication: application.token))
     }
 
     // MARK: - Web domains
 
     override func configuration(shielding webDomain: WebDomain) -> ShieldConfiguration {
-        return makeConfiguration(reason: reason(forApplication: nil))
+        return makeConfiguration(reason: container.blockReason(forApplication: nil))
     }
 
     override func configuration(shielding webDomain: WebDomain, in category: ActivityCategory) -> ShieldConfiguration {
-        return makeConfiguration(reason: reason(forApplication: nil))
+        return makeConfiguration(reason: container.blockReason(forApplication: nil))
     }
 
     // MARK: - Helpers
-
-    /// Explicitly blocked apps show "blocked by parents", otherwise the category wide reason of the plan.
-    private func reason(forApplication token: ApplicationToken?) -> BlockReason {
-        if let token = token, container.selections.applicationTokens(for: [.blocked]).contains(token) {
-            return .blockedByParents
-        }
-        guard let state = container.store.deviceState else { return .blockedByParents }
-        let clock = FamilyClock(identifier: state.timezone)
-        let ledger = container.store.usageLedger ?? UsageLedger(date: clock.localDate(Date()))
-        let decision = PolicyEngine.evaluate(PolicyInput(state: state, usage: ledger, localProtection: container.store.localProtection, now: Date()))
-        return decision.plan.reason ?? .blockedByParents
-    }
 
     /// Shield with the Saidatela look, "OK" and "Guardian unlock" buttons.
     private func makeConfiguration(reason: BlockReason) -> ShieldConfiguration {

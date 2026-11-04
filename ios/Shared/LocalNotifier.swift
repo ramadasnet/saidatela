@@ -11,13 +11,22 @@ final class LocalNotifier {
 
     /// Shows a notification right away.
     func post(_ kind: ChildNotification, body: String? = nil) {
+        deliver(identifier: "\(kind.identifier).\(Int(Date().timeIntervalSince1970))", title: kind.title, body: body ?? kind.body)
+    }
+
+    /// Tells why the app the shield just closed is blocked, replacing the previous one.
+    func postBlocked(_ reason: BlockReason) {
+        deliver(identifier: "saidatela.blocked", title: reason.title, body: reason.message)
+    }
+
+    private func deliver(identifier: String, title: String, body: String) {
         let content = UNMutableNotificationContent()
-        content.title = kind.title
-        content.body = body ?? kind.body
+        content.title = title
+        content.body = body
         content.sound = .default
-        let request = UNNotificationRequest(identifier: "\(kind.identifier).\(Int(Date().timeIntervalSince1970))", content: content, trigger: nil)
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
         center.add(request) { [log] error in
-            if let error = error { log.warning("Could not post \(kind.rawValue): \(error.localizedDescription)") }
+            if let error = error { log.warning("Could not post \(identifier): \(error.localizedDescription)") }
         }
     }
 
