@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.sync.PairingPayload
-import net.ramadasnet.saidatela.ui.components.ErrorText
+import net.ramadasnet.saidatela.ui.components.AlertMessage
 import net.ramadasnet.saidatela.ui.components.PageScaffold
 
 /**
@@ -98,12 +98,12 @@ fun PairingScreen(prefilled: PairingPayload?, onPrefilledConsumed: () -> Unit) {
         if (apiOverride != null) {
             Text(text = stringResource(R.string.pairing_server, apiOverride.orEmpty()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        ErrorText(error)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = { scanning = true }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.pairing_scan)) }
             Button(onClick = { submit() }, enabled = !busy && pairing.isValidCode(code), modifier = Modifier.weight(1f)) {
                 Text(stringResource(if (busy) R.string.pairing_busy else R.string.pairing_submit))
             }
         }
+        AlertMessage(error)
     }
 }

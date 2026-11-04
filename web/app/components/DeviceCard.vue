@@ -131,12 +131,12 @@ async function remove() {
 
         <div v-if="pairing && device.status === 'pending'" class="qr-box">
             <img :src="pairing.qr" :alt="t('dashboard.devices.qrAlt')" />
-            <span class="pair-code">{{ pairing.code }}</span>
+            <CopyCode :code="pairing.code" />
             <p class="muted" style="margin: 0; font-size: 0.85rem">{{ t("dashboard.devices.pairingHint", {time: dateTime(pairing.expiresAt)}) }}</p>
         </div>
 
         <div v-if="deactivation" class="qr-box">
-            <span class="pair-code">{{ deactivation.code }}</span>
+            <CopyCode :code="deactivation.code" />
             <p class="muted" style="margin: 0; font-size: 0.85rem">{{ t("dashboard.devices.pauseHint", {time: dateTime(deactivation.expiresAt)}) }}</p>
         </div>
 

@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.R
+import net.ramadasnet.saidatela.ui.components.AlertMessage
 import net.ramadasnet.saidatela.ui.components.PageScaffold
 
 /**
@@ -108,7 +109,11 @@ fun ParentAreaScreen(onClose: () -> Unit) {
         }
 
         message?.let {
-            Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            if (it == R.string.parent_sync_failed) {
+                AlertMessage(stringResource(it))
+            } else {
+                Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            }
         }
 
         Button(onClick = onClose, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(stringResource(R.string.parent_area_close)) }

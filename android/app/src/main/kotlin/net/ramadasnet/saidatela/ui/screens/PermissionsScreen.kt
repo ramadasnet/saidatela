@@ -35,6 +35,7 @@ import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.system.PermissionKind
 import net.ramadasnet.saidatela.system.PermissionStatus
+import net.ramadasnet.saidatela.ui.components.AlertMessage
 import net.ramadasnet.saidatela.ui.components.PageScaffold
 import net.ramadasnet.saidatela.ui.theme.BrandAmber
 import net.ramadasnet.saidatela.ui.theme.BrandGreen
@@ -86,7 +87,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             if (requiredMissing) {
-                Text(text = stringResource(R.string.permissions_missing_required), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                AlertMessage(stringResource(R.string.permissions_missing_required), warning = true)
             }
             Button(onClick = onDone, enabled = !requiredMissing, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_continue)) }
             if (onBack != null) {

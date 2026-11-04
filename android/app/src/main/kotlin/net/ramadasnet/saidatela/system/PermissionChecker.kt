@@ -146,6 +146,7 @@ class PermissionChecker(private val context: Context) {
             PermissionId.BATTERY -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
             PermissionId.VPN -> vpnConsentIntent() ?: Intent(Settings.ACTION_VPN_SETTINGS)
         }
-        return intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Settings closes ADD_DEVICE_ADMIN at once when it is started as a new task, so it must stay in the caller's task.
+        return if (id == PermissionId.DEVICE_ADMIN) intent else intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }

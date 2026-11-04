@@ -44,6 +44,7 @@ import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import net.ramadasnet.saidatela.R
+import net.ramadasnet.saidatela.ui.components.AlertMessage
 
 /** Full screen camera preview scanning QR codes with ML Kit; delivers the first decoded value once. */
 @Composable
@@ -69,10 +70,11 @@ fun QrScannerScreen(onResult: (String) -> Unit, onCancel: () -> Unit) {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = stringResource(if (denied) R.string.qr_camera_denied else R.string.qr_camera_requesting),
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                if (denied) {
+                    AlertMessage(stringResource(R.string.qr_camera_denied), warning = true)
+                } else {
+                    Text(text = stringResource(R.string.qr_camera_requesting), style = MaterialTheme.typography.bodyLarge)
+                }
             }
         }
         Button(onClick = onCancel, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp)) { Text(stringResource(R.string.action_cancel)) }

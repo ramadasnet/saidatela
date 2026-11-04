@@ -2471,6 +2471,41 @@ main {
     padding: 8px 14px 8px calc(14px + 0.28em);
     border-radius: var(--radius-small);
 }
+.copy-code {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--ink);
+    cursor: pointer;
+    transition:
+        border-color 0.15s,
+        background 0.15s;
+}
+.copy-code svg {
+    flex: none;
+    color: var(--ink-3);
+}
+.copy-code:hover {
+    border-color: var(--accent-deep);
+}
+.copy-code:hover svg {
+    color: var(--accent-deep);
+}
+.copy-code.copied {
+    border-style: solid;
+    border-color: var(--moss);
+}
+.copy-code.copied svg {
+    color: var(--moss);
+}
+@media (max-width: 420px) {
+    .copy-code {
+        font-size: 1.3rem;
+        gap: 8px;
+        letter-spacing: 0.2em;
+        padding: 8px 10px 8px calc(10px + 0.2em);
+    }
+}
 .timeline {
     list-style: none;
     margin: 0;

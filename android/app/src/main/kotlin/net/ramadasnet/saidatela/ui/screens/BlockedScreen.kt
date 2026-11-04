@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.domain.BlockReason
+import net.ramadasnet.saidatela.ui.components.AlertMessage
 import net.ramadasnet.saidatela.ui.theme.BrandNavy
 
 /** Which hidden form is visible on the blocked screen. */
@@ -221,13 +222,10 @@ fun BlockedScreen(
                     }
                 }
 
-                if (error != null) {
-                    Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                }
-
                 Button(onClick = { submit() }, enabled = !busy && value.isNotBlank() && form != UnlockForm.NONE, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(if (busy) R.string.action_checking else R.string.blocked_pause))
                 }
+                AlertMessage(error)
                 TextButton(onClick = { revealed = false; form = UnlockForm.NONE; value = ""; error = null }) {
                     Text(stringResource(R.string.blocked_hide), color = Color.White)
                 }
@@ -293,9 +291,7 @@ private fun TimeRequestSection(
                 }
             }
         }
-        if (error != null) {
-            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        }
+        AlertMessage(error)
     }
 }
 
