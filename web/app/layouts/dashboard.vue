@@ -9,7 +9,7 @@
                         >{{ t("dashboard.nav.children") }} <span class="num">{{ children.list.length }}</span></span
                     >
                     <NuxtLink v-for="child in children.list" :key="child.id" class="nav-child" :to="`/dashboard/children/${child.id}`">
-                        <span class="avatar" :style="{background: child.color}">{{ initials(child.name) }}</span>
+                        <ChildAvatar :name="child.name" :color="child.color" />
                         {{ child.name }}
                         <span class="dot" :class="{online: child.devices.some((device) => device.online)}" :title="t(child.devices.some((device) => device.online) ? 'dashboard.nav.someOnline' : 'dashboard.nav.allOffline')" />
                     </NuxtLink>

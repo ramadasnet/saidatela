@@ -97,7 +97,7 @@ const hours = [
                     </div>
                 </div>
                 <div class="float-card float-request">
-                    <span class="avatar" style="background: #3d6fb6">M</span>
+                    <ChildAvatar name="Mia" color="#3d6fb6" />
                     <div>
                         <strong>{{ t("site.home.request.title") }}</strong>
                         <span>{{ t("site.home.request.source") }}</span>

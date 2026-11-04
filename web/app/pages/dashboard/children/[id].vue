@@ -70,7 +70,7 @@ onBeforeUnmount(() => clearInterval(timer))
 <template>
     <div v-if="child">
         <div class="page-heading row" style="gap: 16px">
-            <span class="avatar avatar-large" :style="{background: child.color}">{{ initials(child.name) }}</span>
+            <ChildAvatar class="avatar-large" :name="child.name" :color="child.color" />
             <div>
                 <h2>{{ child.name }}</h2>
                 <span class="muted" style="font-size: 0.88rem"
