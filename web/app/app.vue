@@ -26,13 +26,13 @@ const alternates = computed(() => {
 useHead({
     titleTemplate: (title) => (title ? `${title} · Saidatela` : `Saidatela - ${t("common.tagline")}`),
     htmlAttrs: {lang: locale},
-    meta: [{name: "theme-color", content: "#f5f1ea"}],
+    meta: [{name: "theme-color", content: "#f3f6f9"}],
     link: () => [
         ...alternates.value,
         {rel: "icon", type: "image/svg+xml", href: "/favicon.svg"},
         {rel: "preconnect", href: "https://fonts.googleapis.com"},
         {rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: ""},
-        {rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,0..100;1,9..144,400..700,0..100&family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap"}
+        {rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..600&display=swap"}
     ]
 })
 </script>

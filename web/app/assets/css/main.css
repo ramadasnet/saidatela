@@ -1,16 +1,20 @@
 /* ---- Design tokens ---- */
 :root {
-    --paper: #f5f1ea;
-    --paper-deep: #ece6db;
-    --surface: #fffdf9;
-    --ink: #1b1e1a;
-    --ink-2: #4b4f48;
-    --ink-3: #85847a;
-    --line: #e3dccf;
-    --line-strong: #d2c9b8;
-    --accent: #e0562b;
-    --accent-deep: #bf4320;
-    --accent-soft: #fbe4d9;
+    --paper: #f3f6f9;
+    --paper-deep: #e7edf2;
+    --surface: #ffffff;
+    --ink: #0e1a26;
+    --ink-2: #46525f;
+    --ink-3: #7a8693;
+    --line: #dde4eb;
+    --line-strong: #c6d0da;
+    /* Light fills take dark text (--on-accent on the accent), dark fills such as --ink take --paper or white;
+       child colors pick theirs with readableTextColor(). --accent-deep is the readable blue for text on light surfaces. */
+    --accent: #8ccdfa;
+    --accent-strong: #6fc0f7;
+    --accent-deep: #1668b0;
+    --accent-soft: #e8f5fe;
+    --on-accent: #0b2a45;
     --moss: #2f6b4f;
     --moss-soft: #e0ebe1;
     --sun: #b97a14;
@@ -19,15 +23,14 @@
     --danger-soft: #f8e1dc;
     --sky: #2f5f9e;
     --sky-soft: #e2eaf4;
-    --shadow-1: 0 1px 2px rgba(27, 30, 26, 0.06), 0 1px 1px rgba(27, 30, 26, 0.03);
-    --shadow-2: 0 2px 4px rgba(27, 30, 26, 0.04), 0 12px 32px -8px rgba(27, 30, 26, 0.14);
-    --shadow-3: 0 4px 8px rgba(27, 30, 26, 0.05), 0 28px 60px -12px rgba(27, 30, 26, 0.24);
+    --shadow-1: 0 1px 2px rgba(14, 26, 38, 0.06), 0 1px 1px rgba(14, 26, 38, 0.03);
+    --shadow-2: 0 2px 4px rgba(14, 26, 38, 0.04), 0 12px 32px -8px rgba(14, 26, 38, 0.14);
+    --shadow-3: 0 4px 8px rgba(14, 26, 38, 0.05), 0 28px 60px -12px rgba(14, 26, 38, 0.24);
     --radius: 16px;
     --radius-small: 10px;
     --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-    --font-display: "Fraunces", Georgia, serif;
-    --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
-    --font-mono: "Geist Mono", ui-monospace, monospace;
+    --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
     --header-height: 64px;
     font-family: var(--font-sans);
     font-size: 16px;
@@ -56,7 +59,7 @@ body {
 }
 ::selection {
     background: var(--accent);
-    color: var(--surface);
+    color: var(--on-accent);
 }
 button,
 select,
@@ -74,7 +77,7 @@ a {
     text-decoration: none;
 }
 :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-deep);
     outline-offset: 2px;
     border-radius: 6px;
 }
@@ -90,18 +93,14 @@ p {
 }
 h1,
 h2 {
-    font-family: var(--font-display);
-    font-variation-settings: "SOFT" 50;
-    font-weight: 560;
-    letter-spacing: -0.02em;
-    line-height: 1.04;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.06;
     text-wrap: balance;
 }
 h1 {
-    font-size: clamp(2.5rem, 6.4vw, 4.75rem);
-    font-variation-settings:
-        "SOFT" 50,
-        "opsz" 144;
+    font-size: clamp(2.5rem, 6.2vw, 4.5rem);
+    letter-spacing: -0.04em;
 }
 h2 {
     font-size: clamp(1.75rem, 3.4vw, 2.6rem);
@@ -114,9 +113,8 @@ h3 {
 }
 h1 em,
 h2 em {
-    font-style: italic;
-    font-weight: 480;
-    color: var(--accent);
+    font-style: normal;
+    color: var(--accent-deep);
 }
 strong {
     font-weight: 650;
@@ -172,7 +170,7 @@ main {
     display: none;
 }
 .eyebrow.light {
-    color: rgba(245, 241, 234, 0.72);
+    color: rgba(243, 246, 249, 0.72);
 }
 .muted {
     color: var(--ink-2);
@@ -226,11 +224,9 @@ main {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    font-family: var(--font-display);
-    font-variation-settings: "SOFT" 100;
-    font-weight: 600;
-    font-size: 1.32rem;
-    letter-spacing: -0.02em;
+    font-weight: 700;
+    font-size: 1.24rem;
+    letter-spacing: -0.03em;
 }
 .brand-mark {
     width: 30px;
@@ -341,7 +337,7 @@ main {
     margin-top: auto;
     padding: 56px 0 36px;
     background: var(--ink);
-    color: rgba(245, 241, 234, 0.66);
+    color: rgba(243, 246, 249, 0.66);
     font-size: 0.9rem;
 }
 .footer-inner {
@@ -354,7 +350,7 @@ main {
     margin-bottom: 12px;
 }
 .site-footer .brand-mark rect:first-child {
-    fill: #2e322d;
+    fill: #1c2a38;
 }
 .footer-inner p {
     max-width: 340px;
@@ -380,7 +376,7 @@ main {
     gap: 12px;
     margin-top: 48px;
     padding-top: 20px;
-    border-top: 1px solid rgba(245, 241, 234, 0.12);
+    border-top: 1px solid rgba(243, 246, 249, 0.12);
     font-size: 0.8rem;
     font-family: var(--font-mono);
     align-items: center;
@@ -542,20 +538,20 @@ main {
         var(--shadow-1);
 }
 .button-primary:hover {
-    background: #30352f;
-    border-color: #30352f;
+    background: #1f2d3b;
+    border-color: #1f2d3b;
 }
 .button-accent {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     border-color: var(--accent);
     box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.2),
-        0 6px 16px -6px rgba(224, 86, 43, 0.6);
+        inset 0 1px 0 rgba(255, 255, 255, 0.3),
+        var(--shadow-1);
 }
 .button-accent:hover {
-    background: var(--accent-deep);
-    border-color: var(--accent-deep);
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
 }
 .button-teal {
     background: var(--moss);
@@ -577,7 +573,7 @@ main {
 .button-ghost-light {
     background: transparent;
     color: var(--paper);
-    border-color: rgba(245, 241, 234, 0.3);
+    border-color: rgba(243, 246, 249, 0.3);
     box-shadow: none;
 }
 .button-ghost-light:hover {
@@ -716,7 +712,7 @@ main {
     background: var(--surface);
     font-weight: 450;
     font-size: 0.95rem;
-    box-shadow: inset 0 1px 2px rgba(27, 30, 26, 0.04);
+    box-shadow: inset 0 1px 2px rgba(14, 26, 38, 0.04);
     transition:
         border-color 0.15s,
         box-shadow 0.15s;
@@ -1029,12 +1025,12 @@ main {
     font-size: 0.93rem;
     border: 1px dashed var(--line-strong);
     border-radius: var(--radius);
-    background: repeating-linear-gradient(-45deg, transparent 0 10px, rgba(27, 30, 26, 0.018) 10px 20px);
+    background: repeating-linear-gradient(-45deg, transparent 0 10px, rgba(14, 26, 38, 0.018) 10px 20px);
 }
 .empty h3 {
-    font-family: var(--font-display);
-    font-size: 1.6rem;
-    font-weight: 560;
+    font-size: 1.4rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
     color: var(--ink);
     margin: 0;
 }
@@ -1137,7 +1133,7 @@ main {
     position: absolute;
     inset: 4% 6%;
     border-radius: 50%;
-    background: radial-gradient(circle at 50% 45%, #fbe9dc 0%, rgba(251, 233, 220, 0) 68%);
+    background: radial-gradient(circle at 50% 45%, #dff0fd 0%, rgba(223, 240, 253, 0) 68%);
 }
 .dial {
     position: relative;
@@ -1169,10 +1165,9 @@ main {
     color: var(--ink-3);
 }
 .dial-center strong {
-    font-family: var(--font-display);
     font-size: clamp(2.4rem, 7vw, 3.4rem);
-    font-weight: 520;
-    letter-spacing: -0.03em;
+    font-weight: 650;
+    letter-spacing: -0.045em;
     line-height: 1;
     font-variant-numeric: tabular-nums;
 }
@@ -1288,7 +1283,7 @@ main {
     color: var(--paper);
 }
 .band-dark .muted {
-    color: rgba(245, 241, 234, 0.68);
+    color: rgba(243, 246, 249, 0.68);
 }
 @media (max-width: 700px) {
     .band {
@@ -1465,8 +1460,8 @@ main {
     position: relative;
     min-height: 150px;
     padding: 0;
-    background-color: #e8e3d6;
-    background-image: linear-gradient(115deg, transparent 46%, #f5f1ea 46% 49%, transparent 49%), linear-gradient(25deg, transparent 60%, #f5f1ea 60% 62.5%, transparent 62.5%), radial-gradient(circle at 20% 80%, #d6e2cf 0 22%, transparent 22.5%);
+    background-color: #e3eaf0;
+    background-image: linear-gradient(115deg, transparent 46%, #f3f6f9 46% 49%, transparent 49%), linear-gradient(25deg, transparent 60%, #f3f6f9 60% 62.5%, transparent 62.5%), radial-gradient(circle at 20% 80%, #d6e2cf 0 22%, transparent 22.5%);
 }
 .v-map .pin {
     position: absolute;
@@ -1514,13 +1509,13 @@ main {
 }
 .steps li span {
     display: block;
-    margin-bottom: 18px;
-    font-family: var(--font-display);
-    font-size: 3rem;
-    font-weight: 400;
-    font-style: italic;
+    margin-bottom: 16px;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
     line-height: 1;
-    color: var(--accent);
+    color: var(--accent-deep);
 }
 .steps li strong {
     display: block;
@@ -1581,9 +1576,9 @@ main {
 }
 .plan-head h3 {
     margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 560;
+    font-size: 1.35rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
 }
 .plan.featured {
     background: var(--ink);
@@ -1593,28 +1588,28 @@ main {
 }
 .plan.featured .muted,
 .plan.featured .price small {
-    color: rgba(245, 241, 234, 0.66);
+    color: rgba(243, 246, 249, 0.66);
 }
 .plan.featured li {
-    border-color: rgba(245, 241, 234, 0.12);
+    border-color: rgba(243, 246, 249, 0.12);
 }
 .plan.featured .button-primary {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
 }
 .plan.featured .button-primary:hover {
-    background: var(--accent-deep);
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
 }
 .plan .price {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
     gap: 2px 8px;
-    font-family: var(--font-display);
     font-size: 3.2rem;
-    font-weight: 500;
-    letter-spacing: -0.03em;
+    font-weight: 650;
+    letter-spacing: -0.045em;
     line-height: 1;
     font-variant-numeric: tabular-nums;
 }
@@ -1661,10 +1656,10 @@ main {
     color: var(--ink-3);
 }
 .plan.featured li.off {
-    color: rgba(245, 241, 234, 0.45);
+    color: rgba(243, 246, 249, 0.45);
 }
 .plan.featured li.off svg {
-    color: rgba(245, 241, 234, 0.45);
+    color: rgba(243, 246, 249, 0.45);
 }
 
 /* Features matrix */
@@ -1924,7 +1919,7 @@ main {
 }
 .dashboard-nav a.router-link-exact-active svg,
 .dashboard-nav a.router-link-active:not([href="/dashboard"]) svg {
-    color: var(--accent);
+    color: var(--accent-deep);
 }
 .dashboard-nav .nav-section {
     display: flex;
@@ -1994,7 +1989,7 @@ main {
     .mobile-tabs a.router-link-exact-active svg,
     .mobile-tabs a.router-link-active:not([href="/dashboard"]) svg,
     .mobile-tabs a.child-active svg {
-        color: var(--accent);
+        color: var(--accent-deep);
     }
 }
 .dashboard-main > .page-heading,
@@ -2110,10 +2105,9 @@ main {
     gap: 4px 12px;
 }
 .time-ring .time-left {
-    font-family: var(--font-display);
     font-size: 2.1rem;
-    font-weight: 520;
-    letter-spacing: -0.025em;
+    font-weight: 650;
+    letter-spacing: -0.04em;
     line-height: 1;
     font-variant-numeric: tabular-nums;
 }
@@ -2144,7 +2138,7 @@ main {
     height: 10px;
     border-radius: 999px;
     background: var(--paper-deep);
-    box-shadow: inset 0 1px 2px rgba(27, 30, 26, 0.06);
+    box-shadow: inset 0 1px 2px rgba(14, 26, 38, 0.06);
     overflow: hidden;
 }
 .progress span {
@@ -2163,7 +2157,7 @@ main {
     background: repeating-linear-gradient(-45deg, rgba(47, 107, 79, 0.22) 0 4px, rgba(47, 107, 79, 0.08) 4px 8px);
 }
 .progress.warn span {
-    background: var(--accent);
+    background: var(--sun);
 }
 .progress.over span {
     background: var(--danger);
@@ -2177,10 +2171,9 @@ main {
     border: 1px solid var(--line);
 }
 .stat strong {
-    font-family: var(--font-display);
     font-size: 1.7rem;
-    font-weight: 520;
-    letter-spacing: -0.02em;
+    font-weight: 650;
+    letter-spacing: -0.035em;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
 }
@@ -2277,8 +2270,8 @@ main {
     background: var(--surface);
     color: var(--ink);
     box-shadow:
-        0 1px 2px rgba(27, 30, 26, 0.08),
-        0 0 0 1px rgba(27, 30, 26, 0.04);
+        0 1px 2px rgba(14, 26, 38, 0.08),
+        0 0 0 1px rgba(14, 26, 38, 0.04);
 }
 @media (max-width: 920px) {
     .tabs {
@@ -2581,9 +2574,8 @@ main {
     font-size: 0.8rem;
 }
 .requests .minutes {
-    font-family: var(--font-display);
     font-size: 1.15rem;
-    font-weight: 560;
+    font-weight: 650;
     font-variant-numeric: tabular-nums;
 }
 .requests-card {
@@ -2603,7 +2595,7 @@ main {
 }
 @keyframes pulse {
     50% {
-        box-shadow: 0 0 0 5px rgba(224, 86, 43, 0.15);
+        box-shadow: 0 0 0 5px rgba(140, 205, 250, 0.35);
     }
 }
 .map-frame {
@@ -2683,7 +2675,7 @@ main {
     background: var(--line-strong);
 }
 .usage-bars span.over {
-    background: var(--accent);
+    background: var(--danger);
 }
 .usage-bars > div.today small {
     color: var(--ink);
@@ -2709,7 +2701,7 @@ main {
     background: var(--ink);
 }
 .usage-legend i.over {
-    background: var(--accent);
+    background: var(--danger);
 }
 .schedule-card {
     display: grid;
@@ -2787,7 +2779,7 @@ main {
     height: 17px;
     border-radius: 999px;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 0.64rem;
     font-weight: 650;
     font-variant-numeric: tabular-nums;
@@ -2807,7 +2799,7 @@ main {
 .overlay {
     position: fixed;
     inset: 0;
-    background: rgba(27, 30, 26, 0.42);
+    background: rgba(14, 26, 38, 0.42);
     backdrop-filter: blur(3px);
     -webkit-backdrop-filter: blur(3px);
     display: grid;
@@ -2835,10 +2827,9 @@ main {
 }
 .dialog-head h3 {
     margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 560;
-    letter-spacing: -0.015em;
+    font-size: 1.3rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
 }
 .dialog-head .icon-button {
     margin: -6px -8px -6px 0;
