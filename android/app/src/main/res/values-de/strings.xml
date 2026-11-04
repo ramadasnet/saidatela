@@ -14,6 +14,8 @@
     <string name="channel_allowance_description">Erinnerungen an die verbleibende Bildschirmzeit und die Sperrzeiten.</string>
     <string name="channel_alerts_name">Schutzwarnungen</string>
     <string name="channel_alerts_description">Warnungen, wenn der Schutz unvollständig ist.</string>
+    <string name="channel_blocked_name">Gesperrte Apps</string>
+    <string name="channel_blocked_description">Erklärt, warum eine App gerade gesperrt wurde.</string>
 
     <!-- Notifications -->
     <string name="notification_monitor_title">Saidatela schützt dieses Gerät</string>
@@ -34,6 +36,7 @@
     </plurals>
     <string name="notification_incomplete_title">Schutz unvollständig</string>
     <string name="notification_incomplete_text">Eine erforderliche Berechtigung wurde deaktiviert. Tippe hier, um sie wiederherzustellen.</string>
+    <string name="notification_blocked_title">%1$s wurde gesperrt</string>
 
     <!-- Common actions, durations and errors -->
     <string name="action_cancel">Abbrechen</string>

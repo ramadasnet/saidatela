@@ -57,6 +57,13 @@ class AppInventory(private val context: Context) {
         null
     }
 
+    /** User visible name of a package, or the package name when it cannot be resolved. */
+    fun label(pkg: String): String = try {
+        context.packageManager.getApplicationInfo(pkg, 0).loadLabel(context.packageManager).toString()
+    } catch (ignored: Exception) {
+        pkg
+    }
+
     /** Package of the current default launcher, used to exempt the home screen from blocking and counting. */
     fun launcherPackages(): Set<String> {
         val pm = context.packageManager

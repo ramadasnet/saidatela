@@ -2,6 +2,8 @@ package net.ramadasnet.saidatela.service
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +16,7 @@ import net.ramadasnet.saidatela.domain.PolicyEngine
 import net.ramadasnet.saidatela.domain.PolicyInput
 import net.ramadasnet.saidatela.domain.TimeRules
 import net.ramadasnet.saidatela.system.AppInventory
+import net.ramadasnet.saidatela.system.ChildNotifications
 import net.ramadasnet.saidatela.system.PermissionChecker
 import net.ramadasnet.saidatela.ui.BlockedActivity
 
@@ -33,8 +36,11 @@ interface EnforcementHost {
     /** Package of the app itself: never blocked nor counted. */
     val ownPackage: String
 
-    /** Brings up the blocked screen on top of everything. */
-    fun showBlockScreen(reason: BlockReason)
+    /**
+     * Brings up the blocked screen on top of everything and posts a notification telling why the package was blocked.
+     * `afterHome` is true when the home action was just requested.
+     */
+    fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean)
 
     /** Packages of the installed launchers: never blocked nor counted. */
     fun launcherPackages(): Set<String>
@@ -43,25 +49,37 @@ interface EnforcementHost {
     fun missingRequired(nextDnsEnabled: Boolean): Boolean
 }
 
-/** Production [EnforcementHost] over the Android APIs (context, permissions and app inventory). */
+/** Production [EnforcementHost] over the Android APIs (context, permissions, app inventory and notifications). */
 class AndroidEnforcementHost(
     private val context: Context,
     private val permissions: PermissionChecker,
-    private val inventory: AppInventory
+    private val inventory: AppInventory,
+    private val notifications: ChildNotifications
 ) : EnforcementHost {
+
+    private val handler = Handler(Looper.getMainLooper())
 
     override val ownPackage: String
         get() = context.packageName
 
-    override fun showBlockScreen(reason: BlockReason) {
+    override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
+        // The missing permission already has its own persistent alert.
+        if (reason != BlockReason.PROTECTION_INCOMPLETE) {
+            notifications.showBlocked(inventory.label(packageName), reason)
+        }
         val intent = Intent(context, BlockedActivity::class.java)
             .putExtra(BlockedActivity.EXTRA_REASON, reason.name)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-        try {
-            context.startActivity(intent)
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not show the blocked screen: ${error.message}")
+        val start = Runnable {
+            try {
+                context.startActivity(intent)
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not show the blocked screen: ${error.message}")
+            }
         }
+        // The home action is asynchronous: started right away, the launcher lands on top of the blocked screen and
+        // hides it, so the blocked app seems to just close.
+        if (afterHome) handler.postDelayed(start, AFTER_HOME_DELAY_MILLIS) else start.run()
     }
 
     override fun launcherPackages(): Set<String> = inventory.launcherPackages()
@@ -70,6 +88,7 @@ class AndroidEnforcementHost(
 
     companion object {
         private const val TAG = "Enforcement"
+        private const val AFTER_HOME_DELAY_MILLIS = 400L
     }
 }
 
@@ -171,13 +190,14 @@ class EnforcementController(
         mutableActiveBlock.value = ActiveBlock(packageName, reason, now)
 
         val recentlyShown = previous != null && previous.reason == reason && now - previous.at < RELAUNCH_DEBOUNCE_MILLIS
-        try {
-            homeAction?.invoke()
+        val wentHome = try {
+            homeAction?.invoke() ?: false
         } catch (error: Exception) {
             Log.d(TAG, "Home action failed: ${error.message}")
+            false
         }
         if (!recentlyShown) {
-            host.showBlockScreen(reason)
+            host.showBlockScreen(packageName, reason, wentHome)
         }
     }
 

@@ -130,7 +130,7 @@ fun BlockedScreen(
                 modifier = Modifier.fillMaxWidth().clickable(onClick = { onTitleTap() })
             )
             Text(
-                text = stringResource(reasonText(reason)),
+                text = stringResource(blockReasonText(reason)),
                 color = Color.White.copy(alpha = 0.85f),
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center
@@ -296,7 +296,7 @@ private fun TimeRequestSection(
 }
 
 /** String resource for a block reason. */
-private fun reasonText(reason: BlockReason): Int = when (reason) {
+fun blockReasonText(reason: BlockReason): Int = when (reason) {
     BlockReason.OUTSIDE_WINDOW -> R.string.blocked_reason_outside_window
     BlockReason.SCHEDULE -> R.string.blocked_reason_schedule
     BlockReason.APP_BLOCKED -> R.string.blocked_reason_app_blocked

@@ -16,6 +16,8 @@
     <string name="channel_allowance_description">Reminders about the remaining screen time and lock times.</string>
     <string name="channel_alerts_name">Protection alerts</string>
     <string name="channel_alerts_description">Warnings when the protection is incomplete.</string>
+    <string name="channel_blocked_name">Blocked apps</string>
+    <string name="channel_blocked_description">Explains why an app was just blocked.</string>
 
     <!-- Notifications -->
     <string name="notification_monitor_title">Saidatela is protecting this device</string>
@@ -36,6 +38,7 @@
     </plurals>
     <string name="notification_incomplete_title">Protection incomplete</string>
     <string name="notification_incomplete_text">A required permission was turned off. Tap to restore it.</string>
+    <string name="notification_blocked_title">%1$s was blocked</string>
 
     <!-- Common actions, durations and errors -->
     <string name="action_cancel">Cancel</string>

@@ -14,6 +14,8 @@
     <string name="channel_allowance_description">Lembretes sobre o tempo de tela restante e os horários de bloqueio.</string>
     <string name="channel_alerts_name">Alertas de proteção</string>
     <string name="channel_alerts_description">Avisos quando a proteção está incompleta.</string>
+    <string name="channel_blocked_name">Apps bloqueados</string>
+    <string name="channel_blocked_description">Explica por que um app acabou de ser bloqueado.</string>
 
     <!-- Notifications -->
     <string name="notification_monitor_title">O Saidatela está protegendo este dispositivo</string>
@@ -35,6 +37,7 @@
     </plurals>
     <string name="notification_incomplete_title">Proteção incompleta</string>
     <string name="notification_incomplete_text">Uma permissão obrigatória foi desativada. Toque para restaurá-la.</string>
+    <string name="notification_blocked_title">%1$s foi bloqueado</string>
 
     <!-- Common actions, durations and errors -->
     <string name="action_cancel">Cancelar</string>
