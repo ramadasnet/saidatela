@@ -18,7 +18,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.domain.PinHasher
-import net.ramadasnet.saidatela.ui.components.ErrorText
+import net.ramadasnet.saidatela.ui.components.AlertMessage
 import net.ramadasnet.saidatela.ui.components.PageScaffold
 
 /**
@@ -52,7 +52,6 @@ fun PinSetupScreen(title: String = stringResource(R.string.pin_title), allowSkip
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             modifier = Modifier.fillMaxWidth()
         )
-        ErrorText(error?.let { stringResource(it) })
         Button(
             onClick = {
                 when {
@@ -65,6 +64,7 @@ fun PinSetupScreen(title: String = stringResource(R.string.pin_title), allowSkip
             enabled = pin.isNotBlank() && confirm.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.pin_save)) }
+        AlertMessage(error?.let { stringResource(it) })
         if (allowSkip) {
             TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pin_skip)) }
         }

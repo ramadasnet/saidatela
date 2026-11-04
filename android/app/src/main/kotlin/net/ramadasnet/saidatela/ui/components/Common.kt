@@ -3,23 +3,34 @@ package net.ramadasnet.saidatela.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import net.ramadasnet.saidatela.R
+import net.ramadasnet.saidatela.ui.theme.BrandAmber
 
 /**
  * Responsive page wrapper: scrollable column limited to a comfortable width so phones and tablets both look good.
@@ -50,11 +61,23 @@ fun PageScaffold(title: String, subtitle: String? = null, content: @Composable (
     }
 }
 
-/** Error text shown under forms. */
+/**
+ * Error (red) or warning (amber) alert: tinted container with a warning icon, announced by screen readers.
+ * Use it for every error or warning message instead of plain colored text.
+ */
 @Composable
-fun ErrorText(message: String?) {
-    if (!message.isNullOrBlank()) {
-        Text(text = message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+fun AlertMessage(message: String?, warning: Boolean = false) {
+    if (message.isNullOrBlank()) return
+    Surface(
+        color = if (warning) BrandAmber.copy(alpha = 0.15f) else MaterialTheme.colorScheme.errorContainer,
+        contentColor = if (warning) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
+    ) {
+        Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(imageVector = Icons.Filled.Warning, contentDescription = null, tint = if (warning) BrandAmber else LocalContentColor.current, modifier = Modifier.size(24.dp))
+            Text(text = message, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

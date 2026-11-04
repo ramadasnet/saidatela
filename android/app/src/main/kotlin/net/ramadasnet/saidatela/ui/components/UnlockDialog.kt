@@ -96,7 +96,7 @@ fun UnlockDialog(
                         FilterChip(selected = minutes == null, onClick = { minutes = null }, label = { Text(stringResource(R.string.duration_never)) })
                     }
                 }
-                ErrorText(error)
+                AlertMessage(error)
             }
         },
         confirmButton = {
