@@ -386,13 +386,96 @@ main {
     align-items: center;
 }
 .language-select {
+    position: relative;
+    display: inline-flex;
+}
+.language-trigger {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-}
-.site-footer .language-select .select {
+    min-height: 36px;
+    padding: 6px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-small);
+    background: var(--surface);
     font-family: var(--font-sans);
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.15s;
+}
+.language-trigger:hover,
+.language-select.open .language-trigger {
+    border-color: var(--ink-3);
+}
+.language-trigger .chevron {
+    color: var(--ink-3);
+    transition: transform 0.2s var(--ease);
+}
+.language-select.open .chevron {
+    transform: rotate(180deg);
+}
+.site-footer .language-trigger {
+    background: transparent;
+    border-color: rgba(243, 246, 249, 0.2);
+    color: var(--paper);
+}
+.site-footer .language-trigger:hover,
+.site-footer .language-select.open .language-trigger {
+    border-color: rgba(243, 246, 249, 0.5);
+}
+.site-footer .language-trigger .chevron {
+    color: rgba(243, 246, 249, 0.6);
+}
+.language-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 30;
+    min-width: max(100%, 190px);
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    background: var(--surface);
     color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-small);
+    box-shadow: var(--shadow-3);
+    font-family: var(--font-sans);
+    font-size: 0.9rem;
+    transform-origin: top right;
+    animation: pop-in 0.16s var(--ease);
+}
+.language-menu:focus {
+    outline: none;
+}
+.language-menu.up {
+    top: auto;
+    bottom: calc(100% + 6px);
+    transform-origin: bottom right;
+}
+.language-menu.start {
+    right: auto;
+    left: 0;
+}
+.language-menu li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.language-menu li.active {
+    background: var(--paper-deep);
+}
+.language-menu li[aria-selected="true"] {
+    font-weight: 600;
+}
+.language-menu li svg {
+    color: var(--accent-deep);
 }
 @media (max-width: 700px) {
     .footer-inner {
