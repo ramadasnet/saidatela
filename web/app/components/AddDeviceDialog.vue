@@ -39,7 +39,7 @@ async function submit() {
         </form>
         <div v-else class="qr-box">
             <img :src="created.pairing!.qr" :alt="t('dashboard.devices.qrAlt')" />
-            <span class="pair-code">{{ created.pairing!.code }}</span>
+            <CopyCode :code="created.pairing!.code" />
             <p class="muted" style="font-size: 0.9rem">
                 {{ t("dashboard.devices.installOn") }} <strong>{{ created.name }}</strong
                 >{{ t("dashboard.devices.installSteps", {time: dateTime(created.pairing!.expiresAt)}) }}
