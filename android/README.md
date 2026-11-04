@@ -56,6 +56,8 @@ No environment specific value is hard-coded. Everything comes from `gradle.prope
 | `SDT_DNS_FAKE_SERVER`          | `10.111.222.3`           | Fake DNS server advertised to the system and routed into the tunnel.                                                        |
 | `SDT_DOH_BASE_URL`             | `https://dns.nextdns.io` | DoH endpoint base; the NextDNS configuration code is appended.                                                              |
 
+Plain HTTP (cleartext) is allowed in debug builds only (`app/src/debug/AndroidManifest.xml`), so the debug app can reach the local dev server. Release builds need an `https://` origin.
+
 Example for a production build:
 
 ```bash
