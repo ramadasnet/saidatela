@@ -102,5 +102,12 @@ describe("server translations", () => {
         expect(pin.message).toContain("Pixel")
         expect(pin.message).toContain("15:30")
         expect(pin.message).not.toContain("2026-05-01T")
+
+        for (const locale of ["en", "pt-BR", "de"] as const) {
+            const paired = renderNotification({title: "server.notifications.devicePaired.title", message: "server.notifications.devicePaired.messageWithChild", params: {device: "Pixel", child: "Noah"}}, locale, "UTC")
+            expect(paired.message).toContain("Pixel")
+            expect(paired.message).toContain("Noah")
+            expect(paired.message).not.toContain("{")
+        }
     })
 })

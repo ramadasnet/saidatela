@@ -91,7 +91,7 @@ const server: Messages["server"] = {
         }
     },
     notifications: {
-        devicePaired: {title: "Gerät gekoppelt", message: "{device} ist jetzt durch Saidatela geschützt."},
+        devicePaired: {title: "Gerät gekoppelt", message: "{device} ist jetzt durch Saidatela geschützt.", messageWithChild: "{device} wurde {child} zugeordnet und ist jetzt durch Saidatela geschützt."},
         memberJoined: {title: "Erziehungsberechtigte Person beigetreten", message: "{name} ist deiner Familie beigetreten"},
         planChanged: {title: "Tarif aktualisiert", message: "Deine Familie nutzt jetzt den {plan}-Tarif."},
         promoEnded: {

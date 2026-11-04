@@ -91,7 +91,7 @@ const server: Messages["server"] = {
         }
     },
     notifications: {
-        devicePaired: {title: "Dispositivo pareado", message: "{device} agora está protegido pelo Saidatela."},
+        devicePaired: {title: "Dispositivo pareado", message: "{device} agora está protegido pelo Saidatela.", messageWithChild: "{device} foi vinculado a {child} e agora está protegido pelo Saidatela."},
         memberJoined: {title: "Responsável adicionado", message: "{name} entrou na sua família"},
         planChanged: {title: "Plano atualizado", message: "Sua família agora está no plano {plan}."},
         promoEnded: {
