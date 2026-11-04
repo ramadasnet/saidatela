@@ -46,7 +46,7 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
         <ul class="requests">
             <li v-for="request in data" :key="request.id">
-                <span class="avatar" :style="{background: children.byId(request.childId)?.color ?? 'var(--ink-3)'}">{{ initials(request.childName || "?") }}</span>
+                <ChildAvatar :name="request.childName || '?'" :color="children.byId(request.childId)?.color" />
                 <div>
                     <div>
                         <strong v-if="request.childName">{{ request.childName }}</strong> {{ t("dashboard.timeRequests.asksFor") }} <span class="minutes">{{ t("common.time.minutesShort", {count: request.minutes}) }}</span>

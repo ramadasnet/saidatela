@@ -10,7 +10,7 @@ const {t, timeAgo} = useI18n()
 <template>
     <article class="card child-card">
         <div class="child-head">
-            <span class="avatar" :style="{background: child.color}">{{ initials(child.name) }}</span>
+            <ChildAvatar :name="child.name" :color="child.color" />
             <div>
                 <h3>{{ child.name }}</h3>
                 <small>{{ t("dashboard.deviceCount", {count: child.devices.length}) }}</small>

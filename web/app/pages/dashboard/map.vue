@@ -47,7 +47,7 @@ onBeforeUnmount(() => clearInterval(timer))
         <DeviceMap :devices="active" :colors="colors" :names="names" />
         <div class="map-legend">
             <div v-for="device in active" :key="device.id" class="legend-item">
-                <span class="avatar" :style="{background: colors[device.childId], width: '30px', height: '30px', fontSize: '0.7rem'}">{{ initials(names[device.childId] || device.name) }}</span>
+                <ChildAvatar :name="names[device.childId] || device.name" :color="colors[device.childId]" :style="{width: '30px', height: '30px', fontSize: '0.7rem'}" />
                 <div>
                     <strong>{{ device.name }}</strong>
                     <small>{{ device.lastLocation ? t("dashboard.map.located", {ago: timeAgo(device.lastLocation.at)}) : t("dashboard.map.noLocation") }}</small>

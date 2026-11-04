@@ -59,11 +59,11 @@ const hours = [
             <div class="hero-visual" aria-hidden="true">
                 <div class="dial">
                     <svg viewBox="-16 -16 232 232">
-                        <line v-for="tick in ticks" :key="tick.key" :x1="tick.x1" :y1="tick.y1" :x2="tick.x2" :y2="tick.y2" :stroke="tick.major ? '#1b1e1a' : '#d2c9b8'" :stroke-width="tick.major ? 1.6 : 1" stroke-linecap="round" />
-                        <text v-for="label in labels" :key="label.hour" :x="label.x" :y="label.y" text-anchor="middle" dominant-baseline="central" font-family="Geist Mono, monospace" font-size="8" fill="#85847a">
+                        <line v-for="tick in ticks" :key="tick.key" :x1="tick.x1" :y1="tick.y1" :x2="tick.x2" :y2="tick.y2" :stroke="tick.major ? '#0e1a26' : '#c6d0da'" :stroke-width="tick.major ? 1.6 : 1" stroke-linecap="round" />
+                        <text v-for="label in labels" :key="label.hour" :x="label.x" :y="label.y" text-anchor="middle" dominant-baseline="central" font-family="JetBrains Mono, monospace" font-size="8" fill="#7a8693">
                             {{ String(label.hour).padStart(2, "0") }}
                         </text>
-                        <circle cx="100" cy="100" :r="windowRing.radius" fill="none" stroke="#ece6db" stroke-width="7" />
+                        <circle cx="100" cy="100" :r="windowRing.radius" fill="none" stroke="#e7edf2" stroke-width="7" />
                         <circle
                             cx="100"
                             cy="100"
@@ -75,20 +75,20 @@ const hours = [
                             :stroke-dasharray="`${((windowRing.end - windowRing.start) / 24) * ringLength(windowRing.radius)} ${ringLength(windowRing.radius)}`"
                             :transform="`rotate(${(windowRing.start / 24) * 360 - 90} 100 100)`"
                         />
-                        <circle cx="100" cy="100" :r="budgetRing.radius" fill="none" stroke="#ece6db" stroke-width="12" />
+                        <circle cx="100" cy="100" :r="budgetRing.radius" fill="none" stroke="#e7edf2" stroke-width="12" />
                         <circle
                             class="dial-budget"
                             cx="100"
                             cy="100"
                             :r="budgetRing.radius"
                             fill="none"
-                            stroke="#e0562b"
+                            stroke="#8ccdfa"
                             stroke-width="12"
                             stroke-linecap="round"
                             :stroke-dasharray="`${budgetRing.used * ringLength(budgetRing.radius)} ${ringLength(budgetRing.radius)}`"
                             transform="rotate(-90 100 100)"
                         />
-                        <circle :cx="now.x" :cy="now.y" r="6" fill="#fffdf9" stroke="#1b1e1a" stroke-width="2.4" />
+                        <circle :cx="now.x" :cy="now.y" r="6" fill="#ffffff" stroke="#0e1a26" stroke-width="2.4" />
                     </svg>
                     <div class="dial-center">
                         <small>{{ t("site.home.dial.child") }}</small>
@@ -97,7 +97,7 @@ const hours = [
                     </div>
                 </div>
                 <div class="float-card float-request">
-                    <span class="avatar" style="background: #3d6fb6">M</span>
+                    <ChildAvatar name="Mia" color="#3d6fb6" />
                     <div>
                         <strong>{{ t("site.home.request.title") }}</strong>
                         <span>{{ t("site.home.request.source") }}</span>
