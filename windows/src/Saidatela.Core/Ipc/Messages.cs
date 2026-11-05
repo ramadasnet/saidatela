@@ -19,6 +19,7 @@ public record UnlockResponse(string? ParentToken = null);
 public record LeaveParentAreaRequest(string ParentToken);
 public record RequestTimeRequest(int Minutes);
 public record CurrentTimeRequest;
+public record HeartbeatIpcRequest;
 public record SyncNowRequest(string ParentToken);
 public record LocationResultRequest(string CommandId, double? Latitude = null, double? Longitude = null, double? AccuracyMeters = null, string? Error = null);
 public record ReactivateRequest;

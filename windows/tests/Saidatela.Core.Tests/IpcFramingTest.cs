@@ -7,6 +7,16 @@ namespace Saidatela.Core.Tests;
 
 public class IpcFramingTest
 {
+    [Fact] public async Task EmptyHeartbeatPayloadRoundTrips()
+    {
+        using var stream = new MemoryStream();
+        using var framing = new JsonFraming(stream);
+        await framing.Write(new IpcRequest("open", "heartbeat", JsonSerializer.SerializeToElement(new HeartbeatIpcRequest(), JsonConfig.Options)));
+        stream.Position = 0;
+        var request = await framing.Read<IpcRequest>();
+        Assert.Equal("heartbeat", request!.Type);
+        Assert.NotNull(request.Payload.Deserialize<HeartbeatIpcRequest>(JsonConfig.Options));
+    }
     [Fact] public async Task RequestResponseRoundTripPreservesIdAndEscapesNewlines()
     {
         using var stream = new MemoryStream();
@@ -41,5 +51,15 @@ public class IpcFramingTest
         var response = await framing.Read<IpcResponse>();
         Assert.False(response!.Ok);
         Assert.Equal("Wrong PIN", response.Error);
+    }
+    [Theory]
+    [InlineData("{\"id\":\"a\"}", 100)]
+    [InlineData("{\"id\":\"a\"}\n", 4)]
+    [InlineData("null\n", 100)]
+    public async Task TruncatedOversizedAndNullFramesFail(string text, int limit)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+        using var framing = new JsonFraming(stream, limit);
+        await Assert.ThrowsAsync<JsonException>(() => framing.Read<IpcRequest>());
     }
 }

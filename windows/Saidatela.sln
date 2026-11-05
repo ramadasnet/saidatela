@@ -10,6 +10,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{999B8FE3
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Saidatela.Core.Tests", "tests\Saidatela.Core.Tests\Saidatela.Core.Tests.csproj", "{806805E2-5E74-4609-9895-E18F92FCFE5C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Saidatela.Service", "src\Saidatela.Service\Saidatela.Service.csproj", "{4A86B766-9C9F-43DB-AFF8-B84A2415706B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -27,9 +29,14 @@ Global
 		{806805E2-5E74-4609-9895-E18F92FCFE5C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{806805E2-5E74-4609-9895-E18F92FCFE5C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{806805E2-5E74-4609-9895-E18F92FCFE5C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4A86B766-9C9F-43DB-AFF8-B84A2415706B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4A86B766-9C9F-43DB-AFF8-B84A2415706B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4A86B766-9C9F-43DB-AFF8-B84A2415706B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4A86B766-9C9F-43DB-AFF8-B84A2415706B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{BF4E98AB-97E2-4090-B890-8E7B4EB78FDD} = {423007DF-41D8-4C82-9E29-19ECE1FBEE2C}
 		{806805E2-5E74-4609-9895-E18F92FCFE5C} = {999B8FE3-5B7A-4210-AB6E-2CFB9CA25F16}
+		{4A86B766-9C9F-43DB-AFF8-B84A2415706B} = {423007DF-41D8-4C82-9E29-19ECE1FBEE2C}
 	EndGlobalSection
 EndGlobal
