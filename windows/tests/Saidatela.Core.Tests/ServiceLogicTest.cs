@@ -89,6 +89,27 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.False(controller.StillBlocked(blocked.Close!));
     }
 
+    [Fact] public void OwnOverlayKeepsActiveBlockAndPolicyChangesLiftIt()
+    {
+        states.Save(states.Current! with { Config = new() { Apps = [new("chrome.exe", "block")] } });
+        Assert.True(controller.Tick(child, Tick(), false, true).View.Block!.Close);
+        var overlay = controller.Tick(child, Tick("saidatela.exe"), false, true);
+        Assert.False(overlay.View.Block!.Close);
+        Assert.Equal(BlockReason.AppBlocked, overlay.View.Block.Reason);
+        Assert.Null(overlay.Close);
+        states.Save(states.Current! with { Config = new() });
+        Assert.Null(controller.Tick(child, Tick("saidatela.exe"), false, true).View.Block);
+    }
+
+    [Fact] public void AllowedAppLiftsActiveBlockButAnotherSessionNeverInheritsIt()
+    {
+        states.Save(states.Current! with { Config = new() { Apps = [new("chrome.exe", "block")] } });
+        controller.Tick(child, Tick(), false, true);
+        Assert.Null(controller.Tick(child with { SessionId = 2 }, Tick("saidatela.exe"), false, true).View.Block);
+        Assert.Null(controller.Tick(child, Tick("notepad.exe"), false, true).View.Block);
+        Assert.Null(controller.Tick(child, Tick("saidatela.exe"), false, true).View.Block);
+    }
+
     [Fact] public void RestoresAnchorsRollsFamilyDayAndClearsAfterUnlink()
     {
         usage.SetUsedSeconds("2026-05-04", 20, new() { ["chrome.exe"] = 20 });

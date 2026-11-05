@@ -17,6 +17,7 @@ public sealed class EnforcementController(StateStore states, UsageStore usage,
     private readonly object gate = new();
     private readonly Dictionary<string, long> appMillis = [];
     private readonly Dictionary<string, (long At, bool Counts)> activity = [];
+    private readonly Dictionary<string, ForegroundApp> activeBlocks = [];
     private string date = "";
     private long usedMillis;
     private long? lastTick;
@@ -83,10 +84,22 @@ public sealed class EnforcementController(StateStore states, UsageStore usage,
             {
                 if (decision is Decision.Block denied && foreground is not null)
                 {
+                    activeBlocks[identity.Key] = foreground;
                     block = new(denied.Reason, true, foreground.Name, foreground.AppId);
                     close = new(identity, foreground);
                 }
-                else if (deviceBlock is { } reason) block = new(reason, false);
+                else
+                {
+                    var exempt = foreground is null || foreground.AppId == "saidatela.exe" || PolicyInput.DefaultExemptPackages.Contains(foreground.AppId);
+                    if (!exempt) activeBlocks.Remove(identity.Key);
+                    if (activeBlocks.TryGetValue(identity.Key, out var active))
+                    {
+                        if (policy.Evaluate(new(state, now, active.AppId, allowance.RemainingSeconds, allowance.Window)) is Decision.Block retained)
+                            block = new(retained.Reason, false, active.Name, active.AppId);
+                        else activeBlocks.Remove(identity.Key);
+                    }
+                    if (deviceBlock is { } reason) block ??= new(reason, false);
+                }
             }
             return new(new AgentView
             {
@@ -132,5 +145,5 @@ public sealed class EnforcementController(StateStore states, UsageStore usage,
         }
     }
 
-    public void Clear() { lock (gate) { date = ""; usedMillis = 0; anchor = 0; appMillis.Clear(); activity.Clear(); lastTick = null; usage.Clear(); } }
+    public void Clear() { lock (gate) { date = ""; usedMillis = 0; anchor = 0; appMillis.Clear(); activity.Clear(); activeBlocks.Clear(); lastTick = null; usage.Clear(); } }
 }

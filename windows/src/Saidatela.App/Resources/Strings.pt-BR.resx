@@ -1,0 +1,615 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="accessibility_service_description" xml:space="preserve">
+    <value>O Saidatela usa este serviço para saber qual app está em primeiro plano e, assim, aplicar o tempo de tela, os horários e as regras de apps definidos pelos responsáveis. Ele fecha os apps bloqueados e mostra a tela de bloqueio. Nenhum conteúdo é gravado ou enviado para lugar algum.</value>
+  </data>
+  <data name="accessibility_service_label" xml:space="preserve">
+    <value>Proteção Saidatela</value>
+  </data>
+  <data name="action_back" xml:space="preserve">
+    <value>Voltar</value>
+  </data>
+  <data name="action_cancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="action_checking" xml:space="preserve">
+    <value>Verificando…</value>
+  </data>
+  <data name="action_continue" xml:space="preserve">
+    <value>Continuar</value>
+  </data>
+  <data name="app_name" xml:space="preserve">
+    <value>Saidatela</value>
+  </data>
+  <data name="blocked_hide" xml:space="preserve">
+    <value>Ocultar</value>
+  </data>
+  <data name="blocked_open_app" xml:space="preserve">
+    <value>Abrir o Saidatela para restaurar</value>
+  </data>
+  <data name="blocked_pause" xml:space="preserve">
+    <value>Pausar proteção</value>
+  </data>
+  <data name="blocked_reason_app_blocked" xml:space="preserve">
+    <value>Este app foi bloqueado pelos seus responsáveis.</value>
+  </data>
+  <data name="blocked_reason_incomplete" xml:space="preserve">
+    <value>O Saidatela precisa que uma permissão seja restaurada antes que este dispositivo possa ser usado.</value>
+  </data>
+  <data name="blocked_reason_outside_window" xml:space="preserve">
+    <value>Este dispositivo não pode ser usado neste horário.</value>
+  </data>
+  <data name="blocked_reason_protected" xml:space="preserve">
+    <value>Esta configuração é protegida pelo Saidatela.</value>
+  </data>
+  <data name="blocked_reason_schedule" xml:space="preserve">
+    <value>Há uma programação ativa agora.</value>
+  </data>
+  <data name="blocked_reason_settings" xml:space="preserve">
+    <value>As configurações foram bloqueadas pelos seus responsáveis.</value>
+  </data>
+  <data name="blocked_reason_store" xml:space="preserve">
+    <value>A loja de apps foi bloqueada pelos seus responsáveis.</value>
+  </data>
+  <data name="blocked_reason_time_up" xml:space="preserve">
+    <value>Seu tempo de tela de hoje acabou.</value>
+  </data>
+  <data name="blocked_title" xml:space="preserve">
+    <value>Bloqueado</value>
+  </data>
+  <data name="channel_alerts_description" xml:space="preserve">
+    <value>Avisos quando a proteção está incompleta.</value>
+  </data>
+  <data name="channel_alerts_name" xml:space="preserve">
+    <value>Alertas de proteção</value>
+  </data>
+  <data name="channel_allowance_description" xml:space="preserve">
+    <value>Lembretes sobre o tempo de tela restante e os horários de bloqueio.</value>
+  </data>
+  <data name="channel_allowance_name" xml:space="preserve">
+    <value>Tempo de tela</value>
+  </data>
+  <data name="channel_blocked_description" xml:space="preserve">
+    <value>Explica por que um app acabou de ser bloqueado.</value>
+  </data>
+  <data name="channel_blocked_name" xml:space="preserve">
+    <value>Apps bloqueados</value>
+  </data>
+  <data name="channel_monitor_description" xml:space="preserve">
+    <value>Notificação fixa enquanto o Saidatela protege este dispositivo.</value>
+  </data>
+  <data name="channel_monitor_name" xml:space="preserve">
+    <value>Status da proteção</value>
+  </data>
+  <data name="device_admin_description" xml:space="preserve">
+    <value>Impede que a criança desative ou desinstale o Saidatela.</value>
+  </data>
+  <data name="device_admin_disable_warning" xml:space="preserve">
+    <value>Desativar o Saidatela vai remover o controle parental deste dispositivo. Os responsáveis serão avisados.</value>
+  </data>
+  <data name="device_admin_explanation" xml:space="preserve">
+    <value>O Saidatela precisa de permissão de administrador do dispositivo para que a criança não consiga remover o controle parental.</value>
+  </data>
+  <data name="duration_hours" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="duration_hours_long_one" xml:space="preserve">
+    <value>{0} hora</value>
+  </data>
+  <data name="duration_hours_long_other" xml:space="preserve">
+    <value>{0} horas</value>
+  </data>
+  <data name="duration_hours_minutes" xml:space="preserve">
+    <value>{0} h {1:D2} min</value>
+  </data>
+  <data name="duration_minutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="duration_minutes_long_one" xml:space="preserve">
+    <value>{0} minuto</value>
+  </data>
+  <data name="duration_minutes_long_other" xml:space="preserve">
+    <value>{0} minutos</value>
+  </data>
+  <data name="duration_never" xml:space="preserve">
+    <value>Nunca</value>
+  </data>
+  <data name="duration_seconds" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="duration_unlimited" xml:space="preserve">
+    <value>Ilimitado</value>
+  </data>
+  <data name="error_code_used" xml:space="preserve">
+    <value>Este código já foi usado</value>
+  </data>
+  <data name="error_generic" xml:space="preserve">
+    <value>Algo deu errado. Tente novamente.</value>
+  </data>
+  <data name="error_invalid_code" xml:space="preserve">
+    <value>Código inválido ou expirado</value>
+  </data>
+  <data name="error_location_denied" xml:space="preserve">
+    <value>O acesso à localização foi negado.</value>
+  </data>
+  <data name="error_location_unavailable" xml:space="preserve">
+    <value>A localização não está disponível.</value>
+  </data>
+  <data name="error_network" xml:space="preserve">
+    <value>Não foi possível conectar ao servidor. Verifique a conexão com a internet.</value>
+  </data>
+  <data name="error_service" xml:space="preserve">
+    <value>Não foi possível conectar ao serviço do Saidatela. A conexão será restabelecida automaticamente.</value>
+  </data>
+  <data name="error_too_many_attempts" xml:space="preserve">
+    <value>Muitas tentativas, aguarde um momento</value>
+  </data>
+  <data name="error_wrong_pin" xml:space="preserve">
+    <value>PIN incorreto</value>
+  </data>
+  <data name="home_active_schedule" xml:space="preserve">
+    <value>Programação ativa: {0}</value>
+  </data>
+  <data name="home_allowed_hours" xml:space="preserve">
+    <value>Horários permitidos hoje</value>
+  </data>
+  <data name="home_any_time" xml:space="preserve">
+    <value>Qualquer horário</value>
+  </data>
+  <data name="home_device" xml:space="preserve">
+    <value>Este dispositivo: {0}</value>
+  </data>
+  <data name="home_fix_permissions" xml:space="preserve">
+    <value>Revisar configuração</value>
+  </data>
+  <data name="home_holiday" xml:space="preserve">
+    <value>Modo férias</value>
+  </data>
+  <data name="home_incomplete_text" xml:space="preserve">
+    <value>A proteção precisa de atenção. Revise a configuração do Windows com um responsável.</value>
+  </data>
+  <data name="home_protection" xml:space="preserve">
+    <value>Proteção</value>
+  </data>
+  <data name="home_protection_active" xml:space="preserve">
+    <value>Ativa</value>
+  </data>
+  <data name="home_protection_incomplete" xml:space="preserve">
+    <value>Incompleta</value>
+  </data>
+  <data name="home_protection_paused" xml:space="preserve">
+    <value>Pausada</value>
+  </data>
+  <data name="home_protection_paused_until" xml:space="preserve">
+    <value>Pausada até {0}</value>
+  </data>
+  <data name="home_time_left" xml:space="preserve">
+    <value>Tempo restante hoje</value>
+  </data>
+  <data name="home_title" xml:space="preserve">
+    <value>Oi, {0}!</value>
+  </data>
+  <data name="home_title_anonymous" xml:space="preserve">
+    <value>Oi!</value>
+  </data>
+  <data name="home_used" xml:space="preserve">
+    <value>Usado: {0} de {1}</value>
+  </data>
+  <data name="home_used_with_extra" xml:space="preserve">
+    <value>Usado: {0} de {1} (inclui {2} de tempo extra)</value>
+  </data>
+  <data name="language_de" xml:space="preserve">
+    <value>Deutsch</value>
+  </data>
+  <data name="language_en" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="language_label" xml:space="preserve">
+    <value>Idioma</value>
+  </data>
+  <data name="language_pt" xml:space="preserve">
+    <value>Português (Brasil)</value>
+  </data>
+  <data name="language_system" xml:space="preserve">
+    <value>Padrão do sistema</value>
+  </data>
+  <data name="loading_value" xml:space="preserve">
+    <value>…</value>
+  </data>
+  <data name="notification_allowance_15_text" xml:space="preserve">
+    <value>Você tem menos de 15 minutos de tempo de tela restantes hoje.</value>
+  </data>
+  <data name="notification_allowance_15_title" xml:space="preserve">
+    <value>Faltam 15 minutos</value>
+  </data>
+  <data name="notification_allowance_5_text" xml:space="preserve">
+    <value>Você tem menos de 5 minutos de tempo de tela restantes hoje.</value>
+  </data>
+  <data name="notification_allowance_5_title" xml:space="preserve">
+    <value>Faltam 5 minutos</value>
+  </data>
+  <data name="notification_blocked_title" xml:space="preserve">
+    <value>{0} foi bloqueado</value>
+  </data>
+  <data name="notification_extra_time_text_one" xml:space="preserve">
+    <value>Seus responsáveis deram a você {0} minuto extra hoje.</value>
+  </data>
+  <data name="notification_extra_time_text_other" xml:space="preserve">
+    <value>Seus responsáveis deram a você {0} minutos extras hoje.</value>
+  </data>
+  <data name="notification_extra_time_title" xml:space="preserve">
+    <value>Tempo extra!</value>
+  </data>
+  <data name="notification_incomplete_text" xml:space="preserve">
+    <value>Uma permissão obrigatória foi desativada. Toque para restaurá-la.</value>
+  </data>
+  <data name="notification_incomplete_title" xml:space="preserve">
+    <value>Proteção incompleta</value>
+  </data>
+  <data name="notification_monitor_paused" xml:space="preserve">
+    <value>A proteção está pausada.</value>
+  </data>
+  <data name="notification_monitor_text" xml:space="preserve">
+    <value>O tempo de tela e as regras de apps estão ativos.</value>
+  </data>
+  <data name="notification_monitor_title" xml:space="preserve">
+    <value>O Saidatela está protegendo este dispositivo</value>
+  </data>
+  <data name="notification_window_15_text" xml:space="preserve">
+    <value>Este dispositivo será bloqueado em menos de 15 minutos.</value>
+  </data>
+  <data name="notification_window_15_title" xml:space="preserve">
+    <value>Bloqueio em breve</value>
+  </data>
+  <data name="notification_window_5_text" xml:space="preserve">
+    <value>Este dispositivo será bloqueado em menos de 5 minutos.</value>
+  </data>
+  <data name="notification_window_5_title" xml:space="preserve">
+    <value>Bloqueio daqui a pouco</value>
+  </data>
+  <data name="pairing_advanced" xml:space="preserve">
+    <value>Avançado</value>
+  </data>
+  <data name="pairing_busy" xml:space="preserve">
+    <value>Pareando…</value>
+  </data>
+  <data name="pairing_code_format" xml:space="preserve">
+    <value>O código deve ter 10 letras ou números</value>
+  </data>
+  <data name="pairing_code_label" xml:space="preserve">
+    <value>Código de pareamento</value>
+  </data>
+  <data name="pairing_device_label" xml:space="preserve">
+    <value>Nome do dispositivo</value>
+  </data>
+  <data name="pairing_failed" xml:space="preserve">
+    <value>Falha no pareamento</value>
+  </data>
+  <data name="pairing_invalid_qr" xml:space="preserve">
+    <value>Este QR code não é um código de pareamento do Saidatela</value>
+  </data>
+  <data name="pairing_invalid_server" xml:space="preserve">
+    <value>Digite um endereço de servidor HTTPS válido.</value>
+  </data>
+  <data name="pairing_scan" xml:space="preserve">
+    <value>Escanear QR</value>
+  </data>
+  <data name="pairing_server" xml:space="preserve">
+    <value>Servidor: {0}</value>
+  </data>
+  <data name="pairing_server_label" xml:space="preserve">
+    <value>Endereço do servidor</value>
+  </data>
+  <data name="pairing_submit" xml:space="preserve">
+    <value>Parear</value>
+  </data>
+  <data name="pairing_subtitle" xml:space="preserve">
+    <value>Digite o código de 10 caracteres exibido no painel dos responsáveis.</value>
+  </data>
+  <data name="pairing_title" xml:space="preserve">
+    <value>Parear este dispositivo</value>
+  </data>
+  <data name="parent_area_close" xml:space="preserve">
+    <value>Fechar área dos responsáveis</value>
+  </data>
+  <data name="parent_area_subtitle" xml:space="preserve">
+    <value>Ferramentas para os responsáveis. Feche esta tela quando terminar.</value>
+  </data>
+  <data name="parent_area_title" xml:space="preserve">
+    <value>Área dos responsáveis</value>
+  </data>
+  <data name="parent_permissions_review" xml:space="preserve">
+    <value>Revisar configuração</value>
+  </data>
+  <data name="parent_permissions_text" xml:space="preserve">
+    <value>Revise as configurações do serviço, da conta, da localização e das notificações.</value>
+  </data>
+  <data name="parent_pin_configured" xml:space="preserve">
+    <value>Há um PIN configurado neste dispositivo.</value>
+  </data>
+  <data name="parent_pin_none" xml:space="preserve">
+    <value>Nenhum PIN configurado. Os responsáveis ainda podem usar um código online.</value>
+  </data>
+  <data name="parent_session_expired" xml:space="preserve">
+    <value>Sua sessão de responsável expirou. Desbloqueie novamente.</value>
+  </data>
+  <data name="parent_sync_busy" xml:space="preserve">
+    <value>Sincronizando…</value>
+  </data>
+  <data name="parent_sync_failed" xml:space="preserve">
+    <value>Falha na sincronização, verifique a conexão</value>
+  </data>
+  <data name="parent_sync_force" xml:space="preserve">
+    <value>Sincronizar agora</value>
+  </data>
+  <data name="parent_sync_ok" xml:space="preserve">
+    <value>Sincronizado com o servidor</value>
+  </data>
+  <data name="parent_sync_text" xml:space="preserve">
+    <value>Busca agora a configuração mais recente do painel dos responsáveis.</value>
+  </data>
+  <data name="parent_sync_title" xml:space="preserve">
+    <value>Sincronização</value>
+  </data>
+  <data name="parent_unlink_text" xml:space="preserve">
+    <value>Para remover o Saidatela deste dispositivo, exclua o dispositivo no painel dos responsáveis. O app vai apagar os dados, desativar todas as proteções e voltar automaticamente para a tela de pareamento. Depois disso, você pode desinstalá-lo como qualquer outro app.</value>
+  </data>
+  <data name="parent_unlink_title" xml:space="preserve">
+    <value>Desvincular este dispositivo</value>
+  </data>
+  <data name="permission_accessibility_text" xml:space="preserve">
+    <value>Permite que o Saidatela feche apps bloqueados na hora e mostre a tela de bloqueio.</value>
+  </data>
+  <data name="permission_accessibility_title" xml:space="preserve">
+    <value>Serviço de acessibilidade</value>
+  </data>
+  <data name="permission_background_location_text" xml:space="preserve">
+    <value>Faz os pedidos de localização funcionarem mesmo com o app fechado. Escolha "Permitir o tempo todo".</value>
+  </data>
+  <data name="permission_background_location_title" xml:space="preserve">
+    <value>Localização em segundo plano</value>
+  </data>
+  <data name="permission_battery_text" xml:space="preserve">
+    <value>Mantém a proteção funcionando de forma confiável em segundo plano.</value>
+  </data>
+  <data name="permission_battery_title" xml:space="preserve">
+    <value>Ignorar otimizações de bateria</value>
+  </data>
+  <data name="permission_device_admin_text" xml:space="preserve">
+    <value>Dificulta que a criança desinstale ou desative o Saidatela.</value>
+  </data>
+  <data name="permission_device_admin_title" xml:space="preserve">
+    <value>Administrador do dispositivo</value>
+  </data>
+  <data name="permission_location_text" xml:space="preserve">
+    <value>Permite que os responsáveis vejam onde o dispositivo está quando pedirem.</value>
+  </data>
+  <data name="permission_location_title" xml:space="preserve">
+    <value>Localização</value>
+  </data>
+  <data name="permission_notifications_text" xml:space="preserve">
+    <value>Lembretes sobre o tempo restante, os horários de bloqueio e o tempo extra.</value>
+  </data>
+  <data name="permission_notifications_title" xml:space="preserve">
+    <value>Notificações</value>
+  </data>
+  <data name="permission_overlay_text" xml:space="preserve">
+    <value>Necessária para mostrar a tela de bloqueio por cima de outros apps.</value>
+  </data>
+  <data name="permission_overlay_title" xml:space="preserve">
+    <value>Sobrepor a outros apps</value>
+  </data>
+  <data name="permission_usage_text" xml:space="preserve">
+    <value>Permite que o Saidatela veja qual app está sendo usado para contar o tempo de tela.</value>
+  </data>
+  <data name="permission_usage_title" xml:space="preserve">
+    <value>Acesso ao uso</value>
+  </data>
+  <data name="permission_vpn_text" xml:space="preserve">
+    <value>Envia as consultas DNS pelo NextDNS, conforme configurado pelos responsáveis. Apenas o tráfego DNS é tratado.</value>
+  </data>
+  <data name="permission_vpn_title" xml:space="preserve">
+    <value>Filtro de DNS (VPN)</value>
+  </data>
+  <data name="permissions_grant" xml:space="preserve">
+    <value>Conceder</value>
+  </data>
+  <data name="permissions_granted" xml:space="preserve">
+    <value>Concedida</value>
+  </data>
+  <data name="permissions_missing" xml:space="preserve">
+    <value>Pendente</value>
+  </data>
+  <data name="permissions_missing_required" xml:space="preserve">
+    <value>Conceda todas as permissões obrigatórias para continuar.</value>
+  </data>
+  <data name="permissions_required" xml:space="preserve">
+    <value>{0} (obrigatória)</value>
+  </data>
+  <data name="permissions_subtitle" xml:space="preserve">
+    <value>O Saidatela precisa destas permissões para proteger o dispositivo. As obrigatórias estão marcadas; as outras melhoram a experiência.</value>
+  </data>
+  <data name="permissions_title" xml:space="preserve">
+    <value>Permissões</value>
+  </data>
+  <data name="pin_change" xml:space="preserve">
+    <value>Alterar PIN</value>
+  </data>
+  <data name="pin_confirm" xml:space="preserve">
+    <value>Confirmar PIN</value>
+  </data>
+  <data name="pin_error_invalid" xml:space="preserve">
+    <value>O PIN deve ter de 4 a 8 dígitos</value>
+  </data>
+  <data name="pin_error_mismatch" xml:space="preserve">
+    <value>Os PINs não coincidem</value>
+  </data>
+  <data name="pin_error_save" xml:space="preserve">
+    <value>Não foi possível salvar o PIN</value>
+  </data>
+  <data name="pin_label" xml:space="preserve">
+    <value>PIN</value>
+  </data>
+  <data name="pin_label_digits" xml:space="preserve">
+    <value>PIN (4 a 8 dígitos)</value>
+  </data>
+  <data name="pin_remove" xml:space="preserve">
+    <value>Remover PIN</value>
+  </data>
+  <data name="pin_removed" xml:space="preserve">
+    <value>PIN removido</value>
+  </data>
+  <data name="pin_save" xml:space="preserve">
+    <value>Salvar PIN</value>
+  </data>
+  <data name="pin_set" xml:space="preserve">
+    <value>Definir um PIN</value>
+  </data>
+  <data name="pin_skip" xml:space="preserve">
+    <value>Pular por enquanto</value>
+  </data>
+  <data name="pin_subtitle" xml:space="preserve">
+    <value>Os responsáveis podem usar este PIN para pausar a proteção quando o dispositivo estiver offline. Ele é opcional e fica salvo apenas neste dispositivo, como hash.</value>
+  </data>
+  <data name="pin_title" xml:space="preserve">
+    <value>PIN offline</value>
+  </data>
+  <data name="protection_reactivate" xml:space="preserve">
+    <value>Retomar proteção</value>
+  </data>
+  <data name="qr_camera_denied" xml:space="preserve">
+    <value>É preciso permitir o acesso à câmera para escanear o QR code.</value>
+  </data>
+  <data name="qr_camera_requesting" xml:space="preserve">
+    <value>Solicitando permissão da câmera…</value>
+  </data>
+  <data name="service_connecting" xml:space="preserve">
+    <value>Conectando ao Saidatela…</value>
+  </data>
+  <data name="service_reconnecting" xml:space="preserve">
+    <value>Reconectando automaticamente…</value>
+  </data>
+  <data name="service_running" xml:space="preserve">
+    <value>Serviço em execução</value>
+  </data>
+  <data name="service_unavailable_text" xml:space="preserve">
+    <value>A conexão será restabelecida automaticamente. Se isso continuar, peça a um responsável para verificar o serviço do Saidatela nos Serviços do Windows.</value>
+  </data>
+  <data name="service_unavailable_title" xml:space="preserve">
+    <value>O serviço do Saidatela não está em execução</value>
+  </data>
+  <data name="setup_account_admin" xml:space="preserve">
+    <value>Conta de administrador · sem proteção</value>
+  </data>
+  <data name="setup_account_ok" xml:space="preserve">
+    <value>Conta padrão · pronta</value>
+  </data>
+  <data name="setup_account_text" xml:space="preserve">
+    <value>A criança deve usar uma conta padrão do Windows, sem privilégios de administrador. Contas de administrador não são restritas e não contam tempo de tela.</value>
+  </data>
+  <data name="setup_account_title" xml:space="preserve">
+    <value>Conta padrão do Windows</value>
+  </data>
+  <data name="setup_complete" xml:space="preserve">
+    <value>Pronto</value>
+  </data>
+  <data name="setup_location_off" xml:space="preserve">
+    <value>Verificar configurações de localização</value>
+  </data>
+  <data name="setup_location_on" xml:space="preserve">
+    <value>Serviços de localização ativados</value>
+  </data>
+  <data name="setup_location_text" xml:space="preserve">
+    <value>Ative os serviços de localização do Windows para que os responsáveis possam solicitar a localização deste dispositivo.</value>
+  </data>
+  <data name="setup_open_settings" xml:space="preserve">
+    <value>Abrir configurações</value>
+  </data>
+  <data name="setup_optional" xml:space="preserve">
+    <value>Opcional</value>
+  </data>
+  <data name="setup_subtitle" xml:space="preserve">
+    <value>Uma verificação rápida antes de começar. Localização e notificações são opcionais.</value>
+  </data>
+  <data name="setup_title" xml:space="preserve">
+    <value>Configurar proteção</value>
+  </data>
+  <data name="time_range" xml:space="preserve">
+    <value>{0} – {1}</value>
+  </data>
+  <data name="time_request_again" xml:space="preserve">
+    <value>Pedir de novo</value>
+  </data>
+  <data name="time_request_approved" xml:space="preserve">
+    <value>Aprovado! Seu tempo extra está chegando.</value>
+  </data>
+  <data name="time_request_ask" xml:space="preserve">
+    <value>Pedir {0} min aos responsáveis</value>
+  </data>
+  <data name="time_request_denied" xml:space="preserve">
+    <value>Seus responsáveis recusaram o pedido.</value>
+  </data>
+  <data name="time_request_expired" xml:space="preserve">
+    <value>O pedido expirou. Você pode pedir de novo.</value>
+  </data>
+  <data name="time_request_pending" xml:space="preserve">
+    <value>Pedido enviado! Aguardando seus responsáveis.</value>
+  </data>
+  <data name="time_request_refresh" xml:space="preserve">
+    <value>Verificar de novo</value>
+  </data>
+  <data name="time_request_refresh_failed" xml:space="preserve">
+    <value>Não foi possível atualizar o pedido</value>
+  </data>
+  <data name="time_request_send_failed" xml:space="preserve">
+    <value>Não foi possível enviar o pedido</value>
+  </data>
+  <data name="time_request_sending" xml:space="preserve">
+    <value>Enviando…</value>
+  </data>
+  <data name="time_request_text" xml:space="preserve">
+    <value>Peça aos seus responsáveis: eles recebem um e-mail com links para aprovar ou recusar com um clique.</value>
+  </data>
+  <data name="time_request_title" xml:space="preserve">
+    <value>Precisa de mais tempo?</value>
+  </data>
+  <data name="tray_exit" xml:space="preserve">
+    <value>Sair</value>
+  </data>
+  <data name="tray_open" xml:space="preserve">
+    <value>Abrir Saidatela</value>
+  </data>
+  <data name="unlock_code_hint" xml:space="preserve">
+    <value>Gere o código no painel dos responsáveis. A proteção fica pausada enquanto a área dos responsáveis estiver aberta.</value>
+  </data>
+  <data name="unlock_code_label" xml:space="preserve">
+    <value>Código de desativação</value>
+  </data>
+  <data name="unlock_failed" xml:space="preserve">
+    <value>Não foi possível desbloquear</value>
+  </data>
+  <data name="unlock_online_code" xml:space="preserve">
+    <value>Código online</value>
+  </data>
+  <data name="unlock_pin_resumes_after" xml:space="preserve">
+    <value>A proteção é retomada automaticamente após:</value>
+  </data>
+  <data name="unlock_resume_after" xml:space="preserve">
+    <value>Retomar a proteção automaticamente após:</value>
+  </data>
+  <data name="unlock_submit" xml:space="preserve">
+    <value>Desbloquear</value>
+  </data>
+</root>
