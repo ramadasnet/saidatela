@@ -181,7 +181,8 @@ internal static class WindowsNative
         {
             using var original = Process.GetProcessById(request.App.Pid);
             if (original.StartTime.ToUniversalTime() != processStarted) return;
-            var target = Path.GetFileName(original.MainModule?.FileName)?.ToLowerInvariant();
+            // Full path, not file name: a renamed copy must not take the real explorer.exe or agent down with it.
+            var target = original.MainModule?.FileName is { } file ? Path.GetFullPath(file) : null;
             if (target is null) return;
             foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(target)))
             {
@@ -190,7 +191,7 @@ internal static class WindowsNative
                     try
                     {
                         var identity = Identity(process);
-                        if (!identity.IsAdmin && identity.Key == request.Identity.Key && Path.GetFileName(process.MainModule?.FileName)?.ToLowerInvariant() == target)
+                        if (!identity.IsAdmin && identity.Key == request.Identity.Key && process.MainModule?.FileName is { } path && string.Equals(Path.GetFullPath(path), target, StringComparison.OrdinalIgnoreCase))
                             process.Kill();
                     }
                     catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { }
