@@ -7,7 +7,7 @@ const site: Messages["site"] = {
         pricing: "Preços",
         support: "Suporte",
         dashboard: "Painel",
-        login: "Área dos pais"
+        login: "Área dos responsáveis"
     },
     header: {
         home: "Página inicial do {app}",
@@ -23,7 +23,7 @@ const site: Messages["site"] = {
     home: {
         seoTitle: "Tempo de tela e controle de apps nos dispositivos dos seus filhos",
         seoDescription:
-            "O Saidatela combina um app para crianças no Android e iOS com um painel para os pais: limites de tempo de tela sincronizados entre dispositivos, horários permitidos, regras de apps, agendas, modo férias, localização e uma linha do tempo de atividades.",
+            "O Saidatela combina um app para crianças no Android e iOS com um painel para os responsáveis: limites de tempo de tela sincronizados entre dispositivos, horários permitidos, regras de apps, agendas, modo férias, localização e uma linha do tempo de atividades.",
         hero: {
             eyebrow: "Controle parental para Android e iOS",
             titleLead: "Menos tela,",
@@ -133,7 +133,7 @@ const site: Messages["site"] = {
                 description: "Um limite por criança, sincronizado em todos os dispositivos. Limites por dia da semana.",
                 note: "No iOS, o uso é medido pelos limites do Tempo de Uso, então a precisão é de minutos, não de segundos."
             },
-            extraTime: {name: "Tempo extra", description: "Os pais ampliam o tempo de hoje em 10, 20, 30, 45 ou 60 minutos."},
+            extraTime: {name: "Tempo extra", description: "Os responsáveis ampliam o tempo de hoje em 10, 20, 30, 45 ou 60 minutos."},
             hours: {name: "Horários permitidos", description: "Fora do horário permitido, o dispositivo fica totalmente bloqueado."},
             holiday: {name: "Modo férias", description: "Limites e horários diferentes entre duas datas, desativado automaticamente depois."},
             appPolicies: {
@@ -200,7 +200,7 @@ const site: Messages["site"] = {
     },
     login: {
         seoTitle: "Entrar",
-        eyebrow: "Pais",
+        eyebrow: "Responsáveis",
         titleLead: "Bem-vindo",
         titleEmphasis: "de volta.",
         titleTail: "Ou simplesmente bem-vindo.",

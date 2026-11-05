@@ -70,7 +70,7 @@ struct HomeView: View {
         Button {
             showParentGate = true
         } label: {
-            Label("Parent area", systemImage: "lock.fill")
+            Label("Guardian area", systemImage: "lock.fill")
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.bordered)

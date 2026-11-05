@@ -41,9 +41,9 @@ public enum BlockReason: Hashable, Codable, Sendable {
         switch self {
         case .timeUp: return String(localized: "Time is up", bundle: .module)
         case .outsideAllowedHours: return String(localized: "Outside allowed hours", bundle: .module)
-        case .blockedByParents: return String(localized: "App blocked by parents", bundle: .module)
+        case .blockedByParents: return String(localized: "App blocked by guardians", bundle: .module)
         case .schedule(let name): return name.isEmpty ? String(localized: "Schedule active", bundle: .module) : String(localized: "Schedule: \(name)", bundle: .module)
-        case .storeBlocked: return String(localized: "Store blocked by parents", bundle: .module)
+        case .storeBlocked: return String(localized: "Store blocked by guardians", bundle: .module)
         }
     }
 
@@ -52,9 +52,9 @@ public enum BlockReason: Hashable, Codable, Sendable {
         switch self {
         case .timeUp: return String(localized: "Your screen time for today is used up.", bundle: .module)
         case .outsideAllowedHours: return String(localized: "This device can only be used during the allowed hours.", bundle: .module)
-        case .blockedByParents: return String(localized: "Your parents blocked this app.", bundle: .module)
-        case .schedule(let name): return name.isEmpty ? String(localized: "A schedule set by your parents is active right now.", bundle: .module) : String(localized: "The \"\(name)\" schedule is active right now.", bundle: .module)
-        case .storeBlocked: return String(localized: "Your parents blocked the App Store.", bundle: .module)
+        case .blockedByParents: return String(localized: "Your guardians blocked this app.", bundle: .module)
+        case .schedule(let name): return name.isEmpty ? String(localized: "A schedule set by your guardians is active right now.", bundle: .module) : String(localized: "The \"\(name)\" schedule is active right now.", bundle: .module)
+        case .storeBlocked: return String(localized: "Your guardians blocked the App Store.", bundle: .module)
         }
     }
 }

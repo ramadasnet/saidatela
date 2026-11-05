@@ -9,7 +9,9 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import net.ramadasnet.saidatela.R
+import net.ramadasnet.saidatela.domain.BlockReason
 import net.ramadasnet.saidatela.ui.MainActivity
+import net.ramadasnet.saidatela.ui.screens.blockReasonText
 
 /** Creates the notification channels and posts the child facing notifications. */
 class ChildNotifications(private val context: Context) {
@@ -20,7 +22,7 @@ class ChildNotifications(private val context: Context) {
         createChannels()
     }
 
-    /** Registers the three channels: persistent monitor, screen time reminders and protection alerts. */
+    /** Registers the channels: persistent monitor, screen time reminders, protection alerts and blocked apps. */
     private fun createChannels() {
         val system = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         system.createNotificationChannel(
@@ -37,6 +39,11 @@ class ChildNotifications(private val context: Context) {
         system.createNotificationChannel(
             NotificationChannel(CHANNEL_ALERTS, context.getString(R.string.channel_alerts_name), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = context.getString(R.string.channel_alerts_description)
+            }
+        )
+        system.createNotificationChannel(
+            NotificationChannel(CHANNEL_BLOCKED, context.getString(R.string.channel_blocked_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = context.getString(R.string.channel_blocked_description)
             }
         )
     }
@@ -70,6 +77,11 @@ class ChildNotifications(private val context: Context) {
     /** "Your parents gave you N extra minutes". */
     fun showExtraTime(minutes: Int) {
         post(ID_EXTRA_TIME, CHANNEL_ALLOWANCE, context.getString(R.string.notification_extra_time_title), context.resources.getQuantityString(R.plurals.notification_extra_time_text, minutes, minutes))
+    }
+
+    /** "<App> was blocked" with the reason, replacing the previous one. */
+    fun showBlocked(appName: String, reason: BlockReason) {
+        post(ID_BLOCKED, CHANNEL_BLOCKED, context.getString(R.string.notification_blocked_title, appName), context.getString(blockReasonText(reason)))
     }
 
     /** Persistent alert while a required permission is missing. */
@@ -129,11 +141,13 @@ class ChildNotifications(private val context: Context) {
         const val CHANNEL_MONITOR = "monitor"
         const val CHANNEL_ALLOWANCE = "allowance"
         const val CHANNEL_ALERTS = "alerts"
+        const val CHANNEL_BLOCKED = "blocked"
 
         const val ID_MONITOR = 1
         const val ID_ALLOWANCE = 2
         const val ID_WINDOW = 3
         const val ID_EXTRA_TIME = 4
         const val ID_INCOMPLETE = 5
+        const val ID_BLOCKED = 6
     }
 }

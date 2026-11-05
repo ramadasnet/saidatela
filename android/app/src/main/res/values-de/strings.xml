@@ -2,9 +2,9 @@
 <resources>
     <!-- System components -->
     <string name="accessibility_service_label">Saidatela-Schutz</string>
-    <string name="accessibility_service_description">Saidatela nutzt diesen Dienst, um zu erkennen, welche App im Vordergrund ist. So kann die App die Bildschirmzeit, Zeitpläne und App-Regeln der Eltern durchsetzen. Sie schließt gesperrte Apps und zeigt den Sperrbildschirm an. Es werden keine Inhalte aufgezeichnet oder irgendwohin gesendet.</string>
+    <string name="accessibility_service_description">Saidatela nutzt diesen Dienst, um zu erkennen, welche App im Vordergrund ist. So kann die App die Bildschirmzeit, Zeitpläne und App-Regeln der Erziehungsberechtigten durchsetzen. Sie schließt gesperrte Apps und zeigt den Sperrbildschirm an. Es werden keine Inhalte aufgezeichnet oder irgendwohin gesendet.</string>
     <string name="device_admin_description">Schützt Saidatela davor, vom Kind deaktiviert oder deinstalliert zu werden.</string>
-    <string name="device_admin_disable_warning">Wenn Saidatela deaktiviert wird, wird die Kindersicherung auf diesem Gerät entfernt. Die Eltern werden benachrichtigt.</string>
+    <string name="device_admin_disable_warning">Wenn Saidatela deaktiviert wird, wird die Kindersicherung auf diesem Gerät entfernt. Die Erziehungsberechtigten werden benachrichtigt.</string>
     <string name="device_admin_explanation">Saidatela braucht Geräteadministrator-Rechte, damit das Kind die Kindersicherung nicht entfernen kann.</string>
 
     <!-- Notification channels -->
@@ -14,6 +14,8 @@
     <string name="channel_allowance_description">Erinnerungen an die verbleibende Bildschirmzeit und die Sperrzeiten.</string>
     <string name="channel_alerts_name">Schutzwarnungen</string>
     <string name="channel_alerts_description">Warnungen, wenn der Schutz unvollständig ist.</string>
+    <string name="channel_blocked_name">Gesperrte Apps</string>
+    <string name="channel_blocked_description">Erklärt, warum eine App gerade gesperrt wurde.</string>
 
     <!-- Notifications -->
     <string name="notification_monitor_title">Saidatela schützt dieses Gerät</string>
@@ -29,11 +31,12 @@
     <string name="notification_window_5_text">Dieses Gerät wird in weniger als 5 Minuten gesperrt.</string>
     <string name="notification_extra_time_title">Extrazeit!</string>
     <plurals name="notification_extra_time_text">
-        <item quantity="one">Deine Eltern haben dir heute %1$d Extraminute geschenkt.</item>
-        <item quantity="other">Deine Eltern haben dir heute %1$d Extraminuten geschenkt.</item>
+        <item quantity="one">Deine Erziehungsberechtigten haben dir heute %1$d Extraminute geschenkt.</item>
+        <item quantity="other">Deine Erziehungsberechtigten haben dir heute %1$d Extraminuten geschenkt.</item>
     </plurals>
     <string name="notification_incomplete_title">Schutz unvollständig</string>
     <string name="notification_incomplete_text">Eine erforderliche Berechtigung wurde deaktiviert. Tippe hier, um sie wiederherzustellen.</string>
+    <string name="notification_blocked_title">%1$s wurde gesperrt</string>
 
     <!-- Common actions, durations and errors -->
     <string name="action_cancel">Abbrechen</string>
@@ -63,7 +66,7 @@
 
     <!-- Pairing and QR scanner -->
     <string name="pairing_title">Dieses Gerät koppeln</string>
-    <string name="pairing_subtitle">Gib den 10-stelligen Code aus dem Eltern-Dashboard ein oder scanne den QR-Code.</string>
+    <string name="pairing_subtitle">Gib den 10-stelligen Code aus dem Dashboard für Erziehungsberechtigte ein oder scanne den QR-Code.</string>
     <string name="pairing_code_label">Kopplungscode</string>
     <string name="pairing_code_format">Der Code muss aus 10 Buchstaben oder Ziffern bestehen</string>
     <string name="pairing_server">Server: %1$s</string>
@@ -94,17 +97,17 @@
     <string name="permission_notifications_title">Benachrichtigungen</string>
     <string name="permission_notifications_text">Erinnerungen an die verbleibende Zeit, Sperrzeiten und Extrazeit.</string>
     <string name="permission_location_title">Standort</string>
-    <string name="permission_location_text">Damit können Eltern auf Anfrage sehen, wo sich das Gerät befindet.</string>
+    <string name="permission_location_text">Damit können Erziehungsberechtigte auf Anfrage sehen, wo sich das Gerät befindet.</string>
     <string name="permission_background_location_title">Standort im Hintergrund</string>
     <string name="permission_background_location_text">Damit funktionieren Standortanfragen auch, wenn die App nicht geöffnet ist. Wähle „Immer zulassen“.</string>
     <string name="permission_battery_title">Akkuoptimierung ignorieren</string>
     <string name="permission_battery_text">Sorgt dafür, dass der Schutz im Hintergrund zuverlässig läuft.</string>
     <string name="permission_vpn_title">DNS-Filter (VPN)</string>
-    <string name="permission_vpn_text">Leitet DNS-Anfragen wie von den Eltern eingestellt über NextDNS. Es wird nur DNS-Verkehr verarbeitet.</string>
+    <string name="permission_vpn_text">Leitet DNS-Anfragen wie von den Erziehungsberechtigten eingestellt über NextDNS. Es wird nur DNS-Verkehr verarbeitet.</string>
 
     <!-- Offline PIN -->
     <string name="pin_title">Offline-PIN</string>
-    <string name="pin_subtitle">Mit dieser PIN können Eltern den Schutz pausieren, wenn das Gerät offline ist. Sie ist optional und wird nur als Hash auf diesem Gerät gespeichert.</string>
+    <string name="pin_subtitle">Mit dieser PIN können Erziehungsberechtigte den Schutz pausieren, wenn das Gerät offline ist. Sie ist optional und wird nur als Hash auf diesem Gerät gespeichert.</string>
     <string name="pin_label">PIN</string>
     <string name="pin_label_digits">PIN (4–8 Ziffern)</string>
     <string name="pin_confirm">PIN bestätigen</string>
@@ -138,24 +141,24 @@
     <string name="home_protection_paused_until">Pausiert bis %1$s</string>
 
     <!-- Parent area and unlock forms -->
-    <string name="parent_area_title">Elternbereich</string>
-    <string name="parent_area_subtitle">Werkzeuge für Eltern. Schließe diesen Bildschirm, wenn du fertig bist.</string>
-    <string name="parent_area_close">Elternbereich schließen</string>
+    <string name="parent_area_title">Bereich für Erziehungsberechtigte</string>
+    <string name="parent_area_subtitle">Werkzeuge für Erziehungsberechtigte. Schließe diesen Bildschirm, wenn du fertig bist.</string>
+    <string name="parent_area_close">Bereich für Erziehungsberechtigte schließen</string>
     <string name="parent_permissions_text">Prüfe, ob alle Berechtigungen, die Saidatela braucht, noch erteilt sind.</string>
     <string name="parent_permissions_review">Berechtigungen prüfen</string>
     <string name="parent_pin_configured">Auf diesem Gerät ist eine PIN eingerichtet.</string>
-    <string name="parent_pin_none">Keine PIN eingerichtet. Eltern können weiterhin einen Online-Code verwenden.</string>
+    <string name="parent_pin_none">Keine PIN eingerichtet. Erziehungsberechtigte können weiterhin einen Online-Code verwenden.</string>
     <string name="parent_sync_title">Synchronisieren</string>
-    <string name="parent_sync_text">Ruft sofort die neueste Konfiguration aus dem Eltern-Dashboard ab.</string>
+    <string name="parent_sync_text">Ruft sofort die neueste Konfiguration aus dem Dashboard für Erziehungsberechtigte ab.</string>
     <string name="parent_sync_force">Jetzt synchronisieren</string>
     <string name="parent_sync_busy">Wird synchronisiert…</string>
     <string name="parent_sync_ok">Mit dem Server synchronisiert</string>
     <string name="parent_sync_failed">Synchronisierung fehlgeschlagen, prüfe die Verbindung</string>
     <string name="parent_unlink_title">Dieses Gerät entkoppeln</string>
-    <string name="parent_unlink_text">Um Saidatela von diesem Gerät zu entfernen, lösche das Gerät im Eltern-Dashboard. Die App löscht dann ihre Daten, beendet alle Schutzfunktionen und kehrt automatisch zum Kopplungsbildschirm zurück. Danach kannst du sie wie jede andere App deinstallieren.</string>
+    <string name="parent_unlink_text">Um Saidatela von diesem Gerät zu entfernen, lösche das Gerät im Dashboard für Erziehungsberechtigte. Die App löscht dann ihre Daten, beendet alle Schutzfunktionen und kehrt automatisch zum Kopplungsbildschirm zurück. Danach kannst du sie wie jede andere App deinstallieren.</string>
     <string name="unlock_online_code">Online-Code</string>
     <string name="unlock_code_label">Deaktivierungscode</string>
-    <string name="unlock_code_hint">Erstelle ihn im Eltern-Dashboard. Der Schutz ist pausiert, solange der Elternbereich geöffnet ist.</string>
+    <string name="unlock_code_hint">Erstelle ihn im Dashboard für Erziehungsberechtigte. Der Schutz ist pausiert, solange der Bereich für Erziehungsberechtigte geöffnet ist.</string>
     <string name="unlock_resume_after">Schutz automatisch fortsetzen nach:</string>
     <string name="unlock_pin_resumes_after">Der Schutz wird automatisch fortgesetzt nach:</string>
     <string name="unlock_submit">Entsperren</string>
@@ -165,10 +168,10 @@
     <string name="blocked_title">Gesperrt</string>
     <string name="blocked_reason_time_up">Deine Bildschirmzeit für heute ist aufgebraucht.</string>
     <string name="blocked_reason_outside_window">Dieses Gerät kann zu dieser Tageszeit nicht benutzt werden.</string>
-    <string name="blocked_reason_app_blocked">Diese App wurde von deinen Eltern gesperrt.</string>
+    <string name="blocked_reason_app_blocked">Diese App wurde von deinen Erziehungsberechtigten gesperrt.</string>
     <string name="blocked_reason_schedule">Gerade ist ein Zeitplan aktiv.</string>
-    <string name="blocked_reason_settings">Die Einstellungen wurden von deinen Eltern gesperrt.</string>
-    <string name="blocked_reason_store">Der App-Store wurde von deinen Eltern gesperrt.</string>
+    <string name="blocked_reason_settings">Die Einstellungen wurden von deinen Erziehungsberechtigten gesperrt.</string>
+    <string name="blocked_reason_store">Der App-Store wurde von deinen Erziehungsberechtigten gesperrt.</string>
     <string name="blocked_reason_protected">Diese Einstellung ist durch Saidatela geschützt.</string>
     <string name="blocked_reason_incomplete">Eine Berechtigung für Saidatela muss wiederhergestellt werden, bevor dieses Gerät benutzt werden kann.</string>
     <string name="blocked_open_app">Saidatela öffnen, um sie wiederherzustellen</string>
@@ -177,12 +180,12 @@
 
     <!-- Extra-time request (block screen when the allowance is exhausted) -->
     <string name="time_request_title">Brauchst du mehr Zeit?</string>
-    <string name="time_request_text">Frag deine Eltern: Sie bekommen eine E-Mail, in der sie mit einem Klick zustimmen oder ablehnen können.</string>
-    <string name="time_request_ask">Eltern um %1$d Min. bitten</string>
+    <string name="time_request_text">Frag deine Erziehungsberechtigten: Sie bekommen eine E-Mail, in der sie mit einem Klick zustimmen oder ablehnen können.</string>
+    <string name="time_request_ask">Erziehungsberechtigte um %1$d Min. bitten</string>
     <string name="time_request_sending">Wird gesendet…</string>
-    <string name="time_request_pending">Anfrage gesendet! Warte auf deine Eltern.</string>
+    <string name="time_request_pending">Anfrage gesendet! Warte auf deine Erziehungsberechtigten.</string>
     <string name="time_request_approved">Genehmigt! Deine Extrazeit ist unterwegs.</string>
-    <string name="time_request_denied">Deine Eltern haben die Anfrage abgelehnt.</string>
+    <string name="time_request_denied">Deine Erziehungsberechtigten haben die Anfrage abgelehnt.</string>
     <string name="time_request_expired">Die Anfrage ist abgelaufen. Du kannst noch einmal fragen.</string>
     <string name="time_request_refresh">Erneut prüfen</string>
     <string name="time_request_again">Noch einmal fragen</string>

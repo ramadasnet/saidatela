@@ -29,20 +29,20 @@
 "You have less than 5 minutes of screen time left today." = "Du hast heute noch weniger als 5 Minuten Bildschirmzeit.";
 "Your allowed hours end in less than 15 minutes." = "Deine erlaubte Zeit endet in weniger als 15 Minuten.";
 "Your allowed hours end in less than 5 minutes." = "Deine erlaubte Zeit endet in weniger als 5 Minuten.";
-"Your parents gave you extra time." = "Deine Eltern haben dir Extrazeit gegeben.";
+"Your guardians gave you extra time." = "Deine Erziehungsberechtigten haben dir Extrazeit gegeben.";
 "Screen Time permission was removed. Open Saidatela to restore the protection." = "Die Bildschirmzeit-Berechtigung wurde entfernt. Öffne Saidatela, um den Schutz wiederherzustellen.";
-"Your parents gave you %@ of extra screen time." = "Deine Eltern haben dir %@ zusätzliche Bildschirmzeit gegeben.";
+"Your guardians gave you %@ of extra screen time." = "Deine Erziehungsberechtigten haben dir %@ zusätzliche Bildschirmzeit gegeben.";
 
 /* Block reasons */
 "Time is up" = "Die Zeit ist um";
 "Outside allowed hours" = "Außerhalb der erlaubten Zeiten";
-"App blocked by parents" = "App von deinen Eltern gesperrt";
+"App blocked by guardians" = "App von deinen Erziehungsberechtigten gesperrt";
 "Schedule active" = "Zeitplan aktiv";
 "Schedule: %@" = "Zeitplan: %@";
-"Store blocked by parents" = "Store von deinen Eltern gesperrt";
+"Store blocked by guardians" = "Store von deinen Erziehungsberechtigten gesperrt";
 "Your screen time for today is used up." = "Deine Bildschirmzeit für heute ist aufgebraucht.";
 "This device can only be used during the allowed hours." = "Dieses Gerät kann nur während der erlaubten Zeiten genutzt werden.";
-"Your parents blocked this app." = "Deine Eltern haben diese App gesperrt.";
-"A schedule set by your parents is active right now." = "Gerade ist ein Zeitplan deiner Eltern aktiv.";
+"Your guardians blocked this app." = "Deine Erziehungsberechtigten haben diese App gesperrt.";
+"A schedule set by your guardians is active right now." = "Gerade ist ein Zeitplan deiner Erziehungsberechtigten aktiv.";
 "The \"%@\" schedule is active right now." = "Der Zeitplan „%@“ ist gerade aktiv.";
-"Your parents blocked the App Store." = "Deine Eltern haben den App Store gesperrt.";
+"Your guardians blocked the App Store." = "Deine Erziehungsberechtigten haben den App Store gesperrt.";

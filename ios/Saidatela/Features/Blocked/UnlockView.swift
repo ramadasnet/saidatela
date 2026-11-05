@@ -68,7 +68,7 @@ struct UnlockView: View {
     /// Offline PIN with the mandatory re-activation delay.
     private var pinForm: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SecureField("Parent PIN", text: $pin)
+            SecureField("Guardian PIN", text: $pin)
                 .keyboardType(.numberPad)
                 .padding()
                 .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
@@ -81,7 +81,7 @@ struct UnlockView: View {
                 }
             }
             .pickerStyle(.segmented)
-            Text("Parents receive a notification on their dashboard when the PIN is used.")
+            Text("Guardians receive a notification on their dashboard when the PIN is used.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -96,7 +96,7 @@ struct UnlockView: View {
                 .autocorrectionDisabled()
                 .padding()
                 .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
-            Text("Generate the code in the parents dashboard. Protection resumes after:")
+            Text("Generate the code in the guardian dashboard. Protection resumes after:")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Picker("Resume after", selection: $codeMinutes) {

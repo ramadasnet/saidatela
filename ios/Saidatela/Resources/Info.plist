@@ -97,11 +97,11 @@
 
     <!-- Permission prompts. -->
     <key>NSCameraUsageDescription</key>
-    <string>The camera is used to scan the pairing QR code shown in the parents dashboard.</string>
+    <string>The camera is used to scan the pairing QR code shown in the guardian dashboard.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Parents can request the location of this device from their dashboard.</string>
+    <string>Guardians can request the location of this device from their dashboard.</string>
     <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-    <string>Location is needed so parents can locate this device even when Saidatela is not open, and to detect the Wi-Fi network name.</string>
+    <string>Location is needed so guardians can locate this device even when Saidatela is not open, and to detect the Wi-Fi network name.</string>
     <key>NSUserNotificationsUsageDescription</key>
     <string>Saidatela notifies you when your screen time is about to end.</string>
 </dict>

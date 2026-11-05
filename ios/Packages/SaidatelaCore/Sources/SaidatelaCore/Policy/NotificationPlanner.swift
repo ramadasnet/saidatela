@@ -55,14 +55,14 @@ public enum ChildNotification: String, Codable, Equatable, Sendable, CaseIterabl
         case .allowanceBelow5: return String(localized: "You have less than 5 minutes of screen time left today.", bundle: .module)
         case .windowEndsIn15: return String(localized: "Your allowed hours end in less than 15 minutes.", bundle: .module)
         case .windowEndsIn5: return String(localized: "Your allowed hours end in less than 5 minutes.", bundle: .module)
-        case .extraTime: return String(localized: "Your parents gave you extra time.", bundle: .module)
+        case .extraTime: return String(localized: "Your guardians gave you extra time.", bundle: .module)
         case .protectionIncomplete: return String(localized: "Screen Time permission was removed. Open Saidatela to restore the protection.", bundle: .module)
         }
     }
 
     /// Body of the extra time notification with the amount given.
     public static func extraTimeBody(minutes: Int) -> String {
-        return String(localized: "Your parents gave you \(DurationFormatting.preset(minutes: minutes)) of extra screen time.", bundle: .module)
+        return String(localized: "Your guardians gave you \(DurationFormatting.preset(minutes: minutes)) of extra screen time.", bundle: .module)
     }
 }
 

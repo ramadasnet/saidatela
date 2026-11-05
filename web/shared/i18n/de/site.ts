@@ -7,7 +7,7 @@ const site: Messages["site"] = {
         pricing: "Preise",
         support: "Support",
         dashboard: "Dashboard",
-        login: "Eltern-Login"
+        login: "Login für Erziehungsberechtigte"
     },
     header: {
         home: "{app} Startseite",
@@ -22,7 +22,8 @@ const site: Messages["site"] = {
     },
     home: {
         seoTitle: "Bildschirmzeit und App-Kontrolle für die Geräte deiner Kinder",
-        seoDescription: "Saidatela verbindet eine Kinder-App für Android und iOS mit einem Eltern-Dashboard: geräteübergreifende Bildschirmzeit-Limits, erlaubte Zeiten, App-Regeln, Zeitpläne, Ferienmodus, Standort und ein Aktivitätsverlauf.",
+        seoDescription:
+            "Saidatela verbindet eine Kinder-App für Android und iOS mit einem Dashboard für Erziehungsberechtigte: geräteübergreifende Bildschirmzeit-Limits, erlaubte Zeiten, App-Regeln, Zeitpläne, Ferienmodus, Standort und ein Aktivitätsverlauf.",
         hero: {
             eyebrow: "Kindersicherung für Android & iOS",
             titleLead: "Weniger Bildschirm,",
@@ -132,7 +133,7 @@ const site: Messages["site"] = {
                 description: "Ein Limit pro Kind, synchron auf allen Geräten. Limits je Wochentag.",
                 note: "iOS misst die Nutzung über Bildschirmzeit-Schwellenwerte und ist daher minuten-, nicht sekundengenau."
             },
-            extraTime: {name: "Extrazeit", description: "Eltern verlängern das heutige Kontingent um 10, 20, 30, 45 oder 60 Minuten."},
+            extraTime: {name: "Extrazeit", description: "Erziehungsberechtigte verlängern das heutige Kontingent um 10, 20, 30, 45 oder 60 Minuten."},
             hours: {name: "Erlaubte Zeiten", description: "Außerhalb der erlaubten Tageszeit ist das Gerät komplett gesperrt."},
             holiday: {name: "Ferienmodus", description: "Andere Limits und Zeiten zwischen zwei Daten, danach automatisch wieder aus."},
             appPolicies: {
@@ -171,7 +172,7 @@ const site: Messages["site"] = {
         vatNote: "Preise inkl. MwSt., sofern anfallend. Dein Abo verwaltest oder kündigst du auf der Familienseite im Dashboard."
     },
     plans: {
-        parents: {one: "{count} Elternkonto", other: "{count} verknüpfte Elternkonten"},
+        parents: {one: "{count} Konto für Erziehungsberechtigte", other: "{count} verknüpfte Konten für Erziehungsberechtigte"},
         children: {one: "{count} Kind", other: "{count} Kinder"},
         devices: {one: "{count} Gerät pro Kind", other: "{count} Geräte pro Kind"},
         customSchedules: "Eigene Zeitpläne",
@@ -195,13 +196,13 @@ const site: Messages["site"] = {
     },
     login: {
         seoTitle: "Anmelden",
-        eyebrow: "Eltern",
+        eyebrow: "Erziehungsberechtigte",
         titleLead: "Willkommen",
         titleEmphasis: "zurück.",
         titleTail: "Oder einfach: willkommen.",
-        intro: "Melde dich an oder erstelle dein Konto in einem Schritt. Keine Passwörter zum Merken: Bei der ersten Anmeldung wird deine Familie angelegt, weitere Elternteile kommen per Einladung dazu.",
+        intro: "Melde dich an oder erstelle dein Konto in einem Schritt. Keine Passwörter zum Merken: Bei der ersten Anmeldung wird deine Familie angelegt, weitere Erziehungsberechtigte kommen per Einladung dazu.",
         providers: "Google-, private Microsoft- und Apple-Konten oder ein einmaliger E-Mail-Link",
-        sameEmail: "Konten mit derselben E-Mail-Adresse führen zum selben Elternkonto",
+        sameEmail: "Konten mit derselben E-Mail-Adresse führen zum selben Konto für Erziehungsberechtigte",
         free: "Kostenlos für ein Kind und ein Gerät, Upgrade jederzeit möglich",
         inviteNotice: "Du nimmst gerade eine Einladung an. Melde dich mit der E-Mail-Adresse an, an die die Einladung geschickt wurde.",
         continueWith: "Weiter mit {provider}",
@@ -217,7 +218,7 @@ const site: Messages["site"] = {
         title: "Familieneinladung",
         missingToken: "In diesem Einladungslink fehlt der Token.",
         joined: "Du bist der Familie beigetreten.",
-        acceptText: "Nimm die Einladung an, um die einladende Familie gemeinsam mit den anderen Eltern zu verwalten. Deine eigene Familie muss dafür leer sein (keine Kinder und keine weiteren Elternteile).",
+        acceptText: "Nimm die Einladung an, um die einladende Familie gemeinsam mit den anderen Erziehungsberechtigten zu verwalten. Deine eigene Familie muss dafür leer sein (keine Kinder und keine weiteren Erziehungsberechtigten).",
         accept: "Einladung annehmen",
         signInText: "Melde dich mit der E-Mail-Adresse an, an die die Einladung geschickt wurde – sie wird dann automatisch angenommen.",
         signIn: "Anmelden und annehmen"

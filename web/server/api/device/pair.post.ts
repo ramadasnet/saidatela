@@ -67,7 +67,14 @@ export default defineEventHandler(async (event) => {
         throw localizedError(410, "server.errors.childGone")
     }
     await recordEvent(device.familyId, device.childId, {type: "device_paired", deviceId: device._id, data: {name: device.name, platform: device.platform, model: body.model}})
-    await addNotification(device.familyId, {type: "device_paired", title: "server.notifications.devicePaired.title", message: "server.notifications.devicePaired.message", params: {device: device.name}, childId: device.childId, deviceId: device._id})
+    await addNotification(device.familyId, {
+        type: "device_paired",
+        title: "server.notifications.devicePaired.title",
+        message: "server.notifications.devicePaired.messageWithChild",
+        params: {device: device.name, child: child.name},
+        childId: device.childId,
+        deviceId: device._id
+    })
     logger.info("Device.pair", `Device ${device._id}`, body.platform, body.model ?? "")
     const state = await buildDeviceState(claimed.device, child, family)
     setResponseStatus(event, 201)

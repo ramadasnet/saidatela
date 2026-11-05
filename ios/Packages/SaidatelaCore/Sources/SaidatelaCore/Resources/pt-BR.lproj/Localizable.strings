@@ -29,20 +29,20 @@
 "You have less than 5 minutes of screen time left today." = "Restam menos de 5 minutos do seu tempo de tela hoje.";
 "Your allowed hours end in less than 15 minutes." = "Seu horário permitido termina em menos de 15 minutos.";
 "Your allowed hours end in less than 5 minutes." = "Seu horário permitido termina em menos de 5 minutos.";
-"Your parents gave you extra time." = "Seus pais deram tempo extra para você.";
+"Your guardians gave you extra time." = "Seus responsáveis deram tempo extra para você.";
 "Screen Time permission was removed. Open Saidatela to restore the protection." = "A permissão do Tempo de Uso foi removida. Abra o Saidatela para restaurar a proteção.";
-"Your parents gave you %@ of extra screen time." = "Seus pais deram a você %@ de tempo de tela extra.";
+"Your guardians gave you %@ of extra screen time." = "Seus responsáveis deram a você %@ de tempo de tela extra.";
 
 /* Block reasons */
 "Time is up" = "O tempo acabou";
 "Outside allowed hours" = "Fora do horário permitido";
-"App blocked by parents" = "App bloqueado pelos seus pais";
+"App blocked by guardians" = "App bloqueado pelos seus responsáveis";
 "Schedule active" = "Programação ativa";
 "Schedule: %@" = "Programação: %@";
-"Store blocked by parents" = "Loja bloqueada pelos seus pais";
+"Store blocked by guardians" = "Loja bloqueada pelos seus responsáveis";
 "Your screen time for today is used up." = "Seu tempo de tela de hoje acabou.";
 "This device can only be used during the allowed hours." = "Este dispositivo só pode ser usado no horário permitido.";
-"Your parents blocked this app." = "Seus pais bloquearam este app.";
-"A schedule set by your parents is active right now." = "Uma programação definida pelos seus pais está ativa agora.";
+"Your guardians blocked this app." = "Seus responsáveis bloquearam este app.";
+"A schedule set by your guardians is active right now." = "Uma programação definida pelos seus responsáveis está ativa agora.";
 "The \"%@\" schedule is active right now." = "A programação \"%@\" está ativa agora.";
-"Your parents blocked the App Store." = "Seus pais bloquearam a App Store.";
+"Your guardians blocked the App Store." = "Seus responsáveis bloquearam a App Store.";

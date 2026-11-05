@@ -8,7 +8,7 @@
 "Active schedule" = "Programação ativa";
 "Schedule" = "Programação";
 "Offline: %@" = "Offline: %@";
-"Parent area" = "Área dos pais";
+"Guardian area" = "Área dos responsáveis";
 "Active" = "Ativa";
 "Paused" = "Pausada";
 "Paused until %@" = "Pausada até %@";
@@ -16,45 +16,45 @@
 
 /* Protection incomplete screen */
 "Protection incomplete" = "Proteção incompleta";
-"Saidatela lost the Screen Time permission, so apps and time limits are not enforced right now. A parent needs to grant it again." = "O Saidatela perdeu a permissão do Tempo de Uso, então os apps e os limites de tempo não estão sendo aplicados agora. Um dos pais precisa conceder a permissão de novo.";
+"Saidatela lost the Screen Time permission, so apps and time limits are not enforced right now. A guardian needs to grant it again." = "O Saidatela perdeu a permissão do Tempo de Uso, então os apps e os limites de tempo não estão sendo aplicados agora. Um responsável precisa conceder a permissão de novo.";
 "Grant Screen Time permission" = "Conceder permissão do Tempo de Uso";
 "Check again" = "Verificar de novo";
 
 /* Blocked screen */
 "Blocked" = "Bloqueado";
-"Parents: tap five times quickly to unlock" = "Pais: toquem cinco vezes rapidamente para desbloquear";
+"Guardians: tap five times quickly to unlock" = "Responsáveis: toquem cinco vezes rapidamente para desbloquear";
 "OK" = "OK";
 "Allowed hours today: %@" = "Horário permitido hoje: %@";
 "Time left today: %@" = "Tempo restante hoje: %@";
 "Need more time?" = "Precisa de mais tempo?";
 "Extra-time requests are not currently available." = "Pedidos de tempo extra não estão disponíveis no momento.";
-"Ask your parents: they receive an email with one-click approve and deny links." = "Peça aos seus pais: eles recebem um e-mail com links para aprovar ou recusar com um clique.";
+"Ask your guardians: they receive an email with one-click approve and deny links." = "Peça aos seus responsáveis: eles recebem um e-mail com links para aprovar ou recusar com um clique.";
 "%lld min" = "%lld min";
-"Ask parents for %lld min" = "Pedir %lld min aos seus pais";
+"Ask guardians for %lld min" = "Pedir %lld min aos seus responsáveis";
 "Ask again" = "Pedir de novo";
 "Approved! Your extra time is on its way." = "Aprovado! Seu tempo extra já está a caminho.";
-"Your parents denied the request." = "Seus pais recusaram o pedido.";
+"Your guardians denied the request." = "Seus responsáveis recusaram o pedido.";
 "The request expired. You can ask again." = "O pedido expirou. Você pode pedir de novo.";
-"Request sent! Waiting for your parents." = "Pedido enviado! Aguardando seus pais.";
+"Request sent! Waiting for your guardians." = "Pedido enviado! Aguardando seus responsáveis.";
 
 /* Unlock form */
 "Method" = "Método";
 "Offline PIN" = "PIN offline";
 "Online code" = "Código online";
 "Pause protection" = "Pausar proteção";
-"Parent PIN" = "PIN dos pais";
+"Guardian PIN" = "PIN do responsável";
 "Protection resumes automatically after:" = "A proteção volta automaticamente após:";
 "Resume after" = "Retomar após";
-"Parents receive a notification on their dashboard when the PIN is used." = "Os pais recebem uma notificação no painel quando o PIN é usado.";
+"Guardians receive a notification on their dashboard when the PIN is used." = "Os responsáveis recebem uma notificação no painel quando o PIN é usado.";
 "Deactivation code" = "Código de desativação";
-"Generate the code in the parents dashboard. Protection resumes after:" = "Gere o código no painel dos pais. A proteção volta após:";
+"Generate the code in the guardian dashboard. Protection resumes after:" = "Gere o código no painel dos responsáveis. A proteção volta após:";
 "Manually" = "Manualmente";
 "Wrong PIN." = "PIN incorreto.";
 "Choose when protection should resume." = "Escolha quando a proteção deve voltar.";
 
 /* Pairing */
 "Pair this device" = "Parear este dispositivo";
-"Ask a parent to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code." = "Peça para um dos seus pais adicionar este dispositivo no painel do Saidatela e digite o código de 10 caracteres mostrado lá, ou escaneie o QR code.";
+"Ask a guardian to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code." = "Peça para um responsável adicionar este dispositivo no painel do Saidatela e digite o código de 10 caracteres mostrado lá, ou escaneie o QR code.";
 "Pairing…" = "Pareando…";
 "Pair device" = "Parear dispositivo";
 "Scan QR code" = "Escanear QR code";
@@ -75,7 +75,7 @@
 "Notifications" = "Notificações";
 "Warns when screen time is about to end and shows extra time." = "Avisa quando o tempo de tela está acabando e mostra o tempo extra.";
 "Location" = "Localização";
-"Lets parents locate this device from the dashboard and detects the Wi-Fi network name." = "Permite que os pais localizem este dispositivo pelo painel e detecta o nome da rede Wi-Fi.";
+"Lets guardians locate this device from the dashboard and detects the Wi-Fi network name." = "Permite que os responsáveis localizem este dispositivo pelo painel e detecta o nome da rede Wi-Fi.";
 "Screen Time permission is mandatory. Without it apps and time limits cannot be enforced." = "A permissão do Tempo de Uso é obrigatória. Sem ela, os apps e os limites de tempo não podem ser aplicados.";
 "Requesting…" = "Solicitando…";
 "Grant all" = "Permitir tudo";
@@ -85,7 +85,7 @@
 /* NextDNS */
 "NextDNS" = "NextDNS";
 "Safe browsing with NextDNS" = "Navegação segura com NextDNS";
-"Your parents enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:" = "Seus pais ativaram o filtro NextDNS. O Saidatela instalou um perfil DNS, mas o iOS exige que ele seja ativado manualmente uma vez:";
+"Your guardians enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:" = "Seus responsáveis ativaram o filtro NextDNS. O Saidatela instalou um perfil DNS, mas o iOS exige que ele seja ativado manualmente uma vez:";
 "Open Settings > General > VPN & Device Management > DNS and select \"Saidatela (NextDNS)\"." = "Abra Ajustes > Geral > VPN e Gerenciamento de Dispositivos > DNS e selecione \"Saidatela (NextDNS)\".";
 "Open Settings" = "Abrir Ajustes";
 "DNS profile is active" = "O perfil DNS está ativo";
@@ -104,7 +104,7 @@
 "The DNS profile requires the Network Extension (dns-settings) capability granted by Apple. Only DNS queries are filtered; the profile is not a VPN." = "O perfil DNS exige a capacidade Network Extension (dns-settings) concedida pela Apple. Apenas as consultas DNS são filtradas; o perfil não é uma VPN.";
 
 /* Offline PIN setup */
-"Parents can set an offline PIN to pause the protection temporarily when the device has no internet. This step is optional: without a PIN, a one time code from the dashboard is required." = "Os pais podem definir um PIN offline para pausar a proteção temporariamente quando o dispositivo estiver sem internet. Esta etapa é opcional: sem um PIN, é preciso um código de uso único do painel.";
+"Guardians can set an offline PIN to pause the protection temporarily when the device has no internet. This step is optional: without a PIN, a one time code from the dashboard is required." = "Os responsáveis podem definir um PIN offline para pausar a proteção temporariamente quando o dispositivo estiver sem internet. Esta etapa é opcional: sem um PIN, é preciso um código de uso único do painel.";
 "PIN (4-8 digits)" = "PIN (4 a 8 dígitos)";
 "Repeat PIN" = "Repita o PIN";
 "Save PIN" = "Salvar PIN";
@@ -114,12 +114,12 @@
 "The PIN could not be saved." = "Não foi possível salvar o PIN.";
 
 /* Parent area */
-"Parents only" = "Só para os pais";
+"Guardians only" = "Só para os responsáveis";
 "Close" = "Fechar";
-"Enter the parent PIN" = "Digite o PIN dos pais";
+"Enter the guardian PIN" = "Digite o PIN do responsável";
 "PIN" = "PIN";
 "Unlock" = "Desbloquear";
-"No offline PIN is configured on this device. Enter a one time code from the parents dashboard; this pauses the protection while you make changes." = "Nenhum PIN offline está configurado neste dispositivo. Digite um código de uso único do painel dos pais; isso pausa a proteção enquanto você faz alterações.";
+"No offline PIN is configured on this device. Enter a one time code from the guardian dashboard; this pauses the protection while you make changes." = "Nenhum PIN offline está configurado neste dispositivo. Digite um código de uso único do painel dos responsáveis; isso pausa a proteção enquanto você faz alterações.";
 "Apps on this device" = "Apps neste dispositivo";
 "App selections" = "Seleção de apps";
 "iOS app identities are chosen here, on the device. The dashboard controls the time limits, hours and schedules." = "No iOS, os apps são escolhidos aqui, no próprio dispositivo. O painel controla os limites de tempo, os horários e as programações.";

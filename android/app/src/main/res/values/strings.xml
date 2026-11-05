@@ -4,9 +4,9 @@
 
     <!-- System components -->
     <string name="accessibility_service_label">Saidatela protection</string>
-    <string name="accessibility_service_description">Saidatela uses this service to see which app is in the foreground so it can enforce the screen time, schedules and app rules set by the parents. It closes blocked apps and shows the blocked screen. No content is recorded or sent anywhere.</string>
+    <string name="accessibility_service_description">Saidatela uses this service to see which app is in the foreground so it can enforce the screen time, schedules and app rules set by the guardians. It closes blocked apps and shows the blocked screen. No content is recorded or sent anywhere.</string>
     <string name="device_admin_description">Protects Saidatela from being deactivated or uninstalled by the child.</string>
-    <string name="device_admin_disable_warning">Disabling Saidatela will remove the parental controls on this device. Parents will be notified.</string>
+    <string name="device_admin_disable_warning">Disabling Saidatela will remove the parental controls on this device. Guardians will be notified.</string>
     <string name="device_admin_explanation">Saidatela needs device admin rights so the child cannot remove the parental controls.</string>
 
     <!-- Notification channels -->
@@ -16,6 +16,8 @@
     <string name="channel_allowance_description">Reminders about the remaining screen time and lock times.</string>
     <string name="channel_alerts_name">Protection alerts</string>
     <string name="channel_alerts_description">Warnings when the protection is incomplete.</string>
+    <string name="channel_blocked_name">Blocked apps</string>
+    <string name="channel_blocked_description">Explains why an app was just blocked.</string>
 
     <!-- Notifications -->
     <string name="notification_monitor_title">Saidatela is protecting this device</string>
@@ -31,11 +33,12 @@
     <string name="notification_window_5_text">This device will lock in less than 5 minutes.</string>
     <string name="notification_extra_time_title">Extra time!</string>
     <plurals name="notification_extra_time_text">
-        <item quantity="one">Your parents gave you %1$d extra minute today.</item>
-        <item quantity="other">Your parents gave you %1$d extra minutes today.</item>
+        <item quantity="one">Your guardians gave you %1$d extra minute today.</item>
+        <item quantity="other">Your guardians gave you %1$d extra minutes today.</item>
     </plurals>
     <string name="notification_incomplete_title">Protection incomplete</string>
     <string name="notification_incomplete_text">A required permission was turned off. Tap to restore it.</string>
+    <string name="notification_blocked_title">%1$s was blocked</string>
 
     <!-- Common actions, durations and errors -->
     <string name="action_cancel">Cancel</string>
@@ -65,7 +68,7 @@
 
     <!-- Pairing and QR scanner -->
     <string name="pairing_title">Pair this device</string>
-    <string name="pairing_subtitle">Enter the 10 character code shown in the parents dashboard, or scan its QR code.</string>
+    <string name="pairing_subtitle">Enter the 10 character code shown in the guardian dashboard, or scan its QR code.</string>
     <string name="pairing_code_label">Pairing code</string>
     <string name="pairing_code_format">The code must have 10 letters or digits</string>
     <string name="pairing_server">Server: %1$s</string>
@@ -96,17 +99,17 @@
     <string name="permission_notifications_title">Notifications</string>
     <string name="permission_notifications_text">Reminders about remaining time, lock times and extra time.</string>
     <string name="permission_location_title">Location</string>
-    <string name="permission_location_text">Allows parents to see where the device is when they ask for it.</string>
+    <string name="permission_location_text">Allows guardians to see where the device is when they ask for it.</string>
     <string name="permission_background_location_title">Background location</string>
     <string name="permission_background_location_text">Lets location requests work while the app is not open. Choose \"Allow all the time\".</string>
     <string name="permission_battery_title">Ignore battery optimizations</string>
     <string name="permission_battery_text">Keeps the protection running reliably in the background.</string>
     <string name="permission_vpn_title">DNS filtering (VPN)</string>
-    <string name="permission_vpn_text">Routes DNS requests through NextDNS as configured by the parents. Only DNS traffic is handled.</string>
+    <string name="permission_vpn_text">Routes DNS requests through NextDNS as configured by the guardians. Only DNS traffic is handled.</string>
 
     <!-- Offline PIN -->
     <string name="pin_title">Offline PIN</string>
-    <string name="pin_subtitle">Parents can use this PIN to pause the protection when the device is offline. It is optional and only stored on this device as a hash.</string>
+    <string name="pin_subtitle">Guardians can use this PIN to pause the protection when the device is offline. It is optional and only stored on this device as a hash.</string>
     <string name="pin_label">PIN</string>
     <string name="pin_label_digits">PIN (4–8 digits)</string>
     <string name="pin_confirm">Confirm PIN</string>
@@ -140,24 +143,24 @@
     <string name="home_protection_paused_until">Paused until %1$s</string>
 
     <!-- Parent area and unlock forms -->
-    <string name="parent_area_title">Parent area</string>
-    <string name="parent_area_subtitle">Tools for parents. Close this screen when you are done.</string>
-    <string name="parent_area_close">Close parent area</string>
+    <string name="parent_area_title">Guardian area</string>
+    <string name="parent_area_subtitle">Tools for guardians. Close this screen when you are done.</string>
+    <string name="parent_area_close">Close guardian area</string>
     <string name="parent_permissions_text">Check that every permission Saidatela needs is still granted.</string>
     <string name="parent_permissions_review">Review permissions</string>
     <string name="parent_pin_configured">A PIN is configured on this device.</string>
-    <string name="parent_pin_none">No PIN configured. Parents can still use an online code.</string>
+    <string name="parent_pin_none">No PIN configured. Guardians can still use an online code.</string>
     <string name="parent_sync_title">Sync</string>
-    <string name="parent_sync_text">Fetch the latest configuration from the parents dashboard right now.</string>
+    <string name="parent_sync_text">Fetch the latest configuration from the guardian dashboard right now.</string>
     <string name="parent_sync_force">Force sync</string>
     <string name="parent_sync_busy">Syncing…</string>
     <string name="parent_sync_ok">Synced with the server</string>
     <string name="parent_sync_failed">Sync failed, check the connection</string>
     <string name="parent_unlink_title">Unlink this device</string>
-    <string name="parent_unlink_text">To remove Saidatela from this device, delete the device in the parents dashboard. The app will then clear its data, stop all protections and return to the pairing screen automatically. Afterwards you can uninstall it like any other app.</string>
+    <string name="parent_unlink_text">To remove Saidatela from this device, delete the device in the guardian dashboard. The app will then clear its data, stop all protections and return to the pairing screen automatically. Afterwards you can uninstall it like any other app.</string>
     <string name="unlock_online_code">Online code</string>
     <string name="unlock_code_label">Deactivation code</string>
-    <string name="unlock_code_hint">Generate it in the parents dashboard. Protection pauses while the parent area is open.</string>
+    <string name="unlock_code_hint">Generate it in the guardian dashboard. Protection pauses while the guardian area is open.</string>
     <string name="unlock_resume_after">Resume protection automatically after:</string>
     <string name="unlock_pin_resumes_after">Protection resumes automatically after:</string>
     <string name="unlock_submit">Unlock</string>
@@ -167,10 +170,10 @@
     <string name="blocked_title">Blocked</string>
     <string name="blocked_reason_time_up">Your screen time for today is used up.</string>
     <string name="blocked_reason_outside_window">This device cannot be used at this time of the day.</string>
-    <string name="blocked_reason_app_blocked">This app was blocked by your parents.</string>
+    <string name="blocked_reason_app_blocked">This app was blocked by your guardians.</string>
     <string name="blocked_reason_schedule">A schedule is active right now.</string>
-    <string name="blocked_reason_settings">Settings are blocked by your parents.</string>
-    <string name="blocked_reason_store">The app store is blocked by your parents.</string>
+    <string name="blocked_reason_settings">Settings are blocked by your guardians.</string>
+    <string name="blocked_reason_store">The app store is blocked by your guardians.</string>
     <string name="blocked_reason_protected">This setting is protected by Saidatela.</string>
     <string name="blocked_reason_incomplete">Saidatela needs a permission to be restored before this device can be used.</string>
     <string name="blocked_open_app">Open Saidatela to restore it</string>
@@ -179,12 +182,12 @@
 
     <!-- Extra-time request (block screen when the allowance is exhausted) -->
     <string name="time_request_title">Need more time?</string>
-    <string name="time_request_text">Ask your parents: they receive an email with one-click approve and deny links.</string>
-    <string name="time_request_ask">Ask parents for %1$d min</string>
+    <string name="time_request_text">Ask your guardians: they receive an email with one-click approve and deny links.</string>
+    <string name="time_request_ask">Ask guardians for %1$d min</string>
     <string name="time_request_sending">Sending…</string>
-    <string name="time_request_pending">Request sent! Waiting for your parents.</string>
+    <string name="time_request_pending">Request sent! Waiting for your guardians.</string>
     <string name="time_request_approved">Approved! Your extra time is on its way.</string>
-    <string name="time_request_denied">Your parents denied the request.</string>
+    <string name="time_request_denied">Your guardians denied the request.</string>
     <string name="time_request_expired">The request expired. You can ask again.</string>
     <string name="time_request_refresh">Check again</string>
     <string name="time_request_again">Ask again</string>

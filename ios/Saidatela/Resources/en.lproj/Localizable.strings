@@ -8,7 +8,7 @@
 "Active schedule" = "Active schedule";
 "Schedule" = "Schedule";
 "Offline: %@" = "Offline: %@";
-"Parent area" = "Parent area";
+"Guardian area" = "Guardian area";
 "Active" = "Active";
 "Paused" = "Paused";
 "Paused until %@" = "Paused until %@";
@@ -16,45 +16,45 @@
 
 /* Protection incomplete screen */
 "Protection incomplete" = "Protection incomplete";
-"Saidatela lost the Screen Time permission, so apps and time limits are not enforced right now. A parent needs to grant it again." = "Saidatela lost the Screen Time permission, so apps and time limits are not enforced right now. A parent needs to grant it again.";
+"Saidatela lost the Screen Time permission, so apps and time limits are not enforced right now. A guardian needs to grant it again." = "Saidatela lost the Screen Time permission, so apps and time limits are not enforced right now. A guardian needs to grant it again.";
 "Grant Screen Time permission" = "Grant Screen Time permission";
 "Check again" = "Check again";
 
 /* Blocked screen */
 "Blocked" = "Blocked";
-"Parents: tap five times quickly to unlock" = "Parents: tap five times quickly to unlock";
+"Guardians: tap five times quickly to unlock" = "Guardians: tap five times quickly to unlock";
 "OK" = "OK";
 "Allowed hours today: %@" = "Allowed hours today: %@";
 "Time left today: %@" = "Time left today: %@";
 "Need more time?" = "Need more time?";
 "Extra-time requests are not currently available." = "Extra-time requests are not currently available.";
-"Ask your parents: they receive an email with one-click approve and deny links." = "Ask your parents: they receive an email with one-click approve and deny links.";
+"Ask your guardians: they receive an email with one-click approve and deny links." = "Ask your guardians: they receive an email with one-click approve and deny links.";
 "%lld min" = "%lld min";
-"Ask parents for %lld min" = "Ask parents for %lld min";
+"Ask guardians for %lld min" = "Ask guardians for %lld min";
 "Ask again" = "Ask again";
 "Approved! Your extra time is on its way." = "Approved! Your extra time is on its way.";
-"Your parents denied the request." = "Your parents denied the request.";
+"Your guardians denied the request." = "Your guardians denied the request.";
 "The request expired. You can ask again." = "The request expired. You can ask again.";
-"Request sent! Waiting for your parents." = "Request sent! Waiting for your parents.";
+"Request sent! Waiting for your guardians." = "Request sent! Waiting for your guardians.";
 
 /* Unlock form */
 "Method" = "Method";
 "Offline PIN" = "Offline PIN";
 "Online code" = "Online code";
 "Pause protection" = "Pause protection";
-"Parent PIN" = "Parent PIN";
+"Guardian PIN" = "Guardian PIN";
 "Protection resumes automatically after:" = "Protection resumes automatically after:";
 "Resume after" = "Resume after";
-"Parents receive a notification on their dashboard when the PIN is used." = "Parents receive a notification on their dashboard when the PIN is used.";
+"Guardians receive a notification on their dashboard when the PIN is used." = "Guardians receive a notification on their dashboard when the PIN is used.";
 "Deactivation code" = "Deactivation code";
-"Generate the code in the parents dashboard. Protection resumes after:" = "Generate the code in the parents dashboard. Protection resumes after:";
+"Generate the code in the guardian dashboard. Protection resumes after:" = "Generate the code in the guardian dashboard. Protection resumes after:";
 "Manually" = "Manually";
 "Wrong PIN." = "Wrong PIN.";
 "Choose when protection should resume." = "Choose when protection should resume.";
 
 /* Pairing */
 "Pair this device" = "Pair this device";
-"Ask a parent to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code." = "Ask a parent to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code.";
+"Ask a guardian to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code." = "Ask a guardian to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code.";
 "Pairing…" = "Pairing…";
 "Pair device" = "Pair device";
 "Scan QR code" = "Scan QR code";
@@ -75,7 +75,7 @@
 "Notifications" = "Notifications";
 "Warns when screen time is about to end and shows extra time." = "Warns when screen time is about to end and shows extra time.";
 "Location" = "Location";
-"Lets parents locate this device from the dashboard and detects the Wi-Fi network name." = "Lets parents locate this device from the dashboard and detects the Wi-Fi network name.";
+"Lets guardians locate this device from the dashboard and detects the Wi-Fi network name." = "Lets guardians locate this device from the dashboard and detects the Wi-Fi network name.";
 "Screen Time permission is mandatory. Without it apps and time limits cannot be enforced." = "Screen Time permission is mandatory. Without it apps and time limits cannot be enforced.";
 "Requesting…" = "Requesting…";
 "Grant all" = "Grant all";
@@ -85,7 +85,7 @@
 /* NextDNS */
 "NextDNS" = "NextDNS";
 "Safe browsing with NextDNS" = "Safe browsing with NextDNS";
-"Your parents enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:" = "Your parents enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:";
+"Your guardians enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:" = "Your guardians enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:";
 "Open Settings > General > VPN & Device Management > DNS and select \"Saidatela (NextDNS)\"." = "Open Settings > General > VPN & Device Management > DNS and select \"Saidatela (NextDNS)\".";
 "Open Settings" = "Open Settings";
 "DNS profile is active" = "DNS profile is active";
@@ -104,7 +104,7 @@
 "The DNS profile requires the Network Extension (dns-settings) capability granted by Apple. Only DNS queries are filtered; the profile is not a VPN." = "The DNS profile requires the Network Extension (dns-settings) capability granted by Apple. Only DNS queries are filtered; the profile is not a VPN.";
 
 /* Offline PIN setup */
-"Parents can set an offline PIN to pause the protection temporarily when the device has no internet. This step is optional: without a PIN, a one time code from the dashboard is required." = "Parents can set an offline PIN to pause the protection temporarily when the device has no internet. This step is optional: without a PIN, a one time code from the dashboard is required.";
+"Guardians can set an offline PIN to pause the protection temporarily when the device has no internet. This step is optional: without a PIN, a one time code from the dashboard is required." = "Guardians can set an offline PIN to pause the protection temporarily when the device has no internet. This step is optional: without a PIN, a one time code from the dashboard is required.";
 "PIN (4-8 digits)" = "PIN (4-8 digits)";
 "Repeat PIN" = "Repeat PIN";
 "Save PIN" = "Save PIN";
@@ -114,12 +114,12 @@
 "The PIN could not be saved." = "The PIN could not be saved.";
 
 /* Parent area */
-"Parents only" = "Parents only";
+"Guardians only" = "Guardians only";
 "Close" = "Close";
-"Enter the parent PIN" = "Enter the parent PIN";
+"Enter the guardian PIN" = "Enter the guardian PIN";
 "PIN" = "PIN";
 "Unlock" = "Unlock";
-"No offline PIN is configured on this device. Enter a one time code from the parents dashboard; this pauses the protection while you make changes." = "No offline PIN is configured on this device. Enter a one time code from the parents dashboard; this pauses the protection while you make changes.";
+"No offline PIN is configured on this device. Enter a one time code from the guardian dashboard; this pauses the protection while you make changes." = "No offline PIN is configured on this device. Enter a one time code from the guardian dashboard; this pauses the protection while you make changes.";
 "Apps on this device" = "Apps on this device";
 "App selections" = "App selections";
 "iOS app identities are chosen here, on the device. The dashboard controls the time limits, hours and schedules." = "iOS app identities are chosen here, on the device. The dashboard controls the time limits, hours and schedules.";

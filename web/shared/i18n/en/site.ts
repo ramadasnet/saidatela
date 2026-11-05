@@ -5,7 +5,7 @@ export default {
         pricing: "Pricing",
         support: "Support",
         dashboard: "Dashboard",
-        login: "Parents login"
+        login: "Guardian login"
     },
     header: {
         home: "{app} home",
@@ -20,7 +20,7 @@ export default {
     },
     home: {
         seoTitle: "Screen time and app control for your kids' devices",
-        seoDescription: "Saidatela pairs a child app for Android and iOS with a parents dashboard: screen time limits synced across devices, allowed hours, app policies, schedules, holiday mode, location and an activity timeline.",
+        seoDescription: "Saidatela pairs a child app for Android and iOS with a guardian dashboard: screen time limits synced across devices, allowed hours, app policies, schedules, holiday mode, location and an activity timeline.",
         hero: {
             eyebrow: "Parental controls for Android & iOS",
             titleLead: "Less screen, more",
@@ -130,7 +130,7 @@ export default {
                 description: "One limit per child, synced across every device. Per weekday limits.",
                 note: "iOS measures usage through Screen Time thresholds, so it is accurate to the minute rather than the second."
             },
-            extraTime: {name: "Extra time", description: "Parents extend today's allowance by 10, 20, 30, 45 or 60 minutes."},
+            extraTime: {name: "Extra time", description: "Guardians extend today's allowance by 10, 20, 30, 45 or 60 minutes."},
             hours: {name: "Allowed hours", description: "Outside the allowed time of day the device is completely blocked."},
             holiday: {name: "Holiday mode", description: "Different limits and hours between two dates, disabled automatically afterwards."},
             appPolicies: {
@@ -169,7 +169,7 @@ export default {
         vatNote: "Prices include VAT where applicable. You can manage or cancel your subscription from the family page of the dashboard."
     },
     plans: {
-        parents: {one: "{count} parent account", other: "{count} linked parent accounts"},
+        parents: {one: "{count} guardian account", other: "{count} linked guardian accounts"},
         children: {one: "{count} child", other: "{count} children"},
         devices: {one: "{count} device per child", other: "{count} devices per child"},
         customSchedules: "Custom schedules",
@@ -193,13 +193,13 @@ export default {
     },
     login: {
         seoTitle: "Login",
-        eyebrow: "Parents",
+        eyebrow: "Guardians",
         titleLead: "Welcome",
         titleEmphasis: "back.",
         titleTail: "Or welcome, full stop.",
-        intro: "Sign in or create your account in one step. No passwords to remember: the first sign in creates your family, and linked parents join through an invitation.",
+        intro: "Sign in or create your account in one step. No passwords to remember: the first sign in creates your family, and linked guardians join through an invitation.",
         providers: "Google, personal Microsoft and Apple accounts, or a one time email link",
-        sameEmail: "Accounts with the same email address sign in to the same parent account",
+        sameEmail: "Accounts with the same email address sign in to the same guardian account",
         free: "Free for one child and one device, upgrade any time",
         inviteNotice: "You are accepting an invitation. Sign in with the email address the invitation was sent to.",
         continueWith: "Continue with {provider}",
@@ -215,7 +215,7 @@ export default {
         title: "Family invitation",
         missingToken: "This invitation link is missing its token.",
         joined: "You joined the family.",
-        acceptText: "Accept the invitation to manage the inviting family together with the other parents. Your own family must be empty (no children or other parents) to join.",
+        acceptText: "Accept the invitation to manage the inviting family together with the other guardians. Your own family must be empty (no children or other guardians) to join.",
         accept: "Accept invitation",
         signInText: "Sign in with the email address the invitation was sent to and it will be accepted automatically.",
         signIn: "Sign in to accept"

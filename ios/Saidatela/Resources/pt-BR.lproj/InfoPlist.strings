@@ -1,5 +1,5 @@
 /* Permission prompts */
-"NSCameraUsageDescription" = "A câmera é usada para escanear o QR code de pareamento exibido no painel dos pais.";
-"NSLocationWhenInUseUsageDescription" = "Os pais podem solicitar a localização deste dispositivo pelo painel.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "A localização é necessária para que os pais possam localizar este dispositivo mesmo quando o Saidatela não está aberto, e para detectar o nome da rede Wi-Fi.";
+"NSCameraUsageDescription" = "A câmera é usada para escanear o QR code de pareamento exibido no painel dos responsáveis.";
+"NSLocationWhenInUseUsageDescription" = "Os responsáveis podem solicitar a localização deste dispositivo pelo painel.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "A localização é necessária para que os responsáveis possam localizar este dispositivo mesmo quando o Saidatela não está aberto, e para detectar o nome da rede Wi-Fi.";
 "NSUserNotificationsUsageDescription" = "O Saidatela avisa você quando seu tempo de tela está acabando.";

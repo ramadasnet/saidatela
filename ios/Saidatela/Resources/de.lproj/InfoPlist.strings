@@ -1,5 +1,5 @@
 /* Permission prompts */
-"NSCameraUsageDescription" = "Die Kamera wird verwendet, um den Kopplungs-QR-Code aus dem Eltern-Dashboard zu scannen.";
-"NSLocationWhenInUseUsageDescription" = "Eltern können den Standort dieses Geräts über ihr Dashboard abfragen.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "Der Standort wird benötigt, damit Eltern dieses Gerät auch orten können, wenn Saidatela nicht geöffnet ist, und um den WLAN-Namen zu erkennen.";
+"NSCameraUsageDescription" = "Die Kamera wird verwendet, um den Kopplungs-QR-Code aus dem Dashboard für Erziehungsberechtigte zu scannen.";
+"NSLocationWhenInUseUsageDescription" = "Erziehungsberechtigte können den Standort dieses Geräts über ihr Dashboard abfragen.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Der Standort wird benötigt, damit Erziehungsberechtigte dieses Gerät auch orten können, wenn Saidatela nicht geöffnet ist, und um den WLAN-Namen zu erkennen.";
 "NSUserNotificationsUsageDescription" = "Saidatela benachrichtigt dich, wenn deine Bildschirmzeit bald endet.";

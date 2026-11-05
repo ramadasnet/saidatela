@@ -13,7 +13,7 @@ struct NextDnsSetupView: View {
             VStack(alignment: .leading, spacing: 20) {
                 Label("Safe browsing with NextDNS", systemImage: "shield.lefthalf.filled")
                     .font(.title2.bold())
-                Text("Your parents enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:")
+                Text("Your guardians enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:")
                 Text(NextDnsService.enableInstructions)
                     .font(.callout)
                     .padding()

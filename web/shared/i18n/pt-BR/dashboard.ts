@@ -213,7 +213,7 @@ const dashboard: Messages["dashboard"] = {
         defaultHelp: "Por padrão, um app pode ser usado enquanto {name} ainda tiver tempo de tela e estiver dentro dos horários permitidos.",
         alwaysAllowHelp: "ignora o limite diário (os horários permitidos continuam valendo).",
         alwaysBlockHelp: "fecha o app imediatamente se ele for aberto.",
-        iosOnly: "O iOS não revela a identidade dos apps. Escolha quais apps bloquear ou sempre permitir no próprio dispositivo, na área dos pais do Saidatela.",
+        iosOnly: "O iOS não revela a identidade dos apps. Escolha quais apps bloquear ou sempre permitir no próprio dispositivo, na área dos responsáveis do Saidatela.",
         empty: "Nenhum app informado ainda. Os apps aparecem aqui depois que um dispositivo for pareado e sincronizado.",
         app: "App",
         platforms: "Plataformas",

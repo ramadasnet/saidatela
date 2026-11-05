@@ -17,8 +17,17 @@ useSeoMeta({title: () => child.value?.name ?? t("dashboard.child.fallbackTitle")
 
 const tabs = ["time", "apps", "schedules", "holiday", "devices", "timeline", "settings"] as const
 type TabId = (typeof tabs)[number]
-const tab = ref<TabId>((route.query.tab as TabId) || "time")
+// A child without devices opens on the devices tab so the first device can be added right away.
+const initialTab = (): TabId => (route.query.tab as TabId) || (child.value && !child.value.devices.length ? "devices" : "time")
+const tab = ref<TabId>(initialTab())
 watch(tab, (value) => navigateTo({query: {...route.query, tab: value}}, {replace: true}))
+// The page is reused across children, and the children may load after hydration: pick the tab again then.
+watch(
+    () => child.value?.id,
+    () => {
+        tab.value = initialTab()
+    }
+)
 
 // Lazy data for the usage chart and timeline.
 const {data: usage, refresh: refreshUsage} = await useFetch<UsageDaySummary[]>(() => `/api/children/${childId.value}/usage?days=14`, {default: () => [], server: false, lazy: true})
