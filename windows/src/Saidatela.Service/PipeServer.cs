@@ -57,6 +57,9 @@ internal sealed class PipeServer(ServiceBrain brain, ILogger logger)
                         string? impersonated = null;
                         pipe.RunAsClient(() => { using var user = WindowsIdentity.GetCurrent(); impersonated = user.User?.Value; });
                         if (identity.SessionId == 0 || identity.UserSid != impersonated) throw new UnauthorizedAccessException();
+#if !DEBUG
+                        if (!WindowsNative.IsInstalledAgent(process)) throw new UnauthorizedAccessException();
+#endif
                         var response = await brain.Dispatch(identity, request, deadline.Token);
                         await framing.Write(response, deadline.Token);
                     }

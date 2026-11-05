@@ -120,7 +120,10 @@ internal static class WindowsNative
             using var process = Process.GetProcessById(claimed.Pid);
             if (Identity(process).Key != caller.Key) return null;
             GetWindowThreadProcessId((IntPtr)claimed.Hwnd, out var windowPid);
-            if (windowPid != claimed.Pid)
+            // Window handles belong to the interactive session and do not resolve from this service's session (the
+            // lookup returns 0). The process owner and session were already checked, so only a resolved window that
+            // disagrees with the claim is rejected.
+            if (windowPid != 0 && windowPid != claimed.Pid)
             {
                 using var host = Process.GetProcessById(checked((int)windowPid));
                 if (host.SessionId != caller.SessionId || !host.ProcessName.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase)) return null;
@@ -136,6 +139,9 @@ internal static class WindowsNative
             var path = process.MainModule?.FileName;
             if (path is null) return null;
             var app = Path.GetFileName(path).ToLowerInvariant();
+            // Exempt names only count when the binary sits in its real location; a copy renamed by the child must not
+            // inherit the exemption, so it gets a distinct app id and is enforced like any other app.
+            var id = IsSpoofedExemptName(app, path) ? $"unverified-{app}" : app;
             var name = app;
             try
             {
@@ -143,9 +149,30 @@ internal static class WindowsNative
                 name = info.FileDescription ?? info.ProductName ?? app;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            return new(app, name, claimed.Pid, claimed.Hwnd);
+            return new(id, name, claimed.Pid, claimed.Hwnd);
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return null; }
+    }
+
+    private static bool IsSpoofedExemptName(string app, string path)
+    {
+        var own = app is "saidatela.exe" or "saidatela.service.exe";
+        if (!own && !PolicyInput.DefaultExemptPackages.Contains(app)) return false;
+        var directory = Path.GetFullPath(own ? AppContext.BaseDirectory : Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+        var separator = Path.DirectorySeparatorChar.ToString();
+        if (!directory.EndsWith(separator)) directory += separator;
+        return !Path.GetFullPath(path).StartsWith(directory, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>True when the pipe client runs the installed agent binary, not a copy or another program run by the child.</summary>
+    internal static bool IsInstalledAgent(Process process)
+    {
+        try
+        {
+            var path = process.MainModule?.FileName;
+            return path is not null && string.Equals(Path.GetFullPath(path), Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Saidatela.exe")), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is InvalidOperationException or Win32Exception or NotSupportedException) { return false; }
     }
 
     internal static void Kill(KillRequest request, DateTime processStarted)
@@ -154,14 +181,16 @@ internal static class WindowsNative
         {
             using var original = Process.GetProcessById(request.App.Pid);
             if (original.StartTime.ToUniversalTime() != processStarted) return;
-            foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(request.App.AppId)))
+            var target = Path.GetFileName(original.MainModule?.FileName)?.ToLowerInvariant();
+            if (target is null) return;
+            foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(target)))
             {
                 using (process)
                 {
                     try
                     {
                         var identity = Identity(process);
-                        if (!identity.IsAdmin && identity.Key == request.Identity.Key && Path.GetFileName(process.MainModule?.FileName)?.ToLowerInvariant() == request.App.AppId)
+                        if (!identity.IsAdmin && identity.Key == request.Identity.Key && Path.GetFileName(process.MainModule?.FileName)?.ToLowerInvariant() == target)
                             process.Kill();
                     }
                     catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { }

@@ -180,7 +180,8 @@ internal sealed class BlockedWindow : Window
             "expired" => s.time_request_expired,
             _ => ""
         };
-        ask.IsEnabled = request?.Status is not ("pending" or "approved");
+        // An approved request on a time-up block means its minutes were already spent, so the child may ask again.
+        ask.IsEnabled = request?.Status is not "pending";
         minutes.IsEnabled = ask.IsEnabled;
         UpdateAsk();
     }
