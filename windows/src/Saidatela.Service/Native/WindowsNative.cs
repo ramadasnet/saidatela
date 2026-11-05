@@ -30,7 +30,8 @@ internal static class WindowsNative
     [StructLayout(LayoutKind.Sequential)] private struct SidAndAttributes { public IntPtr Sid; public uint Attributes; }
     [StructLayout(LayoutKind.Sequential)] private struct TokenGroups { public uint Count; public SidAndAttributes First; }
     [StructLayout(LayoutKind.Sequential)] private struct WtsSession { public int Id; public IntPtr Station; public int State; }
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] private struct StartupInfo
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct StartupInfo
     {
         public int Size; public string? Reserved; public string? Desktop; public string? Title;
         public int X, Y, Width, Height, XChars, YChars, Fill, Flags; public short Show, ReservedSize;

@@ -105,9 +105,13 @@ internal static class Controls
         ? TimeRules.Now(zone, parsed).ToString("g", S.Culture) : S.loading_value;
     internal static string Reason(BlockReason reason) => reason switch
     {
-        BlockReason.OutsideWindow => "blocked_reason_outside_window", BlockReason.Schedule => "blocked_reason_schedule",
-        BlockReason.AppBlocked => "blocked_reason_app_blocked", BlockReason.SettingsBlocked => "blocked_reason_settings",
-        BlockReason.StoreBlocked => "blocked_reason_store", BlockReason.TimeUp => "blocked_reason_time_up",
-        BlockReason.ProtectedScreen => "blocked_reason_protected", _ => "blocked_reason_incomplete"
+        BlockReason.OutsideWindow => "blocked_reason_outside_window",
+        BlockReason.Schedule => "blocked_reason_schedule",
+        BlockReason.AppBlocked => "blocked_reason_app_blocked",
+        BlockReason.SettingsBlocked => "blocked_reason_settings",
+        BlockReason.StoreBlocked => "blocked_reason_store",
+        BlockReason.TimeUp => "blocked_reason_time_up",
+        BlockReason.ProtectedScreen => "blocked_reason_protected",
+        _ => "blocked_reason_incomplete"
     };
 }

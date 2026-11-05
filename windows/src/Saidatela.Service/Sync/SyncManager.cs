@@ -27,9 +27,14 @@ internal sealed class SyncManager(DeviceApi api, SecureStore secure, StateStore 
         var protection = states.Current?.Protection;
         var state = await api.Heartbeat(new(local.Date, local.UsedSeconds)
         {
-            ForegroundApp = foreground(), BatteryLevel = DeviceInfoProvider.BatteryLevel(),
-            Network = network.Network, Vpn = network.Vpn, Protection = protection is null ? null : new(protection.Active, protection.ReactivateAt),
-            PinConfigured = secure.Read().PinHash is not null, AppVersion = DeviceInfoProvider.AppVersion, OsVersion = DeviceInfoProvider.OsVersion,
+            ForegroundApp = foreground(),
+            BatteryLevel = DeviceInfoProvider.BatteryLevel(),
+            Network = network.Network,
+            Vpn = network.Vpn,
+            Protection = protection is null ? null : new(protection.Active, protection.ReactivateAt),
+            PinConfigured = secure.Read().PinHash is not null,
+            AppVersion = DeviceInfoProvider.AppVersion,
+            OsVersion = DeviceInfoProvider.OsVersion,
             AppUsage = local.AppSeconds.Select(p => new AppUsageEntry(p.Key, p.Value)).ToList()
         }, ct);
         LastHeartbeat = Environment.TickCount64;

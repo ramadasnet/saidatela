@@ -123,8 +123,12 @@ internal sealed class MainWindow : Window
         screen = route; updatePage = null;
         host.Content = route switch
         {
-            "pair" => Pairing(), "setup" or "review" => Setup(), "pin" or "editPin" => Pin(),
-            "parent" => ParentArea(), "home" => Home(), _ => Unavailable()
+            "pair" => Pairing(),
+            "setup" or "review" => Setup(),
+            "pin" or "editPin" => Pin(),
+            "parent" => ParentArea(),
+            "home" => Home(),
+            _ => Unavailable()
         };
         updatePage?.Invoke(runtime.View);
     }

@@ -13,14 +13,16 @@ public class UsageSessionTest : IDisposable
     private string Today => TimeRules.FormatDate(DateOnly.FromDateTime(now.UtcDateTime));
     private UsageSession Session() => new(Store, new(directory), () => now, () => monotonic);
     public void Dispose() { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
-    [Fact] public void PersistBeforeRestoreKeepsStoredDay()
+    [Fact]
+    public void PersistBeforeRestoreKeepsStoredDay()
     {
         Store.SetUsedSeconds(Today, 3400);
         Session().Persist();
         Assert.Equal(Today, Store.Read().Date);
         Assert.Equal(3400, Store.Read().UsedSeconds);
     }
-    [Fact] public void RestoreSameDayCounterAndAnchors()
+    [Fact]
+    public void RestoreSameDayCounterAndAnchors()
     {
         Store.SetUsedSeconds(Today, 1200);
         Store.MarkSynced(Today, 1200, 3000);
@@ -32,7 +34,8 @@ public class UsageSessionTest : IDisposable
         usage.Restore();
         Assert.Equal(1200, usage.UsedSeconds());
     }
-    [Fact] public void RestoreDiscardsPreviousDay()
+    [Fact]
+    public void RestoreDiscardsPreviousDay()
     {
         Store.SetUsedSeconds("2020-01-01", 3400);
         var usage = Session();
@@ -42,7 +45,8 @@ public class UsageSessionTest : IDisposable
         Assert.Equal(0, Store.Read().UsedSeconds);
         Assert.Equal(0, Store.Read().LocalUsedAtSync);
     }
-    [Fact] public void MarkSyncedRecordsAnchors()
+    [Fact]
+    public void MarkSyncedRecordsAnchors()
     {
         var usage = Session();
         usage.Restore();
@@ -51,7 +55,8 @@ public class UsageSessionTest : IDisposable
         Assert.Equal(usage.UsedAtSync, Store.Read().LocalUsedAtSync);
         Assert.Equal(500, Store.Read().ServerUsedAtSync);
     }
-    [Fact] public void MidnightResetsCounterAndAnchors()
+    [Fact]
+    public void MidnightResetsCounterAndAnchors()
     {
         new StateStore(directory).Save(new DeviceState { Timezone = "UTC" });
         now = DateTimeOffset.Parse("2026-10-04T21:00:00Z");
@@ -70,7 +75,8 @@ public class UsageSessionTest : IDisposable
         Assert.Equal(0, Store.Read().LocalUsedAtSync);
         Assert.Equal(0, Store.Read().ServerUsedAtSync);
     }
-    [Fact] public void UnlinkDropsInMemoryCounterBeforePersist()
+    [Fact]
+    public void UnlinkDropsInMemoryCounterBeforePersist()
     {
         Store.SetUsedSeconds(Today, 3400);
         var usage = Session();
@@ -81,7 +87,8 @@ public class UsageSessionTest : IDisposable
         Assert.Equal(0, usage.UsedSeconds());
         Assert.Equal(0, Store.Read().UsedSeconds);
     }
-    [Fact] public void TickCountsAndPersistsPeriodically()
+    [Fact]
+    public void TickCountsAndPersistsPeriodically()
     {
         var usage = Session();
         usage.Restore();

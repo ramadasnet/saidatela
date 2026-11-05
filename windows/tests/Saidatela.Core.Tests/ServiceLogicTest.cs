@@ -25,7 +25,8 @@ public sealed class ServiceLogicTest : IDisposable
         controller = new(states, usage, () => now, () => instant);
     }
 
-    [Fact] public void CountsWallTimeOnceAcrossSessionsAndCapsGaps()
+    [Fact]
+    public void CountsWallTimeOnceAcrossSessionsAndCapsGaps()
     {
         controller.Tick(child, Tick(), false, true);
         instant = 1000;
@@ -51,7 +52,8 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.Equal(0, usage.Read().UsedSeconds);
     }
 
-    [Fact] public void LockedSecondSessionCannotConsumeTheActiveSessionsClock()
+    [Fact]
+    public void LockedSecondSessionCannotConsumeTheActiveSessionsClock()
     {
         controller.Tick(child, Tick(), false, true);
         for (var i = 1; i <= 3; i++)
@@ -63,7 +65,8 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.Equal(3, controller.Allowance()!.UsedSeconds);
     }
 
-    [Fact] public void AdminNeverBlocksCountsOrCloses()
+    [Fact]
+    public void AdminNeverBlocksCountsOrCloses()
     {
         states.Save(states.Current! with { Config = new() { Apps = [new("chrome.exe", "block")] } });
         controller.Tick(child with { IsAdmin = true }, Tick(), true, true);
@@ -76,7 +79,8 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.Equal(0, result.View.Allowance!.UsedSeconds);
     }
 
-    [Fact] public void AppBlockClosesButDeviceBlockOnExemptDoesNot()
+    [Fact]
+    public void AppBlockClosesButDeviceBlockOnExemptDoesNot()
     {
         states.Save(states.Current! with { Window = new("14:00", "15:00") });
         var blocked = controller.Tick(child, Tick(), false, true);
@@ -89,7 +93,8 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.False(controller.StillBlocked(blocked.Close!));
     }
 
-    [Fact] public void OwnOverlayKeepsActiveBlockAndPolicyChangesLiftIt()
+    [Fact]
+    public void OwnOverlayKeepsActiveBlockAndPolicyChangesLiftIt()
     {
         states.Save(states.Current! with { Config = new() { Apps = [new("chrome.exe", "block")] } });
         Assert.True(controller.Tick(child, Tick(), false, true).View.Block!.Close);
@@ -101,7 +106,8 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.Null(controller.Tick(child, Tick("saidatela.exe"), false, true).View.Block);
     }
 
-    [Fact] public void AllowedAppLiftsActiveBlockButAnotherSessionNeverInheritsIt()
+    [Fact]
+    public void AllowedAppLiftsActiveBlockButAnotherSessionNeverInheritsIt()
     {
         states.Save(states.Current! with { Config = new() { Apps = [new("chrome.exe", "block")] } });
         controller.Tick(child, Tick(), false, true);
@@ -110,7 +116,8 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.Null(controller.Tick(child, Tick("saidatela.exe"), false, true).View.Block);
     }
 
-    [Fact] public void RestoresAnchorsRollsFamilyDayAndClearsAfterUnlink()
+    [Fact]
+    public void RestoresAnchorsRollsFamilyDayAndClearsAfterUnlink()
     {
         usage.SetUsedSeconds("2026-05-04", 20, new() { ["chrome.exe"] = 20 });
         usage.MarkSynced("2026-05-04", 10, 10);
@@ -123,7 +130,8 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.Equal(0, usage.Read().UsedSeconds);
     }
 
-    [Fact] public void TokensAreRandomBoundToUserAndSessionExpireAndConsume()
+    [Fact]
+    public void TokensAreRandomBoundToUserAndSessionExpireAndConsume()
     {
         var access = new ParentAccess(() => instant);
         var token = access.Issue(child, true);
@@ -139,7 +147,8 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.Throws<UnauthorizedAccessException>(() => access.Require(child, null));
     }
 
-    [Fact] public void SyncAnchorsTheSentUsageNotTicksDuringTheRequest()
+    [Fact]
+    public void SyncAnchorsTheSentUsageNotTicksDuringTheRequest()
     {
         controller.Tick(child, Tick(), false, true);
         instant = 1000;
@@ -154,7 +163,8 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.Equal(3, controller.Allowance()!.UsedSeconds);
     }
 
-    [Fact] public void MissingForegroundAndAllowAlwaysDoNotCountWhilePausedAppsStillCount()
+    [Fact]
+    public void MissingForegroundAndAllowAlwaysDoNotCountWhilePausedAppsStillCount()
     {
         states.Save(states.Current! with { Config = new() { Apps = [new("chrome.exe", "allow_always")] } });
         controller.Tick(child, Tick(), false, true);
@@ -169,7 +179,8 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.Equal(1, controller.Allowance()!.UsedSeconds);
     }
 
-    [Fact] public void ClearingAccessRevokesCapabilitiesAndMalformedPinsConsumeAttempts()
+    [Fact]
+    public void ClearingAccessRevokesCapabilitiesAndMalformedPinsConsumeAttempts()
     {
         var access = new ParentAccess(() => instant);
         var token = access.Issue(child, false);
@@ -179,7 +190,8 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.Equal("pin_locked", Assert.Throws<InvalidOperationException>(() => access.VerifyPin("1234", _ => true)).Message);
     }
 
-    [Fact] public void PinLockoutIsGlobalDoublesAndSuccessResets()
+    [Fact]
+    public void PinLockoutIsGlobalDoublesAndSuccessResets()
     {
         var access = new ParentAccess(() => instant);
         for (var i = 0; i < 5; i++) Assert.Throws<InvalidOperationException>(() => access.VerifyPin("0000", _ => false));

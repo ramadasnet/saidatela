@@ -13,7 +13,8 @@ public class StoreTest : IDisposable
     private static readonly ProtectionRequest Report = new(false, "pin", 10);
     public void Dispose() { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
 
-    [Fact] public void LocalPauseSurvivesOlderServerStateAndRestart()
+    [Fact]
+    public void LocalPauseSurvivesOlderServerStateAndRestart()
     {
         State.Save(new());
         State.ApplyLocalProtection(Pause, Report);
@@ -21,7 +22,8 @@ public class StoreTest : IDisposable
         Assert.Equal(Pause, State.Read()!.Protection);
         Assert.Equal(Report, State.PendingProtection());
     }
-    [Fact] public void ServerWinsAfterReportDelivered()
+    [Fact]
+    public void ServerWinsAfterReportDelivered()
     {
         State.Save(new());
         State.ApplyLocalProtection(Pause, Report);
@@ -30,13 +32,15 @@ public class StoreTest : IDisposable
         Assert.True(State.Read()!.Protection.Active);
         Assert.Null(State.PendingProtection());
     }
-    [Fact] public void NoPendingServerWinsImmediately()
+    [Fact]
+    public void NoPendingServerWinsImmediately()
     {
         State.Save(new() { Protection = Pause });
         State.SaveServerState(new());
         Assert.True(State.Read()!.Protection.Active);
     }
-    [Fact] public void ClearingOlderIdenticalPauseKeepsNewGeneration()
+    [Fact]
+    public void ClearingOlderIdenticalPauseKeepsNewGeneration()
     {
         State.Save(new());
         var first = State.ApplyLocalProtection(Pause, Report);
@@ -48,7 +52,8 @@ public class StoreTest : IDisposable
         State.ClearPendingProtectionIf(second);
         Assert.Null(State.PendingProtection());
     }
-    [Fact] public void RetryDeadlinesPersistAndClear()
+    [Fact]
+    public void RetryDeadlinesPersistAndClear()
     {
         const long deadline = 1_700_000_000_000;
         State.SetProtectionRetryAt(deadline);
@@ -60,7 +65,8 @@ public class StoreTest : IDisposable
         Assert.Equal(0, Queue.AckRetryAt());
         Assert.Equal(0, State.ProtectionRetryAt());
     }
-    [Fact] public void ExponentialBackoffPersistsCapsAndResets()
+    [Fact]
+    public void ExponentialBackoffPersistsCapsAndResets()
     {
         Queue.ScheduleEventRetry(100);
         Assert.Equal(30100, Queue.EventRetryAt());
@@ -79,7 +85,8 @@ public class StoreTest : IDisposable
         State.ResetProtectionRetry();
         Assert.Equal(0, State.ProtectionRetryAt());
     }
-    [Fact] public void EventQueueBoundedAndAcceptedBatchRemovalKeepsNewEvents()
+    [Fact]
+    public void EventQueueBoundedAndAcceptedBatchRemovalKeepsNewEvents()
     {
         var queue = Queue;
         for (var i = 0; i < 502; i++) queue.EnqueueEvent(new("wifi_connected", i.ToString()) { Data = new() { ["ssid"] = "Home" } });
@@ -92,7 +99,8 @@ public class StoreTest : IDisposable
         queue.Clear();
         Assert.Empty(Queue.PendingEvents());
     }
-    [Fact] public void AckReplacesSameIdAndHandledIdsAreBounded()
+    [Fact]
+    public void AckReplacesSameIdAndHandledIdsAreBounded()
     {
         Queue.EnqueueAck(new("c1", "failed"));
         Queue.EnqueueAck(new("c1", "ok"));
@@ -107,7 +115,8 @@ public class StoreTest : IDisposable
         for (var i = 0; i < 101; i++) Queue.EnqueueAck(new("a" + i, "ok"));
         Assert.Equal(100, Queue.PendingAcks().Count);
     }
-    [Fact] public void UsageFamilyDateResetsAnchorsAndApps()
+    [Fact]
+    public void UsageFamilyDateResetsAnchorsAndApps()
     {
         var usage = new UsageStore(directory);
         usage.SetUsedSeconds("2026-09-16", 1200, new() { ["chrome.exe"] = 600 });
@@ -127,7 +136,8 @@ public class StoreTest : IDisposable
         usage.Clear();
         Assert.Equal("", usage.Read().Date);
     }
-    [Fact] public void EmptyCorruptAndUnlinkStores()
+    [Fact]
+    public void EmptyCorruptAndUnlinkStores()
     {
         Assert.Null(State.Read());
         State.SetOnboardingStep(StateStore.StepDone);
@@ -147,7 +157,8 @@ public class StoreTest : IDisposable
         Assert.Null(Queue.LastSsid());
         Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
     }
-    [Fact] public void ConcurrentInstancesDoNotLoseEdits()
+    [Fact]
+    public void ConcurrentInstancesDoNotLoseEdits()
     {
         Parallel.For(0, 20, i => Queue.EnqueueAck(new(i.ToString(), "ok")));
         Assert.Equal(20, Queue.PendingAcks().Count);

@@ -132,7 +132,8 @@ internal sealed class BlockedWindow : Window
         var layout = new Grid { Children = { page } };
         var scroll = new ScrollViewer
         {
-            Content = layout, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = layout,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
         scroll.SizeChanged += (_, _) => layout.MinHeight = Math.Max(0, scroll.ActualHeight);
@@ -173,8 +174,11 @@ internal sealed class BlockedWindow : Window
         var s = Strings.Current;
         status.Text = request?.Status switch
         {
-            "pending" => s.time_request_pending, "approved" => s.time_request_approved,
-            "denied" => s.time_request_denied, "expired" => s.time_request_expired, _ => ""
+            "pending" => s.time_request_pending,
+            "approved" => s.time_request_approved,
+            "denied" => s.time_request_denied,
+            "expired" => s.time_request_expired,
+            _ => ""
         };
         ask.IsEnabled = request?.Status is not ("pending" or "approved");
         minutes.IsEnabled = ask.IsEnabled;

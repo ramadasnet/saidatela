@@ -10,7 +10,8 @@ public class DnsPacketTest
     private static byte[] Query => [0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0,
         7, (byte)'e', (byte)'x', (byte)'a', (byte)'m', (byte)'p', (byte)'l', (byte)'e',
         3, (byte)'c', (byte)'o', (byte)'m', 0, 0, 1, 0, 1];
-    [Fact] public void ParsesTransactionAndQuestion()
+    [Fact]
+    public void ParsesTransactionAndQuestion()
     {
         var packet = DnsPacket.Parse(Query);
         Assert.NotNull(packet);
@@ -20,14 +21,16 @@ public class DnsPacketTest
         Assert.Equal(1, packet.QuestionClass);
         Assert.Equal(Query, packet.Payload);
     }
-    [Fact] public void GivenLengthIgnoresTrailingBuffer()
+    [Fact]
+    public void GivenLengthIgnoresTrailingBuffer()
     {
         var query = Query;
         var buffer = new byte[1500];
         query.CopyTo(buffer, 0);
         Assert.Equal(query, DnsPacket.Parse(buffer, query.Length)!.Payload);
     }
-    [Fact] public void MalformedTruncatedAndNonQueryIgnored()
+    [Fact]
+    public void MalformedTruncatedAndNonQueryIgnored()
     {
         Assert.Null(DnsPacket.Parse([]));
         Assert.Null(DnsPacket.Parse(Query, 11));
@@ -43,7 +46,8 @@ public class DnsPacketTest
         oversized[12] = 64;
         Assert.Null(DnsPacket.Parse(oversized));
     }
-    [Fact] public void ServFailPreservesIdAndQuestionClearsRecordCounts()
+    [Fact]
+    public void ServFailPreservesIdAndQuestionClearsRecordCounts()
     {
         var query = Query;
         query[11] = 1;
@@ -55,7 +59,8 @@ public class DnsPacketTest
         Assert.Equal(query[12..], answer[12..]);
         Assert.Null(DnsPacket.Parse(answer));
     }
-    [Fact] public async Task DohPostsDnsMessageAndReturnsRawAnswer()
+    [Fact]
+    public async Task DohPostsDnsMessageAndReturnsRawAnswer()
     {
         using var http = new HttpClient(new FakeHandler(request =>
         {
@@ -69,7 +74,8 @@ public class DnsPacketTest
         Assert.Equal(Query, await client.Resolve(Query));
         Assert.Equal("https://dns.nextdns.io/abc123", DohClient.EndpointFor("https://dns.nextdns.io/", " abc123 "));
     }
-    [Fact] public async Task DohRejectsHttpFailureAndEmptyAnswer()
+    [Fact]
+    public async Task DohRejectsHttpFailureAndEmptyAnswer()
     {
         var status = HttpStatusCode.BadGateway;
         using var http = new HttpClient(new FakeHandler(_ => new(status) { Content = new ByteArrayContent([]) }));

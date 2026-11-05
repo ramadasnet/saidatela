@@ -5,22 +5,27 @@ namespace Saidatela.Core.Tests;
 
 public class TimeRulesTest
 {
-    [Fact] public void FamilyDateNotUtcDate()
+    [Fact]
+    public void FamilyDateNotUtcDate()
     {
         var instant = DateTimeOffset.Parse("2026-09-16T23:30:00Z");
         Assert.Equal(new DateOnly(2026, 9, 17), DateOnly.FromDateTime(TimeRules.Now("Europe/Berlin", instant).DateTime));
         Assert.Equal(new DateOnly(2026, 9, 16), DateOnly.FromDateTime(TimeRules.Now("UTC", instant).DateTime));
         Assert.Equal(new DateOnly(2026, 9, 16), DateOnly.FromDateTime(TimeRules.Now("America/Los_Angeles", DateTimeOffset.Parse("2026-09-17T03:00:00Z")).DateTime));
     }
-    [Fact] public void UnknownZoneFallsBack()
+    [Fact]
+    public void UnknownZoneFallsBack()
     {
         Assert.Equal(TimeZoneInfo.Utc, TimeRules.Zone("Mars/Olympus"));
         Assert.Equal(TimeZoneInfo.Utc, TimeRules.Zone(null));
     }
     [Theory]
-    [InlineData(14, "mon")] [InlineData(16, "wed")] [InlineData(20, "sun")]
+    [InlineData(14, "mon")]
+    [InlineData(16, "wed")]
+    [InlineData(20, "sun")]
     public void WeekdayKeys(int day, string key) => Assert.Equal(key, TimeRules.WeekdayKey(new DateOnly(2026, 9, day).DayOfWeek));
-    [Fact] public void ClockParsing()
+    [Fact]
+    public void ClockParsing()
     {
         Assert.Equal(new TimeOnly(8, 0), TimeRules.ParseClock("08:00"));
         Assert.Equal(new TimeOnly(21, 45), TimeRules.ParseClock("21:45"));
@@ -29,7 +34,8 @@ public class TimeRulesTest
         Assert.Null(TimeRules.ParseDate("bad"));
         Assert.Null(TimeRules.ParseInstant("bad"));
     }
-    [Fact] public void WindowStartInclusiveEndExclusive()
+    [Fact]
+    public void WindowStartInclusiveEndExclusive()
     {
         var window = new TimeWindow("08:00", "21:00");
         Assert.True(TimeRules.IsInsideWindow(window, new(8, 0)));
@@ -41,7 +47,8 @@ public class TimeRulesTest
         Assert.True(TimeRules.IsInsideWindow(new("08:00", "24:00"), new(23, 59)));
         Assert.True(TimeRules.IsInsideWindow(new("bad", "21:00"), new(3, 0)));
     }
-    [Fact] public void OvernightWindow()
+    [Fact]
+    public void OvernightWindow()
     {
         var window = new TimeWindow("22:00", "06:00");
         Assert.True(TimeRules.IsInsideWindow(window, new(23, 0)));
@@ -49,7 +56,8 @@ public class TimeRulesTest
         Assert.False(TimeRules.IsInsideWindow(window, new(12, 0)));
         Assert.False(TimeRules.IsInsideWindow(window, new(6, 0)));
     }
-    [Fact] public void SecondsUntilEnd()
+    [Fact]
+    public void SecondsUntilEnd()
     {
         var window = new TimeWindow("08:00", "21:00");
         Assert.Equal(900L, TimeRules.SecondsUntilWindowEnd(window, new(20, 45)));
@@ -58,7 +66,8 @@ public class TimeRulesTest
         Assert.Equal(7 * 3600L, TimeRules.SecondsUntilWindowEnd(new("22:00", "06:00"), new(23, 0)));
         Assert.Equal(3600L, TimeRules.SecondsUntilWindowEnd(new("08:00", "24:00"), new(23, 0)));
     }
-    [Fact] public void WeeklyRules()
+    [Fact]
+    public void WeeklyRules()
     {
         var config = new DeviceConfig { DailyLimitMinutes = new() { ["mon"] = 120, ["sat"] = null }, Windows = new() { ["mon"] = new("08:00", "21:00"), ["sat"] = null } };
         var monday = TimeRules.RulesFor(config, new(2026, 9, 14));
@@ -69,11 +78,13 @@ public class TimeRulesTest
         Assert.Null(saturday.LimitSeconds);
         Assert.Null(saturday.Window);
     }
-    [Fact] public void HolidayOverridesOnlyInsideEnabledRange()
+    [Fact]
+    public void HolidayOverridesOnlyInsideEnabledRange()
     {
         var config = new DeviceConfig
         {
-            DailyLimitMinutes = new() { ["wed"] = 120 }, Windows = new() { ["wed"] = new("08:00", "21:00") },
+            DailyLimitMinutes = new() { ["wed"] = 120 },
+            Windows = new() { ["wed"] = new("08:00", "21:00") },
             Holiday = new(true, "2026-12-20", "2027-01-06", 300, new("09:00", "22:30"))
         };
         var rules = TimeRules.RulesFor(config, new(2026, 12, 23));
@@ -86,7 +97,8 @@ public class TimeRulesTest
         Assert.False(TimeRules.RulesFor(config with { Holiday = config.Holiday with { Enabled = false } }, new(2026, 12, 23)).Holiday);
         Assert.False(TimeRules.IsHoliday(config with { Holiday = config.Holiday with { StartDate = "bad" } }, new(2026, 12, 23)));
     }
-    [Fact] public void ScheduleWeekdayAndClock()
+    [Fact]
+    public void ScheduleWeekdayAndClock()
     {
         var schedule = new Schedule { Id = "s1", Days = ["mon", "tue", "wed", "thu", "fri"], Start = "15:00", End = "17:00", Action = Schedule.AllowOnly };
         Assert.True(TimeRules.IsScheduleActive(schedule, DateTimeOffset.Parse("2026-09-16T15:00:00+02:00")));
@@ -96,14 +108,16 @@ public class TimeRulesTest
         Assert.False(TimeRules.IsScheduleActive(schedule with { Start = "bad" }, DateTimeOffset.UtcNow));
         Assert.Empty(TimeRules.ActiveSchedules(new(), DateTimeOffset.UtcNow));
     }
-    [Fact] public void OvernightScheduleUsesPreviousWeekday()
+    [Fact]
+    public void OvernightScheduleUsesPreviousWeekday()
     {
         var night = new Schedule { Id = "s2", Days = ["sun"], Start = "20:00", End = "02:00", Action = Schedule.BlockAll };
         Assert.True(TimeRules.IsScheduleActive(night, DateTimeOffset.Parse("2026-09-20T21:00:00+02:00")));
         Assert.True(TimeRules.IsScheduleActive(night, DateTimeOffset.Parse("2026-09-21T01:00:00+02:00")));
         Assert.False(TimeRules.IsScheduleActive(night, DateTimeOffset.Parse("2026-09-21T21:00:00+02:00")));
     }
-    [Fact] public void RemainingIncludesExtraAndClamps()
+    [Fact]
+    public void RemainingIncludesExtraAndClamps()
     {
         Assert.Equal(4400, TimeRules.RemainingSeconds(7200, 600, 3400));
         Assert.Equal(0, TimeRules.RemainingSeconds(7200, 0, 9000));

@@ -15,7 +15,8 @@ internal sealed class FakeHandler(Func<HttpRequestMessage, HttpResponseMessage> 
 }
 public class DeviceApiTest
 {
-    [Fact] public async Task UnauthorizedSignalsUnlinkAndPrefersLocalizedMessage()
+    [Fact]
+    public async Task UnauthorizedSignalsUnlinkAndPrefersLocalizedMessage()
     {
         using var api = new DeviceApi(() => "https://example.test", () => "token",
             new FakeHandler(request =>
@@ -48,7 +49,8 @@ public class DeviceApiTest
         Assert.Equal(expected, error.Message);
         Assert.Equal(90, error.RetryAfterSeconds);
     }
-    [Fact] public async Task MissingTokenSignalsUnlinkWithoutRequest()
+    [Fact]
+    public async Task MissingTokenSignalsUnlinkWithoutRequest()
     {
         using var api = new DeviceApi(() => "https://example.test", () => null, new FakeHandler(_ => throw new InvalidOperationException()));
         var unlinked = false;
@@ -56,7 +58,8 @@ public class DeviceApiTest
         Assert.True((await Assert.ThrowsAsync<ApiException>(() => api.GetState())).IsUnauthorized);
         Assert.True(unlinked);
     }
-    [Fact] public async Task PairIsUnauthenticatedAndUsesWindowsCamelCase()
+    [Fact]
+    public async Task PairIsUnauthenticatedAndUsesWindowsCamelCase()
     {
         using var api = new DeviceApi(() => "https://example.test/", () => null, new FakeHandler(request =>
         {
@@ -71,7 +74,8 @@ public class DeviceApiTest
         Assert.Equal("r1", response.State.Revision);
         Assert.True(response.State.Protection.Active);
     }
-    [Fact] public async Task HeartbeatUsesArrayAppUsageAndDynamicProviders()
+    [Fact]
+    public async Task HeartbeatUsesArrayAppUsageAndDynamicProviders()
     {
         var origin = "https://one.test";
         var token = "old";
@@ -87,7 +91,8 @@ public class DeviceApiTest
         token = "new";
         await api.Heartbeat(new("2026-09-16", 10) { AppUsage = [new("chrome.exe", 10)] });
     }
-    [Fact] public async Task EmptySuccessDecodesDefaultsAndMalformedJsonFails()
+    [Fact]
+    public async Task EmptySuccessDecodesDefaultsAndMalformedJsonFails()
     {
         var body = "";
         using var api = new DeviceApi(() => "https://example.test", () => "t", new FakeHandler(_ =>
@@ -96,7 +101,8 @@ public class DeviceApiTest
         body = "{broken";
         await Assert.ThrowsAsync<JsonException>(() => api.GetState());
     }
-    [Fact] public void BuildDefaultsAndOriginPolicy()
+    [Fact]
+    public void BuildDefaultsAndOriginPolicy()
     {
         Assert.Equal("saidatela", BuildConfig.PairScheme);
         Assert.True(BuildConfig.HeartbeatActiveSeconds > 0);

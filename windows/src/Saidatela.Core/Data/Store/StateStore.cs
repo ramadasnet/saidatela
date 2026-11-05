@@ -43,7 +43,8 @@ public sealed class StateStore(string directory)
             return s with
             {
                 State = s.State is null ? null : s.State with { Protection = protection },
-                Pending = new(generation, pending), Generation = generation,
+                Pending = new(generation, pending),
+                Generation = generation,
                 SavedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
             };
         });

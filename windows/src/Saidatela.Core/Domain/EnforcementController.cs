@@ -103,10 +103,17 @@ public sealed class EnforcementController(StateStore states, UsageStore usage,
             }
             return new(new AgentView
             {
-                Paired = true, IsAdminAccount = identity.IsAdmin, OnboardingStep = states.ReadOnboardingStep(),
-                ChildName = state.Device.ChildName, DeviceName = state.Device.Name, Timezone = state.Timezone,
-                Allowance = allowance, Protection = new(state.Protection.Active, state.Protection.ReactivateAt),
-                HasPin = hasPin, Block = block, ProtectionIncomplete = identity.IsAdmin,
+                Paired = true,
+                IsAdminAccount = identity.IsAdmin,
+                OnboardingStep = states.ReadOnboardingStep(),
+                ChildName = state.Device.ChildName,
+                DeviceName = state.Device.Name,
+                Timezone = state.Timezone,
+                Allowance = allowance,
+                Protection = new(state.Protection.Active, state.Protection.ReactivateAt),
+                HasPin = hasPin,
+                Block = block,
+                ProtectionIncomplete = identity.IsAdmin,
                 ActiveSchedules = TimeRules.ActiveSchedules(state.Config, now).Select(s => s.Name).ToList(),
                 ExtraTimePresets = state.Config.ExtraTimePresets
             }, close);

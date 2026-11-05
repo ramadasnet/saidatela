@@ -4,7 +4,8 @@ namespace Saidatela.Core.Tests;
 
 public class UsageTrackerTest
 {
-    [Fact] public void CountsOnlyWhenStarted()
+    [Fact]
+    public void CountsOnlyWhenStarted()
     {
         var tracker = new UsageTracker();
         tracker.Start(0);
@@ -16,7 +17,8 @@ public class UsageTrackerTest
         tracker.Start(50000);
         Assert.Equal(15, tracker.Snapshot(55000));
     }
-    [Fact] public void StartIdempotentStopWithoutStartNoOp()
+    [Fact]
+    public void StartIdempotentStopWithoutStartNoOp()
     {
         var tracker = new UsageTracker(5);
         tracker.Stop(1000);
@@ -25,7 +27,8 @@ public class UsageTrackerTest
         tracker.Start(4000);
         Assert.Equal(8, tracker.Snapshot(4000));
     }
-    [Fact] public void ResetKeepsCounting()
+    [Fact]
+    public void ResetKeepsCounting()
     {
         var tracker = new UsageTracker(100);
         tracker.Start(0);
@@ -33,7 +36,8 @@ public class UsageTrackerTest
         Assert.True(tracker.IsCounting);
         Assert.Equal(3, tracker.Snapshot(23000));
     }
-    [Fact] public void FractionsAndBackwardClock()
+    [Fact]
+    public void FractionsAndBackwardClock()
     {
         var tracker = new UsageTracker();
         tracker.Start(1000);
@@ -47,19 +51,27 @@ public class UsageTrackerTest
 public class AllowanceNoticesTest
 {
     [Theory]
-    [InlineData(901, false, false)] [InlineData(900, true, false)]
-    [InlineData(301, true, false)] [InlineData(300, true, true)]
-    [InlineData(0, true, true)] [InlineData(-1, false, false)]
+    [InlineData(901, false, false)]
+    [InlineData(900, true, false)]
+    [InlineData(301, true, false)]
+    [InlineData(300, true, true)]
+    [InlineData(0, true, true)]
+    [InlineData(-1, false, false)]
     public void ThresholdsIncludeExhaustion(int seconds, bool fifteen, bool five) =>
         Assert.Equal((fifteen, five), AllowanceNotices.Crossed(seconds));
 }
 public class PinHasherTest
 {
     [Theory]
-    [InlineData("1234", true)] [InlineData("12345678", true)] [InlineData("123", false)]
-    [InlineData("123456789", false)] [InlineData("12a4", false)] [InlineData("", false)]
+    [InlineData("1234", true)]
+    [InlineData("12345678", true)]
+    [InlineData("123", false)]
+    [InlineData("123456789", false)]
+    [InlineData("12a4", false)]
+    [InlineData("", false)]
     public void Validation(string pin, bool valid) => Assert.Equal(valid, PinHasher.IsValidPin(pin));
-    [Fact] public void HashAndVerification()
+    [Fact]
+    public void HashAndVerification()
     {
         var salt = PinHasher.NewSalt();
         Assert.Equal(16, Convert.FromBase64String(salt).Length);
