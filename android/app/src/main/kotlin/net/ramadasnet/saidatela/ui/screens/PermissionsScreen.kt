@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -31,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.system.PermissionKind
@@ -51,11 +55,19 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     val nextDns = AppGraph.stateStore.current?.config?.nextDns
     val nextDnsEnabled = nextDns != null && nextDns.enabled && !nextDns.code.isNullOrBlank()
     var items by remember { mutableStateOf(checker.all(nextDnsEnabled)) }
+    var reportedMissing by remember { mutableStateOf<List<String>?>(null) }
+    var optionalMissing by remember { mutableStateOf<List<PermissionStatus>>(emptyList()) }
+    var showOptionalDialog by remember { mutableStateOf(false) }
 
     /** Reloads the statuses. */
     fun refresh() {
         items = checker.all(nextDnsEnabled)
         AppGraph.enforcement.refreshPermissions()
+        val missing = items.filter { !it.granted }.map { it.id.wireId }
+        if (missing != reportedMissing) {
+            reportedMissing = missing
+            AppGraph.scope.launch { AppGraph.sync.heartbeat("permissions", force = true) }
+        }
     }
 
     LifecycleResumeEffect(Unit) {
@@ -79,6 +91,28 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
         }
     }
 
+    fun finish() {
+        showOptionalDialog = false
+        AppGraph.scope.launch { AppGraph.sync.heartbeat("permissions-done", force = true) }
+        onDone()
+    }
+
+    fun continueSetup(confirmed: Boolean = false) {
+        val current = checker.all(nextDnsEnabled)
+        items = current
+        if (current.any { it.required && !it.granted }) {
+            showOptionalDialog = false
+            return
+        }
+        val missing = current.filter { !it.required && !it.granted }
+        if (!confirmed && missing.isNotEmpty()) {
+            optionalMissing = missing
+            showOptionalDialog = true
+            return
+        }
+        finish()
+    }
+
     val requiredMissing = items.any { it.required && !it.granted }
 
     PageScaffold(title = stringResource(R.string.permissions_title), subtitle = stringResource(R.string.permissions_subtitle)) {
@@ -89,11 +123,34 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
             if (requiredMissing) {
                 AlertMessage(stringResource(R.string.permissions_missing_required), warning = true)
             }
-            Button(onClick = onDone, enabled = !requiredMissing, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_continue)) }
+            Button(onClick = { continueSetup() }, enabled = !requiredMissing, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_continue)) }
             if (onBack != null) {
                 TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_back)) }
             }
         }
+    }
+
+    if (showOptionalDialog) {
+        AlertDialog(
+            onDismissRequest = { showOptionalDialog = false },
+            title = { Text(stringResource(R.string.permissions_missing_optional_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    optionalMissing.forEach { item ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(text = stringResource(item.title), style = MaterialTheme.typography.titleSmall)
+                            Text(text = stringResource(item.id.consequence), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { continueSetup(confirmed = true) }) { Text(stringResource(R.string.permissions_continue_anyway)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOptionalDialog = false }) { Text(stringResource(R.string.permissions_review)) }
+            }
+        )
     }
 }
 

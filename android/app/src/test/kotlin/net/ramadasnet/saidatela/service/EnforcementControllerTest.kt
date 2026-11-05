@@ -30,12 +30,14 @@ class EnforcementControllerTest {
 
     private class FakeHost(override val ownPackage: String = OWN) : EnforcementHost {
         val shownBlocks = mutableListOf<BlockReason>()
+        var missingRequired = false
+
         override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
             shownBlocks += reason
         }
 
         override fun launcherPackages(): Set<String> = setOf(LAUNCHER)
-        override fun missingRequired(nextDnsEnabled: Boolean): Boolean = false
+        override fun missingRequired(nextDnsEnabled: Boolean): Boolean = missingRequired
     }
 
     private val dataStore = InMemoryDataStore()
@@ -90,6 +92,21 @@ class EnforcementControllerTest {
         controller.refreshActiveBlock()
 
         assertNull(controller.activeBlock.value)
+    }
+
+    @Test
+    fun `a missing required permission blocks every app except the exempt ones`() = runBlocking<Unit> {
+        host.missingRequired = true
+        publish(state())
+        controller.refreshPermissions()
+
+        assertEquals(Decision.Block(BlockReason.PROTECTION_INCOMPLETE), controller.onForeground("com.example.notes"))
+        assertEquals(Decision.Allow(countsUsage = false), controller.onForeground(LAUNCHER))
+        assertEquals(Decision.Allow(countsUsage = false), controller.onForeground(OWN))
+
+        host.missingRequired = false
+        controller.refreshPermissions()
+        assertEquals(Decision.Allow(countsUsage = true), controller.onForeground("com.example.notes"))
     }
 
     @Test

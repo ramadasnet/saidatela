@@ -387,6 +387,36 @@
   <data name="permission_battery_title" xml:space="preserve">
     <value>Ignorar otimizações de bateria</value>
   </data>
+  <data name="permission_consequence_accessibility" xml:space="preserve">
+    <value>Apps bloqueados não são fechados em tempo real e a proteção das Configurações fica limitada; uma alternativa mais lenta continua ativa.</value>
+  </data>
+  <data name="permission_consequence_background_location" xml:space="preserve">
+    <value>O dispositivo não pode ser localizado de forma confiável com o app em segundo plano.</value>
+  </data>
+  <data name="permission_consequence_battery" xml:space="preserve">
+    <value>O monitoramento em segundo plano e as sincronizações podem atrasar.</value>
+  </data>
+  <data name="permission_consequence_device_admin" xml:space="preserve">
+    <value>A proteção contra desinstalação e a detecção de remoção de administrador não estão disponíveis.</value>
+  </data>
+  <data name="permission_consequence_location" xml:space="preserve">
+    <value>Os responsáveis não podem solicitar a localização deste dispositivo.</value>
+  </data>
+  <data name="permission_consequence_notifications" xml:space="preserve">
+    <value>Avisos de tempo restante e de tempo extra podem não aparecer; as configurações de notificação ou a Assistência de foco podem suprimi-los.</value>
+  </data>
+  <data name="permission_consequence_overlay" xml:space="preserve">
+    <value>A tela de bloqueio não pode aparecer sobre outros apps, então a proteção não funciona.</value>
+  </data>
+  <data name="permission_consequence_standard_account" xml:space="preserve">
+    <value>Esta conta é de administrador: o tempo de tela e o bloqueio de apps não se aplicam.</value>
+  </data>
+  <data name="permission_consequence_usage" xml:space="preserve">
+    <value>O tempo de tela não pode ser medido, então a proteção não funciona.</value>
+  </data>
+  <data name="permission_consequence_vpn" xml:space="preserve">
+    <value>O filtro NextDNS configurado não vai funcionar.</value>
+  </data>
   <data name="permission_device_admin_text" xml:space="preserve">
     <value>Dificulta que a criança desinstale ou desative o Saidatela.</value>
   </data>
@@ -423,6 +453,9 @@
   <data name="permission_vpn_title" xml:space="preserve">
     <value>Filtro de DNS (VPN)</value>
   </data>
+  <data name="permissions_continue_anyway" xml:space="preserve">
+    <value>Continuar mesmo assim</value>
+  </data>
   <data name="permissions_grant" xml:space="preserve">
     <value>Conceder</value>
   </data>
@@ -432,11 +465,17 @@
   <data name="permissions_missing" xml:space="preserve">
     <value>Pendente</value>
   </data>
+  <data name="permissions_missing_optional_title" xml:space="preserve">
+    <value>Permissões pendentes</value>
+  </data>
   <data name="permissions_missing_required" xml:space="preserve">
     <value>Conceda todas as permissões obrigatórias para continuar.</value>
   </data>
   <data name="permissions_required" xml:space="preserve">
     <value>{0} (obrigatória)</value>
+  </data>
+  <data name="permissions_review" xml:space="preserve">
+    <value>Revisar permissões</value>
   </data>
   <data name="permissions_subtitle" xml:space="preserve">
     <value>O Saidatela precisa destas permissões para proteger o dispositivo. As obrigatórias estão marcadas; as outras melhoram a experiência.</value>
@@ -533,6 +572,12 @@
   </data>
   <data name="setup_location_text" xml:space="preserve">
     <value>Ative os serviços de localização do Windows para que os responsáveis possam solicitar a localização deste dispositivo.</value>
+  </data>
+  <data name="setup_notifications_off" xml:space="preserve">
+    <value>Verificar configurações de notificação</value>
+  </data>
+  <data name="setup_notifications_on" xml:space="preserve">
+    <value>Notificações ativadas</value>
   </data>
   <data name="setup_open_settings" xml:space="preserve">
     <value>Abrir configurações</value>

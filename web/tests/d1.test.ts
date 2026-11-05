@@ -25,6 +25,7 @@ import {
     promoExpiryClaimLeaseMs,
     releasePromoExpiryClaim,
     updateChild,
+    updateDevice,
     updateFamily,
     updateUserProfile,
     upsertAppUsage
@@ -254,5 +255,62 @@ describe("D1 constraints", () => {
         expect(await countUnprotectedDevices(family)).toBe(0)
         await device("active")
         expect(await countUnprotectedDevices(family)).toBe(1)
+    })
+})
+
+describe("heartbeat missingPermissions", () => {
+    test("omission preserves the stored report and [] clears it", async () => {
+        const now = new Date()
+        const familyId = createId()
+        const userId = createId()
+        const childId = createId()
+        const deviceId = createId()
+        await insertFamily({_id: familyId, name: "Family", ownerUserId: userId, timezone: "UTC", plan: "free", createdAt: now, updatedAt: now})
+        await insertUser({_id: userId, email: `${userId}@example.com`, familyId, providers: [], preferences: {mcpEnabled: false}, createdAt: now, updatedAt: now})
+        await insertChild({_id: childId, familyId, name: "Ada", color: "#2f5bea", config, createdAt: now, updatedAt: now})
+        await insertDevice({
+            _id: deviceId,
+            familyId,
+            childId,
+            name: "Phone",
+            platform: "ios",
+            status: "active",
+            protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+            pinConfigured: false,
+            apps: [],
+            createdAt: now,
+            updatedAt: now
+        })
+
+        const beat = (missing?: string[]) => ({at: now, ...(missing === undefined ? {} : {missingPermissions: missing as never})})
+        await updateDevice(deviceId, {lastHeartbeat: beat(["notifications", "location"])})
+        expect((await getDevice(deviceId))?.lastHeartbeat?.missingPermissions).toEqual(["notifications", "location"])
+
+        await updateDevice(deviceId, {lastHeartbeat: beat()})
+        expect((await getDevice(deviceId))?.lastHeartbeat?.missingPermissions).toEqual(["notifications", "location"])
+
+        await updateDevice(deviceId, {lastHeartbeat: beat([])})
+        expect((await getDevice(deviceId))?.lastHeartbeat?.missingPermissions).toEqual([])
+
+        await updateDevice(deviceId, {lastHeartbeat: beat()})
+        expect((await getDevice(deviceId))?.lastHeartbeat?.missingPermissions).toEqual([])
+
+        const otherId = createId()
+        await insertDevice({
+            _id: otherId,
+            familyId,
+            childId,
+            name: "PC",
+            platform: "windows",
+            status: "active",
+            protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+            pinConfigured: false,
+            apps: [],
+            createdAt: now,
+            updatedAt: now
+        })
+        await updateDevice(otherId, {lastHeartbeat: beat()})
+        const other = await getDevice(otherId)
+        expect("missingPermissions" in (other?.lastHeartbeat ?? {})).toBe(false)
     })
 })

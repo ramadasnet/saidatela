@@ -80,8 +80,9 @@ public struct HeartbeatRequest: Codable, Equatable, Sendable {
     public var pinConfigured: Bool?
     public var appVersion: String?
     public var osVersion: String?
+    public var missingPermissions: [String]?
 
-    public init(date: LocalDate, usedSecondsToday: Int, foregroundApp: String? = nil, batteryLevel: Int? = nil, network: NetworkInfo? = nil, vpn: VpnInfo? = nil, protection: ProtectionReport? = nil, pinConfigured: Bool? = nil, appVersion: String? = nil, osVersion: String? = nil) {
+    public init(date: LocalDate, usedSecondsToday: Int, foregroundApp: String? = nil, batteryLevel: Int? = nil, network: NetworkInfo? = nil, vpn: VpnInfo? = nil, protection: ProtectionReport? = nil, pinConfigured: Bool? = nil, appVersion: String? = nil, osVersion: String? = nil, missingPermissions: [String]? = nil) {
         self.date = date
         self.usedSecondsToday = usedSecondsToday
         self.foregroundApp = foregroundApp
@@ -92,6 +93,7 @@ public struct HeartbeatRequest: Codable, Equatable, Sendable {
         self.pinConfigured = pinConfigured
         self.appVersion = appVersion
         self.osVersion = osVersion
+        self.missingPermissions = missingPermissions
     }
 }
 

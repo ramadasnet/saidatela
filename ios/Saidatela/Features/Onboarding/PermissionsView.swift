@@ -12,6 +12,8 @@ struct PermissionsView: View {
     @State private var notificationsGranted: Bool?
     @State private var locationStatus: CLAuthorizationStatus = .notDetermined
     @State private var requesting = false
+    @State private var checking = true
+    @State private var showMissingAlert = false
 
     var body: some View {
         ScrollView {
@@ -47,13 +49,25 @@ struct PermissionsView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(requesting)
+                .disabled(requesting || checking)
 
-                Button("Continue") { onContinue() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                    .frame(maxWidth: .infinity)
-                    .disabled(!screenTimeApproved)
+                Button("Continue") {
+                    Task {
+                        checking = true
+                        await refreshStatuses()
+                        checking = false
+                        guard screenTimeApproved else { return }
+                        if missingMessage.isEmpty {
+                            continueSetup()
+                        } else {
+                            showMissingAlert = true
+                        }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .frame(maxWidth: .infinity)
+                .disabled(requesting || checking || !screenTimeApproved)
             }
             .padding(24)
             .frame(maxWidth: 560)
@@ -61,6 +75,41 @@ struct PermissionsView: View {
         }
         .navigationTitle("Permissions")
         .task { await refreshStatuses() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            Task { await refreshStatuses() }
+        }
+        .alert("Missing permissions", isPresented: $showMissingAlert) {
+            Button("Continue anyway") { continueSetup() }
+            Button("Review permissions", role: .cancel) { }
+        } message: {
+            Text(missingMessage)
+        }
+    }
+
+    private var missingMessage: String {
+        var lines: [String] = []
+        if notificationsGranted != true {
+            lines.append(String(localized: "Notifications are off: no warnings about remaining time, extra time or protection problems."))
+        }
+        switch locationStatus {
+        case .authorizedAlways:
+            break
+        case .authorizedWhenInUse:
+            lines.append(String(localized: "Location is set to \"While Using\": locating this device in the background may be unavailable."))
+        default:
+            lines.append(String(localized: "Location is off: guardians cannot locate this device or see the Wi-Fi name."))
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private func continueSetup() {
+        screenTimeApproved = model.services.screenTime.isApproved
+        guard screenTimeApproved else {
+            showMissingAlert = false
+            return
+        }
+        Task { await model.services.sync.sync(reason: "permissions") }
+        onContinue()
     }
 
     // MARK: - Actions
@@ -82,8 +131,9 @@ struct PermissionsView: View {
     private func refreshStatuses() async {
         screenTimeApproved = model.services.screenTime.isApproved
         let status = await model.services.push.notificationStatus()
-        notificationsGranted = status == .authorized || status == .provisional
+        notificationsGranted = status == .authorized || status == .provisional || status == .ephemeral
         locationStatus = model.services.location.authorizationStatus
+        checking = false
     }
 }
 

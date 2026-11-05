@@ -11,6 +11,7 @@ namespace Saidatela.Service.Sync;
 /// <summary>The caller serializes network work; ticks and the offline reactivation timer remain independent.</summary>
 internal sealed class SyncManager(DeviceApi api, SecureStore secure, StateStore states, UsageStore usage,
     QueueStore queue, EnforcementController enforcement, AppInventory inventory, Func<string?> foreground,
+    Func<List<string>?> missingPermissions,
     Func<DeviceState, int?, string?, CancellationToken, Task> apply)
 {
     private long changedAt;
@@ -35,7 +36,8 @@ internal sealed class SyncManager(DeviceApi api, SecureStore secure, StateStore 
             PinConfigured = secure.Read().PinHash is not null,
             AppVersion = DeviceInfoProvider.AppVersion,
             OsVersion = DeviceInfoProvider.OsVersion,
-            AppUsage = local.AppSeconds.Select(p => new AppUsageEntry(p.Key, p.Value)).ToList()
+            AppUsage = local.AppSeconds.Select(p => new AppUsageEntry(p.Key, p.Value)).ToList(),
+            MissingPermissions = missingPermissions()
         }, ct);
         LastHeartbeat = Environment.TickCount64;
         HeartbeatRetryAt = 0;

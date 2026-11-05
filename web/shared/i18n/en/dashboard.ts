@@ -274,7 +274,25 @@ export default {
         removeConfirm: "Remove {name}? The app will unlink itself and stop protecting the device.",
         locationRequested: "Location requested. The map updates when the device answers.",
         resumed: "Protection resumed.",
-        renamed: "Device renamed."
+        renamed: "Device renamed.",
+        limitedProtection: "Limited protection",
+        missingPermissions: "Missing permissions on this device:",
+        missingPermissionsHint: "Open the Saidatela app on the device and review the permissions.",
+        permissions: {
+            usage_access: "Usage access is off: screen time cannot be measured.",
+            accessibility: "Accessibility is off: apps are not closed in real time and the Settings tamper guard is limited.",
+            overlay: "Display over other apps is off: the blocked screen cannot appear.",
+            device_admin: "Device admin is off: uninstall deterrence and removal detection are unavailable.",
+            notifications: "Notifications are off: time warnings and protection alerts may not appear.",
+            location: "Location is off: locate requests and the Wi-Fi name are unavailable.",
+            location_windows: "Location is off: locate requests are unavailable.",
+            background_location: "Background location is limited: locating the device while the app is closed may be unavailable.",
+            battery: "Battery optimization is on: monitoring and sync may be delayed.",
+            vpn: "DNS filtering is off: the configured NextDNS filtering will not work.",
+            screen_time: "Screen Time permission is missing: apps and time limits are not enforced.",
+            next_dns: "The NextDNS profile is not enabled: the configured filtering will not work.",
+            standard_account: "The child uses an administrator account: screen time and app blocking do not apply."
+        }
     },
     map: {
         title: "Map",

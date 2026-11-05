@@ -188,6 +188,8 @@ Send every 60 seconds while the screen is on, at least every 15 minutes while id
 
 `appUsage` is optional. Each entry is the running total of foreground seconds this device has counted for that `appId` on `date`, not a delta. The server keeps the maximum per device, app and day. Parents can ask an MCP client how long a child spent in an app; that answer is the sum of these totals. Omit the field when the client does not track per-app time.
 
+`missingPermissions` is optional. It lists the stable ids of the permissions the device is currently missing (Android: `usage_access`, `accessibility`, `overlay`, `device_admin`, `notifications`, `location`, `background_location`, `battery`, `vpn`; iOS: `screen_time`, `notifications`, `location`, `background_location`, `next_dns`; Windows: `location`, `notifications`, plus `standard_account` when the child session is an administrator). The dashboard warns about degraded features from this list. An empty array clears the report; omitting the field keeps the last known one, so lightweight heartbeat senders (like the iOS monitor extension) must leave it out entirely.
+
 Response `200`: the full [device state](#device-state).
 
 ## Events

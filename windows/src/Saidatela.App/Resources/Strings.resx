@@ -387,6 +387,36 @@
   <data name="permission_battery_title" xml:space="preserve">
     <value>Ignore battery optimizations</value>
   </data>
+  <data name="permission_consequence_accessibility" xml:space="preserve">
+    <value>Blocked apps are not closed in real time and the Settings tamper guard is limited; a slower fallback stays active.</value>
+  </data>
+  <data name="permission_consequence_background_location" xml:space="preserve">
+    <value>The device cannot be located reliably while the app is in the background.</value>
+  </data>
+  <data name="permission_consequence_battery" xml:space="preserve">
+    <value>Background monitoring and syncs may be delayed.</value>
+  </data>
+  <data name="permission_consequence_device_admin" xml:space="preserve">
+    <value>Uninstall deterrence and admin removal detection are unavailable.</value>
+  </data>
+  <data name="permission_consequence_location" xml:space="preserve">
+    <value>Guardians cannot request this device’s location.</value>
+  </data>
+  <data name="permission_consequence_notifications" xml:space="preserve">
+    <value>Time warnings and extra-time alerts may not appear; notification settings or Focus Assist can suppress them.</value>
+  </data>
+  <data name="permission_consequence_overlay" xml:space="preserve">
+    <value>The blocked screen cannot appear over other apps, so protection cannot run.</value>
+  </data>
+  <data name="permission_consequence_standard_account" xml:space="preserve">
+    <value>This account is an administrator: screen time and app blocking do not apply.</value>
+  </data>
+  <data name="permission_consequence_usage" xml:space="preserve">
+    <value>Screen time cannot be measured, so protection cannot run.</value>
+  </data>
+  <data name="permission_consequence_vpn" xml:space="preserve">
+    <value>The configured NextDNS filtering will not work.</value>
+  </data>
   <data name="permission_device_admin_text" xml:space="preserve">
     <value>Makes it harder for the child to uninstall or deactivate Saidatela.</value>
   </data>
@@ -423,6 +453,9 @@
   <data name="permission_vpn_title" xml:space="preserve">
     <value>DNS filtering (VPN)</value>
   </data>
+  <data name="permissions_continue_anyway" xml:space="preserve">
+    <value>Continue anyway</value>
+  </data>
   <data name="permissions_grant" xml:space="preserve">
     <value>Grant</value>
   </data>
@@ -432,11 +465,17 @@
   <data name="permissions_missing" xml:space="preserve">
     <value>Missing</value>
   </data>
+  <data name="permissions_missing_optional_title" xml:space="preserve">
+    <value>Missing permissions</value>
+  </data>
   <data name="permissions_missing_required" xml:space="preserve">
     <value>Grant all required permissions to continue.</value>
   </data>
   <data name="permissions_required" xml:space="preserve">
     <value>{0} (required)</value>
+  </data>
+  <data name="permissions_review" xml:space="preserve">
+    <value>Review permissions</value>
   </data>
   <data name="permissions_subtitle" xml:space="preserve">
     <value>Saidatela needs these permissions to protect the device. Required ones are marked; the others improve the experience.</value>
@@ -533,6 +572,12 @@
   </data>
   <data name="setup_location_text" xml:space="preserve">
     <value>Enable Windows location services so guardians can request this device’s location.</value>
+  </data>
+  <data name="setup_notifications_off" xml:space="preserve">
+    <value>Check notification settings</value>
+  </data>
+  <data name="setup_notifications_on" xml:space="preserve">
+    <value>Notifications are on</value>
   </data>
   <data name="setup_open_settings" xml:space="preserve">
     <value>Open settings</value>

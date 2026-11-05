@@ -20,16 +20,16 @@ import net.ramadasnet.saidatela.service.AppAccessibilityService
 import net.ramadasnet.saidatela.service.SaidatelaDeviceAdminReceiver
 
 /** Identifier of every permission / special access the app needs. */
-enum class PermissionId {
-    USAGE_ACCESS,
-    ACCESSIBILITY,
-    OVERLAY,
-    DEVICE_ADMIN,
-    NOTIFICATIONS,
-    LOCATION,
-    BACKGROUND_LOCATION,
-    BATTERY,
-    VPN
+enum class PermissionId(val wireId: String, @StringRes val consequence: Int, val required: Boolean = false) {
+    USAGE_ACCESS("usage_access", R.string.permission_consequence_usage, required = true),
+    ACCESSIBILITY("accessibility", R.string.permission_consequence_accessibility),
+    OVERLAY("overlay", R.string.permission_consequence_overlay, required = true),
+    DEVICE_ADMIN("device_admin", R.string.permission_consequence_device_admin),
+    NOTIFICATIONS("notifications", R.string.permission_consequence_notifications),
+    LOCATION("location", R.string.permission_consequence_location),
+    BACKGROUND_LOCATION("background_location", R.string.permission_consequence_background_location),
+    BATTERY("battery", R.string.permission_consequence_battery),
+    VPN("vpn", R.string.permission_consequence_vpn)
 }
 
 /** How a permission is obtained: a Settings screen, a runtime permission dialog or the VPN consent dialog. */
@@ -45,7 +45,7 @@ data class PermissionStatus(
     @StringRes val title: Int,
     @StringRes val description: Int,
     val granted: Boolean,
-    val required: Boolean,
+    val required: Boolean = id.required,
     val kind: PermissionKind,
     val runtimePermissions: List<String> = emptyList()
 )
@@ -59,23 +59,25 @@ class PermissionChecker(private val context: Context) {
     /** All permissions with their current status. VPN consent is only listed when NextDNS is enabled. */
     fun all(nextDnsEnabled: Boolean): List<PermissionStatus> {
         val list = mutableListOf(
-            PermissionStatus(PermissionId.USAGE_ACCESS, R.string.permission_usage_title, R.string.permission_usage_text, isUsageAccessGranted(), required = true, kind = PermissionKind.SETTINGS),
-            PermissionStatus(PermissionId.ACCESSIBILITY, R.string.permission_accessibility_title, R.string.permission_accessibility_text, isAccessibilityEnabled(), required = true, kind = PermissionKind.SETTINGS),
-            PermissionStatus(PermissionId.OVERLAY, R.string.permission_overlay_title, R.string.permission_overlay_text, canDrawOverlays(), required = true, kind = PermissionKind.SETTINGS),
-            PermissionStatus(PermissionId.DEVICE_ADMIN, R.string.permission_device_admin_title, R.string.permission_device_admin_text, isDeviceAdminActive(), required = true, kind = PermissionKind.SETTINGS),
-            PermissionStatus(PermissionId.NOTIFICATIONS, R.string.permission_notifications_title, R.string.permission_notifications_text, areNotificationsEnabled(), required = false, kind = if (Build.VERSION.SDK_INT >= 33) PermissionKind.RUNTIME else PermissionKind.SETTINGS, runtimePermissions = if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()),
-            PermissionStatus(PermissionId.LOCATION, R.string.permission_location_title, R.string.permission_location_text, hasFineLocation(), required = false, kind = PermissionKind.RUNTIME, runtimePermissions = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
-            PermissionStatus(PermissionId.BACKGROUND_LOCATION, R.string.permission_background_location_title, R.string.permission_background_location_text, hasBackgroundLocation(), required = false, kind = if (Build.VERSION.SDK_INT >= 29) PermissionKind.RUNTIME else PermissionKind.SETTINGS, runtimePermissions = if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else emptyList()),
-            PermissionStatus(PermissionId.BATTERY, R.string.permission_battery_title, R.string.permission_battery_text, isIgnoringBatteryOptimizations(), required = false, kind = PermissionKind.SETTINGS)
+            PermissionStatus(PermissionId.USAGE_ACCESS, R.string.permission_usage_title, R.string.permission_usage_text, isUsageAccessGranted(), kind = PermissionKind.SETTINGS),
+            PermissionStatus(PermissionId.ACCESSIBILITY, R.string.permission_accessibility_title, R.string.permission_accessibility_text, isAccessibilityEnabled(), kind = PermissionKind.SETTINGS),
+            PermissionStatus(PermissionId.OVERLAY, R.string.permission_overlay_title, R.string.permission_overlay_text, canDrawOverlays(), kind = PermissionKind.SETTINGS),
+            PermissionStatus(PermissionId.DEVICE_ADMIN, R.string.permission_device_admin_title, R.string.permission_device_admin_text, isDeviceAdminActive(), kind = PermissionKind.SETTINGS),
+            PermissionStatus(PermissionId.NOTIFICATIONS, R.string.permission_notifications_title, R.string.permission_notifications_text, areNotificationsEnabled(), kind = if (Build.VERSION.SDK_INT >= 33) PermissionKind.RUNTIME else PermissionKind.SETTINGS, runtimePermissions = if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()),
+            PermissionStatus(PermissionId.LOCATION, R.string.permission_location_title, R.string.permission_location_text, hasFineLocation(), kind = PermissionKind.RUNTIME, runtimePermissions = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
+            PermissionStatus(PermissionId.BACKGROUND_LOCATION, R.string.permission_background_location_title, R.string.permission_background_location_text, hasBackgroundLocation(), kind = if (Build.VERSION.SDK_INT >= 29) PermissionKind.RUNTIME else PermissionKind.SETTINGS, runtimePermissions = if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else emptyList()),
+            PermissionStatus(PermissionId.BATTERY, R.string.permission_battery_title, R.string.permission_battery_text, isIgnoringBatteryOptimizations(), kind = PermissionKind.SETTINGS)
         )
         if (nextDnsEnabled) {
-            list.add(PermissionStatus(PermissionId.VPN, R.string.permission_vpn_title, R.string.permission_vpn_text, isVpnPrepared(), required = true, kind = PermissionKind.VPN_CONSENT))
+            list.add(PermissionStatus(PermissionId.VPN, R.string.permission_vpn_title, R.string.permission_vpn_text, isVpnPrepared(), kind = PermissionKind.VPN_CONSENT))
         }
         return list
     }
 
     /** Required permissions that are currently missing. */
     fun missingRequired(nextDnsEnabled: Boolean): List<PermissionStatus> = all(nextDnsEnabled).filter { it.required && !it.granted }
+
+    fun missingPermissions(nextDnsEnabled: Boolean): List<String> = all(nextDnsEnabled).filter { !it.granted }.map { it.id.wireId }
 
     /** True when the "usage access" special permission is granted. */
     fun isUsageAccessGranted(): Boolean {

@@ -1,7 +1,7 @@
 // Serialization helpers for devices and installed apps.
 import {describe, expect, test} from "bun:test"
 import {mergeInstalledApps} from "../server/domain/children/serialize"
-import {isDeviceOnline, serializeProtection} from "../server/domain/devices/serialize"
+import {isDeviceOnline, serializeDevice, serializeProtection} from "../server/domain/devices/serialize"
 import type {DeviceDocument} from "../shared/types/domain"
 
 function device(overrides: Partial<DeviceDocument>): DeviceDocument {
@@ -37,6 +37,15 @@ describe("isDeviceOnline", () => {
         expect(isDeviceOnline(device({lastSeenAt: new Date("2026-09-16T11:50:00.000Z")}), now)).toBe(true)
         expect(isDeviceOnline(device({lastSeenAt: new Date("2026-09-16T11:00:00.000Z")}), now)).toBe(false)
         expect(isDeviceOnline(device({status: "pending"}), now)).toBe(false)
+    })
+})
+
+describe("serializeDevice", () => {
+    test("keeps the reported missing permissions in the heartbeat view", () => {
+        const at = new Date("2026-09-16T12:00:00.000Z")
+        const summary = serializeDevice(device({lastHeartbeat: {missingPermissions: ["accessibility", "notifications"], at}}) as never)
+        expect(summary.lastHeartbeat?.missingPermissions).toEqual(["accessibility", "notifications"])
+        expect(summary.lastHeartbeat?.at).toBe(at.toISOString())
     })
 })
 

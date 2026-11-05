@@ -47,6 +47,7 @@ internal sealed class ServiceBrain : IAsyncDisposable
     private readonly List<AgentNotification> notifications = [];
     private readonly Dictionary<string, PendingLocate> locations = [];
     private TimeRequest? timeRequest;
+    private static readonly HashSet<string> AgentPermissionIds = ["location", "notifications"];
     private string language = "en";
     private string? lastVpn;
     private string? networkSignature;
@@ -67,6 +68,7 @@ internal sealed class ServiceBrain : IAsyncDisposable
         events = new(api, queue); protection = new(api, states);
         sync = new(api, secure, states, usage, queue, enforcement, inventory,
             () => sessions.Values.Where(s => !s.Identity.IsAdmin && !s.Tick.Locked && Environment.TickCount64 - s.At < 5000).OrderByDescending(s => s.At).FirstOrDefault()?.Tick.Foreground?.AppId,
+            MissingPermissions,
             ApplyState);
         api.Unauthorized += Unlink;
     }
@@ -180,6 +182,23 @@ internal sealed class ServiceBrain : IAsyncDisposable
             } while (await timer.WaitForNextTickAsync(ct));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+    }
+
+    private List<string>? MissingPermissions()
+    {
+        var now = Environment.TickCount64;
+        var fresh = sessions.Values.Where(s => now - s.At < 5000).ToList();
+        var children = fresh.Where(s => !s.Identity.IsAdmin).ToList();
+        if (children.Count > 0)
+        {
+            var reports = children.Where(s => s.Tick.MissingPermissions is not null).ToList();
+            return reports.Count == 0 ? null : reports.SelectMany(s => s.Tick.MissingPermissions!).Distinct().ToList();
+        }
+        var admins = fresh.Where(s => s.Identity.IsAdmin && s.Tick.MissingPermissions is not null).ToList();
+        if (admins.Count == 0) return null;
+        var missing = admins.SelectMany(s => s.Tick.MissingPermissions!).Distinct().ToList();
+        missing.Add("standard_account");
+        return missing;
     }
 
     private void RecordNetwork(NetworkSnapshot snapshot)
@@ -363,8 +382,10 @@ internal sealed class ServiceBrain : IAsyncDisposable
             protection.ReactivateIfDue();
             try { language = CultureInfo.GetCultureInfo(request.Language).Name; } catch (CultureNotFoundException) { language = "en"; }
             var foreground = WindowsNative.ValidateForeground(identity, request.Foreground);
-            var tick = request with { Foreground = foreground, Locked = request.Locked || !WindowsNative.SessionUnlocked(identity.SessionId) };
+            var permissions = request.MissingPermissions?.Where(AgentPermissionIds.Contains).ToList();
+            var tick = request with { Foreground = foreground, Locked = request.Locked || !WindowsNative.SessionUnlocked(identity.SessionId), MissingPermissions = permissions };
             if (!sessions.TryGetValue(identity.Key, out var previous) || Environment.TickCount64 - previous.At > 5000) Interlocked.Exchange(ref forceHeartbeat, 1);
+            else if (!(previous.Tick.MissingPermissions ?? []).SequenceEqual(permissions ?? [])) Interlocked.Exchange(ref forceHeartbeat, 1);
             sessions[identity.Key] = new(identity, tick, Environment.TickCount64);
             if (foreground is not null)
             {

@@ -81,6 +81,13 @@
 "Grant all" = "Permitir tudo";
 "Continue" = "Continuar";
 "Allow" = "Permitir";
+"Missing permissions" = "Permissões pendentes";
+"Continue anyway" = "Continuar mesmo assim";
+"Review permissions" = "Revisar permissões";
+"Notifications are off: no warnings about remaining time, extra time or protection problems." = "As notificações estão desativadas: sem avisos sobre tempo restante, tempo extra ou problemas de proteção.";
+"Location is set to \"While Using\": locating this device in the background may be unavailable." = "A localização está em \"Durante o uso\": localizar este dispositivo em segundo plano pode não funcionar.";
+"Location is off: guardians cannot locate this device or see the Wi-Fi name." = "A localização está desativada: os responsáveis não podem localizar o dispositivo nem ver o nome do Wi-Fi.";
+"The DNS profile is not enabled, so the configured NextDNS filtering will not work." = "O perfil de DNS não está ativado, então o filtro NextDNS configurado não vai funcionar.";
 
 /* NextDNS */
 "NextDNS" = "NextDNS";

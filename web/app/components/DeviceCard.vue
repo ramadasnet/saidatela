@@ -82,6 +82,7 @@ async function remove() {
             </div>
             <span v-if="device.status === 'pending'" class="badge badge-sun">{{ t("dashboard.devices.waitingPairing") }}</span>
             <span v-else-if="!device.protection.active" class="badge badge-coral">{{ t("dashboard.devices.paused") }}</span>
+            <span v-else-if="device.lastHeartbeat?.missingPermissions?.length" class="badge badge-sun">{{ t("dashboard.devices.limitedProtection") }}</span>
             <span v-else class="badge badge-teal"><ShieldCheck :size="13" /> {{ t("dashboard.devices.protected") }}</span>
         </div>
 
@@ -128,6 +129,13 @@ async function remove() {
             {{ t(device.protection.disabledBy === "pin" ? "dashboard.devices.pausedPin" : "dashboard.devices.pausedCode", {ago: timeAgo(device.protection.disabledAt)}) }}
             {{ device.protection.reactivateAt ? t("dashboard.devices.resumesAt", {time: dateTime(device.protection.reactivateAt)}) : t("dashboard.devices.noAutoResume") }}
         </p>
+        <div v-if="device.status === 'active' && device.lastHeartbeat?.missingPermissions?.length" class="alert alert-warn device-permissions">
+            <strong>{{ t("dashboard.devices.missingPermissions") }}</strong>
+            <ul>
+                <li v-for="permission in device.lastHeartbeat.missingPermissions" :key="permission">{{ t(`dashboard.devices.permissions.${permission === "location" && device.platform === "windows" ? "location_windows" : permission}`) }}</li>
+            </ul>
+            <span>{{ t("dashboard.devices.missingPermissionsHint") }}</span>
+        </div>
 
         <div v-if="pairing && device.status === 'pending'" class="qr-box">
             <img :src="pairing.qr" :alt="t('dashboard.devices.qrAlt')" />
