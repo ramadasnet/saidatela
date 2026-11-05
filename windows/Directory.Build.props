@@ -1,0 +1,26 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version>1.0.0</Version>
+    <SdtApiBaseUrl Condition="'$(SdtApiBaseUrl)' == ''">http://localhost:3010</SdtApiBaseUrl>
+    <SdtPairScheme Condition="'$(SdtPairScheme)' == ''">saidatela</SdtPairScheme>
+    <SdtHeartbeatActiveSeconds Condition="'$(SdtHeartbeatActiveSeconds)' == ''">60</SdtHeartbeatActiveSeconds>
+    <SdtHeartbeatIdleMinutes Condition="'$(SdtHeartbeatIdleMinutes)' == ''">15</SdtHeartbeatIdleMinutes>
+    <SdtAppsSyncHours Condition="'$(SdtAppsSyncHours)' == ''">24</SdtAppsSyncHours>
+    <SdtLocationTimeoutSeconds Condition="'$(SdtLocationTimeoutSeconds)' == ''">30</SdtLocationTimeoutSeconds>
+    <SdtDohBaseUrl Condition="'$(SdtDohBaseUrl)' == ''">https://dns.nextdns.io</SdtDohBaseUrl>
+    <SdtIdleThresholdSeconds Condition="'$(SdtIdleThresholdSeconds)' == ''">300</SdtIdleThresholdSeconds>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="SdtApiBaseUrl" Value="$(SdtApiBaseUrl)" />
+    <AssemblyMetadata Include="SdtPairScheme" Value="$(SdtPairScheme)" />
+    <AssemblyMetadata Include="SdtHeartbeatActiveSeconds" Value="$(SdtHeartbeatActiveSeconds)" />
+    <AssemblyMetadata Include="SdtHeartbeatIdleMinutes" Value="$(SdtHeartbeatIdleMinutes)" />
+    <AssemblyMetadata Include="SdtAppsSyncHours" Value="$(SdtAppsSyncHours)" />
+    <AssemblyMetadata Include="SdtLocationTimeoutSeconds" Value="$(SdtLocationTimeoutSeconds)" />
+    <AssemblyMetadata Include="SdtDohBaseUrl" Value="$(SdtDohBaseUrl)" />
+    <AssemblyMetadata Include="SdtIdleThresholdSeconds" Value="$(SdtIdleThresholdSeconds)" />
+  </ItemGroup>
+</Project>

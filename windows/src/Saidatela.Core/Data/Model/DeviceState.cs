@@ -1,0 +1,66 @@
+using System.Text.Json.Nodes;
+
+namespace Saidatela.Core.Data.Model;
+
+/// <summary>Full device state returned by the server and cached for offline enforcement.</summary>
+public record DeviceState
+{
+    public string Revision { get; init; } = "";
+    public string ServerTime { get; init; } = "";
+    public string Timezone { get; init; } = "UTC";
+    public DeviceInfo Device { get; init; } = new();
+    public ProtectionState Protection { get; init; } = new();
+    public bool Restricted { get; init; } = true;
+    public Allowance Allowance { get; init; } = new();
+    public TimeWindow? Window { get; init; }
+    public DeviceConfig Config { get; init; } = new();
+    public List<DeviceCommand> Commands { get; init; } = [];
+    public string? AllowAllAppsUntil { get; init; }
+}
+
+public record DeviceInfo(string Id = "", string Name = "", string Platform = "windows", string ChildId = "", string ChildName = "");
+public record ProtectionState(bool Active = true, string? DisabledAt = null, string? DisabledBy = null, string? ReactivateAt = null);
+public record Allowance(string Date = "", int? DailyLimitSeconds = null, int ExtraSeconds = 0, int UsedSeconds = 0, int? RemainingSeconds = null, bool Holiday = false);
+public record TimeWindow(string Start, string End);
+
+/// <summary>Weekly configuration used when the cached allowance belongs to a previous day.</summary>
+public record DeviceConfig
+{
+    public Dictionary<string, int?> DailyLimitMinutes { get; init; } = [];
+    public Dictionary<string, TimeWindow?> Windows { get; init; } = [];
+    public HolidayConfig? Holiday { get; init; }
+    public List<AppPolicy> Apps { get; init; } = [];
+    public SystemPolicy System { get; init; } = new();
+    public NextDnsConfig? NextDns { get; init; }
+    public List<Schedule> Schedules { get; init; } = [];
+    public List<int> ExtraTimePresets { get; init; } = [];
+}
+public record HolidayConfig(bool Enabled = false, string? StartDate = null, string? EndDate = null, int? DailyLimitMinutes = null, TimeWindow? Window = null);
+public record AppPolicy(string AppId, string Policy)
+{
+    public const string AllowAlways = "allow_always";
+    public const string Block = "block";
+}
+public record SystemPolicy(bool SettingsBlocked = false, bool StoreBlocked = false);
+public record NextDnsConfig(bool Enabled = false, string? Code = null);
+public record Schedule
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public List<string> Days { get; init; } = [];
+    public string Start { get; init; } = "";
+    public string End { get; init; } = "";
+    public string Action { get; init; } = "";
+    public List<string> Apps { get; init; } = [];
+    public const string AllowOnly = "allow_only";
+    public const string BlockAll = "block_all";
+}
+public record DeviceCommand(string Id, string Type)
+{
+    public JsonObject Payload { get; init; } = new();
+    public string CreatedAt { get; init; } = "";
+    public const string Locate = "locate";
+    public const string Sync = "sync";
+    public const string ExtraTime = "extra_time";
+    public const string Reactivate = "reactivate";
+}

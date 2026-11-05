@@ -1,0 +1,35 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{423007DF-41D8-4C82-9E29-19ECE1FBEE2C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Saidatela.Core", "src\Saidatela.Core\Saidatela.Core.csproj", "{BF4E98AB-97E2-4090-B890-8E7B4EB78FDD}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{999B8FE3-5B7A-4210-AB6E-2CFB9CA25F16}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Saidatela.Core.Tests", "tests\Saidatela.Core.Tests\Saidatela.Core.Tests.csproj", "{806805E2-5E74-4609-9895-E18F92FCFE5C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BF4E98AB-97E2-4090-B890-8E7B4EB78FDD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BF4E98AB-97E2-4090-B890-8E7B4EB78FDD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BF4E98AB-97E2-4090-B890-8E7B4EB78FDD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BF4E98AB-97E2-4090-B890-8E7B4EB78FDD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{806805E2-5E74-4609-9895-E18F92FCFE5C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{806805E2-5E74-4609-9895-E18F92FCFE5C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{806805E2-5E74-4609-9895-E18F92FCFE5C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{806805E2-5E74-4609-9895-E18F92FCFE5C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{BF4E98AB-97E2-4090-B890-8E7B4EB78FDD} = {423007DF-41D8-4C82-9E29-19ECE1FBEE2C}
+		{806805E2-5E74-4609-9895-E18F92FCFE5C} = {999B8FE3-5B7A-4210-AB6E-2CFB9CA25F16}
+	EndGlobalSection
+EndGlobal
