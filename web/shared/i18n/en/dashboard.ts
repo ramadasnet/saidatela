@@ -202,7 +202,7 @@ export default {
     apps: {
         systemTitle: "System apps and DNS",
         blockSettings: "Block the system Settings app",
-        androidOnly: "(Android only)",
+        androidOnly: "(Android and Windows)",
         blockStore: "Block Play Store / App Store",
         useNextDns: "Use NextDNS",
         nextDnsId: "NextDNS ID",

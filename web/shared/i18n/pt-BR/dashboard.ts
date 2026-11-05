@@ -203,7 +203,7 @@ const dashboard: Messages["dashboard"] = {
     apps: {
         systemTitle: "Apps do sistema e DNS",
         blockSettings: "Bloquear o app Configurações do sistema",
-        androidOnly: "(só Android)",
+        androidOnly: "(Android e Windows)",
         blockStore: "Bloquear Play Store / App Store",
         useNextDns: "Usar NextDNS",
         nextDnsId: "ID do NextDNS",
