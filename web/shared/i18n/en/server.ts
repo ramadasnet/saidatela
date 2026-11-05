@@ -108,7 +108,8 @@ export default {
             title: "Protection tampered",
             device_admin_removed: "On {device} the device administrator was deactivated. Please check the device.",
             accessibility_disabled: "On {device} the accessibility service was turned off. Please check the device.",
-            authorization_revoked: "On {device} the Screen Time authorization was revoked. Please check the device."
+            authorization_revoked: "On {device} the Screen Time authorization was revoked. Please check the device.",
+            service_stopped: "On {device} the Saidatela service was stopped. Please check the device."
         },
         timeRequested: {title: "Extra time requested", message: "{child} asks for {minutes} more minutes"},
         timeApproved: {title: "Extra time approved", message: "{child} received {minutes} more minutes ({by})", messageViaLink: "{child} received {minutes} more minutes (email link)"},

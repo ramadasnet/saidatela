@@ -34,9 +34,9 @@ describe("filterWifiConnections", () => {
     })
 
     test("other event types pass through untouched", () => {
-        const batch = [{type: "vpn_connected", data: {name: "ProtonVPN"}}, wifi("Cafe"), {type: "protection_disabled", data: {method: "pin"}}]
+        const batch = [{type: "vpn_connected", data: {name: "ProtonVPN"}}, wifi("Cafe"), {type: "protection_disabled", data: {method: "pin"}}, {type: "protection_disabled", data: {method: "service_stopped"}}]
         const {events, lastSsid} = filterWifiConnections("Home", batch)
-        expect(events).toHaveLength(3)
+        expect(events).toEqual(batch)
         expect(lastSsid).toBe("Cafe")
     })
 

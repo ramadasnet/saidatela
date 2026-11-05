@@ -1,6 +1,6 @@
 # Saidatela device API
 
-Contract between the child apps (Android, iOS) and the Saidatela web server. This document is the source of truth: the server implementation in `web/server/api/device/` and the clients in `android/` and `ios/` must follow it.
+Contract between the child apps (Android, iOS, Windows) and the Saidatela web server. This document is the source of truth: the server implementation in `web/server/api/device/` and the clients in `android/`, `ios/` and `windows/` must follow it.
 
 ## Conventions
 
@@ -8,7 +8,7 @@ Contract between the child apps (Android, iOS) and the Saidatela web server. Thi
 - All bodies are JSON. All timestamps are ISO 8601 UTC strings (`2026-09-16T19:00:00.000Z`).
 - Local dates are `YYYY-MM-DD`, local clock times are `HH:MM` (24h). Both are always expressed in the family `timezone` (IANA name) returned in the device state. Clients must compute "today" and clock windows using that timezone, not the device timezone.
 - Weekdays are the strings `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`.
-- App identifiers (`appId`) are Android package names (`com.example.app`) or iOS bundle identifiers when known. iOS Screen Time tokens are opaque and never leave the device, see [iOS notes](#ios-notes).
+- App identifiers (`appId`) are Android package names (`com.example.app`), iOS bundle identifiers when known, or lowercase Windows executable names (`chrome.exe`). iOS Screen Time tokens are opaque and never leave the device, see [iOS notes](#ios-notes).
 - Authentication: after pairing, every request sends `Authorization: Bearer <deviceToken>`. The token is a random 48 byte base64url string, stored securely on the device (Android Keystore backed EncryptedSharedPreferences / iOS Keychain).
 - Errors use standard HTTP codes with a JSON body `{"statusCode": 403, "statusMessage": "Invalid or expired pairing code", "message": "Ungültiger oder abgelaufener Kopplungscode"}`. `statusMessage` is always English (HTTP reason phrases are ASCII); `message` is the same text translated into the language the app asked for, and is the one to show to the user.
 - Language: apps send `Accept-Language` with the device languages (for example `pt-BR, en;q=0.8`). The server answers in English, Brazilian Portuguese or German, and falls back to English. Push messages are data only, so the apps localize every text they display themselves.
@@ -46,7 +46,7 @@ No auth. Body:
 }
 ```
 
-`platform` is `android` or `ios`. Response `201`:
+`platform` is `android`, `ios` or `windows`. Response `201`:
 
 ```json
 {
@@ -211,7 +211,7 @@ Rules:
 
 - `wifi_connected`: only when connecting to a **different** SSID than the last one reported. Reconnecting to the same network does not produce a new event. The server enforces this too (against the last SSID it recorded for the device), so duplicate entries in a queued batch are dropped.
 - `vpn_connected`: whenever a VPN other than Saidatela's own DNS tunnel becomes active.
-- `protection_disabled` / `protection_enabled`: the server records these itself when it handles `/api/device/deactivate` and `/api/device/protection`, so clients must **not** send them for PIN, code, auto or manual transitions. Clients only send `protection_disabled` for **tampering** they detect, with `data.method` set to `device_admin_removed` (Android device administrator deactivated), `accessibility_disabled` (Android accessibility service turned off) or `authorization_revoked` (iOS Screen Time authorization revoked). The server notifies the parents dashboard for these.
+- `protection_disabled` / `protection_enabled`: the server records these itself when it handles `/api/device/deactivate` and `/api/device/protection`, so clients must **not** send them for PIN, code, auto or manual transitions. Clients only send `protection_disabled` for **tampering** they detect, with `data.method` set to `device_admin_removed` (Android device administrator deactivated), `accessibility_disabled` (Android accessibility service turned off) `authorization_revoked` (iOS Screen Time authorization revoked) or `service_stopped` (Windows Saidatela service stopped). The server notifies the parents dashboard for these.
 - `app_installed` events are generated **by the server** when `PUT /api/device/apps` reports an app that was not in the previous list. Clients must not send them.
 - `app_blocked` and `apps_allowed` events are generated **by the server** when a parent blocks an app or allows all apps through MCP. Clients must not send them.
 
@@ -344,3 +344,12 @@ The iOS app is built on the Screen Time API (FamilyControls + ManagedSettings + 
 - The dashboard app policy and schedule app pickers are disabled for iOS-only children, but the rest of the configuration (allowance, windows, schedules, holiday mode, system blocks, NextDNS) applies unchanged.
 - Uninstall protection relies on `ManagedSettingsStore.application.denyAppRemoval`. Store blocking uses `appStore.maximumRating = 0` and `appStore.denyInAppPurchases`. Settings blocking is not possible with the Screen Time API and is reported as unsupported.
 - NextDNS uses `NEDNSSettingsManager` with a DoH configuration; iOS asks the user to enable it in Settings once.
+
+## Windows notes
+
+- `appId` is the lowercase executable name, for example `chrome.exe`.
+- Windows has no push notifications or FCM token; state and commands are delivered through heartbeats only.
+- The child must use a standard (non-administrator) Windows account. Administrators can stop the service and are not restricted.
+- Location requests require Windows location services to be enabled.
+- NextDNS uses a local DNS forwarder that sends queries over DNS-over-HTTPS (DoH).
+- The apps inventory combines Start menu shortcuts with apps seen in use.

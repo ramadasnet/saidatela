@@ -110,7 +110,8 @@ const server: Messages["server"] = {
             title: "Schutz manipuliert",
             device_admin_removed: "Auf {device} wurde der Geräteadministrator deaktiviert. Bitte überprüfe das Gerät.",
             accessibility_disabled: "Auf {device} wurde der Bedienungshilfen-Dienst ausgeschaltet. Bitte überprüfe das Gerät.",
-            authorization_revoked: "Auf {device} wurde die Bildschirmzeit-Berechtigung widerrufen. Bitte überprüfe das Gerät."
+            authorization_revoked: "Auf {device} wurde die Bildschirmzeit-Berechtigung widerrufen. Bitte überprüfe das Gerät.",
+            service_stopped: "Auf {device} wurde der Saidatela-Dienst beendet. Bitte überprüfe das Gerät."
         },
         timeRequested: {title: "Extrazeit angefragt", message: "{child} bittet um {minutes} Minuten mehr"},
         timeApproved: {title: "Extrazeit genehmigt", message: "{child} hat {minutes} Minuten mehr bekommen ({by})", messageViaLink: "{child} hat {minutes} Minuten mehr bekommen (E-Mail-Link)"},

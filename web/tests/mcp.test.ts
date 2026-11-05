@@ -372,6 +372,9 @@ describe("MCP protocol", () => {
     })
 
     test("tool argument schemas report the failing field path", () => {
+        expect(toolCalls.add_device!.schema.safeParse({child: "Joe", name: "PC", platform: "windows"}).success).toBe(true)
+        expect(toolCalls.add_device!.schema.safeParse({child: "Joe", name: "PC", platform: ""}).success).toBe(false)
+        expect(toolCalls.add_device!.schema.safeParse({child: "Joe", name: "PC", platform: "macos"}).success).toBe(false)
         const bad = toolCalls.update_child_config!.schema.safeParse({child: "Joe", config: {system: {settingsBlocked: "yes"}}})
         expect(bad.success).toBe(false)
         expect(bad.error?.issues[0]?.path.join(".")).toBe("config.system.settingsBlocked")

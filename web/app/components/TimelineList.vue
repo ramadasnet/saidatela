@@ -73,6 +73,9 @@ function describe(event: TimelineEvent): string {
             if (data.method === "authorization_revoked") {
                 return t("dashboard.timeline.events.authorizationRevoked")
             }
+            if (data.method === "service_stopped") {
+                return t("dashboard.timeline.events.serviceStopped")
+            }
             const pin = data.method === "pin"
             if (data.reactivateAt) {
                 return t(pin ? "dashboard.timeline.events.pausedPinUntil" : "dashboard.timeline.events.pausedCodeUntil", {time: dateTime(String(data.reactivateAt))})

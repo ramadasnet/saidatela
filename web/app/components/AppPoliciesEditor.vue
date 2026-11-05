@@ -107,7 +107,7 @@ async function save() {
                             <span class="muted mono" style="font-size: 0.75rem">{{ app.appId }}</span>
                         </td>
                         <td>
-                            <span v-for="platform in app.platforms" :key="platform" class="badge badge-gray" style="margin-right: 4px">{{ platform === "ios" ? "iOS" : "Android" }}</span>
+                            <span v-for="platform in app.platforms" :key="platform" class="badge badge-gray" style="margin-right: 4px">{{ t(`dashboard.devices.${platform}`) }}</span>
                         </td>
                         <td>
                             <select class="select" :value="policyOf(app.appId)" @change="setPolicy(app.appId, $event)">

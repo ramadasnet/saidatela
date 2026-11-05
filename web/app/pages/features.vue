@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Feature matrix for Android and iOS.
+// Feature matrix for Android, iOS and Windows.
 import {ArrowRight, Check, Info, Minus, TriangleAlert} from "lucide-vue-next"
 import type {MessageKey, Messages} from "~~/shared/i18n"
 
@@ -12,22 +12,22 @@ type Support = "yes" | "partial" | "no"
 type RowId = keyof Messages["site"]["features"]["rows"]
 
 // Platform support per feature; `note` marks rows with a platform caveat in the dictionary.
-const rows: {id: RowId; android: Support; ios: Support; note?: boolean}[] = [
-    {id: "budget", android: "yes", ios: "yes", note: true},
-    {id: "extraTime", android: "yes", ios: "yes"},
-    {id: "hours", android: "yes", ios: "yes"},
-    {id: "holiday", android: "yes", ios: "yes"},
-    {id: "appPolicies", android: "yes", ios: "partial", note: true},
-    {id: "blockSettings", android: "yes", ios: "no", note: true},
-    {id: "blockStore", android: "yes", ios: "yes"},
-    {id: "nextdns", android: "yes", ios: "partial", note: true},
-    {id: "schedules", android: "yes", ios: "yes"},
-    {id: "location", android: "yes", ios: "yes"},
-    {id: "timeline", android: "yes", ios: "partial", note: true},
-    {id: "tamper", android: "yes", ios: "partial", note: true},
-    {id: "pin", android: "yes", ios: "yes"},
-    {id: "notifications", android: "yes", ios: "yes"},
-    {id: "mcp", android: "yes", ios: "yes"}
+const rows: {id: RowId; android: Support; ios: Support; windows: Support; note?: boolean}[] = [
+    {id: "budget", android: "yes", ios: "yes", windows: "yes", note: true},
+    {id: "extraTime", android: "yes", ios: "yes", windows: "yes"},
+    {id: "hours", android: "yes", ios: "yes", windows: "yes"},
+    {id: "holiday", android: "yes", ios: "yes", windows: "yes"},
+    {id: "appPolicies", android: "yes", ios: "partial", windows: "yes", note: true},
+    {id: "blockSettings", android: "yes", ios: "no", windows: "yes", note: true},
+    {id: "blockStore", android: "yes", ios: "yes", windows: "yes"},
+    {id: "nextdns", android: "yes", ios: "partial", windows: "yes", note: true},
+    {id: "schedules", android: "yes", ios: "yes", windows: "yes"},
+    {id: "location", android: "yes", ios: "yes", windows: "yes", note: true},
+    {id: "timeline", android: "yes", ios: "partial", windows: "yes", note: true},
+    {id: "tamper", android: "yes", ios: "partial", windows: "partial", note: true},
+    {id: "pin", android: "yes", ios: "yes", windows: "yes"},
+    {id: "notifications", android: "yes", ios: "yes", windows: "yes"},
+    {id: "mcp", android: "yes", ios: "yes", windows: "yes"}
 ]
 const rowText = (id: RowId, field: "name" | "description" | "note") => t(`site.features.rows.${id}.${field}` as MessageKey)
 </script>
@@ -47,6 +47,7 @@ const rowText = (id: RowId, field: "name" | "description" | "note") => t(`site.f
                     <th>{{ t("site.features.feature") }}</th>
                     <th style="width: 130px">Android</th>
                     <th style="width: 130px">iOS</th>
+                    <th style="width: 130px">Windows</th>
                 </tr>
             </thead>
             <tbody>
@@ -56,8 +57,8 @@ const rowText = (id: RowId, field: "name" | "description" | "note") => t(`site.f
                         <p class="muted" style="margin: 4px 0 0; font-size: 0.92rem">{{ rowText(row.id, "description") }}</p>
                         <p v-if="row.note" class="feature-note"><Info :size="14" /> {{ rowText(row.id, "note") }}</p>
                     </td>
-                    <td v-for="platform in ['android', 'ios'] as const" :key="platform">
-                        <span class="platform-label">{{ platform === "android" ? "Android" : "iOS" }}</span>
+                    <td v-for="platform in ['android', 'ios', 'windows'] as const" :key="platform">
+                        <span class="platform-label">{{ t(`dashboard.devices.${platform}`) }}</span>
                         <span v-if="row[platform] === 'yes'" class="badge badge-teal"><Check :size="13" /> {{ t("site.features.yes") }}</span>
                         <span v-else-if="row[platform] === 'partial'" class="badge badge-sun"><TriangleAlert :size="13" /> {{ t("site.features.partial") }}</span>
                         <span v-else class="badge"><Minus :size="13" /> {{ t("site.features.no") }}</span>

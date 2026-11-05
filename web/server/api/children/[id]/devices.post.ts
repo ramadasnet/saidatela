@@ -6,7 +6,7 @@ import {registerDevice} from "../../../domain/devices/manage"
 
 const bodySchema = z.object({
     name: z.string().trim().min(1).max(60),
-    platform: z.enum(["android", "ios"])
+    platform: z.enum(["android", "ios", "windows"])
 })
 
 export default defineEventHandler(async (event) => {
