@@ -75,7 +75,7 @@ async function remove() {
                     <button class="icon-button" type="button" :title="t('dashboard.devices.rename')" :aria-label="t('dashboard.devices.renameLabel')" @click="renaming = true"><Pencil :size="13" /></button>
                 </h3>
                 <div class="device-meta">
-                    <span class="badge badge-gray">{{ device.platform === "ios" ? "iOS" : "Android" }}</span>
+                    <span class="badge badge-gray">{{ t(`dashboard.devices.${device.platform}`) }}</span>
                     <span v-if="device.model">{{ device.model }}</span>
                     <span v-if="device.osVersion">{{ t("dashboard.devices.os", {version: device.osVersion}) }}</span>
                 </div>

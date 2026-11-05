@@ -110,7 +110,8 @@ const server: Messages["server"] = {
             title: "Proteção violada",
             device_admin_removed: "No {device}, o administrador do dispositivo foi desativado. Verifique o dispositivo.",
             accessibility_disabled: "No {device}, o serviço de acessibilidade foi desligado. Verifique o dispositivo.",
-            authorization_revoked: "No {device}, a autorização do Tempo de Uso foi revogada. Verifique o dispositivo."
+            authorization_revoked: "No {device}, a autorização do Tempo de Uso foi revogada. Verifique o dispositivo.",
+            service_stopped: "No {device}, o serviço do Saidatela foi interrompido. Verifique o dispositivo."
         },
         timeRequested: {title: "Tempo extra solicitado", message: "{child} pede mais {minutes} minutos"},
         timeApproved: {title: "Tempo extra aprovado", message: "{child} recebeu mais {minutes} minutos ({by})", messageViaLink: "{child} recebeu mais {minutes} minutos (link do e-mail)"},

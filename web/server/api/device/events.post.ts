@@ -20,7 +20,8 @@ const bodySchema = z.object({events: z.array(eventSchema).min(1).max(100)})
 const tamperMethods: Record<string, MessageKey> = {
     device_admin_removed: "server.notifications.tampered.device_admin_removed",
     accessibility_disabled: "server.notifications.tampered.accessibility_disabled",
-    authorization_revoked: "server.notifications.tampered.authorization_revoked"
+    authorization_revoked: "server.notifications.tampered.authorization_revoked",
+    service_stopped: "server.notifications.tampered.service_stopped"
 }
 
 export default defineEventHandler(async (event) => {

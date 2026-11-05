@@ -308,7 +308,7 @@ export const mcpTools: McpToolDefinition[] = [
             properties: {
                 child: childProperty,
                 name: {type: "string", description: "Device name, up to 60 characters"},
-                platform: {type: "string", enum: ["android", "ios"], description: "The child app's platform"}
+                platform: {type: "string", enum: ["android", "ios", "windows"], description: "The child app's platform"}
             },
             required: ["child", "name", "platform"]
         },

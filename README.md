@@ -1,6 +1,6 @@
 # Saidatela
 
-Protect your child devices! Saidatela is a parental control platform: native child apps for Android and iOS paired with a parents dashboard on the web.
+Protect your child devices! Saidatela is a parental control platform: native child apps for Android, iOS and Windows paired with a parents dashboard on the web.
 
 ## Repository layout
 
@@ -8,6 +8,7 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | [`web/`](web/README.md)                    | Nuxt 4 + Bun web app: landing, features, pricing, support, parents dashboard, parent API, device API, Creem billing |
 | [`android/`](android/README.md)            | Kotlin + Jetpack Compose child app (Device Admin, Accessibility Service, local DNS VPN for NextDNS)                 |
+| [`windows/`](windows/README.md)            | Native Windows child app (Windows service, desktop agent and local DNS forwarder for NextDNS)                       |
 | [`ios/`](ios/README.md)                    | Swift + SwiftUI child app built on the Screen Time API (FamilyControls, ManagedSettings, DeviceActivity)            |
 | [`docs/device-api.md`](docs/device-api.md) | The contract between the child apps and the server                                                                  |
 | `REQUIREMENTS.md`                          | Product requirements                                                                                                |
@@ -23,7 +24,7 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 - Location requests shown on a map, and a timeline of app installs, Wi-Fi networks, VPNs, protection pauses and extra time.
 - Offline PIN and online one time codes to pause protection, with mandatory auto reactivation for PIN unlocks and a dashboard notification.
 - Plans: Free (1 parent, 1 child, 1 device, no custom schedules), Plus (2 parents, 2 children, 2 devices per child, 39 EUR/year), Max (3 parents, 10 children, 10 devices per child, MCP server for AI assistants, 59 EUR/year), billed through Creem (merchant of record).
-- Available in English, Brazilian Portuguese and German: website, dashboard, emails, notifications and both child apps. See [web/README.md](web/README.md#translations) to add a language.
+- Available in English, Brazilian Portuguese and German: website, dashboard, emails, notifications and all child apps. See [web/README.md](web/README.md#translations) to add a language.
 
 ## Quick start
 
@@ -33,4 +34,4 @@ bun run dev        # web app on http://localhost:3010, local SQLite unless D1 cr
 bun run check      # typecheck + unit tests
 ```
 
-See `web/README.md` for settings (SetMeUp), `android/README.md` and `ios/README.md` for building the apps.
+See `web/README.md` for settings (SetMeUp), `android/README.md`, `ios/README.md` and [`windows/README.md`](windows/README.md) for building the apps.

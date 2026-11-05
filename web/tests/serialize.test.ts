@@ -49,10 +49,12 @@ describe("mergeInstalledApps", () => {
                     {appId: "com.b", name: "B"}
                 ]
             }),
-            device({platform: "ios", apps: [{appId: "com.whatsapp", name: "WhatsApp"}]})
+            device({platform: "ios", apps: [{appId: "com.whatsapp", name: "WhatsApp"}]}),
+            device({platform: "windows", apps: [{appId: "chrome.exe", name: "Chrome"}]})
         ])
         expect(apps).toEqual([
             {appId: "com.b", name: "B", platforms: ["android"]},
+            {appId: "chrome.exe", name: "Chrome", platforms: ["windows"]},
             {appId: "com.whatsapp", name: "WhatsApp", platforms: ["android", "ios"]}
         ])
     })

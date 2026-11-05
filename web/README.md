@@ -1,6 +1,6 @@
 # Saidatela web
 
-Nuxt 4 application running on Bun: public website, parents dashboard, parent API and the device API consumed by the Android and iOS child apps.
+Nuxt 4 application running on Bun: public website, parents dashboard, parent API and the device API consumed by the Android, iOS and Windows child apps.
 
 ## Stack
 
