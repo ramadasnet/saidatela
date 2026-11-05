@@ -189,7 +189,7 @@ class EnforcementController(
         val previous = mutableActiveBlock.value
         mutableActiveBlock.value = ActiveBlock(packageName, reason, now)
 
-        val recentlyShown = previous != null && previous.reason == reason && now - previous.at < RELAUNCH_DEBOUNCE_MILLIS
+        val recentlyShown = previous != null && previous.packageName == packageName && previous.reason == reason && now - previous.at < RELAUNCH_DEBOUNCE_MILLIS
         val wentHome = try {
             homeAction?.invoke() ?: false
         } catch (error: Exception) {
