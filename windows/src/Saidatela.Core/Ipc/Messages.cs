@@ -8,7 +8,7 @@ namespace Saidatela.Core.Ipc;
 public record IpcRequest(string Id, string Type, JsonElement Payload);
 public record IpcResponse(string Id, bool Ok, JsonElement? Payload = null, string? Error = null);
 public record ForegroundApp(string AppId, string Name, int Pid, long Hwnd);
-public record TickRequest(ForegroundApp? Foreground, double IdleSeconds, bool Locked, string Language);
+public record TickRequest(ForegroundApp? Foreground, double IdleSeconds, bool Locked, string Language, List<string>? MissingPermissions = null);
 public record PairIpcRequest(string Code, string? ApiBaseUrl = null, string? Name = null);
 public record SetOnboardingStepRequest(string Step);
 public record SetPinRequest(string Pin, string? ParentToken = null);

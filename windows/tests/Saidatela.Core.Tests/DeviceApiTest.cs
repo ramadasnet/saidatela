@@ -102,6 +102,16 @@ public class DeviceApiTest
         await Assert.ThrowsAsync<JsonException>(() => api.GetState());
     }
     [Fact]
+    public void HeartbeatMissingPermissionsEncoding()
+    {
+        var missing = JsonSerializer.Serialize(new HeartbeatRequest("2026-09-16", 60) { MissingPermissions = ["location", "notifications"] }, JsonConfig.Options);
+        Assert.Contains("\"missingPermissions\":[\"location\",\"notifications\"]", missing);
+        var cleared = JsonSerializer.Serialize(new HeartbeatRequest("2026-09-16", 60) { MissingPermissions = [] }, JsonConfig.Options);
+        Assert.Contains("\"missingPermissions\":[]", cleared);
+        var minimal = JsonSerializer.Serialize(new HeartbeatRequest("2026-09-16", 60), JsonConfig.Options);
+        Assert.DoesNotContain("missingPermissions", minimal);
+    }
+    [Fact]
     public void BuildDefaultsAndOriginPolicy()
     {
         Assert.Equal("saidatela", BuildConfig.PairScheme);

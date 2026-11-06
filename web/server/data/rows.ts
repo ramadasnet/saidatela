@@ -477,7 +477,10 @@ export function deviceSet(patch: DevicePatch): {sql: string; params: (string | n
         assign("pin_configured", patch.pinConfigured ? 1 : 0, columns, params)
     }
     assign("last_seen_at", dateColumn(patch.lastSeenAt), columns, params)
-    if (patch.lastHeartbeat !== undefined) {
+    if (patch.lastHeartbeat && patch.lastHeartbeat.missingPermissions === undefined) {
+        columns.push("last_heartbeat = json_patch(?, json_object('missingPermissions', json_extract(last_heartbeat, '$.missingPermissions')))")
+        params.push(heartbeatToJson(patch.lastHeartbeat))
+    } else if (patch.lastHeartbeat !== undefined) {
         assign("last_heartbeat", patch.lastHeartbeat ? heartbeatToJson(patch.lastHeartbeat) : null, columns, params)
     }
     if (patch.lastLocation !== undefined) {

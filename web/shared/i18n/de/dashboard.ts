@@ -275,7 +275,25 @@ const dashboard: Messages["dashboard"] = {
         removeConfirm: "{name} entfernen? Die App koppelt sich ab und schützt das Gerät nicht mehr.",
         locationRequested: "Standort angefragt. Die Karte aktualisiert sich, sobald das Gerät antwortet.",
         resumed: "Schutz fortgesetzt.",
-        renamed: "Gerät umbenannt."
+        renamed: "Gerät umbenannt.",
+        limitedProtection: "Eingeschränkter Schutz",
+        missingPermissions: "Fehlende Berechtigungen auf diesem Gerät:",
+        missingPermissionsHint: "Öffne die Saidatela-App auf dem Gerät und prüfe die Berechtigungen.",
+        permissions: {
+            usage_access: "Nutzungszugriff ist aus: die Bildschirmzeit kann nicht gemessen werden.",
+            accessibility: "Bedienungshilfe ist aus: Apps werden nicht in Echtzeit geschlossen und der Manipulationsschutz für die Einstellungen ist eingeschränkt.",
+            overlay: "Einblenden über anderen Apps ist aus: der Sperrbildschirm kann nicht erscheinen.",
+            device_admin: "Geräteadministrator ist aus: Schutz vor Deinstallation und Erkennung entfernter Adminrechte fehlen.",
+            notifications: "Benachrichtigungen sind aus: Zeitwarnungen und Schutzhinweise erscheinen eventuell nicht.",
+            location: "Standort ist aus: Ortungsanfragen und der WLAN-Name sind nicht verfügbar.",
+            location_windows: "Standort ist aus: Ortungsanfragen sind nicht verfügbar.",
+            background_location: "Hintergrund-Standort ist eingeschränkt: das Orten bei geschlossener App ist eventuell nicht verfügbar.",
+            battery: "Akkuoptimierung ist an: Überwachung und Synchronisationen können sich verzögern.",
+            vpn: "DNS-Filterung ist aus: die konfigurierte NextDNS-Filterung funktioniert nicht.",
+            screen_time: "Screen-Time-Erlaubnis fehlt: Apps und Zeitlimits werden nicht durchgesetzt.",
+            next_dns: "Das NextDNS-Profil ist nicht aktiviert: die konfigurierte Filterung funktioniert nicht.",
+            standard_account: "Das Kind nutzt ein Administratorkonto: Bildschirmzeit und App-Sperren greifen nicht."
+        }
     },
     map: {
         title: "Karte",

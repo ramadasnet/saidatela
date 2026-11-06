@@ -81,6 +81,13 @@
 "Grant all" = "Grant all";
 "Continue" = "Continue";
 "Allow" = "Allow";
+"Missing permissions" = "Missing permissions";
+"Continue anyway" = "Continue anyway";
+"Review permissions" = "Review permissions";
+"Notifications are off: no warnings about remaining time, extra time or protection problems." = "Notifications are off: no warnings about remaining time, extra time or protection problems.";
+"Location is set to \"While Using\": locating this device in the background may be unavailable." = "Location is set to \"While Using\": locating this device in the background may be unavailable.";
+"Location is off: guardians cannot locate this device or see the Wi-Fi name." = "Location is off: guardians cannot locate this device or see the Wi-Fi name.";
+"The DNS profile is not enabled, so the configured NextDNS filtering will not work." = "The DNS profile is not enabled, so the configured NextDNS filtering will not work.";
 
 /* NextDNS */
 "NextDNS" = "NextDNS";

@@ -14,6 +14,7 @@ public record HeartbeatRequest(string Date, int UsedSecondsToday)
     public string? AppVersion { get; init; }
     public string? OsVersion { get; init; }
     public List<AppUsageEntry>? AppUsage { get; init; }
+    public List<string>? MissingPermissions { get; init; }
 }
 public record AppUsageEntry(string AppId, int UsedSeconds);
 public record NetworkInfo(string Type, string? Ssid = null);

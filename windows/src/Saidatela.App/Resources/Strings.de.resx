@@ -387,6 +387,36 @@
   <data name="permission_battery_title" xml:space="preserve">
     <value>Akkuoptimierung ignorieren</value>
   </data>
+  <data name="permission_consequence_accessibility" xml:space="preserve">
+    <value>Gesperrte Apps werden nicht in Echtzeit geschlossen und der Manipulationsschutz für die Einstellungen ist eingeschränkt; ein langsamerer Fallback bleibt aktiv.</value>
+  </data>
+  <data name="permission_consequence_background_location" xml:space="preserve">
+    <value>Das Gerät kann nicht zuverlässig geortet werden, solange die App im Hintergrund ist.</value>
+  </data>
+  <data name="permission_consequence_battery" xml:space="preserve">
+    <value>Hintergrundüberwachung und Synchronisationen können sich verzögern.</value>
+  </data>
+  <data name="permission_consequence_device_admin" xml:space="preserve">
+    <value>Der Schutz vor Deinstallation und die Erkennung entfernter Adminrechte sind nicht verfügbar.</value>
+  </data>
+  <data name="permission_consequence_location" xml:space="preserve">
+    <value>Erziehungsberechtigte können den Standort dieses Geräts nicht anfragen.</value>
+  </data>
+  <data name="permission_consequence_notifications" xml:space="preserve">
+    <value>Warnungen zu Restzeit und Extrazeit erscheinen eventuell nicht; Benachrichtigungseinstellungen oder die Fokus-Assistenz können sie unterdrücken.</value>
+  </data>
+  <data name="permission_consequence_overlay" xml:space="preserve">
+    <value>Der Sperrbildschirm kann nicht über anderen Apps angezeigt werden, der Schutz kann nicht laufen.</value>
+  </data>
+  <data name="permission_consequence_standard_account" xml:space="preserve">
+    <value>Dieses Konto ist ein Administratorkonto: Bildschirmzeit und App-Sperren greifen nicht.</value>
+  </data>
+  <data name="permission_consequence_usage" xml:space="preserve">
+    <value>Die Bildschirmzeit kann nicht gemessen werden, der Schutz kann nicht laufen.</value>
+  </data>
+  <data name="permission_consequence_vpn" xml:space="preserve">
+    <value>Die konfigurierte NextDNS-Filterung funktioniert nicht.</value>
+  </data>
   <data name="permission_device_admin_text" xml:space="preserve">
     <value>Erschwert es dem Kind, Saidatela zu deinstallieren oder zu deaktivieren.</value>
   </data>
@@ -423,6 +453,9 @@
   <data name="permission_vpn_title" xml:space="preserve">
     <value>DNS-Filter (VPN)</value>
   </data>
+  <data name="permissions_continue_anyway" xml:space="preserve">
+    <value>Trotzdem fortfahren</value>
+  </data>
   <data name="permissions_grant" xml:space="preserve">
     <value>Erteilen</value>
   </data>
@@ -432,11 +465,17 @@
   <data name="permissions_missing" xml:space="preserve">
     <value>Fehlt</value>
   </data>
+  <data name="permissions_missing_optional_title" xml:space="preserve">
+    <value>Fehlende Berechtigungen</value>
+  </data>
   <data name="permissions_missing_required" xml:space="preserve">
     <value>Erteile alle erforderlichen Berechtigungen, um fortzufahren.</value>
   </data>
   <data name="permissions_required" xml:space="preserve">
     <value>{0} (erforderlich)</value>
+  </data>
+  <data name="permissions_review" xml:space="preserve">
+    <value>Berechtigungen prüfen</value>
   </data>
   <data name="permissions_subtitle" xml:space="preserve">
     <value>Saidatela braucht diese Berechtigungen, um das Gerät zu schützen. Erforderliche sind markiert, die anderen verbessern die Nutzung.</value>
@@ -533,6 +572,12 @@
   </data>
   <data name="setup_location_text" xml:space="preserve">
     <value>Aktiviere die Windows-Positionsdienste, damit Erziehungsberechtigte den Standort dieses Geräts anfragen können.</value>
+  </data>
+  <data name="setup_notifications_off" xml:space="preserve">
+    <value>Benachrichtigungseinstellungen prüfen</value>
+  </data>
+  <data name="setup_notifications_on" xml:space="preserve">
+    <value>Benachrichtigungen sind aktiviert</value>
   </data>
   <data name="setup_open_settings" xml:space="preserve">
     <value>Einstellungen öffnen</value>

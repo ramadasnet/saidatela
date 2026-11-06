@@ -49,6 +49,13 @@ EXTRA = {
     "setup_complete": ("Ready", "Bereit", "Pronto"),
     "protection_reactivate": ("Resume protection", "Schutz fortsetzen", "Retomar proteção"),
     "error_location_unavailable": ("Location is unavailable.", "Der Standort ist nicht verfügbar.", "A localização não está disponível."),
+    "permissions_continue_anyway": ("Continue anyway", "Trotzdem fortfahren", "Continuar mesmo assim"),
+    "permissions_review": ("Review permissions", "Berechtigungen prüfen", "Revisar permissões"),
+    "setup_notifications_on": ("Notifications are on", "Benachrichtigungen sind aktiviert", "Notificações ativadas"),
+    "setup_notifications_off": ("Check notification settings", "Benachrichtigungseinstellungen prüfen", "Verificar configurações de notificação"),
+    "permission_consequence_location": ("Guardians cannot request this device’s location.", "Erziehungsberechtigte können den Standort dieses Geräts nicht anfragen.", "Os responsáveis não podem solicitar a localização deste dispositivo."),
+    "permission_consequence_notifications": ("Time warnings and extra-time alerts may not appear; notification settings or Focus Assist can suppress them.", "Warnungen zu Restzeit und Extrazeit erscheinen eventuell nicht; Benachrichtigungseinstellungen oder die Fokus-Assistenz können sie unterdrücken.", "Avisos de tempo restante e de tempo extra podem não aparecer; as configurações de notificação ou a Assistência de foco podem suprimi-los."),
+    "permission_consequence_standard_account": ("This account is an administrator: screen time and app blocking do not apply.", "Dieses Konto ist ein Administratorkonto: Bildschirmzeit und App-Sperren greifen nicht.", "Esta conta é de administrador: o tempo de tela e o bloqueio de apps não se aplicam."),
 }
 
 def android_text(element):

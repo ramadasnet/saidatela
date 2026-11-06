@@ -2437,6 +2437,17 @@ main {
 .device-actions .button-danger {
     margin-left: auto;
 }
+.device-permissions ul {
+    margin: 6px 0 4px;
+    padding-left: 18px;
+}
+.device-permissions li {
+    margin-bottom: 2px;
+}
+.device-permissions > span {
+    color: var(--ink-2);
+    font-size: 0.84rem;
+}
 .qr-box {
     display: grid;
     justify-items: center;

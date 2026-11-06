@@ -114,6 +114,20 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(ackObject?["error"] as? String, "Location permission denied")
     }
 
+    func testHeartbeatMissingPermissionsEncoding() throws {
+        let withMissing = HeartbeatRequest(date: LocalDate(string: "2026-09-16")!, usedSecondsToday: 10, missingPermissions: ["screen_time", "notifications"])
+        let object = try JSONSerialization.jsonObject(with: JSONCoding.encoder.encode(withMissing)) as? [String: Any]
+        XCTAssertEqual(object?["missingPermissions"] as? [String], ["screen_time", "notifications"])
+
+        let cleared = HeartbeatRequest(date: LocalDate(string: "2026-09-16")!, usedSecondsToday: 10, missingPermissions: [])
+        let clearedObject = try JSONSerialization.jsonObject(with: JSONCoding.encoder.encode(cleared)) as? [String: Any]
+        XCTAssertEqual(clearedObject?["missingPermissions"] as? [String], [])
+
+        let minimal = HeartbeatRequest(date: LocalDate(string: "2026-09-16")!, usedSecondsToday: 10)
+        let minimalObject = try JSONSerialization.jsonObject(with: JSONCoding.encoder.encode(minimal)) as? [String: Any]
+        XCTAssertNil(minimalObject?["missingPermissions"])
+    }
+
     func testErrorMapping() throws {
         XCTAssertThrowsError(try APIClient.validate(status: 401, headers: [:], data: Data())) { error in
             XCTAssertEqual(error as? APIError, .unauthorized)

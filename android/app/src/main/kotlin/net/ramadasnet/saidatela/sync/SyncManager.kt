@@ -31,6 +31,7 @@ import net.ramadasnet.saidatela.system.ChildNotifications
 import net.ramadasnet.saidatela.system.DeviceInfoProvider
 import net.ramadasnet.saidatela.system.LocationReporter
 import net.ramadasnet.saidatela.system.NetworkSnapshot
+import net.ramadasnet.saidatela.system.PermissionChecker
 
 /**
  * Orchestrates the conversation with the server: heartbeats, state refresh, command handling, installed apps,
@@ -52,6 +53,7 @@ class SyncManager(
     private val deviceInfo: DeviceInfoProvider,
     private val foreground: ForegroundTracker,
     private val unlinker: Unlinker,
+    private val permissions: PermissionChecker,
     private val networkSnapshot: () -> NetworkSnapshot
 ) {
     private val heartbeatMutex = Mutex()
@@ -74,6 +76,7 @@ class SyncManager(
                 usage.persist()
                 val network = networkSnapshot()
                 val cached = stateStore.read()
+                val nextDns = cached?.config?.nextDns
                 val request = HeartbeatRequest(
                     date = usage.effectiveDate,
                     usedSecondsToday = usage.usedSeconds(),
@@ -84,7 +87,8 @@ class SyncManager(
                     protection = cached?.protection?.let { ProtectionReport(active = it.active, reactivateAt = it.reactivateAt) },
                     pinConfigured = secureStore.hasPin,
                     appVersion = deviceInfo.appVersion,
-                    osVersion = deviceInfo.osVersion
+                    osVersion = deviceInfo.osVersion,
+                    missingPermissions = permissions.missingPermissions(nextDns != null && nextDns.enabled && !nextDns.code.isNullOrBlank())
                 )
                 val state = api.heartbeat(request)
                 applyState(state)

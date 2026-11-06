@@ -276,7 +276,25 @@ const dashboard: Messages["dashboard"] = {
         removeConfirm: "Remover {name}? O app vai se desvincular e deixar de proteger o dispositivo.",
         locationRequested: "Localização solicitada. O mapa é atualizado quando o dispositivo responder.",
         resumed: "Proteção retomada.",
-        renamed: "Dispositivo renomeado."
+        renamed: "Dispositivo renomeado.",
+        limitedProtection: "Proteção limitada",
+        missingPermissions: "Permissões pendentes neste dispositivo:",
+        missingPermissionsHint: "Abra o app Saidatela no dispositivo e revise as permissões.",
+        permissions: {
+            usage_access: "Acesso ao uso desativado: o tempo de tela não pode ser medido.",
+            accessibility: "Acessibilidade desativada: apps não são fechados em tempo real e a proteção das Configurações fica limitada.",
+            overlay: "Sobreposição a outros apps desativada: a tela de bloqueio não pode aparecer.",
+            device_admin: "Administrador do dispositivo desativado: a proteção contra desinstalação e a detecção de remoção não estão disponíveis.",
+            notifications: "Notificações desativadas: avisos de tempo e alertas de proteção podem não aparecer.",
+            location: "Localização desativada: pedidos de localização e o nome do Wi-Fi não estão disponíveis.",
+            location_windows: "Localização desativada: pedidos de localização não estão disponíveis.",
+            background_location: "Localização em segundo plano limitada: localizar o dispositivo com o app fechado pode não funcionar.",
+            battery: "Otimização de bateria ativada: monitoramento e sincronizações podem atrasar.",
+            vpn: "Filtro de DNS desativado: o filtro NextDNS configurado não vai funcionar.",
+            screen_time: "Permissão de Tempo de Uso ausente: apps e limites de tempo não são aplicados.",
+            next_dns: "O perfil NextDNS não está ativado: o filtro configurado não vai funcionar.",
+            standard_account: "A criança usa uma conta de administrador: o tempo de tela e o bloqueio de apps não se aplicam."
+        }
     },
     map: {
         title: "Mapa",

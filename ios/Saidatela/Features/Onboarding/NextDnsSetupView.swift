@@ -7,6 +7,8 @@ struct NextDnsSetupView: View {
 
     @EnvironmentObject private var model: AppModel
     @State private var status: NextDnsService.Status = .disabled
+    @State private var checking = false
+    @State private var showMissingAlert = false
 
     var body: some View {
         ScrollView {
@@ -27,10 +29,22 @@ struct NextDnsSetupView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.large)
                 .frame(maxWidth: .infinity)
-                Button("Continue") { onContinue() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .frame(maxWidth: .infinity)
+                Button("Continue") {
+                    Task {
+                        checking = true
+                        await refresh()
+                        checking = false
+                        if case .active(let code) = status, code == model.state?.config.nextDns?.code {
+                            continueSetup()
+                        } else {
+                            showMissingAlert = true
+                        }
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .frame(maxWidth: .infinity)
+                .disabled(checking)
             }
             .padding(24)
             .frame(maxWidth: 560)
@@ -41,6 +55,17 @@ struct NextDnsSetupView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             Task { await refresh() }
         }
+        .alert("Missing permissions", isPresented: $showMissingAlert) {
+            Button("Continue anyway") { continueSetup() }
+            Button("Review permissions", role: .cancel) { }
+        } message: {
+            Text("The DNS profile is not enabled, so the configured NextDNS filtering will not work.")
+        }
+    }
+
+    private func continueSetup() {
+        Task { await model.services.sync.sync(reason: "nextdns-setup") }
+        onContinue()
     }
 
     /// Current profile status.

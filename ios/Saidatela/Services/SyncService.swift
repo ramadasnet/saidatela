@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 import SaidatelaCore
 
 /// Talks to the device API: pairing, state + heartbeat sync, command handling, offline queues and unlinking.
@@ -52,6 +53,7 @@ final class SyncService {
 
         // iOS cannot enumerate apps: the contract asks for one empty PUT after pairing.
         await reportApps()
+        await sync(reason: "pairing")
         return response.state
     }
 
@@ -87,7 +89,7 @@ final class SyncService {
                 let state = try await container.api.fetchState()
                 await handle(state: state)
             }
-            let request = buildHeartbeat()
+            let request = await buildHeartbeat()
             let state = try await container.api.heartbeat(request)
             container.store.lastHeartbeatAt = Date()
             await handle(state: state)
@@ -110,7 +112,7 @@ final class SyncService {
     }
 
     /// Heartbeat body from the local ledger, device facts and network monitors.
-    private func buildHeartbeat() -> HeartbeatRequest {
+    private func buildHeartbeat() async -> HeartbeatRequest {
         let decision = enforcer.enforce()
         let clock = container.familyClock
         let ledger = container.store.usageLedger ?? UsageLedger(date: clock.localDate(Date()))
@@ -124,8 +126,32 @@ final class SyncService {
             protection: decision?.protection.report,
             pinConfigured: pin.isConfigured,
             appVersion: AppSettings.appVersion,
-            osVersion: DeviceInfoProvider.osVersion
+            osVersion: DeviceInfoProvider.osVersion,
+            missingPermissions: await missingPermissions()
         )
+    }
+
+    private func missingPermissions() async -> [String] {
+        var missing: [String] = []
+        if !screenTime.isApproved {
+            missing.append("screen_time")
+        }
+        let notificationStatus = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        if notificationStatus != .authorized && notificationStatus != .provisional && notificationStatus != .ephemeral {
+            missing.append("notifications")
+        }
+        switch location.authorizationStatus {
+        case .authorizedAlways:
+            break
+        case .authorizedWhenInUse:
+            missing.append("background_location")
+        default:
+            missing.append("location")
+        }
+        if let config = container.store.deviceState?.config.nextDns, config.isEffective, let code = config.code, await nextDns.status() != .active(code: code) {
+            missing.append("next_dns")
+        }
+        return missing
     }
 
     /// Detects a revoked Screen Time authorization (tamper) and notifies once.
@@ -133,7 +159,7 @@ final class SyncService {
         let revoked = !screenTime.isApproved
         let wasRevoked = container.store.authorizationRevoked
         container.store.authorizationRevoked = revoked
-        if revoked && !protectionIncompleteNotified && !wasRevoked {
+        if revoked && !protectionIncompleteNotified && !wasRevoked && container.store.onboardingCompleted {
             container.notifier.post(.protectionIncomplete)
             protectionIncompleteNotified = true
             do {

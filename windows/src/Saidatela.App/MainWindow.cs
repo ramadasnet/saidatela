@@ -6,7 +6,6 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Windows.Devices.Geolocation;
 using Saidatela.App.Native;
 using Saidatela.App.Resources;
 using Saidatela.App.Ui;
@@ -61,7 +60,7 @@ internal sealed class MainWindow : Window
         };
         Strings.Current.PropertyChanged += LanguageChanged;
         SourceInitialized += (_, _) => Desktop.DarkTitleBar(new WindowInteropHelper(this).Handle, Theme.Dark);
-        Activated += (_, _) => { Updated(); _ = runtime.Heartbeat(); };
+        Activated += (_, _) => { runtime.RefreshPermissions(); Updated(); _ = runtime.Heartbeat(); };
         Closing += (_, args) =>
         {
             if (AllowClose) return;
@@ -174,23 +173,67 @@ internal sealed class MainWindow : Window
         var location = Controls.Value();
         page.Children.Add(Controls.Card(Controls.Text("permission_location_title", 16), Controls.Text("setup_location_text", 13, true), location,
             Controls.Button("setup_open_settings", () => OpenSettings("ms-settings:privacy-location"))));
-        page.Children.Add(Controls.Card(Controls.Text("permission_notifications_title", 16), Controls.Text("permission_notifications_text", 13, true), Controls.Text("setup_optional", 12, true),
+        var notifications = Controls.Value();
+        page.Children.Add(Controls.Card(Controls.Text("permission_notifications_title", 16), Controls.Text("permission_notifications_text", 13, true), notifications,
             Controls.Button("setup_open_settings", () => OpenSettings("ms-settings:notifications"))));
         var error = Controls.Error();
         page.Children.Add(Controls.Button(screen == "review" ? "action_back" : "action_continue", async () =>
         {
-            if (screen == "review") { subpage = ""; Updated(); }
-            else await runtime.Client.Call<object>("setOnboardingStep", new SetOnboardingStepRequest("pin"));
+            if (screen == "review") { subpage = ""; Updated(); return; }
+            runtime.RefreshPermissions();
+            var missing = new List<string>(runtime.MissingPermissions ?? []);
+            if (runtime.View.IsAdminAccount) missing.Add("standard_account");
+            if (missing.Count > 0 && !ConfirmMissing(missing)) return;
+            await runtime.Client.Call<object>("setOnboardingStep", new SetOnboardingStepRequest("pin"));
+            await runtime.Heartbeat();
         }, error, true));
         page.Children.Add(error);
         updatePage = view =>
         {
             account.Text = view.IsAdminAccount ? Strings.Current.setup_account_admin : Strings.Current.setup_account_ok;
             account.SetResourceReference(TextBlock.ForegroundProperty, view.IsAdminAccount ? "WarningBrush" : "SuccessBrush");
-            try { location.Text = new Geolocator().LocationStatus is PositionStatus.Disabled or PositionStatus.NotAvailable ? Strings.Current.setup_location_off : Strings.Current.setup_location_on; }
-            catch (global::System.Runtime.InteropServices.COMException) { location.Text = Strings.Current.setup_location_off; }
+            var missing = runtime.MissingPermissions;
+            location.Text = missing is null ? Strings.Current.loading_value : missing.Contains("location") ? Strings.Current.setup_location_off : Strings.Current.setup_location_on;
+            notifications.Text = missing is null ? Strings.Current.loading_value : missing.Contains("notifications") ? Strings.Current.setup_notifications_off : Strings.Current.setup_notifications_on;
         };
         return page;
+    }
+
+    private bool ConfirmMissing(List<string> missing)
+    {
+        var s = Strings.Current;
+        var dialog = new Window
+        {
+            Owner = this,
+            Width = 420,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Title = s.permissions_missing_optional_title,
+            Style = (Style)Application.Current.FindResource(typeof(Window))
+        };
+        dialog.SourceInitialized += (_, _) => Desktop.DarkTitleBar(new WindowInteropHelper(dialog).Handle, Theme.Dark);
+        var scroll = new ScrollViewer { MaxHeight = 480, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        var content = new StackPanel { Margin = new Thickness(24) };
+        var heading = new TextBlock { Text = s.permissions_missing_optional_title, FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) };
+        content.Children.Add(heading);
+        foreach (var id in missing)
+        {
+            var text = Controls.Value(s["permission_consequence_" + id]);
+            text.SetResourceReference(TextBlock.ForegroundProperty, "WarningBrush");
+            content.Children.Add(text);
+        }
+        var buttons = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var confirm = new Button { Content = s.permissions_continue_anyway, Margin = new Thickness(0, 0, 0, 8) };
+        confirm.SetResourceReference(FrameworkElement.StyleProperty, "PrimaryButton");
+        var review = new Button { Content = s.permissions_review, IsDefault = true, IsCancel = true };
+        confirm.Click += (_, _) => { dialog.DialogResult = true; };
+        review.Click += (_, _) => { dialog.DialogResult = false; };
+        buttons.Children.Add(confirm); buttons.Children.Add(review);
+        content.Children.Add(buttons);
+        scroll.Content = content;
+        dialog.Content = scroll;
+        return dialog.ShowDialog() == true;
     }
     private static void OpenSettings(string uri) => Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
     private UIElement Pin()

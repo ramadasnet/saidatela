@@ -1,6 +1,6 @@
 // JSON payloads exchanged between the server, the dashboard and the child apps.
 import type {Locale} from "../i18n"
-import type {AppPolicy, ChildConfig, ClockWindow, DeviceCommandType, EventType, NotificationType, PlanId, Platform, ProtectionMethod, Weekday} from "./domain"
+import type {AppPolicy, ChildConfig, ClockWindow, DeviceCommandType, DevicePermission, EventType, NotificationType, PlanId, Platform, ProtectionMethod, Weekday} from "./domain"
 
 // ---- Parent dashboard ----
 
@@ -84,7 +84,7 @@ export interface DeviceSummary {
     protection: ProtectionSummary
     pinConfigured: boolean
     lastSeenAt?: string
-    lastHeartbeat?: {foregroundApp?: string; batteryLevel?: number; network?: {type: string; ssid?: string | null}; vpn?: {active: boolean; name?: string | null}; at: string}
+    lastHeartbeat?: {foregroundApp?: string; batteryLevel?: number; network?: {type: string; ssid?: string | null}; vpn?: {active: boolean; name?: string | null}; missingPermissions?: DevicePermission[]; at: string}
     lastLocation?: {latitude: number; longitude: number; accuracyMeters: number; at: string}
     locationRequestedAt?: string
     appsCount: number

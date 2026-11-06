@@ -1,6 +1,7 @@
 // Record usage and device status, then return the current device state.
 import {z} from "zod"
 import {localDate, secondsSinceLocalMidnight} from "~~/shared/time"
+import {devicePermissions} from "~~/shared/types/domain"
 import {updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
 import {applyProtectionReport} from "../../domain/devices/protection"
@@ -24,7 +25,8 @@ const bodySchema = z.object({
     appUsage: z
         .array(z.object({appId: z.string().trim().min(1).max(200), usedSeconds: z.number().min(0).max(86_400)}))
         .max(500)
-        .optional()
+        .optional(),
+    missingPermissions: z.array(z.enum(devicePermissions)).max(12).optional()
 })
 
 export default defineEventHandler(async (event) => {
@@ -47,7 +49,14 @@ export default defineEventHandler(async (event) => {
     const protection = body.protection ? await applyProtectionReport(device, body.protection, now) : device.protection
     await updateDevice(device._id, {
         lastSeenAt: now,
-        lastHeartbeat: {foregroundApp: body.foregroundApp, batteryLevel: body.batteryLevel, network: body.network, vpn: body.vpn, at: now},
+        lastHeartbeat: {
+            foregroundApp: body.foregroundApp,
+            batteryLevel: body.batteryLevel,
+            network: body.network,
+            vpn: body.vpn,
+            missingPermissions: body.missingPermissions === undefined ? undefined : [...new Set(body.missingPermissions)],
+            at: now
+        },
         ...(body.pinConfigured !== undefined ? {pinConfigured: body.pinConfigured} : {}),
         ...(body.appVersion ? {appVersion: body.appVersion} : {}),
         ...(body.osVersion ? {osVersion: body.osVersion} : {})
