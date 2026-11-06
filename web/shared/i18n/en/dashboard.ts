@@ -196,7 +196,7 @@ export default {
         period: "Period",
         perWeek: "per week",
         perMonth: "per month",
-        maxPerDay: "At most per day",
+        maxPerDay: "at most per day",
         usageWeek: "{used} of {count} used this week, {today} today.",
         usageMonth: "{used} of {count} used this month, {today} today.",
         invalidCount: "Use between 1 and 100 bonuses, and at least 1 per day.",

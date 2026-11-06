@@ -197,7 +197,7 @@ const dashboard: Messages["dashboard"] = {
         period: "Período",
         perWeek: "por semana",
         perMonth: "por mês",
-        maxPerDay: "No máximo por dia",
+        maxPerDay: "no máximo por dia",
         usageWeek: "{used} de {count} usados nesta semana, {today} hoje.",
         usageMonth: "{used} de {count} usados neste mês, {today} hoje.",
         invalidCount: "Use entre 1 e 100 bônus, e pelo menos 1 por dia.",

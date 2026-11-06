@@ -68,10 +68,10 @@ async function save() {
                     <option value="week">{{ t("dashboard.bonuses.perWeek") }}</option>
                     <option value="month">{{ t("dashboard.bonuses.perMonth") }}</option>
                 </select>
-            </div>
-            <div class="form-row" style="margin-top: 16px; align-items: center">
-                {{ t("dashboard.bonuses.maxPerDay") }}
-                <input v-model.number="form.maxPerDay" class="input compact" type="number" min="1" :max="form.count" style="width: 72px" :aria-label="t('dashboard.bonuses.maxPerDay')" />
+                <span style="display: inline-flex; align-items: center; gap: 12px">
+                    {{ t("dashboard.bonuses.maxPerDay") }}
+                    <input v-model.number="form.maxPerDay" class="input compact" type="number" min="1" :max="form.count" style="width: 72px" :aria-label="t('dashboard.bonuses.maxPerDay')" />
+                </span>
             </div>
         </template>
         <div class="form-actions">

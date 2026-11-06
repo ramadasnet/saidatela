@@ -197,7 +197,7 @@ const dashboard: Messages["dashboard"] = {
         period: "Zeitraum",
         perWeek: "pro Woche",
         perMonth: "pro Monat",
-        maxPerDay: "Höchstens pro Tag",
+        maxPerDay: "höchstens pro Tag",
         usageWeek: "{used} von {count} diese Woche genutzt, {today} heute.",
         usageMonth: "{used} von {count} diesen Monat genutzt, {today} heute.",
         invalidCount: "Erlaubt sind 1 bis 100 Boni und mindestens 1 pro Tag.",
