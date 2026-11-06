@@ -25,7 +25,8 @@ data class StoredPendingProtection(val generation: Long, val request: Protection
 private data class PendingProtectionEnvelope(val generation: Long, val request: ProtectionRequest)
 
 /**
- * Persists the last device state received from the server plus the onboarding progress.
+ * Persists the last device state received from the server, the onboarding progress and the last accepted guardian
+ * code counter.
  * The state is also kept in memory (`state`) so enforcement can read it synchronously.
  */
 class StateStore(
@@ -72,14 +73,14 @@ class StateStore(
         return stored
     }
 
-    /** Updates only the protection part of the cached state (local PIN deactivation / reactivation). */
+    /** Updates only the protection part of the cached state (local pause / reactivation). */
     suspend fun updateProtection(protection: ProtectionState) {
         val existing = read() ?: return
         save(existing.copy(protection = protection))
     }
 
     /**
-     * Applies a local protection change (PIN pause / resume) together with its pending server report in one atomic
+     * Applies a local protection change (guardian code pause / resume) together with its pending server report in one atomic
      * write. Writing both together makes the pause + pending flag atomic w.r.t. [saveServerState]: a concurrent
      * heartbeat can never replace the pause with the older server state before the report exists.
      */
@@ -131,6 +132,25 @@ class StateStore(
         }
     }
 
+    /** Counter of the last accepted guardian code, null when none was accepted since pairing. */
+    suspend fun lastGuardianCounter(): Long? = dataStore.data.first()[KEY_GUARDIAN_COUNTER]
+
+    /**
+     * Records an accepted guardian code counter. Returns false (and keeps the stored one) when it is not strictly
+     * greater than the last accepted counter, so the same code can never be used twice, even concurrently.
+     */
+    suspend fun acceptGuardianCounter(counter: Long): Boolean {
+        var accepted = false
+        dataStore.edit { prefs ->
+            val last = prefs[KEY_GUARDIAN_COUNTER]
+            if (last == null || counter > last) {
+                prefs[KEY_GUARDIAN_COUNTER] = counter
+                accepted = true
+            }
+        }
+        return accepted
+    }
+
     /** Reads the current onboarding step. */
     suspend fun readOnboardingStep(): String = dataStore.data.first()[KEY_ONBOARDING] ?: STEP_PERMISSIONS
 
@@ -142,7 +162,7 @@ class StateStore(
     /** Timestamp of the last successful sync with the server. */
     suspend fun lastSyncAt(): Long = dataStore.data.first()[KEY_STATE_SAVED_AT] ?: 0L
 
-    /** Removes the state and onboarding progress (unlink). */
+    /** Removes the state, the onboarding progress and the guardian code counter (unlink). */
     suspend fun clear() {
         dataStore.edit { prefs ->
             prefs.remove(KEY_STATE)
@@ -150,6 +170,7 @@ class StateStore(
             prefs.remove(KEY_ONBOARDING)
             prefs.remove(KEY_PENDING_PROTECTION)
             prefs.remove(KEY_PROTECTION_RETRY_AT)
+            prefs.remove(KEY_GUARDIAN_COUNTER)
         }
     }
 
@@ -172,8 +193,8 @@ class StateStore(
     }
 
     companion object {
+        // Any other stored step (such as the legacy "pin" step of the removed offline PIN) counts as done.
         const val STEP_PERMISSIONS = "permissions"
-        const val STEP_PIN = "pin"
         const val STEP_DONE = "done"
 
         private val KEY_STATE = stringPreferencesKey("state_json")
@@ -183,5 +204,6 @@ class StateStore(
         // Kept next to the cached state so a local pause and its pending report are written in one atomic edit.
         private val KEY_PENDING_PROTECTION = stringPreferencesKey("queue_pending_protection")
         private val KEY_PROTECTION_RETRY_AT = longPreferencesKey("protection_retry_at")
+        private val KEY_GUARDIAN_COUNTER = longPreferencesKey("guardian_code_counter")
     }
 }

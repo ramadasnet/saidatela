@@ -50,21 +50,13 @@
     <string name="duration_minutes">%1$d min</string>
     <string name="duration_hours">%1$d h</string>
     <string name="duration_seconds">%1$d s</string>
-    <string name="duration_never">Never</string>
-    <plurals name="duration_minutes_long">
-        <item quantity="one">%1$d minute</item>
-        <item quantity="other">%1$d minutes</item>
-    </plurals>
-    <plurals name="duration_hours_long">
-        <item quantity="one">%1$d hour</item>
-        <item quantity="other">%1$d hours</item>
-    </plurals>
     <string name="time_range">%1$s – %2$s</string>
     <string name="error_network">Could not reach the server. Check the internet connection.</string>
     <string name="error_invalid_code">Invalid or expired code</string>
     <string name="error_code_used">This code was already used</string>
     <string name="error_too_many_attempts">Too many attempts, please wait a moment</string>
-    <string name="error_wrong_pin">Wrong PIN</string>
+    <string name="error_guardian_code_wrong">Wrong or expired guardian code.</string>
+    <string name="error_guardian_code_missing">This device has not received its guardian code settings yet. Connect it to the internet once and try again.</string>
 
     <!-- Pairing and QR scanner -->
     <string name="pairing_title">Pair this device</string>
@@ -119,22 +111,6 @@
     <string name="permission_vpn_title">DNS filtering (VPN)</string>
     <string name="permission_vpn_text">Routes DNS requests through NextDNS as configured by the guardians. Only DNS traffic is handled.</string>
 
-    <!-- Offline PIN -->
-    <string name="pin_title">Offline PIN</string>
-    <string name="pin_subtitle">Guardians can use this PIN to pause the protection when the device is offline. It is optional and only stored on this device as a hash.</string>
-    <string name="pin_label">PIN</string>
-    <string name="pin_label_digits">PIN (4–8 digits)</string>
-    <string name="pin_confirm">Confirm PIN</string>
-    <string name="pin_error_invalid">The PIN must have 4 to 8 digits</string>
-    <string name="pin_error_mismatch">The PINs do not match</string>
-    <string name="pin_error_save">Could not save the PIN</string>
-    <string name="pin_save">Save PIN</string>
-    <string name="pin_skip">Skip for now</string>
-    <string name="pin_change">Change PIN</string>
-    <string name="pin_set">Set a PIN</string>
-    <string name="pin_remove">Remove PIN</string>
-    <string name="pin_removed">PIN removed</string>
-
     <!-- Home -->
     <string name="home_title">Hi %1$s!</string>
     <string name="home_title_anonymous">Hi there!</string>
@@ -145,6 +121,7 @@
     <string name="home_used">Used %1$s of %2$s</string>
     <string name="home_used_with_extra">Used %1$s of %2$s (includes %3$s extra)</string>
     <string name="home_holiday">Holiday mode</string>
+    <string name="home_bonuses">Time bonuses: %1$s</string>
     <string name="home_allowed_hours">Allowed hours today</string>
     <string name="home_any_time">Any time</string>
     <string name="home_active_schedule">Active schedule: %1$s</string>
@@ -160,8 +137,6 @@
     <string name="parent_area_close">Close guardian area</string>
     <string name="parent_permissions_text">Check that every permission Saidatela needs is still granted.</string>
     <string name="parent_permissions_review">Review permissions</string>
-    <string name="parent_pin_configured">A PIN is configured on this device.</string>
-    <string name="parent_pin_none">No PIN configured. Guardians can still use an online code.</string>
     <string name="parent_sync_title">Sync</string>
     <string name="parent_sync_text">Fetch the latest configuration from the guardian dashboard right now.</string>
     <string name="parent_sync_force">Force sync</string>
@@ -170,11 +145,9 @@
     <string name="parent_sync_failed">Sync failed, check the connection</string>
     <string name="parent_unlink_title">Unlink this device</string>
     <string name="parent_unlink_text">To remove Saidatela from this device, delete the device in the guardian dashboard. The app will then clear its data, stop all protections and return to the pairing screen automatically. Afterwards you can uninstall it like any other app.</string>
-    <string name="unlock_online_code">Online code</string>
-    <string name="unlock_code_label">Deactivation code</string>
-    <string name="unlock_code_hint">Generate it in the guardian dashboard. Protection pauses while the guardian area is open.</string>
-    <string name="unlock_resume_after">Resume protection automatically after:</string>
-    <string name="unlock_pin_resumes_after">Protection resumes automatically after:</string>
+    <string name="guardian_code_label">Guardian code</string>
+    <string name="guardian_code_hint">Open the guardian dashboard, select this device and tap \"Guardian code\". Codes change every minute.</string>
+    <string name="unlock_pause_for">Pause protection for:</string>
     <string name="unlock_submit">Unlock</string>
     <string name="unlock_failed">Could not unlock</string>
 
@@ -205,4 +178,26 @@
     <string name="time_request_again">Ask again</string>
     <string name="time_request_send_failed">Could not send the request</string>
     <string name="time_request_refresh_failed">Could not refresh the request</string>
+
+    <!-- Time bonuses (block screen when the allowance is exhausted) -->
+    <string name="bonus_title">Time bonuses</string>
+    <plurals name="bonus_left_week">
+        <item quantity="one">%1$d of %2$d left this week</item>
+        <item quantity="other">%1$d of %2$d left this week</item>
+    </plurals>
+    <plurals name="bonus_left_month">
+        <item quantity="one">%1$d of %2$d left this month</item>
+        <item quantity="other">%1$d of %2$d left this month</item>
+    </plurals>
+    <plurals name="bonus_more_today">
+        <item quantity="one">%1$d more today</item>
+        <item quantity="other">%1$d more today</item>
+    </plurals>
+    <string name="bonus_use">Use a time bonus (+%1$d min)</string>
+    <string name="bonus_using">Using the time bonus…</string>
+    <string name="bonus_used_up_week">All time bonuses of this week are used.</string>
+    <string name="bonus_used_up_month">All time bonuses of this month are used.</string>
+    <string name="bonus_daily_limit">Daily limit reached. More bonuses tomorrow.</string>
+    <string name="bonus_no_requests_week">You used all your time bonuses this week, so you cannot ask for more time until next week.</string>
+    <string name="bonus_no_requests_month">You used all your time bonuses this month, so you cannot ask for more time until next month.</string>
 </resources>

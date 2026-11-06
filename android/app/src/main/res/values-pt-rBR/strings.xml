@@ -49,23 +49,13 @@
     <string name="duration_minutes">%1$d min</string>
     <string name="duration_hours">%1$d h</string>
     <string name="duration_seconds">%1$d s</string>
-    <string name="duration_never">Nunca</string>
-    <plurals name="duration_minutes_long">
-        <item quantity="one">%1$d minuto</item>
-        <item quantity="many">%1$d minutos</item>
-        <item quantity="other">%1$d minutos</item>
-    </plurals>
-    <plurals name="duration_hours_long">
-        <item quantity="one">%1$d hora</item>
-        <item quantity="many">%1$d horas</item>
-        <item quantity="other">%1$d horas</item>
-    </plurals>
     <string name="time_range">%1$s – %2$s</string>
     <string name="error_network">Não foi possível conectar ao servidor. Verifique a conexão com a internet.</string>
     <string name="error_invalid_code">Código inválido ou expirado</string>
     <string name="error_code_used">Este código já foi usado</string>
     <string name="error_too_many_attempts">Muitas tentativas, aguarde um momento</string>
-    <string name="error_wrong_pin">PIN incorreto</string>
+    <string name="error_guardian_code_wrong">Código do responsável incorreto ou expirado.</string>
+    <string name="error_guardian_code_missing">Este dispositivo ainda não recebeu as configurações do código do responsável. Conecte-o à internet uma vez e tente novamente.</string>
 
     <!-- Pairing and QR scanner -->
     <string name="pairing_title">Parear este dispositivo</string>
@@ -120,22 +110,6 @@
     <string name="permission_vpn_title">Filtro de DNS (VPN)</string>
     <string name="permission_vpn_text">Envia as consultas DNS pelo NextDNS, conforme configurado pelos responsáveis. Apenas o tráfego DNS é tratado.</string>
 
-    <!-- Offline PIN -->
-    <string name="pin_title">PIN offline</string>
-    <string name="pin_subtitle">Os responsáveis podem usar este PIN para pausar a proteção quando o dispositivo estiver offline. Ele é opcional e fica salvo apenas neste dispositivo, como hash.</string>
-    <string name="pin_label">PIN</string>
-    <string name="pin_label_digits">PIN (4 a 8 dígitos)</string>
-    <string name="pin_confirm">Confirmar PIN</string>
-    <string name="pin_error_invalid">O PIN deve ter de 4 a 8 dígitos</string>
-    <string name="pin_error_mismatch">Os PINs não coincidem</string>
-    <string name="pin_error_save">Não foi possível salvar o PIN</string>
-    <string name="pin_save">Salvar PIN</string>
-    <string name="pin_skip">Pular por enquanto</string>
-    <string name="pin_change">Alterar PIN</string>
-    <string name="pin_set">Definir um PIN</string>
-    <string name="pin_remove">Remover PIN</string>
-    <string name="pin_removed">PIN removido</string>
-
     <!-- Home -->
     <string name="home_title">Oi, %1$s!</string>
     <string name="home_title_anonymous">Oi!</string>
@@ -146,6 +120,7 @@
     <string name="home_used">Usado: %1$s de %2$s</string>
     <string name="home_used_with_extra">Usado: %1$s de %2$s (inclui %3$s de tempo extra)</string>
     <string name="home_holiday">Modo férias</string>
+    <string name="home_bonuses">Bônus de tempo: %1$s</string>
     <string name="home_allowed_hours">Horários permitidos hoje</string>
     <string name="home_any_time">Qualquer horário</string>
     <string name="home_active_schedule">Programação ativa: %1$s</string>
@@ -161,8 +136,6 @@
     <string name="parent_area_close">Fechar área dos responsáveis</string>
     <string name="parent_permissions_text">Verifique se todas as permissões de que o Saidatela precisa continuam concedidas.</string>
     <string name="parent_permissions_review">Revisar permissões</string>
-    <string name="parent_pin_configured">Há um PIN configurado neste dispositivo.</string>
-    <string name="parent_pin_none">Nenhum PIN configurado. Os responsáveis ainda podem usar um código online.</string>
     <string name="parent_sync_title">Sincronização</string>
     <string name="parent_sync_text">Busca agora a configuração mais recente do painel dos responsáveis.</string>
     <string name="parent_sync_force">Sincronizar agora</string>
@@ -171,11 +144,9 @@
     <string name="parent_sync_failed">Falha na sincronização, verifique a conexão</string>
     <string name="parent_unlink_title">Desvincular este dispositivo</string>
     <string name="parent_unlink_text">Para remover o Saidatela deste dispositivo, exclua o dispositivo no painel dos responsáveis. O app vai apagar os dados, desativar todas as proteções e voltar automaticamente para a tela de pareamento. Depois disso, você pode desinstalá-lo como qualquer outro app.</string>
-    <string name="unlock_online_code">Código online</string>
-    <string name="unlock_code_label">Código de desativação</string>
-    <string name="unlock_code_hint">Gere o código no painel dos responsáveis. A proteção fica pausada enquanto a área dos responsáveis estiver aberta.</string>
-    <string name="unlock_resume_after">Retomar a proteção automaticamente após:</string>
-    <string name="unlock_pin_resumes_after">A proteção é retomada automaticamente após:</string>
+    <string name="guardian_code_label">Código do responsável</string>
+    <string name="guardian_code_hint">Abra o painel dos responsáveis, selecione este dispositivo e toque em \"Código do responsável\". Os códigos mudam a cada minuto.</string>
+    <string name="unlock_pause_for">Pausar a proteção por:</string>
     <string name="unlock_submit">Desbloquear</string>
     <string name="unlock_failed">Não foi possível desbloquear</string>
 
@@ -206,4 +177,29 @@
     <string name="time_request_again">Pedir de novo</string>
     <string name="time_request_send_failed">Não foi possível enviar o pedido</string>
     <string name="time_request_refresh_failed">Não foi possível atualizar o pedido</string>
+
+    <!-- Time bonuses (block screen when the allowance is exhausted) -->
+    <string name="bonus_title">Bônus de tempo</string>
+    <plurals name="bonus_left_week">
+        <item quantity="one">%1$d de %2$d restante nesta semana</item>
+        <item quantity="many">%1$d de %2$d restantes nesta semana</item>
+        <item quantity="other">%1$d de %2$d restantes nesta semana</item>
+    </plurals>
+    <plurals name="bonus_left_month">
+        <item quantity="one">%1$d de %2$d restante neste mês</item>
+        <item quantity="many">%1$d de %2$d restantes neste mês</item>
+        <item quantity="other">%1$d de %2$d restantes neste mês</item>
+    </plurals>
+    <plurals name="bonus_more_today">
+        <item quantity="one">mais %1$d hoje</item>
+        <item quantity="many">mais %1$d hoje</item>
+        <item quantity="other">mais %1$d hoje</item>
+    </plurals>
+    <string name="bonus_use">Usar um bônus de tempo (+%1$d min)</string>
+    <string name="bonus_using">Usando o bônus de tempo…</string>
+    <string name="bonus_used_up_week">Todos os bônus de tempo desta semana foram usados.</string>
+    <string name="bonus_used_up_month">Todos os bônus de tempo deste mês foram usados.</string>
+    <string name="bonus_daily_limit">Limite diário atingido. Mais bônus amanhã.</string>
+    <string name="bonus_no_requests_week">Você usou todos os seus bônus de tempo desta semana, então não pode pedir mais tempo até a próxima semana.</string>
+    <string name="bonus_no_requests_month">Você usou todos os seus bônus de tempo deste mês, então não pode pedir mais tempo até o próximo mês.</string>
 </resources>

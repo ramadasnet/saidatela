@@ -48,21 +48,13 @@
     <string name="duration_minutes">%1$d Min.</string>
     <string name="duration_hours">%1$d Std.</string>
     <string name="duration_seconds">%1$d Sek.</string>
-    <string name="duration_never">Nie</string>
-    <plurals name="duration_minutes_long">
-        <item quantity="one">%1$d Minute</item>
-        <item quantity="other">%1$d Minuten</item>
-    </plurals>
-    <plurals name="duration_hours_long">
-        <item quantity="one">%1$d Stunde</item>
-        <item quantity="other">%1$d Stunden</item>
-    </plurals>
     <string name="time_range">%1$s – %2$s</string>
     <string name="error_network">Der Server ist nicht erreichbar. Prüfe die Internetverbindung.</string>
     <string name="error_invalid_code">Ungültiger oder abgelaufener Code</string>
     <string name="error_code_used">Dieser Code wurde bereits verwendet</string>
     <string name="error_too_many_attempts">Zu viele Versuche, bitte warte einen Moment</string>
-    <string name="error_wrong_pin">Falsche PIN</string>
+    <string name="error_guardian_code_wrong">Falscher oder abgelaufener Freigabecode.</string>
+    <string name="error_guardian_code_missing">Dieses Gerät hat die Einstellungen für den Freigabecode noch nicht erhalten. Verbinde es einmal mit dem Internet und versuche es erneut.</string>
 
     <!-- Pairing and QR scanner -->
     <string name="pairing_title">Dieses Gerät koppeln</string>
@@ -117,22 +109,6 @@
     <string name="permission_vpn_title">DNS-Filter (VPN)</string>
     <string name="permission_vpn_text">Leitet DNS-Anfragen wie von den Erziehungsberechtigten eingestellt über NextDNS. Es wird nur DNS-Verkehr verarbeitet.</string>
 
-    <!-- Offline PIN -->
-    <string name="pin_title">Offline-PIN</string>
-    <string name="pin_subtitle">Mit dieser PIN können Erziehungsberechtigte den Schutz pausieren, wenn das Gerät offline ist. Sie ist optional und wird nur als Hash auf diesem Gerät gespeichert.</string>
-    <string name="pin_label">PIN</string>
-    <string name="pin_label_digits">PIN (4–8 Ziffern)</string>
-    <string name="pin_confirm">PIN bestätigen</string>
-    <string name="pin_error_invalid">Die PIN muss 4 bis 8 Ziffern haben</string>
-    <string name="pin_error_mismatch">Die PINs stimmen nicht überein</string>
-    <string name="pin_error_save">Die PIN konnte nicht gespeichert werden</string>
-    <string name="pin_save">PIN speichern</string>
-    <string name="pin_skip">Jetzt überspringen</string>
-    <string name="pin_change">PIN ändern</string>
-    <string name="pin_set">PIN festlegen</string>
-    <string name="pin_remove">PIN entfernen</string>
-    <string name="pin_removed">PIN entfernt</string>
-
     <!-- Home -->
     <string name="home_title">Hallo %1$s!</string>
     <string name="home_title_anonymous">Hallo!</string>
@@ -143,6 +119,7 @@
     <string name="home_used">%1$s von %2$s genutzt</string>
     <string name="home_used_with_extra">%1$s von %2$s genutzt (inklusive %3$s Extrazeit)</string>
     <string name="home_holiday">Ferienmodus</string>
+    <string name="home_bonuses">Zeitboni: %1$s</string>
     <string name="home_allowed_hours">Erlaubte Zeiten heute</string>
     <string name="home_any_time">Jederzeit</string>
     <string name="home_active_schedule">Aktiver Zeitplan: %1$s</string>
@@ -158,8 +135,6 @@
     <string name="parent_area_close">Bereich für Erziehungsberechtigte schließen</string>
     <string name="parent_permissions_text">Prüfe, ob alle Berechtigungen, die Saidatela braucht, noch erteilt sind.</string>
     <string name="parent_permissions_review">Berechtigungen prüfen</string>
-    <string name="parent_pin_configured">Auf diesem Gerät ist eine PIN eingerichtet.</string>
-    <string name="parent_pin_none">Keine PIN eingerichtet. Erziehungsberechtigte können weiterhin einen Online-Code verwenden.</string>
     <string name="parent_sync_title">Synchronisieren</string>
     <string name="parent_sync_text">Ruft sofort die neueste Konfiguration aus dem Dashboard für Erziehungsberechtigte ab.</string>
     <string name="parent_sync_force">Jetzt synchronisieren</string>
@@ -168,11 +143,9 @@
     <string name="parent_sync_failed">Synchronisierung fehlgeschlagen, prüfe die Verbindung</string>
     <string name="parent_unlink_title">Dieses Gerät entkoppeln</string>
     <string name="parent_unlink_text">Um Saidatela von diesem Gerät zu entfernen, lösche das Gerät im Dashboard für Erziehungsberechtigte. Die App löscht dann ihre Daten, beendet alle Schutzfunktionen und kehrt automatisch zum Kopplungsbildschirm zurück. Danach kannst du sie wie jede andere App deinstallieren.</string>
-    <string name="unlock_online_code">Online-Code</string>
-    <string name="unlock_code_label">Deaktivierungscode</string>
-    <string name="unlock_code_hint">Erstelle ihn im Dashboard für Erziehungsberechtigte. Der Schutz ist pausiert, solange der Bereich für Erziehungsberechtigte geöffnet ist.</string>
-    <string name="unlock_resume_after">Schutz automatisch fortsetzen nach:</string>
-    <string name="unlock_pin_resumes_after">Der Schutz wird automatisch fortgesetzt nach:</string>
+    <string name="guardian_code_label">Freigabecode</string>
+    <string name="guardian_code_hint">Öffne das Eltern-Dashboard, wähle dieses Gerät und tippe auf \"Freigabecode\". Die Codes ändern sich jede Minute.</string>
+    <string name="unlock_pause_for">Schutz pausieren für:</string>
     <string name="unlock_submit">Entsperren</string>
     <string name="unlock_failed">Entsperren fehlgeschlagen</string>
 
@@ -203,4 +176,26 @@
     <string name="time_request_again">Noch einmal fragen</string>
     <string name="time_request_send_failed">Die Anfrage konnte nicht gesendet werden</string>
     <string name="time_request_refresh_failed">Die Anfrage konnte nicht aktualisiert werden</string>
+
+    <!-- Time bonuses (block screen when the allowance is exhausted) -->
+    <string name="bonus_title">Zeitboni</string>
+    <plurals name="bonus_left_week">
+        <item quantity="one">%1$d von %2$d übrig in dieser Woche</item>
+        <item quantity="other">%1$d von %2$d übrig in dieser Woche</item>
+    </plurals>
+    <plurals name="bonus_left_month">
+        <item quantity="one">%1$d von %2$d übrig in diesem Monat</item>
+        <item quantity="other">%1$d von %2$d übrig in diesem Monat</item>
+    </plurals>
+    <plurals name="bonus_more_today">
+        <item quantity="one">heute noch %1$d</item>
+        <item quantity="other">heute noch %1$d</item>
+    </plurals>
+    <string name="bonus_use">Zeitbonus einlösen (+%1$d Min.)</string>
+    <string name="bonus_using">Zeitbonus wird eingelöst…</string>
+    <string name="bonus_used_up_week">Alle Zeitboni dieser Woche sind aufgebraucht.</string>
+    <string name="bonus_used_up_month">Alle Zeitboni dieses Monats sind aufgebraucht.</string>
+    <string name="bonus_daily_limit">Tageslimit erreicht. Morgen gibt es wieder Zeitboni.</string>
+    <string name="bonus_no_requests_week">Du hast alle Zeitboni dieser Woche verbraucht. Bis nächste Woche kannst du nicht um mehr Zeit bitten.</string>
+    <string name="bonus_no_requests_month">Du hast alle Zeitboni dieses Monats verbraucht. Bis nächsten Monat kannst du nicht um mehr Zeit bitten.</string>
 </resources>

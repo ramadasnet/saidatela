@@ -7,6 +7,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import net.ramadasnet.saidatela.BuildConfig
+import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.data.api.ApiException
 import net.ramadasnet.saidatela.data.api.DeviceApi
 import net.ramadasnet.saidatela.data.model.AppsRequest
@@ -85,7 +86,6 @@ class SyncManager(
                     network = NetworkInfo(type = network.type, ssid = network.ssid),
                     vpn = VpnInfo(active = network.vpnActive, name = network.vpnName),
                     protection = cached?.protection?.let { ProtectionReport(active = it.active, reactivateAt = it.reactivateAt) },
-                    pinConfigured = secureStore.hasPin,
                     appVersion = deviceInfo.appVersion,
                     osVersion = deviceInfo.osVersion,
                     missingPermissions = permissions.missingPermissions(nextDns != null && nextDns.enabled && !nextDns.code.isNullOrBlank())
@@ -122,6 +122,27 @@ class SyncManager(
         } catch (error: Exception) {
             Log.d(TAG, "State fetch failed: ${error.message}")
             false
+        }
+    }
+
+    /**
+     * POST /api/device/bonus: uses one time bonus and applies the returned state like a heartbeat, so a time-up block
+     * lifts right away. Needs connectivity and is never queued. Failures carry the server's localized message.
+     */
+    suspend fun useBonus(): Result<Unit> {
+        if (!secureStore.isPaired) return Result.failure(IllegalStateException(context.getString(R.string.error_network)))
+        // Shares the heartbeat lock so an older heartbeat state cannot overwrite the bonus state.
+        return heartbeatMutex.withLock {
+            try {
+                applyState(api.useBonus())
+                Result.success(Unit)
+            } catch (error: ApiException) {
+                handleApiError(error, "bonus")
+                Result.failure(IllegalStateException(error.statusMessage))
+            } catch (error: Exception) {
+                Log.d(TAG, "Bonus failed: ${error.message}")
+                Result.failure(IllegalStateException(context.getString(R.string.error_network)))
+            }
         }
     }
 

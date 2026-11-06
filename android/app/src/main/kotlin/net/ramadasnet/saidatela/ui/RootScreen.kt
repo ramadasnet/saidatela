@@ -19,16 +19,14 @@ import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.data.store.StateStore
 import net.ramadasnet.saidatela.sync.PairingPayload
-import net.ramadasnet.saidatela.ui.components.UnlockMethod
 import net.ramadasnet.saidatela.ui.screens.HomeScreen
 import net.ramadasnet.saidatela.ui.screens.PairingScreen
 import net.ramadasnet.saidatela.ui.screens.ParentAreaScreen
 import net.ramadasnet.saidatela.ui.screens.PermissionsScreen
-import net.ramadasnet.saidatela.ui.screens.PinSetupScreen
 
 /**
- * Root router of the main activity: pairing -> permissions -> optional PIN -> home, with the parent area and the
- * "fix permissions" flow reachable from home. Reacts to unlinking (back to pairing) through `Unlinker.paired`.
+ * Root router of the main activity: pairing -> permissions -> home, with the guardian area and the "fix permissions"
+ * flow reachable from home. Reacts to unlinking (back to pairing) through `Unlinker.paired`.
  */
 @Composable
 fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: () -> Unit) {
@@ -36,7 +34,7 @@ fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: ()
     val paired by AppGraph.unlinker.paired.collectAsStateWithLifecycle()
     val step by AppGraph.stateStore.onboardingStep.collectAsStateWithLifecycle(initialValue = null)
     val prefilled by pendingPairing.collectAsStateWithLifecycle()
-    var parentArea by rememberSaveable { mutableStateOf<String?>(null) }
+    var parentArea by rememberSaveable { mutableStateOf(false) }
     var fixingPermissions by rememberSaveable { mutableStateOf(false) }
     var protectionIncomplete by rememberSaveable { mutableStateOf(AppGraph.enforcement.protectionIncomplete) }
 
@@ -51,7 +49,7 @@ fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: ()
     // Leaving the home flow resets the sub screens.
     LaunchedEffect(paired) {
         if (!paired) {
-            parentArea = null
+            parentArea = false
             fixingPermissions = false
         }
     }
@@ -61,13 +59,12 @@ fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: ()
 
         step == null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 
+        // Any other step (done, or the legacy PIN step) shows home.
         step == StateStore.STEP_PERMISSIONS -> PermissionsScreen(onDone = {
-            scope.launch { AppGraph.stateStore.setOnboardingStep(StateStore.STEP_PIN) }
-        })
-
-        step == StateStore.STEP_PIN -> PinSetupScreen(onDone = {
             AppGraph.settingsGuard.revokeGrace()
             scope.launch { AppGraph.stateStore.setOnboardingStep(StateStore.STEP_DONE) }
+            // Protection is now set up: upload the full app list so the dashboard can offer every app.
+            AppGraph.scope.launch { AppGraph.sync.syncApps(force = true) }
         })
 
         fixingPermissions -> PermissionsScreen(
@@ -81,21 +78,18 @@ fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: ()
             }
         )
 
-        parentArea != null -> ParentAreaScreen(onClose = {
-            val method = parentArea
-            parentArea = null
+        parentArea -> ParentAreaScreen(onClose = {
+            parentArea = false
             AppGraph.settingsGuard.revokeGrace()
-            // Unlocking with an online code paused protection: resume it when the parent leaves (the code's auto
-            // reactivation time is only the safety net if the parent area is left open).
-            if (method == UnlockMethod.CODE.name) {
-                scope.launch { AppGraph.protection.reactivate("manual") }
-            }
+            // The guardian code paused protection: resume it when the guardian leaves (the chosen auto reactivation
+            // time is only the safety net if the guardian area is left open).
+            scope.launch { AppGraph.protection.reactivate("manual") }
         })
 
         else -> HomeScreen(
             protectionIncomplete = protectionIncomplete,
             onFixPermissions = { fixingPermissions = true },
-            onParentAreaUnlocked = { method -> parentArea = method.name }
+            onParentAreaUnlocked = { parentArea = true }
         )
     }
 }

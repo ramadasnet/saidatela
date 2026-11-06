@@ -18,8 +18,56 @@ data class DeviceState(
     val config: DeviceConfig = DeviceConfig(),
     val commands: List<DeviceCommand> = emptyList(),
     /** ISO instant until which app blocks, schedules and the store block are lifted. Settings stays blocked. Null when inactive. */
-    val allowAllAppsUntil: String? = null
+    val allowAllAppsUntil: String? = null,
+    /** Parameters to verify guardian codes offline. Null until the server sent them (older cached states). */
+    val guardianCode: GuardianCodeConfig? = null,
+    /** Live time bonus counters of the child (all devices). Null when the child has no bonuses or in older cached states. */
+    val bonuses: BonusStatus? = null
 )
+
+/** Time bonuses the guardians configured, see docs/device-api.md "Time bonuses". */
+@Serializable
+data class BonusConfig(
+    val count: Int = 0,
+    /** "week" or "month". */
+    val period: String = PERIOD_MONTH,
+    val minutes: Int = 0,
+    val maxPerDay: Int = 0
+) {
+    companion object {
+        const val PERIOD_WEEK = "week"
+        const val PERIOD_MONTH = "month"
+    }
+}
+
+/** Time bonus configuration plus the counters of the current week or month (server authoritative). */
+@Serializable
+data class BonusStatus(
+    val count: Int = 0,
+    val period: String = BonusConfig.PERIOD_MONTH,
+    val minutes: Int = 0,
+    val maxPerDay: Int = 0,
+    val periodStart: String = "",
+    val periodEnd: String = "",
+    val usedInPeriod: Int = 0,
+    val usedToday: Int = 0,
+    val remaining: Int = 0,
+    val availableToday: Int = 0
+) {
+    val isWeekly: Boolean
+        get() = period == BonusConfig.PERIOD_WEEK
+}
+
+/** TOTP parameters of the guardian codes, see docs/device-api.md "Guardian codes". The secret must never be shown or logged. */
+@Serializable
+data class GuardianCodeConfig(
+    val secret: String = "",
+    val digits: Int = 8,
+    val periodSeconds: Int = 60,
+    val toleranceSteps: Int = 3
+) {
+    override fun toString(): String = "GuardianCodeConfig(digits=$digits, periodSeconds=$periodSeconds, toleranceSteps=$toleranceSteps)"
+}
 
 /** Identity of the device and the child it belongs to. */
 @Serializable
@@ -69,7 +117,9 @@ data class DeviceConfig(
     val nextDns: NextDnsConfig? = null,
     val schedules: List<Schedule> = emptyList(),
     /** Server-configured choices displayed by the extra-time request control. */
-    val extraTimePresets: List<Int> = emptyList()
+    val extraTimePresets: List<Int> = emptyList(),
+    /** Self-service time bonuses, null when the guardians configured none. */
+    val bonuses: BonusConfig? = null
 )
 
 /** Holiday mode: a date range with its own allowance and window. */

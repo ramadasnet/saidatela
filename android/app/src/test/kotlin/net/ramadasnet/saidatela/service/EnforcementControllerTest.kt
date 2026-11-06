@@ -7,11 +7,13 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import net.ramadasnet.saidatela.data.model.Allowance
 import net.ramadasnet.saidatela.data.model.AppPolicy
 import net.ramadasnet.saidatela.data.model.DeviceConfig
 import net.ramadasnet.saidatela.data.model.DeviceState
 import net.ramadasnet.saidatela.data.model.ProtectionState
+import net.ramadasnet.saidatela.data.model.SystemPolicy
 import net.ramadasnet.saidatela.data.model.TimeWindow
 import net.ramadasnet.saidatela.data.store.InMemoryDataStore
 import net.ramadasnet.saidatela.data.store.StateStore
@@ -19,6 +21,7 @@ import net.ramadasnet.saidatela.data.store.UsageStore
 import net.ramadasnet.saidatela.domain.BlockReason
 import net.ramadasnet.saidatela.domain.Decision
 import net.ramadasnet.saidatela.domain.PolicyEngine
+import net.ramadasnet.saidatela.domain.PolicyInput
 import net.ramadasnet.saidatela.domain.TimeRules
 import org.junit.Test
 
@@ -44,15 +47,16 @@ class EnforcementControllerTest {
     private val stateStore = StateStore(dataStore, CoroutineScope(Dispatchers.Unconfined))
     private val usage = UsageSession(UsageStore(dataStore), stateStore)
     private val host = FakeHost()
-    private val controller = EnforcementController(host, PolicyEngine(), stateStore, usage)
+    private var permissionGrace = false
+    private val controller = EnforcementController(host, PolicyEngine(), stateStore, usage) { permissionGrace }
 
     /** Protection active, 2 h left, TikTok blocked, a full day window so the wall clock never breaks the test. */
-    private fun state(protectionActive: Boolean = true): DeviceState = DeviceState(
+    private fun state(protectionActive: Boolean = true, settingsBlocked: Boolean = false): DeviceState = DeviceState(
         timezone = "Europe/Berlin",
         protection = ProtectionState(active = protectionActive),
         allowance = Allowance(date = TimeRules.formatDate(TimeRules.now("Europe/Berlin").toLocalDate()), dailyLimitSeconds = 7200, remainingSeconds = 7200),
         window = TimeWindow("00:00", "24:00"),
-        config = DeviceConfig(apps = listOf(AppPolicy("com.tiktok", AppPolicy.BLOCK)))
+        config = DeviceConfig(apps = listOf(AppPolicy("com.tiktok", AppPolicy.BLOCK)), system = SystemPolicy(settingsBlocked = settingsBlocked))
     )
 
     private suspend fun publish(state: DeviceState) {
@@ -110,6 +114,29 @@ class EnforcementControllerTest {
     }
 
     @Test
+    fun `the permission grace lets Settings and the VPN consent through the rules`() = runBlocking<Unit> {
+        publish(state(settingsBlocked = true))
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
+
+        permissionGrace = true
+        assertEquals(Decision.Allow(countsUsage = false), controller.evaluate(SETTINGS))
+        assertEquals(Decision.Allow(countsUsage = false), controller.evaluate(PolicyInput.VPN_DIALOGS_PACKAGE))
+        assertEquals(Decision.Block(BlockReason.APP_BLOCKED), controller.evaluate("com.tiktok"))
+
+        permissionGrace = false
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
+    }
+
+    @Test
+    fun `a missing required permission never blocks the VPN consent dialog`() = runBlocking<Unit> {
+        host.missingRequired = true
+        publish(state())
+        controller.refreshPermissions()
+
+        assertTrue(controller.evaluate(PolicyInput.VPN_DIALOGS_PACKAGE) is Decision.Allow)
+    }
+
+    @Test
     fun `a blocked app stays blocked across repeated foreground checks`() = runBlocking<Unit> {
         publish(state())
 
@@ -123,5 +150,6 @@ class EnforcementControllerTest {
     companion object {
         private const val OWN = "net.ramadasnet.saidatela"
         private const val LAUNCHER = "com.google.android.apps.nexuslauncher"
+        private const val SETTINGS = "com.android.settings"
     }
 }

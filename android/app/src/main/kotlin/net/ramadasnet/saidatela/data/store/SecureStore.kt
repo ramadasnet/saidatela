@@ -7,7 +7,7 @@ import androidx.security.crypto.MasterKey
 import net.ramadasnet.saidatela.BuildConfig
 
 /**
- * Keystore backed storage for the secrets: device token, API base URL and the offline PIN hash.
+ * Keystore backed storage for the secrets: device token and API base URL.
  * Values are read synchronously because the API client and the accessibility service need them on hot paths.
  */
 class SecureStore(context: Context) {
@@ -40,33 +40,9 @@ class SecureStore(context: Context) {
         get() = prefs.getString(KEY_API_BASE_URL, null) ?: BuildConfig.API_BASE_URL
         set(value) = prefs.edit().putString(KEY_API_BASE_URL, value).apply()
 
-    /** Salted SHA-256 hash of the offline PIN, null when no PIN is configured. */
-    var pinHash: String?
-        get() = prefs.getString(KEY_PIN_HASH, null)
-        set(value) = prefs.edit().putString(KEY_PIN_HASH, value).apply()
-
-    /** Random salt used for the PIN hash. */
-    var pinSalt: String?
-        get() = prefs.getString(KEY_PIN_SALT, null)
-        set(value) = prefs.edit().putString(KEY_PIN_SALT, value).apply()
-
     /** True when the device has a token. */
     val isPaired: Boolean
         get() = !deviceToken.isNullOrBlank()
-
-    /** True when an offline PIN exists. */
-    val hasPin: Boolean
-        get() = !pinHash.isNullOrBlank() && !pinSalt.isNullOrBlank()
-
-    /** Stores the PIN hash and its salt together. */
-    fun savePin(hash: String, salt: String) {
-        prefs.edit().putString(KEY_PIN_HASH, hash).putString(KEY_PIN_SALT, salt).apply()
-    }
-
-    /** Removes the PIN. */
-    fun clearPin() {
-        prefs.edit().remove(KEY_PIN_HASH).remove(KEY_PIN_SALT).apply()
-    }
 
     /** Wipes everything (unlink). The API base URL is kept so re-pairing keeps talking to the same server. */
     fun clearAll() {
@@ -81,7 +57,5 @@ class SecureStore(context: Context) {
         private const val FILE_NAME = "saidatela_secure"
         private const val KEY_TOKEN = "device_token"
         private const val KEY_API_BASE_URL = "api_base_url"
-        private const val KEY_PIN_HASH = "pin_hash"
-        private const val KEY_PIN_SALT = "pin_salt"
     }
 }
