@@ -12,7 +12,7 @@ windows/
 │   ├── Saidatela.Core/                Pure net8.0 logic, no Windows dependency
 │   │   ├── BuildConfig.cs            AssemblyMetadata settings and HTTPS validation
 │   │   ├── Data/                     Device API client, models, atomic JSON stores
-│   │   ├── Domain/                   Policy, time, allowance, usage, PIN and parent access
+│   │   ├── Domain/                   Policy, time, allowance, usage, guardian codes and parent access
 │   │   ├── Dns/                      DNS message helpers and DoH client
 │   │   ├── Ipc/                      Request/response records and JSON-line framing
 │   │   └── Sync/                     Command acknowledgement policy
@@ -26,7 +26,7 @@ windows/
 │   │   └── Dns/                      Loopback UDP DNS forwarder and adapter DNS recovery
 │   └── Saidatela.App/                 Per-user WPF/WinForms agent: Saidatela.exe
 │       ├── App.xaml.cs                Tray, startup and notification balloons
-│       ├── MainWindow.cs              Pairing, Windows setup, PIN, home and guardian area
+│       ├── MainWindow.cs              Pairing, Windows setup, home and guardian area
 │       ├── AgentRuntime.cs            One-second ticks and Windows geolocation
 │       ├── ServiceClient.cs           Reconnecting pipe client
 │       ├── InstanceRelay.cs           Per-session instance/URI forwarding
@@ -43,7 +43,7 @@ windows/
 - **Agent:** runs without elevation in each interactive user session. The machine-wide Run entry starts `Saidatela.exe --background` at sign-in; the service also launches/relaunches it with the user's WTS token. Closing its main window hides it in the tray. The protected child's tray menu has no Exit action; administrator accounts can exit it, though the service watchdog may relaunch it.
 - **IPC:** newline-delimited JSON over the `Saidatela` named pipe. The service validates the caller's process, session and token; privileged guardian actions require a short-lived, user/session-bound parent token. Ticks use a connection separate from potentially slow guardian/API operations.
 - **Standard-account rule:** the child must use a standard, non-administrator Windows account. Administrator membership, including a deny-only administrator group in a UAC-filtered token, bypasses app restrictions and usage accounting. Guardians should keep administrator credentials private. DNS configuration is machine-wide, not per account.
-- **Storage:** `%ProgramData%\Saidatela` is restricted to SYSTEM and Administrators. Credentials/PIN material are additionally encrypted with DPAPI LocalMachine. State, usage, retry queues and DNS recovery data are persisted atomically. Only the agent's language preference is stored under the user's `%LocalAppData%\Saidatela`.
+- **Storage:** `%ProgramData%\Saidatela` is restricted to SYSTEM and Administrators. Credentials are additionally encrypted with DPAPI LocalMachine. State, usage, retry queues and DNS recovery data are persisted atomically. Only the agent's language preference is stored under the user's `%LocalAppData%\Saidatela`.
 
 ## Building
 
@@ -136,7 +136,7 @@ To add a language (for example French):
 1. Copy `Strings.resx` to `Strings.fr.resx`, translate every value and keep exactly the same keys, .NET format placeholders (`{0}`, `{1:D2}`) and `_one` / `_other` variants. Languages needing more plural categories also require extending `Strings.Plural` and the resources.
 2. Add `fr` to the choices in `MainWindow.FillLanguages` and the allowed persisted languages in `Settings.Load`; add a localized language-name key to all resource files and its typed accessor. Add server translations separately if API error messages must also support the language.
 3. Keep `Resources/generate_assets.py` in sync: it regenerates the three existing resource files/accessors from Android XML plus Windows additions, so manual edits to those generated files otherwise get overwritten. Extend the generator before regenerating a new language. Run `dotnet format` after regeneration.
-4. Build and check that resource key sets match, then exercise all screens in the new language on Windows, including long labels, PIN/code errors, blocked windows and tray balloons. Installer languages are independent: add the corresponding Inno `.isl` and all custom messages in `Saidatela.iss` too.
+4. Build and check that resource key sets match, then exercise all screens in the new language on Windows, including long labels, guardian code errors, blocked windows and tray balloons. Installer languages are independent: add the corresponding Inno `.isl` and all custom messages in `Saidatela.iss` too.
 
 Resource parity check from `windows/`:
 
@@ -156,16 +156,17 @@ PY
 ## Runtime behaviour
 
 - **Pairing:** enter the dashboard's 10-character code, optionally with a custom HTTPS server origin. `saidatela://pair?code=...&api=...` prefills pairing; another launch forwards the URI to the per-session instance. Windows has no QR camera flow.
-- **Onboarding:** checks service connectivity, warns about administrator accounts, links to optional location/notification settings, then offers an optional numeric 4–8 digit guardian PIN.
+- **Onboarding:** checks service connectivity, warns about administrator accounts, links to optional location/notification settings. There is no PIN step; legacy onboarding state from older versions counts as finished.
 - **Enforcement:** one-second agent ticks contain the foreground executable/PID/HWND, idle seconds and session lock state. UWP windows hosted by `ApplicationFrameHost` resolve through child windows. IDs are lowercase executable names, such as `chrome.exe`, not installation paths. Exempt names (`explorer.exe`, `saidatela.exe`, ...) only apply to binaries in the Windows or installation directory; a renamed copy elsewhere is enforced as `unverified-<name>`. Release builds accept pipe connections only from the installed `Saidatela.exe`. The agent posts `WM_CLOSE` when requested; the service validates the target and can terminate it after the close grace period. Blocked windows cover each monitor, ignore Alt+F4 and reassert topmost/focus. The active block survives focus moving onto the exempt Saidatela overlay and is re-evaluated against current policy.
 - **Usage:** cached policy works offline; family timezone/date resets, idle/locked exclusions, per-app tracking and simultaneous-session accounting live in Core. Exempt and always-allowed apps do not consume the budget.
-- **Unlock:** five title taps within two seconds reveal the blocked-screen unlock dialog. PIN unlocks are offline and limited to 10/60 minutes, with attempt lockout. Online codes can choose 10 minutes, 1 hour, 24 hours or never. Guardian operations use a token valid for 15 minutes; leaving a code-unlocked guardian area requests reactivation. Reactivation deadlines are persisted and enforced by the service, including offline.
+- **Unlock:** the home screen and every blocked screen show a visible **Guardian area** button that opens the guardian code form. The guardian code is a TOTP (RFC 6238, HMAC-SHA256) the parent reads in the dashboard; the service verifies it offline with the cached `guardianCode` parameters (`docs/device-api.md`), rejects reused codes by persisting the last accepted counter in `state.json`, and applies an attempt lockout. A valid code pauses protection locally for 10 minutes, 1 hour or 24 hours and queues `POST /api/device/protection` (`method: "code"`). From the home screen it also opens the guardian area for 15 minutes; leaving it resumes protection. Reactivation deadlines are persisted and enforced by the service, including offline.
 - **More time:** the time-up screen offers configured presets, submits a request and polls its state every ten seconds. Approved extra time is refreshed through a heartbeat; allowance/window warnings and extra-time notices appear as tray balloons.
+- **Time bonuses:** when guardians configured them, the time-up screen shows the remaining bonuses and a "Use a time bonus" button (`POST /api/device/bonus`, never queued). The service applies the returned state like a heartbeat, so the block lifts at once. When every bonus of the week/month is used, "Ask for more time" is hidden. The home time-left card shows the remaining bonuses.
 - **Synchronization:** no Windows push token/FCM. Heartbeats run during active use and less often while idle, with extra refreshes on app open, network changes and remaining-time minute boundaries below 15 minutes. Commands (state refresh, protection, location, etc.) arrive in heartbeat responses. Network/API failures back off; pending events/protection reports and command acknowledgements are retried.
 - **Installed apps:** inventory combines Start Menu shortcuts with executable IDs observed in foreground use. It is not an exhaustive list of every binary on disk. Wi-Fi, VPN and app changes feed timeline events.
 - **Location:** the per-user agent answers location commands with Windows `Geolocator`; requires enabled Windows location services and permission, and can return an error/timeout if unavailable.
 - **Service unavailable:** the agent reconnects automatically and shows a calm service-not-running screen instead of crashing. A deliberate service stop queues `service_stopped` tamper information; ordinary system shutdown does not. Offline delivery remains best effort until the service runs again.
-- **Unlink:** an API `401` clears local pairing, PIN, cached state/usage/queues and restores DNS; the agent returns to pairing. The installed service remains available for pairing again.
+- **Unlink:** an API `401` clears local pairing, cached state (including the guardian code parameters and last accepted counter), usage, queues and restores DNS; the agent returns to pairing. The installed service remains available for pairing again.
 
 ## Permissions rationale
 
@@ -173,7 +174,7 @@ PY
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Installer administrator elevation                        | Write Program Files/HKLM, create/remove the service and register machine-wide startup/protocol entries.                                                               |
 | Service LocalSystem                                      | Launch an unelevated agent in interactive WTS sessions, inspect process/token identities, terminate restricted apps, read WLAN/device details and change adapter DNS. |
-| Restricted ProgramData ACL + DPAPI LocalMachine          | Keep tokens, PIN material, usage and policy out of the standard child's reach. DPAPI alone is not a substitute for the file ACL.                                      |
+| Restricted ProgramData ACL + DPAPI LocalMachine          | Keep tokens, guardian code secrets, usage and policy out of the standard child's reach. DPAPI alone is not a substitute for the file ACL.                                      |
 | Named-pipe caller process/session/token validation       | Prevent another session or an arbitrary pipe client from claiming foreground windows or guardian authority.                                                           |
 | Foreground window / process metadata and last-input time | Identify apps and count active screen time; no window contents or keystrokes are collected.                                                                           |
 | Session-switch notifications                             | Exclude locked/disconnected sessions from usage.                                                                                                                      |
@@ -200,4 +201,4 @@ Adapter changes are reapplied as networks change. DNS remains enabled while app 
 
 The solution builds with warnings treated as errors and its Core unit tests pass on Linux. `dotnet format --verify-no-changes` and the web compatibility checks are part of the final build checks. The Windows service, WPF UI and Inno installer have **not yet been run on Windows**; compiling the .NET projects does not verify installer behavior or visuals.
 
-Before release, compile and exercise the installer on Windows 10/11 x64: clean install, upgrade, uninstall, paths with spaces, standard-child/UAC/administrator account combinations, original-user launch, sign-in startup, URI forwarding, service recovery and graceful shutdown. Verify SCM/ACL/DPAPI/WTS behavior, all translated screens and light/dark themes, multiple monitors/mixed DPI, locked/idle/remote sessions, UWP foreground resolution, close/kill enforcement, PIN lockout and reactivation after reboot, real geolocation and notifications. Test NextDNS over IPv4/IPv6, DHCP/static and changing adapters, interrupted service execution and DNS restoration on stop/unlink/uninstall. Confirm the Run value and protocol are removed and retained data has the intended permissions.
+Before release, compile and exercise the installer on Windows 10/11 x64: clean install, upgrade, uninstall, paths with spaces, standard-child/UAC/administrator account combinations, original-user launch, sign-in startup, URI forwarding, service recovery and graceful shutdown. Verify SCM/ACL/DPAPI/WTS behavior, all translated screens and light/dark themes, multiple monitors/mixed DPI, locked/idle/remote sessions, UWP foreground resolution, close/kill enforcement, guardian code lockout/replay rejection and reactivation after reboot, real geolocation and notifications. Test NextDNS over IPv4/IPv6, DHCP/static and changing adapters, interrupted service execution and DNS restoration on stop/unlink/uninstall. Confirm the Run value and protocol are removed and retained data has the intended permissions.

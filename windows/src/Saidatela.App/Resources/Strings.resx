@@ -69,6 +69,39 @@
   <data name="blocked_title" xml:space="preserve">
     <value>Blocked</value>
   </data>
+  <data name="bonus_daily_limit" xml:space="preserve">
+    <value>Daily limit reached. More bonuses tomorrow.</value>
+  </data>
+  <data name="bonus_home_month" xml:space="preserve">
+    <value>Time bonuses: {0} of {1} left this month</value>
+  </data>
+  <data name="bonus_home_week" xml:space="preserve">
+    <value>Time bonuses: {0} of {1} left this week</value>
+  </data>
+  <data name="bonus_no_requests_month" xml:space="preserve">
+    <value>You used all your time bonuses this month, so you cannot ask for more time until next month.</value>
+  </data>
+  <data name="bonus_no_requests_week" xml:space="preserve">
+    <value>You used all your time bonuses this week, so you cannot ask for more time until next week.</value>
+  </data>
+  <data name="bonus_status_month" xml:space="preserve">
+    <value>{0} of {1} left this month · {2} more today</value>
+  </data>
+  <data name="bonus_status_week" xml:space="preserve">
+    <value>{0} of {1} left this week · {2} more today</value>
+  </data>
+  <data name="bonus_title" xml:space="preserve">
+    <value>Time bonuses</value>
+  </data>
+  <data name="bonus_use" xml:space="preserve">
+    <value>Use a time bonus (+{0} min)</value>
+  </data>
+  <data name="bonus_used_up_month" xml:space="preserve">
+    <value>All time bonuses of this month are used.</value>
+  </data>
+  <data name="bonus_used_up_week" xml:space="preserve">
+    <value>All time bonuses of this week are used.</value>
+  </data>
   <data name="channel_alerts_description" xml:space="preserve">
     <value>Warnings when the protection is incomplete.</value>
   </data>
@@ -123,20 +156,20 @@
   <data name="duration_minutes_long_other" xml:space="preserve">
     <value>{0} minutes</value>
   </data>
-  <data name="duration_never" xml:space="preserve">
-    <value>Never</value>
-  </data>
   <data name="duration_seconds" xml:space="preserve">
     <value>{0} s</value>
   </data>
   <data name="duration_unlimited" xml:space="preserve">
     <value>Unlimited</value>
   </data>
-  <data name="error_code_used" xml:space="preserve">
-    <value>This code was already used</value>
-  </data>
   <data name="error_generic" xml:space="preserve">
     <value>Something went wrong. Please try again.</value>
+  </data>
+  <data name="error_guardian_code_missing" xml:space="preserve">
+    <value>This device has not received its guardian code settings yet. Connect it to the internet once and try again.</value>
+  </data>
+  <data name="error_guardian_code_wrong" xml:space="preserve">
+    <value>Wrong or expired guardian code.</value>
   </data>
   <data name="error_invalid_code" xml:space="preserve">
     <value>Invalid or expired code</value>
@@ -156,8 +189,11 @@
   <data name="error_too_many_attempts" xml:space="preserve">
     <value>Too many attempts, please wait a moment</value>
   </data>
-  <data name="error_wrong_pin" xml:space="preserve">
-    <value>Wrong PIN</value>
+  <data name="guardian_code_hint" xml:space="preserve">
+    <value>Open the guardian dashboard, select this device and tap "Guardian code". Codes change every minute.</value>
+  </data>
+  <data name="guardian_code_label" xml:space="preserve">
+    <value>Guardian code</value>
   </data>
   <data name="home_active_schedule" xml:space="preserve">
     <value>Active schedule: {0}</value>
@@ -336,12 +372,6 @@
   <data name="parent_permissions_text" xml:space="preserve">
     <value>Review the service, account, location and notification settings.</value>
   </data>
-  <data name="parent_pin_configured" xml:space="preserve">
-    <value>A PIN is configured on this device.</value>
-  </data>
-  <data name="parent_pin_none" xml:space="preserve">
-    <value>No PIN configured. Guardians can still use an online code.</value>
-  </data>
   <data name="parent_session_expired" xml:space="preserve">
     <value>Your guardian session expired. Please unlock again.</value>
   </data>
@@ -483,48 +513,6 @@
   <data name="permissions_title" xml:space="preserve">
     <value>Permissions</value>
   </data>
-  <data name="pin_change" xml:space="preserve">
-    <value>Change PIN</value>
-  </data>
-  <data name="pin_confirm" xml:space="preserve">
-    <value>Confirm PIN</value>
-  </data>
-  <data name="pin_error_invalid" xml:space="preserve">
-    <value>The PIN must have 4 to 8 digits</value>
-  </data>
-  <data name="pin_error_mismatch" xml:space="preserve">
-    <value>The PINs do not match</value>
-  </data>
-  <data name="pin_error_save" xml:space="preserve">
-    <value>Could not save the PIN</value>
-  </data>
-  <data name="pin_label" xml:space="preserve">
-    <value>PIN</value>
-  </data>
-  <data name="pin_label_digits" xml:space="preserve">
-    <value>PIN (4–8 digits)</value>
-  </data>
-  <data name="pin_remove" xml:space="preserve">
-    <value>Remove PIN</value>
-  </data>
-  <data name="pin_removed" xml:space="preserve">
-    <value>PIN removed</value>
-  </data>
-  <data name="pin_save" xml:space="preserve">
-    <value>Save PIN</value>
-  </data>
-  <data name="pin_set" xml:space="preserve">
-    <value>Set a PIN</value>
-  </data>
-  <data name="pin_skip" xml:space="preserve">
-    <value>Skip for now</value>
-  </data>
-  <data name="pin_subtitle" xml:space="preserve">
-    <value>Guardians can use this PIN to pause the protection when the device is offline. It is optional and only stored on this device as a hash.</value>
-  </data>
-  <data name="pin_title" xml:space="preserve">
-    <value>Offline PIN</value>
-  </data>
   <data name="protection_reactivate" xml:space="preserve">
     <value>Resume protection</value>
   </data>
@@ -636,23 +624,11 @@
   <data name="tray_open" xml:space="preserve">
     <value>Open Saidatela</value>
   </data>
-  <data name="unlock_code_hint" xml:space="preserve">
-    <value>Generate it in the guardian dashboard. Protection pauses while the guardian area is open.</value>
-  </data>
-  <data name="unlock_code_label" xml:space="preserve">
-    <value>Deactivation code</value>
-  </data>
   <data name="unlock_failed" xml:space="preserve">
     <value>Could not unlock</value>
   </data>
-  <data name="unlock_online_code" xml:space="preserve">
-    <value>Online code</value>
-  </data>
-  <data name="unlock_pin_resumes_after" xml:space="preserve">
-    <value>Protection resumes automatically after:</value>
-  </data>
-  <data name="unlock_resume_after" xml:space="preserve">
-    <value>Resume protection automatically after:</value>
+  <data name="unlock_pause_for" xml:space="preserve">
+    <value>Pause protection for:</value>
   </data>
   <data name="unlock_submit" xml:space="preserve">
     <value>Unlock</value>

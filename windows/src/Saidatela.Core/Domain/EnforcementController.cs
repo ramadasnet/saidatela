@@ -49,7 +49,7 @@ public sealed class EnforcementController(StateStore states, UsageStore usage,
         }
     }
 
-    public TickResult Tick(AgentIdentity identity, TickRequest tick, bool hasPin, bool paired)
+    public TickResult Tick(AgentIdentity identity, TickRequest tick, bool paired)
     {
         lock (gate)
         {
@@ -111,11 +111,12 @@ public sealed class EnforcementController(StateStore states, UsageStore usage,
                 Timezone = state.Timezone,
                 Allowance = allowance,
                 Protection = new(state.Protection.Active, state.Protection.ReactivateAt),
-                HasPin = hasPin,
+                GuardianCodeDigits = state.GuardianCode?.Digits ?? 8,
                 Block = block,
                 ProtectionIncomplete = identity.IsAdmin,
                 ActiveSchedules = TimeRules.ActiveSchedules(state.Config, now).Select(s => s.Name).ToList(),
-                ExtraTimePresets = state.Config.ExtraTimePresets
+                ExtraTimePresets = state.Config.ExtraTimePresets,
+                Bonuses = state.Bonuses
             }, close);
         }
     }

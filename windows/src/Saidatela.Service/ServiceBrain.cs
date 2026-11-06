@@ -293,44 +293,24 @@ internal sealed class ServiceBrain : IAsyncDisposable
                     case "setOnboardingStep":
                         var step = Decode<SetOnboardingStepRequest>(request).Step;
                         var current = states.ReadOnboardingStep();
-                        if (step != current && !(current == StateStore.StepPermissions && step is StateStore.StepPin or StateStore.StepDone) && !(current == StateStore.StepPin && step == StateStore.StepDone)) throw new ArgumentException("invalid_onboarding_step");
+                        if (step != current && !(current == StateStore.StepPermissions && step == StateStore.StepDone)) throw new ArgumentException("invalid_onboarding_step");
                         states.SetOnboardingStep(step);
                         break;
-                    case "setPin":
-                        var set = Decode<SetPinRequest>(request);
-                        if (states.ReadOnboardingStep() != StateStore.StepPin || secure.Read().PinHash is not null) parents.Require(identity, set.ParentToken);
-                        if (set.Pin is null || !PinHasher.IsValidPin(set.Pin)) throw new ArgumentException("invalid_pin");
-                        var salt = PinHasher.NewSalt();
-                        secure.Update(s => s with { PinSalt = salt, PinHash = PinHasher.Hash(set.Pin, salt) });
-                        if (states.ReadOnboardingStep() == StateStore.StepPin) states.SetOnboardingStep(StateStore.StepDone);
-                        Interlocked.Exchange(ref forceHeartbeat, 1);
-                        break;
-                    case "clearPin":
-                        parents.Require(identity, Decode<ClearPinRequest>(request).ParentToken);
-                        secure.Update(s => s with { PinHash = null, PinSalt = null });
-                        Interlocked.Exchange(ref forceHeartbeat, 1);
-                        break;
-                    case "unlockWithPin":
-                        var pin = Decode<UnlockWithPinRequest>(request);
-                        ValidatePurpose(pin.Purpose);
-                        if (pin.Minutes is not (10 or 60)) throw new ArgumentException("invalid_duration");
-                        parents.VerifyPin(pin.Pin, value => secure.Read() is { PinHash: { } hash, PinSalt: { } savedSalt } && PinHasher.Verify(value, savedSalt, hash));
-                        if (pin.Purpose == "unblock") protection.DisableWithPin(pin.Minutes);
-                        response = new UnlockResponse(pin.Purpose == "parentArea" ? parents.Issue(identity, false) : null);
-                        break;
-                    case "unlockWithCode":
-                        var code = Decode<UnlockWithCodeRequest>(request);
-                        ValidatePurpose(code.Purpose);
-                        await protection.DisableWithCode(code.Code, code.Minutes, ct);
-                        response = new UnlockResponse(code.Purpose == "parentArea" ? parents.Issue(identity, true) : null);
+                    case "unlockWithGuardianCode":
+                        var unlock = Decode<UnlockWithGuardianCodeRequest>(request);
+                        ValidatePurpose(unlock.Purpose);
+                        protection.DisableWithGuardianCode(unlock.Code, unlock.Minutes, parents);
+                        response = new UnlockResponse(unlock.Purpose == "parentArea" ? parents.Issue(identity) : null);
                         break;
                     case "leaveParentArea":
-                        if (parents.Require(identity, Decode<LeaveParentAreaRequest>(request).ParentToken, true)) protection.Reactivate("manual");
+                        parents.Require(identity, Decode<LeaveParentAreaRequest>(request).ParentToken, true);
+                        protection.Reactivate("manual");
                         break;
                     case "requestTime":
                         response = timeRequest = await api.RequestTime(new(Decode<RequestTimeRequest>(request).Minutes), ct);
                         break;
                     case "currentTimeRequest": response = timeRequest = await api.CurrentTimeRequest(ct); break;
+                    case "useBonus": await sync.UseBonus(ct); break;
                     case "syncNow":
                         parents.Require(identity, Decode<SyncNowRequest>(request).ParentToken);
                         if (Environment.TickCount64 < sync.HeartbeatRetryAt) throw new InvalidOperationException("retry_later");
@@ -392,7 +372,7 @@ internal sealed class ServiceBrain : IAsyncDisposable
                 try { using var p = Process.GetProcessById(foreground.Pid); if (p.MainModule?.FileName is { } path) inventory.Observe(path); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException or global::System.ComponentModel.Win32Exception) { }
             }
-            var result = enforcement.Tick(identity, tick, secure.Read().PinHash is not null, secure.Paired);
+            var result = enforcement.Tick(identity, tick, secure.Paired);
             if (!result.View.Paired) return result.View;
             if (result.Close is { } close) ScheduleKill(close);
             if (!identity.IsAdmin) CheckNotices(result.View);

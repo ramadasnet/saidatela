@@ -102,6 +102,25 @@ public class DeviceApiTest
         await Assert.ThrowsAsync<JsonException>(() => api.GetState());
     }
     [Fact]
+    public async Task UseBonusPostsEmptyBodyAndDecodesBonuses()
+    {
+        var body = """{"config":{"bonuses":{"count":5,"period":"week","minutes":30,"maxPerDay":2}},"bonuses":{"count":5,"period":"week","minutes":30,"maxPerDay":2,"periodStart":"2026-09-14","periodEnd":"2026-09-20","usedInPeriod":3,"usedToday":1,"remaining":2,"availableToday":1}}""";
+        using var api = new DeviceApi(() => "https://example.test", () => "t", new FakeHandler(request =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("/api/device/bonus", request.RequestUri!.AbsolutePath);
+            Assert.Equal("{}", request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+            return new(HttpStatusCode.Created) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        }));
+        var state = await api.UseBonus();
+        Assert.Equal(new BonusConfig(5, "week", 30, 2), state.Config.Bonuses);
+        Assert.Equal(new BonusStatus(5, "week", 30, 2, "2026-09-14", "2026-09-20", 3, 1, 2, 1), state.Bonuses);
+        var legacy = JsonSerializer.Deserialize<DeviceState>("""{"config":{"bonuses":null},"bonuses":null}""", JsonConfig.Options)!;
+        Assert.Null(legacy.Config.Bonuses);
+        Assert.Null(legacy.Bonuses);
+        Assert.Null(JsonSerializer.Deserialize<DeviceState>("{}", JsonConfig.Options)!.Bonuses);
+    }
+    [Fact]
     public void HeartbeatMissingPermissionsEncoding()
     {
         var missing = JsonSerializer.Serialize(new HeartbeatRequest("2026-09-16", 60) { MissingPermissions = ["location", "notifications"] }, JsonConfig.Options);

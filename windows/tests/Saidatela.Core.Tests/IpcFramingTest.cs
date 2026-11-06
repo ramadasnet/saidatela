@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Saidatela.Core.Data.Api;
+using Saidatela.Core.Data.Model;
 using Saidatela.Core.Ipc;
 
 namespace Saidatela.Core.Tests;
@@ -39,6 +40,21 @@ public class IpcFramingTest
         Assert.Null(await framing.Read<IpcResponse>());
     }
     [Fact]
+    public async Task UseBonusRequestAndBonusViewRoundTrip()
+    {
+        using var stream = new MemoryStream();
+        using var framing = new JsonFraming(stream);
+        var bonuses = new BonusStatus(5, "month", 30, 2, "2026-09-01", "2026-09-30", 5, 1, 0, 0);
+        await framing.Write(new IpcRequest("b1", "useBonus", JsonSerializer.SerializeToElement(new UseBonusRequest(), JsonConfig.Options)));
+        await framing.Write(new IpcResponse("b1", true, JsonSerializer.SerializeToElement(new AgentView { Paired = true, Bonuses = bonuses }, JsonConfig.Options)));
+        stream.Position = 0;
+        var request = await framing.Read<IpcRequest>();
+        Assert.Equal("useBonus", request!.Type);
+        Assert.NotNull(request.Payload.Deserialize<UseBonusRequest>(JsonConfig.Options));
+        var response = await framing.Read<IpcResponse>();
+        Assert.Equal(bonuses, response!.Payload!.Value.Deserialize<AgentView>(JsonConfig.Options)!.Bonuses);
+    }
+    [Fact]
     public async Task MalformedFrameFails()
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes("{broken\n"));
@@ -50,11 +66,11 @@ public class IpcFramingTest
     {
         using var stream = new MemoryStream();
         using var framing = new JsonFraming(stream);
-        await framing.Write(new IpcResponse("bad", false, Error: "Wrong PIN"));
+        await framing.Write(new IpcResponse("bad", false, Error: "wrong_guardian_code"));
         stream.Position = 0;
         var response = await framing.Read<IpcResponse>();
         Assert.False(response!.Ok);
-        Assert.Equal("Wrong PIN", response.Error);
+        Assert.Equal("wrong_guardian_code", response.Error);
     }
     [Theory]
     [InlineData("{\"id\":\"a\"}", 100)]

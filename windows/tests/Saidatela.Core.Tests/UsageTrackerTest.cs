@@ -1,3 +1,4 @@
+using Saidatela.Core.Data.Model;
 using Saidatela.Core.Domain;
 
 namespace Saidatela.Core.Tests;
@@ -60,28 +61,43 @@ public class AllowanceNoticesTest
     public void ThresholdsIncludeExhaustion(int seconds, bool fifteen, bool five) =>
         Assert.Equal((fifteen, five), AllowanceNotices.Crossed(seconds));
 }
-public class PinHasherTest
+public class GuardianCodeTest
 {
+    private static readonly GuardianCodeConfig Config = new("MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI", 8, 60, 3);
+
     [Theory]
-    [InlineData("1234", true)]
-    [InlineData("12345678", true)]
-    [InlineData("123", false)]
-    [InlineData("123456789", false)]
-    [InlineData("12a4", false)]
-    [InlineData("", false)]
-    public void Validation(string pin, bool valid) => Assert.Equal(valid, PinHasher.IsValidPin(pin));
-    [Fact]
-    public void HashAndVerification()
+    [InlineData(30, 59, "46119246")]
+    [InlineData(30, 1111111109, "68084774")]
+    [InlineData(30, 2000000000, "90698825")]
+    [InlineData(60, 59, "18920136")]
+    [InlineData(60, 1234567890, "16450756")]
+    public void MatchesRfc6238Vectors(int period, long time, string code)
     {
-        var salt = PinHasher.NewSalt();
-        Assert.Equal(16, Convert.FromBase64String(salt).Length);
-        var hash = PinHasher.Hash("2468", salt);
-        Assert.Equal(64, hash.Length);
-        Assert.Equal(hash, PinHasher.Hash("2468", salt));
-        Assert.NotEqual(hash, PinHasher.Hash("2468", PinHasher.NewSalt()));
-        Assert.True(PinHasher.Verify("2468", salt, hash));
-        Assert.False(PinHasher.Verify("2469", salt, hash));
-        Assert.False(PinHasher.Verify("2468", salt, ""));
-        Assert.Equal("35c56314f89066056408d6d269daf9e69217b9953215f286eec86cec3076271a", PinHasher.Hash("1234", "salt"));
+        var config = Config with { PeriodSeconds = period, ToleranceSteps = 0 };
+        Assert.Equal(time / period, GuardianCode.Verify(config, code, time, null));
+    }
+
+    [Fact]
+    public void AcceptsTheToleranceWindowOnly()
+    {
+        const long counter = 1234567890 / 60;
+        Assert.Equal(counter, GuardianCode.Verify(Config, "16450756", 1234567890 + 3 * 60, null));
+        Assert.Equal(counter, GuardianCode.Verify(Config, "16450756", 1234567890 - 3 * 60, null));
+        Assert.Null(GuardianCode.Verify(Config, "16450756", 1234567890 + 4 * 60, null));
+        Assert.Null(GuardianCode.Verify(Config, "16450756", 1234567890 - 4 * 60, null));
+    }
+
+    [Fact]
+    public void RejectsReplayedWrongAndMalformedCodes()
+    {
+        const long counter = 1234567890 / 60;
+        Assert.Null(GuardianCode.Verify(Config, "16450756", 1234567890, counter));
+        Assert.Null(GuardianCode.Verify(Config, "16450756", 1234567890, counter + 1));
+        Assert.Equal(counter, GuardianCode.Verify(Config, "16450756", 1234567890, counter - 1));
+        Assert.Null(GuardianCode.Verify(Config, "16450757", 1234567890, null));
+        Assert.Null(GuardianCode.Verify(Config, "1645075", 1234567890, null));
+        Assert.Null(GuardianCode.Verify(Config, "1645O756", 1234567890, null));
+        Assert.Null(GuardianCode.Verify(Config with { Secret = "%%%" }, "16450756", 1234567890, null));
+        Assert.Equal(counter, GuardianCode.Verify(Config, " 1645-0756 ", 1234567890, null));
     }
 }

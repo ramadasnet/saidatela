@@ -10,7 +10,6 @@ public record HeartbeatRequest(string Date, int UsedSecondsToday)
     public NetworkInfo? Network { get; init; }
     public VpnInfo? Vpn { get; init; }
     public ProtectionReport? Protection { get; init; }
-    public bool PinConfigured { get; init; }
     public string? AppVersion { get; init; }
     public string? OsVersion { get; init; }
     public List<AppUsageEntry>? AppUsage { get; init; }
@@ -39,7 +38,6 @@ public record AppsResponse
 }
 public record LocationRequest(double Latitude, double Longitude, string At, double? AccuracyMeters = null);
 public record PushTokenRequest(string Token, string Provider = "fcm");
-public record DeactivateRequest(string Code, int? ReactivateAfterMinutes = null);
 public record ProtectionRequest(bool Active, string Method, int? ReactivateAfterMinutes = null);
 public record ProtectionResponse(ProtectionState Protection);
 public record CommandAckRequest(string Result, string? Error = null);

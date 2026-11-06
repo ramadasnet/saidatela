@@ -20,6 +20,7 @@ internal sealed class OverlayManager(AgentRuntime runtime, MainWindow main) : ID
     private long lastPoll, pausedUntil;
     private TimeRequest? request;
     private string requestDate = "";
+    internal bool BonusBusy { get; private set; }
     internal void Update()
     {
         if (((App)Application.Current).Modal) return;
@@ -61,6 +62,14 @@ internal sealed class OverlayManager(AgentRuntime runtime, MainWindow main) : ID
         request = await runtime.Client.Call<TimeRequest>("requestTime", new RequestTimeRequest(minutes));
         foreach (var window in windows) window.Update(runtime.View, request);
     }
+    internal async Task UseBonus()
+    {
+        BonusBusy = true;
+        foreach (var window in windows) window.Update(runtime.View, request);
+        // The service applies the returned state, so the block lifts on the next tick.
+        try { await runtime.Client.Call<object>("useBonus", new UseBonusRequest()); }
+        finally { BonusBusy = false; }
+    }
     internal void Pause() { pausedUntil = Environment.TickCount64 + 1500; Hide(); }
     internal void OpenMain() { Hide(); ((App)Application.Current).Open(); }
     internal void Hide()
@@ -80,14 +89,18 @@ internal sealed class BlockedWindow : Window
     private readonly OverlayManager manager;
     private readonly TextBlock reason = Controls.Value("", 24);
     private readonly TextBlock appName = Controls.Value("", 16);
+    private readonly StackPanel bonuses = new();
+    private readonly TextBlock bonusStatus = Controls.Value();
+    private readonly TextBlock bonusHint = Controls.Value();
+    private readonly TextBlock bonusError = Controls.Error();
+    private readonly TextBlock noRequests = Controls.Value();
+    private readonly Button useBonus;
     private readonly StackPanel requests = new();
     private readonly ComboBox minutes = new();
     private readonly TextBlock status = Controls.Value();
     private readonly TextBlock error = Controls.Error();
     private readonly Button ask;
-    private readonly Button unlock;
     private readonly Button restore;
-    private readonly Queue<long> taps = new();
     private List<int> presets = [];
     private bool allowClose;
 
@@ -100,13 +113,10 @@ internal sealed class BlockedWindow : Window
         ShowInTaskbar = false; Topmost = true;
         Background = new SolidColorBrush(Color.FromRgb(16, 24, 40));
         Foreground = Brushes.White;
-        error.Foreground = new SolidColorBrush(Color.FromRgb(253, 162, 155));
+        error.Foreground = bonusError.Foreground = new SolidColorBrush(Color.FromRgb(253, 162, 155));
         var page = new StackPanel { MaxWidth = 480, Margin = new Thickness(32), VerticalAlignment = VerticalAlignment.Center };
         page.Children.Add(new Image { Source = BitmapFrame.Create(new Uri("pack://application:,,,/Resources/Saidatela.ico")), Width = 56, Height = 56, Margin = new Thickness(0, 0, 0, 24) });
         var title = Controls.Text("blocked_title", 56); title.FontWeight = FontWeights.SemiBold; title.TextAlignment = TextAlignment.Center;
-        title.Focusable = true;
-        title.MouseLeftButtonUp += (_, _) => TapTitle();
-        title.KeyDown += (_, args) => { if (args.Key is Key.Space or Key.Enter) { TapTitle(); args.Handled = true; } };
         page.Children.Add(title);
         reason.TextAlignment = TextAlignment.Center;
         reason.Foreground = new SolidColorBrush(Color.FromRgb(226, 232, 240));
@@ -114,6 +124,15 @@ internal sealed class BlockedWindow : Window
         appName.Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184));
         page.Children.Add(reason); page.Children.Add(appName);
         restore = Controls.Button("blocked_open_app", manager.OpenMain, true); page.Children.Add(restore);
+        var bonusTitle = Controls.Text("bonus_title", 20); bonusTitle.FontWeight = FontWeights.SemiBold;
+        bonuses.Children.Add(bonusTitle);
+        bonusStatus.Foreground = noRequests.Foreground = reason.Foreground; bonuses.Children.Add(bonusStatus);
+        useBonus = Controls.Button("bonus_use", manager.UseBonus, bonusError, true);
+        bonusHint.Foreground = appName.Foreground;
+        bonuses.Children.Add(useBonus); bonuses.Children.Add(bonusHint); bonuses.Children.Add(bonusError);
+        bonuses.Margin = noRequests.Margin = new Thickness(0, 24, 0, 0);
+        page.Children.Add(bonuses);
+        page.Children.Add(noRequests);
         var requestTitle = Controls.Text("time_request_title", 20); requestTitle.FontWeight = FontWeights.SemiBold;
         requests.Children.Add(requestTitle);
         var info = Controls.Text("time_request_text", 14); info.Foreground = reason.Foreground; requests.Children.Add(info);
@@ -125,9 +144,9 @@ internal sealed class BlockedWindow : Window
         requests.Children.Add(ask); requests.Children.Add(status); requests.Children.Add(error);
         requests.Margin = new Thickness(0, 24, 0, 0);
         page.Children.Add(requests);
-        unlock = Controls.Button("blocked_pause", ShowUnlock);
-        unlock.Visibility = Visibility.Collapsed;
-        page.Children.Add(unlock);
+        var guardian = Controls.GuardianButton(ShowUnlock, true);
+        guardian.Margin = new Thickness(0, 24, 0, 0);
+        page.Children.Add(guardian);
         minutes.SelectionChanged += (_, _) => UpdateAsk();
         var layout = new Grid { Children = { page } };
         var scroll = new ScrollViewer
@@ -142,16 +161,7 @@ internal sealed class BlockedWindow : Window
         PreviewKeyDown += (_, args) => { if ((args.Key == Key.F4 || args.SystemKey == Key.F4) && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) args.Handled = true; };
         ContentRendered += (_, _) => Position();
     }
-    private void TapTitle()
-    {
-        var now = Environment.TickCount64;
-        taps.Enqueue(now);
-        while (taps.Count > 0 && now - taps.Peek() > 2000) taps.Dequeue();
-        if (taps.Count < 5) return;
-        taps.Clear(); unlock.Visibility = Visibility.Visible;
-        ShowUnlock();
-    }
-    private void ShowUnlock() => ((App)Application.Current).Unlock(this, "unblock", (_, _) => manager.Pause());
+    private void ShowUnlock() => ((App)Application.Current).Unlock(this, "unblock", _ => manager.Pause());
     internal void Position()
     {
         var bounds = Screen.Bounds;
@@ -163,7 +173,21 @@ internal sealed class BlockedWindow : Window
         Controls.Bind(reason, TextBlock.TextProperty, Controls.Reason(block.Reason));
         appName.Text = block.AppName ?? block.AppId ?? "";
         restore.Visibility = block.Reason == BlockReason.ProtectionIncomplete ? Visibility.Visible : Visibility.Collapsed;
-        requests.Visibility = block.Reason == BlockReason.TimeUp && view.ExtraTimePresets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var s = Strings.Current;
+        var bonus = block.Reason == BlockReason.TimeUp ? view.Bonuses : null;
+        var usedUp = bonus is { Remaining: 0 };
+        bonuses.Visibility = bonus is null ? Visibility.Collapsed : Visibility.Visible;
+        noRequests.Visibility = usedUp ? Visibility.Visible : Visibility.Collapsed;
+        if (bonus is not null)
+        {
+            bonusStatus.Text = Controls.Bonus("bonus_status", bonus.Period, bonus.Remaining, bonus.Count, bonus.AvailableToday);
+            useBonus.Content = s.Format("bonus_use", bonus.Minutes);
+            useBonus.IsEnabled = bonus.AvailableToday > 0 && !manager.BonusBusy;
+            bonusHint.Text = usedUp ? Controls.Bonus("bonus_used_up", bonus.Period) : bonus.AvailableToday == 0 ? s.bonus_daily_limit : "";
+            bonusHint.Visibility = bonusHint.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            noRequests.Text = Controls.Bonus("bonus_no_requests", bonus.Period);
+        }
+        requests.Visibility = block.Reason == BlockReason.TimeUp && !usedUp && view.ExtraTimePresets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (!presets.SequenceEqual(view.ExtraTimePresets))
         {
             presets = view.ExtraTimePresets.ToList();
@@ -171,7 +195,6 @@ internal sealed class BlockedWindow : Window
             foreach (var preset in presets) minutes.Items.Add(new Choice<int>(preset, Strings.Current.Plural("duration_minutes_long", preset)));
             if (minutes.Items.Count > 0) minutes.SelectedIndex = 0;
         }
-        var s = Strings.Current;
         status.Text = request?.Status switch
         {
             "pending" => s.time_request_pending,

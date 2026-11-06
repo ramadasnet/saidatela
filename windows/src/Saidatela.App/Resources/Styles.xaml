@@ -12,6 +12,12 @@
   <SolidColorBrush x:Key="SuccessBrush" Color="#067647" />
   <SolidColorBrush x:Key="WarningBrush" Color="#B54708" />
   <SolidColorBrush x:Key="ErrorBrush" Color="#D92D20" />
+  <SolidColorBrush x:Key="AccentTextBrush" Color="#174CCC" />
+  <SolidColorBrush x:Key="AccentTintBrush" Color="#241E5EFF" />
+  <SolidColorBrush x:Key="AccentTintHoverBrush" Color="#381E5EFF" />
+  <SolidColorBrush x:Key="AccentTintPressedBrush" Color="#4D1E5EFF" />
+  <SolidColorBrush x:Key="SuccessTintBrush" Color="#3312B76A" />
+  <SolidColorBrush x:Key="WarningTintBrush" Color="#33F79009" />
   <Style x:Key="FocusRing" TargetType="Control">
     <Setter Property="Template"><Setter.Value><ControlTemplate>
       <Border CornerRadius="10" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" Margin="-4" />
@@ -65,6 +71,38 @@
   </Style>
   <Style x:Key="TextButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="BorderThickness" Value="0" /><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <ControlTemplate x:Key="TonalTemplate" TargetType="Button">
+    <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
+    </Border>
+    <ControlTemplate.Triggers>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /><Setter Property="Cursor" Value="Arrow" /></Trigger>
+    </ControlTemplate.Triggers>
+  </ControlTemplate>
+  <Style x:Key="TonalButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+    <Setter Property="Background" Value="{DynamicResource AccentTintBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Template" Value="{StaticResource TonalTemplate}" />
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource AccentTintHoverBrush}" /></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{DynamicResource AccentTintPressedBrush}" /></Trigger>
+    </Style.Triggers>
+  </Style>
+  <Style x:Key="OverlayFocusRing" TargetType="Control">
+    <Setter Property="Template"><Setter.Value><ControlTemplate>
+      <Border CornerRadius="10" BorderBrush="White" BorderThickness="2" Margin="-4" />
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="OverlayTonalButton" TargetType="Button" BasedOn="{StaticResource TonalButton}">
+    <Setter Property="Background" Value="#26FFFFFF" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource OverlayFocusRing}" />
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#3DFFFFFF" /></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="#54FFFFFF" /></Trigger>
+    </Style.Triggers>
   </Style>
   <Style TargetType="TextBox">
     <Setter Property="MinHeight" Value="44" /><Setter Property="Padding" Value="12,10" />

@@ -8,25 +8,16 @@ namespace Saidatela.Service.Sync;
 internal sealed class ProtectionManager(DeviceApi api, StateStore states)
 {
     private readonly object gate = new();
-    internal void DisableWithPin(int minutes)
+    /// <summary>Verifies the guardian code offline, pauses locally and queues the report atomically.</summary>
+    internal void DisableWithGuardianCode(string code, int minutes, ParentAccess parents)
     {
-        if (minutes is not (10 or 60)) throw new ArgumentException("invalid_duration");
+        if (minutes is not (10 or 60 or 1440)) throw new ArgumentException("invalid_duration");
         lock (gate)
         {
+            if (states.Current?.GuardianCode is not { } config) throw new InvalidOperationException("guardian_code_missing");
             var now = DateTimeOffset.UtcNow;
-            states.ApplyLocalProtection(new(false, now.ToString("O"), "pin", now.AddMinutes(minutes).ToString("O")), new(false, "pin", minutes));
-            states.ResetProtectionRetry();
-        }
-    }
-    internal async Task DisableWithCode(string code, int? minutes, CancellationToken ct)
-    {
-        if (minutes is not (null or 10 or 60 or 1440)) throw new ArgumentException("invalid_duration");
-        if (string.IsNullOrWhiteSpace(code)) throw new ArgumentException("invalid_code");
-        var response = await api.Deactivate(new(code.Trim().ToUpperInvariant(), minutes), ct);
-        lock (gate)
-        {
-            states.ClearPendingProtection();
-            states.UpdateProtection(response.Protection);
+            var counter = parents.VerifyGuardianCode(() => GuardianCode.Verify(config, code, now.ToUnixTimeSeconds(), states.GuardianCodeCounter()));
+            states.ApplyLocalProtection(new(false, now.ToString("O"), "code", now.AddMinutes(minutes).ToString("O")), new(false, "code", minutes), counter);
             states.ResetProtectionRetry();
         }
     }

@@ -33,7 +33,6 @@ internal sealed class SyncManager(DeviceApi api, SecureStore secure, StateStore 
             Network = network.Network,
             Vpn = network.Vpn,
             Protection = protection is null ? null : new(protection.Active, protection.ReactivateAt),
-            PinConfigured = secure.Read().PinHash is not null,
             AppVersion = DeviceInfoProvider.AppVersion,
             OsVersion = DeviceInfoProvider.OsVersion,
             AppUsage = local.AppSeconds.Select(p => new AppUsageEntry(p.Key, p.Value)).ToList(),
@@ -43,6 +42,12 @@ internal sealed class SyncManager(DeviceApi api, SecureStore secure, StateStore 
         HeartbeatRetryAt = 0;
         // Anchor to the sent snapshot, not ticks accrued while the HTTP request was in flight.
         await apply(state, local.UsedSeconds, local.Date, ct);
+    }
+    internal async Task UseBonus(CancellationToken ct)
+    {
+        // Keep the last heartbeat anchor: the returned usage is the server's view as of that heartbeat.
+        var local = usage.Read();
+        await apply(await api.UseBonus(ct), local.LocalUsedAtSync, local.Date, ct);
     }
     internal void PostponeHeartbeat(int seconds) => HeartbeatRetryAt = Environment.TickCount64 + Math.Max(1, seconds) * 1000L;
 
