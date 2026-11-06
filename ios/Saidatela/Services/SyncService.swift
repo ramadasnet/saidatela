@@ -112,9 +112,18 @@ final class SyncService {
     /// Uses one time bonus (online only, never queued) and applies the returned state like a heartbeat
     /// response, so the time block lifts right away. A `401` unlinks the device; other errors are rethrown.
     func useBonus() async throws {
+        // Waits for a running sync: an older heartbeat response must not overwrite the bonus state.
+        while isSyncing {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        isSyncing = true
+        defer {
+            isSyncing = false
+            NotificationCenter.default.post(name: .saidatelaDidUpdate, object: nil)
+        }
         do {
             let state = try await container.api.useBonus()
-            await handle(state: state)
+            await handle(state: state, reportedUsage: false)
         } catch APIError.unauthorized {
             log.warning("Device unlinked by the server (401)")
             unlink()
@@ -190,14 +199,15 @@ final class SyncService {
     // MARK: - State handling
 
     /// Persists the state, reconciles the ledger, re-enforces, refreshes schedules/notifications/DNS and runs commands.
-    func handle(state: DeviceState) async {
+    /// `reportedUsage` is false for a response to a request that did not send the local usage (a bonus).
+    func handle(state: DeviceState, reportedUsage: Bool = true) async {
         let store = container.store
         let now = Date()
         let clock = FamilyClock(identifier: state.timezone)
 
         store.deviceState = state
         let ledger = (store.usageLedger ?? UsageLedger(date: clock.localDate(now))).rolled(to: clock.localDate(now))
-        store.usageLedger = ledger.synced(with: state.allowance)
+        store.usageLedger = ledger.synced(with: state.allowance, reportedUsage: reportedUsage)
         container.selections.pruneSchedules(keeping: state.config.schedules.map { $0.id })
 
         // Server side pause with a timer: make sure the device wakes up to re-enable.

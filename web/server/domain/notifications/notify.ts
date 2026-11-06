@@ -55,9 +55,17 @@ export function renderNotification(i18n: NotificationI18n, locale: Locale, timeZ
     return {title: tr(i18n.title, params, locale), message: tr(i18n.message, params, locale)}
 }
 
-// Text of a stored notification in a language, falling back to the stored English text.
-function localized(notification: Doc<NotificationDocument>, locale: Locale, timeZone: string): {title: string; message: string} {
-    return notification.i18n ? renderNotification(notification.i18n, locale, timeZone) : {title: notification.title, message: notification.message}
+// Text of a stored notification in a language, falling back to the stored English text when it has
+// no keys or a key no longer exists (`tr` returns an unknown key as is).
+export function localized(notification: Doc<NotificationDocument>, locale: Locale, timeZone: string): {title: string; message: string} {
+    const {i18n} = notification
+    if (i18n) {
+        const rendered = renderNotification(i18n, locale, timeZone)
+        if (rendered.title !== i18n.title && rendered.message !== i18n.message) {
+            return rendered
+        }
+    }
+    return {title: notification.title, message: notification.message}
 }
 
 // Recent dashboard notifications of a family, serialized in the requested language (by default the

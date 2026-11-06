@@ -42,11 +42,13 @@ export async function useBonus(family: Doc<FamilyDocument>, child: Doc<ChildDocu
         {id, familyId: family._id, childId: child._id, deviceId: device._id, date: today, minutes: bonuses.minutes, createdAt: now},
         {periodStart: start, periodEnd: end, perPeriod: bonuses.count, perDay: bonuses.maxPerDay}
     )
-    const used = await countBonusUses(child._id, start, end, today)
     if (!inserted) {
+        const used = await countBonusUses(child._id, start, end, today)
         throw localizedError(409, used.inPeriod >= bonuses.count ? (bonuses.period === "week" ? "server.errors.bonusesUsedUpWeek" : "server.errors.bonusesUsedUpMonth") : "server.errors.bonusDailyLimit")
     }
+    let used: {inPeriod: number; onDate: number}
     try {
+        used = await countBonusUses(child._id, start, end, today)
         await addExtraTime(family._id, child._id, today, bonuses.minutes)
     } catch (error) {
         // Give the bonus back: the child must not lose it without getting the time.

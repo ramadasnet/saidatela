@@ -134,7 +134,7 @@ class SyncManager(
         // Shares the heartbeat lock so an older heartbeat state cannot overwrite the bonus state.
         return heartbeatMutex.withLock {
             try {
-                applyState(api.useBonus())
+                applyState(api.useBonus(), reportedUsage = false)
                 Result.success(Unit)
             } catch (error: ApiException) {
                 handleApiError(error, "bonus")
@@ -149,13 +149,14 @@ class SyncManager(
     /**
      * Stores a server state: keeps the local protection while a report is pending (merged atomically in the store),
      * syncs the reactivation alarm, anchors the usage counters, starts / stops the DNS tunnel and processes the
-     * commands.
+     * commands. A state answering a request that did not send the local usage (a bonus) is applied with
+     * `reportedUsage = false` and keeps the last reported usage anchor.
      */
-    suspend fun applyState(server: DeviceState) {
+    suspend fun applyState(server: DeviceState, reportedUsage: Boolean = true) {
         val merged = stateStore.saveServerState(server.copy(commands = emptyList()))
         protection.syncAlarm(merged.protection)
 
-        if (merged.allowance.date == usage.date) {
+        if (reportedUsage && merged.allowance.date == usage.date) {
             usage.markSynced(merged.allowance.usedSeconds)
         }
 
