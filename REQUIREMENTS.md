@@ -12,6 +12,10 @@ The following features must be made available:
 
 - Restrict how much time can the child use his devices. This control is per child, so if a child has 3 devices, it should sync the used time among all these devices.
     - Parents can extend the screen time allowance if needed, with the predefined options of 10min, 20min, 30min, 45min and 60min.
+    - Guardians can give each child a number of time bonuses per week or per month (for example 5 bonuses of 30 minutes per month, with a
+      maximum of 2 per day). The child uses them from the block screen without asking. They add time without resetting the used time.
+      Once all bonuses of the period are used, the child cannot ask for more time; guardians get a warning (but can proceed) when giving
+      extra time. Bonuses are tracked in the timeline.
 - Restrict the times in which devices can be used. For example, from 08:00 till 21:00. Outside these times, the device is completely blocked.
 - Control app usage. By default, an app is allowed to be used within the time allowance. Parents can set each app policy to one of the following options:
     - Always allow (unrestricted use regardless of the screen time allowance). The time restriction (ie. 08:00 till 21:00) still applies.
@@ -28,7 +32,7 @@ The following features must be made available:
     - App is installed
     - Wifi is connected (shows the connection name). If the wifi disconnects and connects to the same network again, this does not trigger a new event.
     - VPN connected (shows the VPN name).
-    - Protection disabled (via online code, or via offline PIN code).
+    - Protection disabled (via a guardian code).
     - Extra time given (and how long).
 
 ## Web frontend
@@ -72,21 +76,18 @@ Apps should have the following requirements:
 - When the app is opened for the first time, it asks for a secure 10-char code that was previously generated at the parents dashboard.
     - The code is also generated as a QR, so the app should have the option to use the camera to scan that QR.
 - The app should connect to the web API passing this code. If valid, it links the device with the correct device and child configuration.
-- Right after registration, the parent is given the option of setting a PIN code to allow stopping the protections of the app temporarily.
-  This is entirely optional.
 - The app must register itself as a device admin, and include all the security features to make it as hard as possible for children
   to deactivate the app.
-- App deactivation should work the same way as the registration: parents either use the PIN (if one was defined during registration), or
-  generate a code online and the app connects to the API to check if the code is valid and proceed with deactivation.
-    - When deactivating the protections, if an online code was used, an option to auto reactivate must ge given, with
-      the presets 10min, 1 hour or 24 hours. If not selected, the app will not auto re-enable the protections.
-      If the app protections were deactivated with a PIN code, the option to auto reactivate is mandatory and will show only 10min and 1 hour,
-      and in this case parents should receive a notification on their parents dashboard that the device was unblocked with a PIN code.
+- App deactivation uses a guardian code, similar to 2FA: the parents dashboard shows a time based code that changes every minute, and the
+  app verifies it offline (no internet needed). There is no static PIN.
+    - When deactivating the protections, auto reactivation is mandatory with the presets 10min, 1 hour or 24 hours, and parents
+      receive a notification on their parents dashboard that the device was unblocked with a guardian code.
 - A notification should be shown to the child if they have less than 15min or less than 5min left of time allowance.
 - A notification should be shown to the child if the device will auto lock in less than 15min or less than 5min due to time of day restrictions.
 - If the parent gives extra time, a notification should be shown with the amount of time given.
-- When an app is blocked due to any reason (time, forced block, etc), a screen with "blocked" is shown to the child. The parent can tap on the main text
-  of this block screen at least 5 times in less than 2 seconds to show a form with the offline PIN code that can be used to unblock.
+- When an app is blocked due to any reason (time, forced block, etc), a screen with "blocked" is shown to the child. A "Guardian area" button on
+  this screen shows the guardian code form that can be used to unblock.
+- Granting a newly required permission must always be possible, even while protection is active.
 
 -
 
