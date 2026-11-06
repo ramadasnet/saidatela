@@ -12,7 +12,7 @@ import {createChildEntry, deleteChildEntry, grantExtraTime, updateChildEntry} fr
 import {childConfigPatchSchema} from "../children/config"
 import {mergeInstalledApps, serializeChild, serializeChildren} from "../children/serialize"
 import {enqueueCommand, enqueueForChild} from "../devices/commands"
-import {createDeactivationCode, issueNewPairingCode, listFamilyDevices, registerDevice, removeDevice, reactivateDevice, requestDeviceLocation, updateDeviceDetails} from "../devices/manage"
+import {createUnlockCode, issueNewPairingCode, listFamilyDevices, registerDevice, removeDevice, reactivateDevice, requestDeviceLocation, updateDeviceDetails} from "../devices/manage"
 import {serializeDevice} from "../devices/serialize"
 import {childTimeline, recordEvent, recordEvents} from "../events/record"
 import {removeMember} from "../family/account"
@@ -349,8 +349,9 @@ async function childConfigUpdate(event: H3Event, context: AuthContext, args: z.i
 // Grant extra screen time for today.
 async function extraTime(event: H3Event, context: AuthContext, args: z.infer<typeof extraTimeSchema>): Promise<string> {
     const child = await namedChild(context, args.child)
-    await grantExtraTime(event, context, child, args.minutes)
-    return `Gave ${child.name} ${args.minutes} extra minutes for today. The devices are being notified.`
+    const summary = await grantExtraTime(event, context, child, args.minutes)
+    const note = summary.bonuses?.remaining === 0 ? ` Note: ${child.name} already used every time bonus of this ${summary.bonuses.period}.` : ""
+    return `Gave ${child.name} ${args.minutes} extra minutes for today. The devices are being notified.${note}`
 }
 
 // Timeline of a child, optionally filtered by device.
@@ -441,11 +442,11 @@ async function deviceLocate(context: AuthContext, args: z.infer<typeof deviceNam
     return `Asked "${device.name}" to report its location. It shows on the map once the device responds.`
 }
 
-// Create a one time code that pauses protection on a device.
-async function deviceDeactivationCode(event: H3Event, context: AuthContext, args: z.infer<typeof deviceNameSchema>): Promise<string> {
+// Show the current guardian code that pauses protection on a device, even offline.
+async function deviceGuardianCode(event: H3Event, context: AuthContext, args: z.infer<typeof deviceNameSchema>): Promise<string> {
     const device = await namedDevice(context, args.device, args.child)
-    const result = await createDeactivationCode(event, context, device)
-    return `One time code for "${device.name}": ${result.code}. It pauses protection once and expires at ${result.expiresAt}.`
+    const result = createUnlockCode(event, context, device)
+    return `Guardian code for "${device.name}": ${result.code}. Type it on the device to pause protection; it works offline, once, until ${result.expiresAt}.`
 }
 
 // Resume protection on a device.
@@ -508,7 +509,7 @@ export const toolCalls: Record<string, ToolCall> = {
     delete_device: {schema: deviceNameSchema, run: (event, context, args) => deviceDelete(event, context, args)},
     new_pairing_code: {schema: deviceNameSchema, run: (event, context, args) => devicePairingCode(event, context, args)},
     locate_device: {schema: deviceNameSchema, run: (event, context, args) => deviceLocate(context, args)},
-    create_deactivation_code: {schema: deviceNameSchema, run: (event, context, args) => deviceDeactivationCode(event, context, args)},
+    get_guardian_code: {schema: deviceNameSchema, run: (event, context, args) => deviceGuardianCode(event, context, args)},
     reactivate_device: {schema: deviceNameSchema, run: (event, context, args) => deviceReactivate(event, context, args)},
     get_checkout_link: {schema: checkoutSchema, run: (event, context, args) => checkoutLink(context, args)},
     get_billing_portal_link: {schema: z.object({}), run: (event, context) => portalLink(context)}

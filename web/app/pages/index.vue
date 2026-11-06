@@ -219,7 +219,7 @@ const hours = [
                 </article>
                 <article class="feature wide">
                     <div class="vignette" style="justify-items: start">
-                        <span class="pair-code">482913</span>
+                        <span class="pair-code">4829 1375</span>
                         <span class="muted"><KeyRound :size="13" style="vertical-align: -2px" /> {{ t("site.home.pause.code", {time: "18:30"}) }}</span>
                     </div>
                     <h3>{{ t("site.home.pause.title") }}</h3>

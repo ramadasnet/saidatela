@@ -150,7 +150,7 @@ describe("settings", () => {
         const settings = parseSettings(loadJson("settings.json"))
         expect(settings.rateLimit.enabled).toBe(true)
         expect(settings.rateLimit.trustProxy).toBe(false)
-        for (const bucket of [settings.rateLimit.devicePair, settings.rateLimit.deviceDeactivate, settings.rateLimit.magicLink, settings.rateLimit.codeIssue, settings.rateLimit.timeRequest]) {
+        for (const bucket of [settings.rateLimit.devicePair, settings.rateLimit.magicLink, settings.rateLimit.codeIssue, settings.rateLimit.timeRequest]) {
             expect(bucket.maxAttempts).toBeGreaterThan(0)
             expect(bucket.windowSeconds).toBeGreaterThan(0)
         }

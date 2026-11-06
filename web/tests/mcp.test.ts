@@ -350,7 +350,7 @@ describe("MCP protocol", () => {
             "delete_device",
             "new_pairing_code",
             "locate_device",
-            "create_deactivation_code",
+            "get_guardian_code",
             "reactivate_device",
             "get_checkout_link",
             "get_billing_portal_link"

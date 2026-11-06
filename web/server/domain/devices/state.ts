@@ -9,7 +9,9 @@ import {expireHoliday} from "../children/config"
 import {isDeviceEntitled, schedulesForPlan} from "../family/entitlement"
 import {getUsage} from "../usage/usage"
 import {deviceConfigForState, settleAllowAllApps} from "./allow-apps"
+import {getBonusStatus} from "../children/bonuses"
 import {pendingCommands} from "./commands"
+import {guardianCodeParams} from "./guardian-code"
 import {enableProtection} from "./protection"
 import {serializeProtection} from "./serialize"
 import {getSettings} from "../../utils/settings"
@@ -22,7 +24,8 @@ const unrestrictedConfig: ChildConfig = {
     apps: [],
     system: {settingsBlocked: false, storeBlocked: false},
     nextDns: null,
-    schedules: []
+    schedules: [],
+    bonuses: null
 }
 
 // Return the child's configuration, switching holiday mode off when it expired.
@@ -61,7 +64,7 @@ export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<C
     const entitled = await isDeviceEntitled(family, device._id)
     const config = deviceConfigForState(entitled ? await currentChildConfig(child, today) : unrestrictedConfig)
     const day = effectiveDay(config, today)
-    const [usage, commands] = await Promise.all([getUsage(child._id, today), pendingCommands(device._id)])
+    const [usage, commands, bonuses] = await Promise.all([getUsage(child._id, today), pendingCommands(device._id), getBonusStatus(child._id, config, today)])
     // The revision must change for everything the client has to react to: child and device
     // configuration and protection (updatedAt), allowance changes of the usage day (extra time or
     // time used by a sibling device) and newly enqueued commands.
@@ -92,6 +95,8 @@ export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<C
         // even when a downgrade has not been pruned yet (for example when a webhook was missed).
         config: {...config, schedules: schedulesForPlan(family, config.schedules), extraTimePresets: getSettings().screenTime.extraTimePresets},
         commands,
-        allowAllAppsUntil: allowAllAppsUntil ? allowAllAppsUntil.toISOString() : null
+        allowAllAppsUntil: allowAllAppsUntil ? allowAllAppsUntil.toISOString() : null,
+        guardianCode: guardianCodeParams(device.tokenHash),
+        bonuses
     }
 }

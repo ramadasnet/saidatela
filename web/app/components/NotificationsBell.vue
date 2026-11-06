@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Bell menu with the family notifications (PIN unlocks, pairing, plan changes).
+// Bell menu with the family notifications (guardian code pauses, pairing, plan changes).
 import {Bell} from "lucide-vue-next"
 import type {DashboardNotification} from "~~/shared/types/api"
 
@@ -9,7 +9,7 @@ const {data, refresh} = await useFetch<DashboardNotification[]>("/api/notificati
 watch(locale, () => refresh())
 const unread = computed(() => (data.value ?? []).filter((notification) => !notification.readAt).length)
 
-// Refresh periodically so PIN unlock alerts show up while the dashboard is open.
+// Refresh periodically so pause alerts show up while the dashboard is open.
 let timer: ReturnType<typeof setInterval> | undefined
 const root = ref<HTMLElement | null>(null)
 function onOutside(event: MouseEvent) {

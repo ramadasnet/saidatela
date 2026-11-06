@@ -9,7 +9,7 @@ export type PlanId = "free" | "plus" | "max"
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun"
 export type AppPolicy = "allow_always" | "block"
 export type ScheduleAction = "allow_only" | "block_all"
-export type ProtectionMethod = "pin" | "code"
+export type ProtectionMethod = "code"
 export type AuthProvider = "google" | "microsoft" | "apple"
 export type DeviceCommandType = "locate" | "sync" | "extra_time" | "reactivate"
 export type EventType =
@@ -26,7 +26,8 @@ export type EventType =
     | "time_request_decided"
     | "app_blocked"
     | "apps_allowed"
-export type NotificationType = "protection_disabled_pin" | "protection_tampered" | "device_paired" | "plan_changed" | "member_joined" | "time_requested" | "time_request_decided"
+    | "bonus_used"
+export type NotificationType = "protection_paused" | "bonus_used" | "protection_tampered" | "device_paired" | "plan_changed" | "member_joined" | "time_requested" | "time_request_decided"
 export type TimeRequestStatus = "pending" | "approved" | "denied" | "expired"
 
 export const devicePermissions = ["usage_access", "accessibility", "overlay", "device_admin", "notifications", "location", "background_location", "battery", "vpn", "screen_time", "next_dns", "standard_account"] as const
@@ -82,6 +83,18 @@ export interface ChildConfig {
     system: SystemPolicies
     nextDns: NextDnsConfig | null
     schedules: Schedule[]
+    // Self-service time bonuses the child can use when the allowance is exhausted. Null when none.
+    bonuses: BonusConfig | null
+}
+
+export type BonusPeriod = "week" | "month"
+
+export interface BonusConfig {
+    // Bonuses per period, minutes added by each bonus and the most a child can use on one day.
+    count: number
+    period: BonusPeriod
+    minutes: number
+    maxPerDay: number
 }
 
 export interface ProtectionState {
@@ -226,7 +239,6 @@ export interface DeviceDocument {
     pushToken?: string
     pushProvider?: string
     protection: ProtectionState
-    pinConfigured: boolean
     lastSeenAt?: Date
     lastHeartbeat?: DeviceHeartbeatInfo
     lastLocation?: GeoLocation
@@ -281,17 +293,6 @@ export interface DeviceCommandDocument {
     ackedAt?: Date
     result?: string
     error?: string
-}
-
-export interface DeactivationCodeDocument {
-    _id?: string
-    familyId: string
-    deviceId: string
-    codeHash: string
-    createdByUserId: string
-    createdAt: Date
-    expiresAt: Date
-    usedAt?: Date
 }
 
 // A child's request for more screen time, decided once by a parent via email link or dashboard.

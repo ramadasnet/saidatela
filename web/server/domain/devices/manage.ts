@@ -4,8 +4,7 @@ import type {DeviceSummary} from "~~/shared/types/api"
 import type {ChildDocument, DeviceDocument, Platform} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
-import {deleteUnusedDeactivationCodes, getChildInFamily, insertDeactivationCode, insertDevice, listDevicesByFamily, updateDevice} from "../../data/records"
-import {generateShortCode, hashSecret} from "../../utils/codes"
+import {getChildInFamily, insertDevice, listDevicesByFamily, updateDevice} from "../../data/records"
 import logger from "../../utils/logger"
 import {enforceRateLimit} from "../../utils/rate-limit"
 import {getSettings} from "../../utils/settings"
@@ -14,6 +13,7 @@ import {deleteDeviceRecords} from "../children/remove"
 import {recordEvent} from "../events/record"
 import {assertCanAddDevice, enforceDeviceLimit, isDeviceEntitled} from "../family/entitlement"
 import {enqueueCommand} from "./commands"
+import {currentGuardianCode} from "./guardian-code"
 import {issuePairingCode} from "./pairing"
 import {enableProtection} from "./protection"
 import {pushToDevice} from "./push"
@@ -39,7 +39,6 @@ export async function registerDevice(context: AuthContext, child: Doc<ChildDocum
         platform: input.platform,
         status: "pending",
         protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
-        pinConfigured: false,
         apps: [],
         createdAt: now,
         updatedAt: now
@@ -114,21 +113,15 @@ export async function requestDeviceLocation(context: AuthContext, device: Doc<De
     return serializeDevice({...device, locationRequestedAt: now})
 }
 
-// Generate a one time code that pauses the protection of a device from the child app.
-export async function createDeactivationCode(event: H3Event, context: AuthContext, device: Doc<DeviceDocument>): Promise<{code: string; expiresAt: string}> {
-    const {family, user} = context
-    // One time codes are short secrets: throttle their generation per user and per device.
-    enforceRateLimit(event, getSettings().rateLimit.codeIssue, "codeIssue", [`user:${user._id}`, `device:${device._id}`])
-    if (device.status !== "active") {
+// Show the current guardian code of a device. Devices verify it offline, so nothing is stored here.
+export function createUnlockCode(event: H3Event, context: AuthContext, device: Doc<DeviceDocument>): {code: string; expiresAt: string} {
+    // Guardian codes are short secrets: throttle how often they are shown per user and per device.
+    enforceRateLimit(event, getSettings().rateLimit.codeIssue, "codeIssue", [`user:${context.user._id}`, `device:${device._id}`])
+    if (device.status !== "active" || !device.tokenHash) {
         throw localizedError(409, "server.errors.deviceNotPaired")
     }
-    const code = generateShortCode()
-    const now = new Date()
-    const expiresAt = new Date(now.getTime() + getSettings().devices.deactivationCodeMinutes * 60 * 1000)
-    await deleteUnusedDeactivationCodes(device._id)
-    await insertDeactivationCode({_id: createId(), familyId: family._id, deviceId: device._id, codeHash: hashSecret(code), createdByUserId: user._id, createdAt: now, expiresAt})
-    logger.info("Devices.deactivationCode", `Device ${device._id}`, `User ${user._id}`)
-    return {code, expiresAt: expiresAt.toISOString()}
+    logger.info("Devices.unlockCode", `Device ${device._id}`, `User ${context.user._id}`)
+    return currentGuardianCode(device.tokenHash)
 }
 
 // Resume the protection of a device.

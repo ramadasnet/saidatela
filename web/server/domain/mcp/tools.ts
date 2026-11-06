@@ -194,7 +194,7 @@ export const mcpTools: McpToolDefinition[] = [
     {
         name: "update_child_config",
         description:
-            "Change a child's screen time rules. config is a patch: each section you pass replaces that section, sections you omit stay unchanged. Use it to set daily limits per weekday, allowed hours, per app policies (allow_always to unblock or keep an app open, block to forbid it), Settings and store blocks, schedules and holiday mode. Custom schedules require a plan that includes them.",
+            "Change a child's screen time rules. config is a patch: each section you pass replaces that section, sections you omit stay unchanged. Use it to set daily limits per weekday, allowed hours, per app policies (allow_always to unblock or keep an app open, block to forbid it), Settings and store blocks, schedules, holiday mode and time bonuses (bonuses: count per week or month, minutes each and maxPerDay; null removes them). Custom schedules require a plan that includes them.",
         inputSchema: {
             ...objectSchema,
             properties: {
@@ -223,7 +223,7 @@ export const mcpTools: McpToolDefinition[] = [
     },
     {
         name: "get_timeline",
-        description: "The activity timeline of a child: app installs, Wi-Fi networks, VPNs, protection pauses, pairing, extra time and blocks. Optionally one device only.",
+        description: "The activity timeline of a child: app installs, Wi-Fi networks, VPNs, protection pauses, pairing, extra time, time bonuses and blocks. Optionally one device only.",
         inputSchema: {
             ...objectSchema,
             properties: {
@@ -238,7 +238,7 @@ export const mcpTools: McpToolDefinition[] = [
     },
     {
         name: "list_notifications",
-        description: "Recent dashboard notifications of the family, such as PIN unlocks, time requests and joined parents.",
+        description: "Recent dashboard notifications of the family, such as guardian code pauses, time bonuses, time requests and joined parents.",
         inputSchema: {...objectSchema, properties: {}},
         annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true}
     },
@@ -359,8 +359,8 @@ export const mcpTools: McpToolDefinition[] = [
         annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}
     },
     {
-        name: "create_deactivation_code",
-        description: "Create a one time code that pauses the protection of a device, entered in the child app. Valid for a few minutes only.",
+        name: "get_guardian_code",
+        description: "Get the current guardian code of a device. Typed in the child app it pauses protection, even offline. Valid for a few minutes only.",
         inputSchema: {
             ...objectSchema,
             properties: scopedDeviceProperties,
@@ -370,7 +370,7 @@ export const mcpTools: McpToolDefinition[] = [
     },
     {
         name: "reactivate_device",
-        description: "Resume the protection of a device that was paused with a PIN or a one time code.",
+        description: "Resume the protection of a device that was paused with a guardian code.",
         inputSchema: {
             ...objectSchema,
             properties: scopedDeviceProperties,

@@ -1,6 +1,6 @@
 // Effective daily limits, holiday mode and schedule matching.
 import {describe, expect, test} from "bun:test"
-import {activeSchedules, defaultChildConfig, effectiveDay, isHolidayActive, isHolidayExpired, remainingSeconds} from "../shared/screen-time"
+import {activeSchedules, bonusPeriod, bonusStatus, defaultChildConfig, effectiveDay, isHolidayActive, isHolidayExpired, remainingSeconds} from "../shared/screen-time"
 import type {ChildConfig} from "../shared/types/domain"
 
 function config(): ChildConfig {
@@ -76,5 +76,23 @@ describe("activeSchedules", () => {
         expect(activeSchedules(schedules, "mon", "17:00")).toHaveLength(0)
         expect(activeSchedules(schedules, "sun", "20:30").map((schedule) => schedule.id)).toEqual(["b"])
         expect(activeSchedules(schedules, "sat", "15:30")).toHaveLength(0)
+    })
+})
+
+describe("time bonuses", () => {
+    test("periods are Monday to Sunday weeks and calendar months", () => {
+        expect(bonusPeriod("2026-11-06", "week")).toEqual({start: "2026-11-02", end: "2026-11-08"})
+        expect(bonusPeriod("2026-11-02", "week")).toEqual({start: "2026-11-02", end: "2026-11-08"})
+        expect(bonusPeriod("2026-11-08", "week")).toEqual({start: "2026-11-02", end: "2026-11-08"})
+        expect(bonusPeriod("2026-12-31", "week")).toEqual({start: "2026-12-28", end: "2027-01-03"})
+        expect(bonusPeriod("2028-02-15", "month")).toEqual({start: "2028-02-01", end: "2028-02-29"})
+        expect(bonusPeriod("2026-12-31", "month")).toEqual({start: "2026-12-01", end: "2026-12-31"})
+    })
+
+    test("counters cap today's bonuses by the daily maximum and what is left", () => {
+        const bonuses = {count: 5, period: "month" as const, minutes: 30, maxPerDay: 2}
+        expect(bonusStatus(bonuses, "2026-11-06", 3, 1)).toMatchObject({remaining: 2, availableToday: 1, periodStart: "2026-11-01", periodEnd: "2026-11-30"})
+        expect(bonusStatus(bonuses, "2026-11-06", 4, 0)).toMatchObject({remaining: 1, availableToday: 1})
+        expect(bonusStatus(bonuses, "2026-11-06", 5, 2)).toMatchObject({remaining: 0, availableToday: 0})
     })
 })

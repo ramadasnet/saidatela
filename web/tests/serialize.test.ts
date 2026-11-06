@@ -13,7 +13,6 @@ function device(overrides: Partial<DeviceDocument>): DeviceDocument {
         platform: "android",
         status: "active",
         protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
-        pinConfigured: false,
         apps: [],
         createdAt: now,
         updatedAt: now,
@@ -24,10 +23,10 @@ function device(overrides: Partial<DeviceDocument>): DeviceDocument {
 describe("serializeProtection", () => {
     test("shows an expired pause as active again", () => {
         const now = new Date("2026-09-16T12:00:00.000Z")
-        const paused = {active: false, disabledAt: new Date("2026-09-16T11:00:00.000Z"), disabledBy: "pin" as const, reactivateAt: new Date("2026-09-16T11:10:00.000Z")}
+        const paused = {active: false, disabledAt: new Date("2026-09-16T11:00:00.000Z"), disabledBy: "code" as const, reactivateAt: new Date("2026-09-16T11:10:00.000Z")}
         expect(serializeProtection(paused, now).active).toBe(true)
         const stillPaused = {...paused, reactivateAt: new Date("2026-09-16T12:10:00.000Z")}
-        expect(serializeProtection(stillPaused, now)).toEqual({active: false, disabledAt: "2026-09-16T11:00:00.000Z", disabledBy: "pin", reactivateAt: "2026-09-16T12:10:00.000Z"})
+        expect(serializeProtection(stillPaused, now)).toEqual({active: false, disabledAt: "2026-09-16T11:00:00.000Z", disabledBy: "code", reactivateAt: "2026-09-16T12:10:00.000Z"})
     })
 })
 

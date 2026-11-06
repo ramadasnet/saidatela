@@ -39,7 +39,6 @@ export function serializeDevice(device: Doc<DeviceDocument>, pairing?: PairingIn
         status: device.status,
         online: isDeviceOnline(device),
         protection: serializeProtection(device.protection),
-        pinConfigured: device.pinConfigured,
         lastSeenAt: device.lastSeenAt?.toISOString(),
         lastHeartbeat: device.lastHeartbeat ? {...device.lastHeartbeat, at: device.lastHeartbeat.at.toISOString()} : undefined,
         lastLocation: device.lastLocation ? {...device.lastLocation, at: device.lastLocation.at.toISOString()} : undefined,

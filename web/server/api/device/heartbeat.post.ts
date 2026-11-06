@@ -18,7 +18,6 @@ const bodySchema = z.object({
     network: z.object({type: z.string().max(20), ssid: z.string().max(64).nullable().optional()}).optional(),
     vpn: z.object({active: z.boolean(), name: z.string().max(120).nullable().optional()}).optional(),
     protection: z.object({active: z.boolean(), reactivateAt: z.string().nullable().optional()}).optional(),
-    pinConfigured: z.boolean().optional(),
     appVersion: z.string().max(40).optional(),
     osVersion: z.string().max(40).optional(),
     // Running per-app totals for this device and date, same max semantics as usedSecondsToday.
@@ -57,9 +56,8 @@ export default defineEventHandler(async (event) => {
             missingPermissions: body.missingPermissions === undefined ? undefined : [...new Set(body.missingPermissions)],
             at: now
         },
-        ...(body.pinConfigured !== undefined ? {pinConfigured: body.pinConfigured} : {}),
         ...(body.appVersion ? {appVersion: body.appVersion} : {}),
         ...(body.osVersion ? {osVersion: body.osVersion} : {})
     })
-    return buildDeviceState({...device, protection, lastSeenAt: now, pinConfigured: body.pinConfigured ?? device.pinConfigured}, child, family)
+    return buildDeviceState({...device, protection, lastSeenAt: now}, child, family)
 })

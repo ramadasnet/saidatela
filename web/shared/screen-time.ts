@@ -1,7 +1,8 @@
 // Pure screen time rules shared by the server (device state, dashboard) and tests:
-// effective daily limit and time window for a date, holiday mode expiry, schedule matching.
-import {clockToMinutes, isDateBetween, isWithinWindow, weekdayOfDate} from "./time"
-import type {ChildConfig, ClockWindow, HolidayMode, Schedule, Weekday} from "./types/domain"
+// effective daily limit and time window for a date, holiday mode expiry, schedule matching, bonus periods.
+import {addDays, clockToMinutes, isDateBetween, isWithinWindow, weekdayOfDate} from "./time"
+import type {BonusStatus} from "./types/api"
+import {weekdays, type BonusConfig, type BonusPeriod, type ChildConfig, type ClockWindow, type HolidayMode, type Schedule, type Weekday} from "./types/domain"
 
 export interface EffectiveDay {
     date: string
@@ -54,6 +55,24 @@ export function defaultChildConfig(dailyLimitMinutes: number, window: ClockWindo
         apps: [],
         system: {settingsBlocked: false, storeBlocked: false},
         nextDns: null,
-        schedules: []
+        schedules: [],
+        bonuses: null
     }
+}
+
+// Local dates of the week (Monday to Sunday) or calendar month containing `date`.
+export function bonusPeriod(date: string, period: BonusPeriod): {start: string; end: string} {
+    if (period === "week") {
+        const start = addDays(date, -weekdays.indexOf(weekdayOfDate(date)))
+        return {start, end: addDays(start, 6)}
+    }
+    const start = `${date.slice(0, 7)}-01`
+    return {start, end: addDays(`${addDays(start, 31).slice(0, 7)}-01`, -1)}
+}
+
+// Counters of a bonus configuration for the period containing `today`.
+export function bonusStatus(config: BonusConfig, today: string, usedInPeriod: number, usedToday: number): BonusStatus {
+    const {start, end} = bonusPeriod(today, config.period)
+    const remaining = Math.max(0, config.count - usedInPeriod)
+    return {...config, periodStart: start, periodEnd: end, usedInPeriod, usedToday, remaining, availableToday: Math.max(0, Math.min(remaining, config.maxPerDay - usedToday))}
 }

@@ -34,6 +34,17 @@ export const holidaySchema = z
     .refine((holiday) => holiday.startDate <= holiday.endDate, {message: "Holiday end date must be after the start date"})
     .nullable()
 
+// Self-service time bonuses: how many per week or month, how long each, and at most how many per day.
+export const bonusesSchema = z
+    .object({
+        count: z.number().int().min(1).max(100),
+        period: z.enum(["week", "month"]),
+        minutes: z.number().int().min(5).max(240),
+        maxPerDay: z.number().int().min(1).max(100)
+    })
+    .refine((bonuses) => bonuses.maxPerDay <= bonuses.count, {message: "The daily maximum cannot exceed the bonuses per period"})
+    .nullable()
+
 // Full configuration document. Every part is optional so the dashboard can patch sections independently.
 export const childConfigPatchSchema = z.object({
     dailyLimitMinutes: perWeekday(limitSchema).optional(),
@@ -49,7 +60,8 @@ export const childConfigPatchSchema = z.object({
         .refine((value) => !value.enabled || /^[a-z0-9]{4,12}$/i.test(value.code), {message: "NextDNS config ID must be 4 to 12 letters or digits"})
         .nullable()
         .optional(),
-    schedules: z.array(scheduleSchema).max(50).optional()
+    schedules: z.array(scheduleSchema).max(50).optional(),
+    bonuses: bonusesSchema.optional()
 })
 
 export type ChildConfigPatch = z.infer<typeof childConfigPatchSchema>

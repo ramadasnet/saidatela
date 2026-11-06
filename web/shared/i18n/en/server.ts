@@ -37,6 +37,12 @@ export default {
         deviceLimit: {one: "Your {plan} plan allows {count} device per child. Upgrade to add more.", other: "Your {plan} plan allows {count} devices per child. Upgrade to add more."},
         schedulesRequirePlan: "Custom schedules require the Plus or Max plan",
         extraTimePreset: "Extra time must be one of {presets} minutes",
+        bonusesDisabled: "This child has no time bonuses",
+        bonusesUsedUpWeek: "All time bonuses of this week are used",
+        bonusesUsedUpMonth: "All time bonuses of this month are used",
+        bonusDailyLimit: "The daily maximum of time bonuses is reached. More bonuses tomorrow",
+        timeRequestBonusesUsedUpWeek: "All time bonuses of this week are used, so asking for more time is not possible until next week",
+        timeRequestBonusesUsedUpMonth: "All time bonuses of this month are used, so asking for more time is not possible until next month",
         childNotFound: "Child not found",
         deviceNotFound: "Device not found",
         requestNotFound: "Request not found",
@@ -46,7 +52,6 @@ export default {
         billingNotConfigured: "Billing is not configured yet",
         checkoutFailed: "Creem did not return a checkout URL",
         noBillingAccount: "This family has no billing account yet",
-        pinNeedsReactivation: "Auto reactivation is mandatory when unlocking with a PIN",
         reactivationPreset: "Auto reactivation must be one of {presets} minutes",
         deviceAlreadyPaired: "This device is already paired",
         deviceNotPaired: "This device has not been paired yet",
@@ -55,7 +60,6 @@ export default {
         pairingCodeUsed: "This pairing code was already used",
         wrongPlatform: "This device was registered as {platform}",
         childGone: "The child for this device no longer exists",
-        deactivationCodeInvalid: "Invalid or expired deactivation code",
         commandNotFound: "Command not found",
         deviceTokenRequired: "Device token required",
         deviceNotLinked: "Device is not linked"
@@ -98,11 +102,10 @@ export default {
             children: {one: "child", other: "{count} children"},
             devices: {one: "device", other: "{count} devices"}
         },
-        pinUnlock: {
-            title: "Device unblocked with PIN",
-            message: "{device} was unblocked with the offline PIN. Protection resumes automatically in {minutes} minutes.",
-            messageUntil: "{device} was unblocked with the offline PIN. Protection resumes automatically at {reactivateAt}.",
-            messageManual: "{device} was unblocked with the offline PIN."
+        codeUnlock: {
+            title: "Protection paused with a guardian code",
+            message: "{device} was unlocked with a guardian code. Protection resumes automatically at {reactivateAt}.",
+            messageManual: "{device} was unlocked with a guardian code."
         },
         tampered: {
             title: "Protection tampered",
@@ -110,6 +113,11 @@ export default {
             accessibility_disabled: "On {device} the accessibility service was turned off. Please check the device.",
             authorization_revoked: "On {device} the Screen Time authorization was revoked. Please check the device.",
             service_stopped: "On {device} the Saidatela service was stopped. Please check the device."
+        },
+        bonusUsed: {
+            title: "Time bonus used",
+            messageWeek: "{child} used a time bonus on {device}: {minutes} more minutes ({used} of {count} this week)",
+            messageMonth: "{child} used a time bonus on {device}: {minutes} more minutes ({used} of {count} this month)"
         },
         timeRequested: {title: "Extra time requested", message: "{child} asks for {minutes} more minutes"},
         timeApproved: {title: "Extra time approved", message: "{child} received {minutes} more minutes ({by})", messageViaLink: "{child} received {minutes} more minutes (email link)"},

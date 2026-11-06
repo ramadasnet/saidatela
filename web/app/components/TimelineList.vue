@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Render timeline events with an icon and a readable description.
-import {Ban, Download, KeyRound, LockOpen, MapPin, Package, Plus, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
+import {Ban, Download, Gift, KeyRound, LockOpen, MapPin, Package, Plus, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
 import type {MessageKey} from "~~/shared/i18n"
 import type {TimelineEvent} from "~~/shared/types/api"
 
@@ -48,7 +48,8 @@ const icons: Record<string, {icon: unknown; tone: string}> = {
     time_requested: {icon: Plus, tone: "warn"},
     time_request_decided: {icon: ShieldCheck, tone: "ok"},
     app_blocked: {icon: Ban, tone: "danger"},
-    apps_allowed: {icon: LockOpen, tone: "ok"}
+    apps_allowed: {icon: LockOpen, tone: "ok"},
+    bonus_used: {icon: Gift, tone: "ok"}
 }
 
 // Human readable sentence for an event; the "By" variants name the parent who acted.
@@ -76,14 +77,15 @@ function describe(event: TimelineEvent): string {
             if (data.method === "service_stopped") {
                 return t("dashboard.timeline.events.serviceStopped")
             }
-            const pin = data.method === "pin"
             if (data.reactivateAt) {
-                return t(pin ? "dashboard.timeline.events.pausedPinUntil" : "dashboard.timeline.events.pausedCodeUntil", {time: dateTime(String(data.reactivateAt))})
+                return t("dashboard.timeline.events.pausedCodeUntil", {time: dateTime(String(data.reactivateAt))})
             }
-            return t(pin ? "dashboard.timeline.events.pausedPin" : "dashboard.timeline.events.pausedCode")
+            return t("dashboard.timeline.events.pausedCode")
         }
         case "protection_enabled":
             return t(resumedKeys[String(data.method)] ?? "dashboard.timeline.events.resumed")
+        case "bonus_used":
+            return t(data.period === "week" ? "dashboard.timeline.events.bonusUsedWeek" : "dashboard.timeline.events.bonusUsedMonth", {count, used: Number(data.used ?? 0), total: Number(data.count ?? 0)})
         case "extra_time":
             return by ? t("dashboard.timeline.events.extraTimeBy", {count, by}) : t("dashboard.timeline.events.extraTime", {count})
         case "time_requested":

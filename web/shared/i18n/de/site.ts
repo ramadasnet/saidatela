@@ -90,9 +90,9 @@ const site: Messages["site"] = {
             text: "Neue Apps, WLAN-Netze, VPNs, Schutzpausen und Extrazeit – alles in einem Verlauf pro Gerät."
         },
         pause: {
-            code: "Einmalcode · Schutz wieder aktiv um {time}",
-            title: "Pause per PIN oder Code",
-            text: "Entsperre ein Gerät mit seiner Offline-PIN oder einem Einmalcode aus dem Dashboard. Nach einer PIN-Entsperrung schaltet sich der Schutz immer von selbst wieder ein, und du bekommst eine Benachrichtigung."
+            code: "Freigabecode · Schutz wieder aktiv um {time}",
+            title: "Pause per Freigabecode",
+            text: "Lies den aktuellen Freigabecode im Dashboard ab und gib ihn auf dem Gerät ein. Er funktioniert auch offline, gilt nur einmal, und der Schutz schaltet sich nach 10 Minuten, 1 Stunde oder 24 Stunden immer von selbst wieder ein."
         },
         steps: {
             eyebrow: "In wenigen Minuten startklar",
@@ -152,7 +152,7 @@ const site: Messages["site"] = {
                 description: "Geräteadministrator, geschützte Einstellungsseiten, Schutz vor Deinstallation.",
                 note: "iOS setzt auf die eingebaute Bildschirmzeit-Sperre gegen das Löschen von Apps. Unter Windows muss das Kind ein Standardkonto (ohne Administratorrechte) verwenden."
             },
-            pin: {name: "Offline-PIN und Online-Codes", description: "Pausiere den Schutz mit einer PIN, die auf dem Gerät festgelegt ist, oder mit einem Einmalcode aus dem Dashboard."},
+            guardianCode: {name: "Offline-Freigabecodes", description: "Pausiere den Schutz mit einem Code aus dem Dashboard, der sich jede Minute ändert und auf dem Gerät geprüft wird, auch ohne Internet."},
             notifications: {name: "Hinweise für Kinder", description: "15 und 5 Minuten bevor das Budget aufgebraucht ist oder das Gerät sperrt. Erhaltene Extrazeit."},
             mcp: {name: "MCP-Server", description: "Lass MCP-Clients wie KI-Assistenten die Familie verwalten: Antworten zur Bildschirmzeit, Regeln, Geräte und Anfragen nach Extrazeit. Nur im Max-Plan."}
         }

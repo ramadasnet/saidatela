@@ -8,6 +8,7 @@ const props = defineProps<{childId?: string}>()
 const emit = defineEmits<{changed: []}>()
 const children = useChildrenStore()
 const {t, timeAgo} = useI18n()
+const {confirmExtraTime} = useConfirm()
 const {busy, error, success, run} = useApiAction()
 
 const query = computed(() => (props.childId ? `?childId=${props.childId}&status=pending` : "?status=pending"))
@@ -23,6 +24,10 @@ async function refreshChild(childId: string) {
 }
 
 async function decide(request: TimeRequestSummary, action: "approve" | "deny") {
+    const child = children.byId(request.childId)
+    if (action === "approve" && child && !(await confirmExtraTime(child))) {
+        return
+    }
     const updated = await run(() => api<TimeRequestSummary>(`/api/time-requests/${request.id}/${action}`, {method: "POST"}), action === "approve" ? t("dashboard.timeRequests.approved", {count: request.minutes}) : t("dashboard.timeRequests.denied"))
     if (updated) {
         await Promise.all([refresh(), refreshChild(request.childId)])

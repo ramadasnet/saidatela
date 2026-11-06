@@ -98,7 +98,7 @@ describe("server translations", () => {
         expect(german.message).not.toBe(english.message)
         expect(german.message).not.toContain("{")
 
-        const pin = renderNotification({title: "server.notifications.pinUnlock.title", message: "server.notifications.pinUnlock.messageUntil", params: {device: "Pixel", reactivateAt: "2026-05-01T18:30:00.000Z"}}, "pt-BR", "America/Sao_Paulo")
+        const pin = renderNotification({title: "server.notifications.codeUnlock.title", message: "server.notifications.codeUnlock.message", params: {device: "Pixel", reactivateAt: "2026-05-01T18:30:00.000Z"}}, "pt-BR", "America/Sao_Paulo")
         expect(pin.message).toContain("Pixel")
         expect(pin.message).toContain("15:30")
         expect(pin.message).not.toContain("2026-05-01T")

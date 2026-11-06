@@ -15,7 +15,7 @@ const route = useRoute()
 const config = useRuntimeConfig()
 const plans = config.public.plans as Record<PlanId, PlanLimits>
 const {data: family, refresh} = await useFetch<FamilySummary>("/api/family")
-const settings = ref({name: family.value?.name ?? "", timezone: family.value?.timezone ?? ""})
+const {form: settings, dirty: settingsDirty, saved: settingsSaved} = useFormSync(() => ({name: family.value?.name ?? "", timezone: family.value?.timezone ?? ""}))
 const inviteEmail = ref("")
 const inviteLink = ref("")
 const {busy, error, success, run} = useApiAction()
@@ -23,8 +23,11 @@ const {busy, error, success, run} = useApiAction()
 const timezones = (typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : config.public.timezoneFallbacks) as string[]
 
 async function saveSettings() {
-    const updated = await run(() => $fetch<FamilySummary>("/api/family", {method: "PATCH", body: settings.value}), t("dashboard.family.saved"))
+    // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
+    const sent = {...settings.value}
+    const updated = await run(() => $fetch<FamilySummary>("/api/family", {method: "PATCH", body: sent}), t("dashboard.family.saved"))
     if (updated) {
+        settingsSaved(sent)
         family.value = updated
     }
 }
@@ -104,7 +107,7 @@ async function portal() {
                     </label>
                 </div>
                 <div class="form-actions">
-                    <button class="button button-primary" type="submit" :disabled="busy">{{ t("dashboard.actions.save") }}</button>
+                    <button class="button button-primary" type="submit" :disabled="busy || !settingsDirty">{{ t("dashboard.actions.save") }}</button>
                 </div>
             </form>
 

@@ -87,9 +87,9 @@ export default {
             text: "New apps, Wi-Fi networks, VPNs, protection pauses and extra time, all in one feed per device."
         },
         pause: {
-            code: "One time code · protection resumes at {time}",
-            title: "Pause with a PIN or a code",
-            text: "Unlock a device with its offline PIN or a one time code from the dashboard. PIN unlocks always switch protection back on by themselves, and you get notified."
+            code: "Guardian code · protection resumes at {time}",
+            title: "Pause with a guardian code",
+            text: "Read the current guardian code in the dashboard and type it on the device. It works even offline, can only be used once, and protection always switches back on by itself after 10 minutes, 1 hour or 24 hours."
         },
         steps: {
             eyebrow: "Up and running in minutes",
@@ -149,7 +149,7 @@ export default {
                 description: "Device administrator, protected settings screens, uninstall protection.",
                 note: "iOS relies on Screen Time's built in app removal restriction. On Windows the child must use a standard (non-administrator) account."
             },
-            pin: {name: "Offline PIN and online codes", description: "Pause protection with a PIN set on the device, or with a one time code from the dashboard."},
+            guardianCode: {name: "Offline guardian codes", description: "Pause protection with a code from the dashboard that changes every minute and is verified on the device, even without internet."},
             notifications: {name: "Child notifications", description: "15 and 5 minutes before the budget runs out or the device locks. Extra time received."},
             mcp: {name: "MCP server", description: "Let MCP clients such as AI assistants manage the family: screen time answers, rules, devices and extra-time requests. Max plan only."}
         }

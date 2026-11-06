@@ -23,7 +23,7 @@ function toForm() {
     }
 }
 
-const {form, saved} = useFormSync(toForm)
+const {form, dirty, saved} = useFormSync(toForm)
 
 // Inline validation for the date range, the daily limit and the allowed hours.
 const formError = computed(() => {
@@ -79,7 +79,7 @@ async function save() {
             <span v-else class="muted">{{ t("dashboard.holiday.anyTime") }}</span>
         </div>
         <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy || Boolean(formError)">{{ t("dashboard.holiday.save") }}</button>
+            <button class="button button-primary" type="submit" :disabled="busy || !dirty || Boolean(formError)">{{ t("dashboard.holiday.save") }}</button>
             <span v-if="formError" class="alert alert-error">{{ formError }}</span>
             <span v-if="success" class="alert alert-success">{{ success }}</span>
             <span v-if="error" class="alert alert-error">{{ error }}</span>
