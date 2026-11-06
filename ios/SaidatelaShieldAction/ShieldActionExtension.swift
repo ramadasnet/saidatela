@@ -2,8 +2,8 @@ import ManagedSettings
 import SaidatelaCore
 
 /// Handles the shield buttons. Both record that the child just hit a blocked app (`blockEncountered`) so the
-/// Saidatela app routes to the in-app blocked screen, where the secret 5-taps-in-2s gesture reveals the
-/// offline PIN / online code unlock form. "Guardian unlock" additionally flags that the parent asked for it
+/// Saidatela app routes to the in-app blocked screen, where the "Guardian area" button reveals the guardian
+/// code form. "Guardian unlock" additionally flags that the parent asked for it
 /// (`parentUnlockRequested`), which reveals the form right away when the app opens. "OK" also posts a notification
 /// telling why the app was closed, the same reason the shield shows.
 final class ShieldActionExtension: ShieldActionDelegate {

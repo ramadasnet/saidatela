@@ -3,12 +3,11 @@ import Security
 import SaidatelaCore
 
 /// Keychain wrapper shared by the app and extensions through the App Group access group.
-/// Stores the device token and the PIN record; both must survive app restarts but not device restores.
+/// Stores the device token; it must survive app restarts but not device restores.
 final class KeychainStore {
     /// Keychain item keys.
     enum Key: String {
         case deviceToken = "deviceToken"
-        case pinRecord = "pinRecord"
     }
 
     private let service: String
@@ -39,7 +38,7 @@ final class KeychainStore {
     }
 
     /// What a keychain replace should do after `SecItemUpdate`. A failed update keeps the existing item:
-    /// deleting it and then failing to insert the replacement would drop the PIN or the device token.
+    /// deleting it and then failing to insert the replacement would drop the device token.
     enum WritePlan: Equatable {
         case insert
         case updated
@@ -84,7 +83,6 @@ final class KeychainStore {
     /// Removes every Saidatela item (unlink).
     func removeAll() {
         remove(.deviceToken)
-        remove(.pinRecord)
     }
 
     // MARK: - Typed helpers
@@ -94,14 +92,6 @@ final class KeychainStore {
         get { return data(for: .deviceToken).flatMap { String(data: $0, encoding: .utf8) } }
         set {
             if let value = newValue, let data = value.data(using: .utf8) { set(data, for: .deviceToken) } else { remove(.deviceToken) }
-        }
-    }
-
-    /// Salted PIN hash, nil when no PIN is configured.
-    var pinRecord: PinRecord? {
-        get { return data(for: .pinRecord).flatMap { try? JSONCoding.decoder.decode(PinRecord.self, from: $0) } }
-        set {
-            if let value = newValue, let data = try? JSONCoding.encoder.encode(value) { set(data, for: .pinRecord) } else { remove(.pinRecord) }
         }
     }
 

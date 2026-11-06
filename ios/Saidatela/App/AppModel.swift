@@ -112,7 +112,7 @@ final class AppModel: ObservableObject {
             route = .protectionIncomplete
             return
         }
-        // The blocked screen (with the secret parent gesture) must be reachable for every block kind:
+        // The blocked screen (with its "Guardian area" button) must be reachable for every block kind:
         // device wide blocks land here directly, single app blocks after the child hit the shield over a
         // blocked app (recorded by the ShieldAction extension).
         if container.store.parentUnlockRequested || container.store.blockEncountered || (decision?.plan.blocksEverything ?? false) {
@@ -156,11 +156,6 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - Helpers
-
-    /// True when an offline PIN exists.
-    var pinConfigured: Bool {
-        return services.pin.isConfigured
-    }
 
     /// Family clock for the cached state.
     var clock: FamilyClock {

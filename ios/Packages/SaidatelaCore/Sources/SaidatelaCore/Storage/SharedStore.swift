@@ -6,6 +6,7 @@ public enum SharedStoreKey: String, CaseIterable {
     case deviceState = "saidatela.deviceState"
     case usageLedger = "saidatela.usageLedger"
     case localProtection = "saidatela.localProtection"
+    case guardianCodeLastCounter = "saidatela.guardianCodeLastCounter"
     case pendingEvents = "saidatela.pendingEvents"
     case pendingProtectionReports = "saidatela.pendingProtectionReports"
     case lastReportedSSID = "saidatela.lastReportedSSID"
@@ -125,6 +126,12 @@ public final class SharedStore: @unchecked Sendable {
         set { write(newValue, .localProtection) }
     }
 
+    /// Counter of the last accepted guardian code: a code is only accepted for a newer counter (no replay).
+    public var guardianCodeLastCounter: Int64? {
+        get { return read(Int64.self, .guardianCodeLastCounter) }
+        set { write(newValue, .guardianCodeLastCounter) }
+    }
+
     /// Timeline events waiting to be sent.
     public var pendingEvents: [DeviceEvent] {
         get {
@@ -194,7 +201,7 @@ public final class SharedStore: @unchecked Sendable {
     }
 
     /// Set by the ShieldAction extension whenever a shield button was pressed (the child just hit a blocked
-    /// app): the in-app blocked screen, with the secret parent gesture, must be shown on the next app open.
+    /// app): the in-app blocked screen, with its "Guardian area" button, must be shown on the next app open.
     public var blockEncountered: Bool {
         get { return read(Bool.self, .blockEncountered) ?? false }
         set { write(newValue ? true : nil, .blockEncountered) }
@@ -227,7 +234,7 @@ public final class SharedStore: @unchecked Sendable {
         set { write(newValue, .lastAppsReportAt) }
     }
 
-    /// True once the permissions / PIN steps after pairing were completed or skipped.
+    /// True once the steps after pairing (permissions, NextDNS) were completed or skipped.
     public var onboardingCompleted: Bool {
         get { return read(Bool.self, .onboardingCompleted) ?? false }
         set { write(newValue ? true : nil, .onboardingCompleted) }

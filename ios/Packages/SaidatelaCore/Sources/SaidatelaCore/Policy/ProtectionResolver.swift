@@ -1,8 +1,8 @@
 import Foundation
 
-/// Protection pause decided on the device itself (PIN or online code), kept until it expires or is cleared.
+/// Protection pause decided on the device itself (guardian code), kept until it expires or is cleared.
 public struct LocalProtectionOverride: Codable, Equatable, Sendable {
-    /// `pin` or `code`.
+    /// `code` (guardian code).
     public var method: String
     public var disabledAt: Date
     /// nil means "until re-enabled manually".
@@ -26,7 +26,7 @@ public struct ProtectionStatus: Equatable, Sendable {
     public var active: Bool
     /// Pending automatic re-activation instant when inactive.
     public var reactivateAt: Date?
-    /// `pin` or `code` when inactive.
+    /// `code` when inactive.
     public var method: String?
     /// True when a timer just expired and the device must report `{active: true, method: "auto"}`.
     public var expiredOverride: Bool

@@ -45,6 +45,45 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(state.commands[0].type, .locate)
         XCTAssertEqual(state.commands[0].id, "cmd_1")
         XCTAssertNil(state.allowAllAppsUntil)
+        XCTAssertEqual(state.guardianCode, GuardianCodeSettings(secret: "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI", digits: 8, periodSeconds: 60, toleranceSteps: 3))
+    }
+
+    func testStateWithoutGuardianCodeDecodes() throws {
+        let legacy = Fixtures.deviceStateJSON.replacingOccurrences(of: Fixtures.guardianCodeJSON, with: "")
+        XCTAssertNil(try JSONCoding.decoder.decode(DeviceState.self, from: Data(legacy.utf8)).guardianCode)
+    }
+
+    func testTimeBonusesDecode() throws {
+        let state = try Fixtures.state()
+        XCTAssertEqual(state.config.bonuses, BonusConfig(count: 5, period: .month, minutes: 30, maxPerDay: 2))
+        XCTAssertEqual(state.bonuses, BonusStatus(count: 5, period: .month, minutes: 30, maxPerDay: 2, periodStart: LocalDate(year: 2026, month: 9, day: 1), periodEnd: LocalDate(year: 2026, month: 9, day: 30), usedInPeriod: 3, usedToday: 1, remaining: 2, availableToday: 1))
+        XCTAssertEqual(state.bonuses?.canUseToday, true)
+        XCTAssertEqual(state.bonuses?.periodUsedUp, false)
+
+        let week = Fixtures.deviceStateJSON
+            .replacingOccurrences(of: "\"period\": \"month\"", with: "\"period\": \"week\"")
+            .replacingOccurrences(of: "\"remaining\": 2, \"availableToday\": 1", with: "\"remaining\": 0, \"availableToday\": 0")
+        let usedUp = try JSONCoding.decoder.decode(DeviceState.self, from: Data(week.utf8))
+        XCTAssertEqual(usedUp.config.bonuses?.period, .week)
+        XCTAssertEqual(usedUp.bonuses?.period, .week)
+        XCTAssertEqual(usedUp.bonuses?.canUseToday, false)
+        XCTAssertEqual(usedUp.bonuses?.periodUsedUp, true)
+    }
+
+    func testStateWithoutBonusesDecodes() throws {
+        let legacy = Fixtures.deviceStateJSON
+            .replacingOccurrences(of: Fixtures.configBonusesJSON, with: "")
+            .replacingOccurrences(of: Fixtures.bonusesJSON, with: "")
+        let state = try JSONCoding.decoder.decode(DeviceState.self, from: Data(legacy.utf8))
+        XCTAssertNil(state.config.bonuses)
+        XCTAssertNil(state.bonuses)
+
+        let nulls = Fixtures.deviceStateJSON
+            .replacingOccurrences(of: Fixtures.configBonusesJSON, with: "\n\"bonuses\": null,")
+            .replacingOccurrences(of: Fixtures.bonusesJSON, with: ", \"bonuses\": null")
+        let cleared = try JSONCoding.decoder.decode(DeviceState.self, from: Data(nulls.utf8))
+        XCTAssertNil(cleared.config.bonuses)
+        XCTAssertNil(cleared.bonuses)
     }
 
     func testPairResponseDecodes() throws {
@@ -65,7 +104,7 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(request.events.count, 4)
         XCTAssertEqual(request.events[0].type, .wifiConnected)
         XCTAssertEqual(request.events[0].data.ssid, "Home")
-        XCTAssertEqual(request.events[2].data.method, "pin")
+        XCTAssertEqual(request.events[2].data.method, "code")
         XCTAssertEqual(request.events[2].data.reactivateAt.map(JSONCoding.string(from:)), "2026-09-16T19:10:00.000Z")
 
         // Encoded events must not leak the local id and must keep the millisecond timestamps.
@@ -96,17 +135,18 @@ final class ModelDecodingTests: XCTestCase {
     }
 
     func testRequestBodiesMatchContractFieldNames() throws {
-        let heartbeat = HeartbeatRequest(date: LocalDate(string: "2026-09-16")!, usedSecondsToday: 1260, network: NetworkInfo(type: "wifi", ssid: "Home"), vpn: VpnInfo(active: false), protection: ProtectionReport(active: true), pinConfigured: true, appVersion: "1.0.0", osVersion: "17.0")
+        let heartbeat = HeartbeatRequest(date: LocalDate(string: "2026-09-16")!, usedSecondsToday: 1260, network: NetworkInfo(type: "wifi", ssid: "Home"), vpn: VpnInfo(active: false), protection: ProtectionReport(active: true), appVersion: "1.0.0", osVersion: "17.0")
         let object = try JSONSerialization.jsonObject(with: JSONCoding.encoder.encode(heartbeat)) as? [String: Any]
         XCTAssertEqual(object?["date"] as? String, "2026-09-16")
         XCTAssertEqual(object?["usedSecondsToday"] as? Int, 1260)
         XCTAssertEqual((object?["network"] as? [String: Any])?["ssid"] as? String, "Home")
-        XCTAssertEqual(object?["pinConfigured"] as? Bool, true)
 
-        let protection = ProtectionRequest(active: false, method: "pin", reactivateAfterMinutes: 10)
+        let protection = ProtectionRequest(active: false, method: "code", reactivateAfterMinutes: 1440)
         let protectionObject = try JSONSerialization.jsonObject(with: JSONCoding.encoder.encode(protection)) as? [String: Any]
-        XCTAssertEqual(protectionObject?["method"] as? String, "pin")
-        XCTAssertEqual(protectionObject?["reactivateAfterMinutes"] as? Int, 10)
+        XCTAssertEqual(protectionObject?["method"] as? String, "code")
+        XCTAssertEqual(protectionObject?["reactivateAfterMinutes"] as? Int, 1440)
+
+        XCTAssertEqual(String(decoding: try JSONCoding.encoder.encode(EmptyBody()), as: UTF8.self), "{}")
 
         let ack = AckRequest.failed("Location permission denied")
         let ackObject = try JSONSerialization.jsonObject(with: JSONCoding.encoder.encode(ack)) as? [String: Any]
@@ -161,20 +201,10 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertNil(PairingPayload.parse("https://example.com"))
     }
 
-    func testPinHasher() {
-        XCTAssertTrue(PinHasher.isValid(pin: "1234"))
-        XCTAssertFalse(PinHasher.isValid(pin: "123"))
-        XCTAssertFalse(PinHasher.isValid(pin: "12a4"))
-        let record = PinHasher.make(pin: "246810")!
-        XCTAssertTrue(PinHasher.verify(pin: "246810", record: record))
-        XCTAssertFalse(PinHasher.verify(pin: "246811", record: record))
-        XCTAssertNotEqual(PinHasher.make(pin: "246810")!.hash, record.hash, "salts must differ")
-    }
-
     func testProtectionQueueDequeueKeepsReportsEnqueuedAfterTheSentReport() throws {
         let defaults = UserDefaults(suiteName: "SaidatelaCoreTests.queue.\(UUID().uuidString)")!
         let store = SharedStore(defaults: defaults)
-        let first = ProtectionRequest(active: false, method: "pin", reactivateAfterMinutes: 10)
+        let first = ProtectionRequest(active: false, method: "code", reactivateAfterMinutes: 10)
         let second = ProtectionRequest(active: true, method: "manual")
 
         try store.enqueue(protectionReport: first)
@@ -182,14 +212,5 @@ final class ModelDecodingTests: XCTestCase {
 
         XCTAssertTrue(try store.dequeue(protectionReport: first))
         XCTAssertEqual(store.pendingProtectionReports, [second])
-    }
-
-    func testPinHashingCanLeaveTheCaller() async throws {
-        let made = await PinHasher.makeDetached(pin: "246810")
-        let record = try XCTUnwrap(made)
-        let matches = await PinHasher.verifyDetached(pin: "246810", record: record)
-        let wrong = await PinHasher.verifyDetached(pin: "246811", record: record)
-        XCTAssertTrue(matches)
-        XCTAssertFalse(wrong)
     }
 }

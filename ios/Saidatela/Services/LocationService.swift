@@ -23,7 +23,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     private let settings: AppSettings
     private let log = CoreLog(category: "Location")
     private var continuation: CheckedContinuation<CLLocation, Error>?
-    private var authorizationContinuation: CheckedContinuation<CLAuthorizationStatus, Never>?
+    /// Callers waiting for the answer to the "when in use" prompt (repeated taps share one prompt).
+    private var authorizationContinuations: [CheckedContinuation<CLAuthorizationStatus, Never>] = []
     private var timeoutTask: Task<Void, Never>?
 
     // MARK: - Init
@@ -48,11 +49,15 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     /// Requests "when in use" and then "always" (the second prompt is shown by iOS later, at its discretion).
+    /// Runs on the main actor, like the delegate callbacks of the manager created there.
+    @MainActor
     func requestPermissions() async -> CLAuthorizationStatus {
         if authorizationStatus == .notDetermined {
             let status = await withCheckedContinuation { (continuation: CheckedContinuation<CLAuthorizationStatus, Never>) in
-                authorizationContinuation = continuation
-                manager.requestWhenInUseAuthorization()
+                authorizationContinuations.append(continuation)
+                if authorizationContinuations.count == 1 {
+                    manager.requestWhenInUseAuthorization()
+                }
             }
             if status == .authorizedWhenInUse {
                 manager.requestAlwaysAuthorization()
@@ -111,9 +116,12 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         log.info("Location authorization changed: \(manager.authorizationStatus.rawValue)")
-        if manager.authorizationStatus != .notDetermined, let continuation = authorizationContinuation {
-            authorizationContinuation = nil
-            continuation.resume(returning: manager.authorizationStatus)
+        let status = manager.authorizationStatus
+        guard status != .notDetermined else { return }
+        Task { @MainActor in
+            let waiting = authorizationContinuations
+            authorizationContinuations = []
+            waiting.forEach { $0.resume(returning: status) }
         }
     }
 }

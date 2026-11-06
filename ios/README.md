@@ -10,10 +10,10 @@ ios/
 ├── Config/                         Settings.xcconfig + Debug/Release.xcconfig -> Info.plist keys
 ├── Saidatela/                     App target
 │   ├── App/                        Entry point, AppDelegate (FCM/APNs, BG tasks), AppModel (routing), AppServices
-│   ├── Features/Onboarding/        Pairing (code / QR), permissions, NextDNS instructions, optional PIN
+│   ├── Features/Onboarding/        Pairing (code / QR), permissions, NextDNS instructions
 │   ├── Features/Home/              Child main screen, "Protection incomplete" screen
-│   ├── Features/Blocked/           Blocked screen (5 taps -> PIN / code unlock form, polls time requests)
-│   ├── Features/ParentArea/        PIN or code gate, app selections, permissions checklist, PIN, sync, NextDNS
+│   ├── Features/Blocked/           Blocked screen ("Guardian area" -> guardian code form, polls time requests)
+│   ├── Features/ParentArea/        Guardian code gate, app selections, permissions checklist, sync, NextDNS
 │   ├── Services/                   Sync, protection, usage tracking, location, network, NextDNS, push, BG refresh
 │   └── Resources/                  Info.plist, GoogleService-Info.example.plist
 ├── SaidatelaTests/                 Unit tests for app level logic (hosted by the app)
@@ -22,7 +22,7 @@ ios/
 ├── SaidatelaShieldAction/         ShieldAction extension (block / parent unlock flags)
 ├── Shared/                         Code compiled into the app and every extension (Keychain, selections,
 │                                   ShieldApplier, Enforcer, ActivityScheduler, notifications, settings)
-└── Packages/SaidatelaCore/        Pure Swift package: API client, models, PolicyEngine, planners, storage, PIN hashing
+└── Packages/SaidatelaCore/        Pure Swift package: API client, models, PolicyEngine, planners, storage, guardian code (TOTP) verification
     └── Tests/SaidatelaCoreTests/  XCTest unit tests (runs on macOS)
 ```
 
@@ -99,7 +99,7 @@ To add a language:
 ## Bundle ids, App Group and entitlements
 
 - App `net.ramadasnet.saidatela`, extensions `….monitor`, `….shield`, `….shieldaction`.
-- App Group `group.net.ramadasnet.saidatela` shared by all targets. It holds the cached device state, the usage ledger, the app selections and the offline queues (`UserDefaults` suite) and doubles as the Keychain access group (device token, PIN hash).
+- App Group `group.net.ramadasnet.saidatela` shared by all targets. It holds the cached device state, the usage ledger, the app selections and the offline queues (`UserDefaults` suite) and doubles as the Keychain access group (device token).
 
 Capabilities to enable on the App ID (developer portal) and request from Apple:
 
@@ -119,10 +119,10 @@ Capabilities to enable on the App ID (developer portal) and request from Apple:
 - `Shared/Enforcer.swift` runs the engine against the App Group cache. `refreshPlan()` re-resolves shields, DeviceActivity thresholds and the 15/5 minute window alerts from the cached state and the family timezone. The app calls it on wake, sync, foreground refresh and the reactivation timer. The DeviceActivityMonitor extension calls it on interval start and end, interval warnings and reactivation, including `intervalDidStart` at midnight so yesterday's plan is not kept. A usage-threshold callback calls `recordThreshold`, which raises the counted ledger and applies shields, and does not re-register those thresholds.
 - Usage counting has one definition: `usedSecondsToday` = DeviceActivity counted usage + the Saidatela app's own foreground time (`UsageLedger` keeps the two domains apart). `ActivityScheduler` registers a repeating 00:00-23:59 activity with usage thresholds on the "counted" selection minus the always allowed apps, expressed in the counted domain (`countedSeconds + remaining`, warnings at -15/-5 min) so time-up fires at the shared budget point; thresholds already reached are never registered (their warnings and the time-up shields are applied directly by the engine). Reaching a threshold raises the ledger and triggers a sync (from the monitor extension through `Shared/SyncBridge.swift`, a minimal heartbeat that adopts the returned state), so the cross-device budget stays fresh.
 - Child notifications: allowance and window 15/5-minute warnings fire once per family day (`NotificationFlags`, shared with the monitor warning callbacks), extra time arrives with the `extra_time` command and is posted once per command id even when the ack is retried.
-- Protection pauses: the offline PIN sets a `LocalProtectionOverride` (mandatory 10 / 60 min) and reports `POST /api/device/protection`; the online code calls `POST /api/device/deactivate` (optional 10 / 60 / 1440 min). A one-shot `saidatela.reactivate` activity plus the foreground timer and background refresh bring protection back and send `{active: true, method: "auto"}` (queued while offline).
-- Blocked screens: the system shield stands in for the block screen (its buttons are handled by the ShieldAction extension). "OK" records that a block was hit and posts a notification explaining why the app is blocked, "Guardian unlock" additionally requests the parent flow; on the next app open the in-app blocked screen is shown, where the secret 5-taps-in-2s gesture reveals the offline PIN / online code form (already revealed after "Guardian unlock"). Extra-time requests from the time-up screen poll `GET /api/device/time-requests/current` until the parents decide.
+- Protection pauses: a guardian code (TOTP, verified offline against the `guardianCode` parameters of the cached state; the last accepted counter is stored so a code never works twice) sets a `LocalProtectionOverride` (mandatory 10 / 60 / 1440 min) and reports `POST /api/device/protection {active: false, method: "code", reactivateAfterMinutes}` (queued while offline). A one-shot `saidatela.reactivate` activity plus the foreground timer and background refresh bring protection back and send `{active: true, method: "auto"}` (queued while offline).
+- Blocked screens: the system shield stands in for the block screen (its buttons are handled by the ShieldAction extension). "OK" records that a block was hit and posts a notification explaining why the app is blocked, "Guardian unlock" additionally requests the parent flow; on the next app open the in-app blocked screen is shown, where the visible "Guardian area" button reveals the guardian code form (already revealed after "Guardian unlock"). Extra-time requests from the time-up screen poll `GET /api/device/time-requests/current` until the parents decide.
 - Rate limiting: a `429` with `Retry-After` is honored by a shared backoff gate in the `APIClient` — syncs, command acks and queue flushing all wait it out before hitting the network again.
-- Any `401` clears the managed settings, stops monitoring, wipes token / PIN / state / selections and returns to pairing.
+- Any `401` clears the managed settings, stops monitoring, wipes token / state (including the last accepted guardian code counter) / selections and returns to pairing.
 
 ## Screen Time API limitations (by design of iOS)
 
@@ -139,6 +139,6 @@ Capabilities to enable on the App ID (developer portal) and request from Apple:
 
 - Request the **Family Controls (distribution)** entitlement early; it takes days to weeks and is required for any build distributed outside the development team.
 - Request the **Network Extension: DNS Settings** capability; until granted, remove `dns-settings` from `Saidatela/Saidatela.entitlements`.
-- Provide App Review with a test dashboard account, a pairing code and a deactivation code, and explain that the app is installed on the child's device with parental consent (Apple's Screen Time API guidelines, Kids Category rules do not apply because the app is operated by the parent).
+- Provide App Review with a test dashboard account, a pairing code and a way to read guardian codes from the dashboard, and explain that the app is installed on the child's device with parental consent (Apple's Screen Time API guidelines, Kids Category rules do not apply because the app is operated by the parent).
 - Camera, location (when in use + always), notifications and Family Controls usage descriptions are in `Saidatela/Resources/Info.plist`.
 - Background refresh cadence is decided by iOS; heartbeats are best effort while idle. Silent pushes (`content-available`) are the reliable wake up path, so configure FCM to send data messages with `apns-priority: 5` and `content-available: 1`.

@@ -41,15 +41,33 @@ enum Fixtures {
                 {"appId": "com.zhiliaoapp.musically", "policy": "block"}
             ],
             "system": {"settingsBlocked": false, "storeBlocked": true},
-            "nextDns": {"enabled": true, "code": "abc123"},
+            "nextDns": {"enabled": true, "code": "abc123"},\(configBonusesJSON)
             "schedules": [
                 {"id": "sch_1", "name": "Homework", "days": ["mon", "tue", "wed", "thu", "fri"], "start": "15:00", "end": "17:00", "action": "allow_only", "apps": ["com.google.android.apps.classroom"]},
                 {"id": "sch_2", "name": "Night", "days": ["sun"], "start": "20:00", "end": "21:00", "action": "block_all", "apps": []}
             ]
         },
         "commands": [{"id": "cmd_1", "type": "locate", "payload": {}, "createdAt": "2026-09-16T18:59:00.000Z"}],
-        "allowAllAppsUntil": null
+        "allowAllAppsUntil": null\(bonusesJSON)\(guardianCodeJSON)
     }
+    """
+
+    /// The `guardianCode` member of the state sample (removed to build a legacy cached state).
+    static let guardianCodeJSON = """
+    ,
+        "guardianCode": {"secret": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI", "digits": 8, "periodSeconds": 60, "toleranceSteps": 3}
+    """
+
+    /// The `config.bonuses` member of the state sample (removed to build a legacy cached state).
+    static let configBonusesJSON = """
+
+            "bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2},
+    """
+
+    /// The top-level `bonuses` member of the state sample (removed to build a legacy cached state).
+    static let bonusesJSON = """
+    ,
+        "bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2, "periodStart": "2026-09-01", "periodEnd": "2026-09-30", "usedInPeriod": 3, "usedToday": 1, "remaining": 2, "availableToday": 1}
     """
 
     /// The pairing response sample.
@@ -63,7 +81,7 @@ enum Fixtures {
         "events": [
             {"type": "wifi_connected", "at": "2026-09-16T18:00:00.000Z", "data": {"ssid": "Home"}},
             {"type": "vpn_connected", "at": "2026-09-16T18:05:00.000Z", "data": {"name": "ProtonVPN"}},
-            {"type": "protection_disabled", "at": "2026-09-16T18:10:00.000Z", "data": {"method": "pin", "reactivateAt": "2026-09-16T19:10:00.000Z"}},
+            {"type": "protection_disabled", "at": "2026-09-16T18:10:00.000Z", "data": {"method": "code", "reactivateAt": "2026-09-16T19:10:00.000Z"}},
             {"type": "protection_enabled", "at": "2026-09-16T19:10:00.000Z", "data": {"method": "auto"}}
         ]
     }

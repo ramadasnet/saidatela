@@ -13,6 +13,8 @@
 "Paused" = "Paused";
 "Paused until %@" = "Paused until %@";
 "Any time" = "Any time";
+"Time bonuses: %lld of %lld left this month" = "Time bonuses: %1$lld of %2$lld left this month";
+"Time bonuses: %lld of %lld left this week" = "Time bonuses: %1$lld of %2$lld left this week";
 
 /* Protection incomplete screen */
 "Protection incomplete" = "Protection incomplete";
@@ -22,7 +24,6 @@
 
 /* Blocked screen */
 "Blocked" = "Blocked";
-"Guardians: tap five times quickly to unlock" = "Guardians: tap five times quickly to unlock";
 "OK" = "OK";
 "Allowed hours today: %@" = "Allowed hours today: %@";
 "Time left today: %@" = "Time left today: %@";
@@ -36,20 +37,25 @@
 "Your guardians denied the request." = "Your guardians denied the request.";
 "The request expired. You can ask again." = "The request expired. You can ask again.";
 "Request sent! Waiting for your guardians." = "Request sent! Waiting for your guardians.";
+"Time bonuses" = "Time bonuses";
+"%lld of %lld left this month · %lld more today" = "%1$lld of %2$lld left this month · %3$lld more today";
+"%lld of %lld left this week · %lld more today" = "%1$lld of %2$lld left this week · %3$lld more today";
+"Use a time bonus (+%lld min)" = "Use a time bonus (+%lld min)";
+"All time bonuses of this month are used." = "All time bonuses of this month are used.";
+"All time bonuses of this week are used." = "All time bonuses of this week are used.";
+"Daily limit reached. More bonuses tomorrow." = "Daily limit reached. More bonuses tomorrow.";
+"You used all your time bonuses this month, so you cannot ask for more time until next month." = "You used all your time bonuses this month, so you cannot ask for more time until next month.";
+"You used all your time bonuses this week, so you cannot ask for more time until next week." = "You used all your time bonuses this week, so you cannot ask for more time until next week.";
 
 /* Unlock form */
-"Method" = "Method";
-"Offline PIN" = "Offline PIN";
-"Online code" = "Online code";
 "Pause protection" = "Pause protection";
-"Guardian PIN" = "Guardian PIN";
 "Protection resumes automatically after:" = "Protection resumes automatically after:";
 "Resume after" = "Resume after";
-"Guardians receive a notification on their dashboard when the PIN is used." = "Guardians receive a notification on their dashboard when the PIN is used.";
-"Deactivation code" = "Deactivation code";
-"Generate the code in the guardian dashboard. Protection resumes after:" = "Generate the code in the guardian dashboard. Protection resumes after:";
-"Manually" = "Manually";
-"Wrong PIN." = "Wrong PIN.";
+"Guardian code" = "Guardian code";
+"Open the guardian dashboard, select this device and tap \"Guardian code\". Codes change every minute." = "Open the guardian dashboard, select this device and tap \"Guardian code\". Codes change every minute.";
+"Hide" = "Hide";
+"Wrong or expired guardian code." = "Wrong or expired guardian code.";
+"This device has not received its guardian code settings yet. Connect it to the internet once and try again." = "This device has not received its guardian code settings yet. Connect it to the internet once and try again.";
 "Choose when protection should resume." = "Choose when protection should resume.";
 
 /* Pairing */
@@ -110,33 +116,18 @@
 "Re-apply configuration" = "Re-apply configuration";
 "The DNS profile requires the Network Extension (dns-settings) capability granted by Apple. Only DNS queries are filtered; the profile is not a VPN." = "The DNS profile requires the Network Extension (dns-settings) capability granted by Apple. Only DNS queries are filtered; the profile is not a VPN.";
 
-/* Offline PIN setup */
-"Guardians can set an offline PIN to pause the protection temporarily when the device has no internet. This step is optional: without a PIN, a one time code from the dashboard is required." = "Guardians can set an offline PIN to pause the protection temporarily when the device has no internet. This step is optional: without a PIN, a one time code from the dashboard is required.";
-"PIN (4-8 digits)" = "PIN (4-8 digits)";
-"Repeat PIN" = "Repeat PIN";
-"Save PIN" = "Save PIN";
-"Skip for now" = "Skip for now";
-"The PIN must have 4 to 8 digits." = "The PIN must have 4 to 8 digits.";
-"The PINs do not match." = "The PINs do not match.";
-"The PIN could not be saved." = "The PIN could not be saved.";
-
 /* Parent area */
 "Guardians only" = "Guardians only";
+"Enter a guardian code to pause the protection while you make changes." = "Enter a guardian code to pause the protection while you make changes.";
 "Close" = "Close";
-"Enter the guardian PIN" = "Enter the guardian PIN";
-"PIN" = "PIN";
-"Unlock" = "Unlock";
-"No offline PIN is configured on this device. Enter a one time code from the guardian dashboard; this pauses the protection while you make changes." = "No offline PIN is configured on this device. Enter a one time code from the guardian dashboard; this pauses the protection while you make changes.";
 "Apps on this device" = "Apps on this device";
 "App selections" = "App selections";
 "iOS app identities are chosen here, on the device. The dashboard controls the time limits, hours and schedules." = "iOS app identities are chosen here, on the device. The dashboard controls the time limits, hours and schedules.";
 "Setup" = "Setup";
 "Permissions checklist" = "Permissions checklist";
-"Change or remove PIN" = "Change or remove PIN";
-"Set an offline PIN" = "Set an offline PIN";
 "Paused until re-enabled" = "Paused until re-enabled";
 "Re-enable protection now" = "Re-enable protection now";
-"Use the dashboard, the offline PIN or a one time code from the blocked screen to pause it." = "Use the dashboard, the offline PIN or a one time code from the blocked screen to pause it.";
+"Protection can only be paused with a guardian code." = "Protection can only be paused with a guardian code.";
 "Blocking the Settings app is not supported on iOS" = "Blocking the Settings app is not supported on iOS";
 "Sync" = "Sync";
 "Sync now" = "Sync now";
@@ -182,9 +173,3 @@
 "Not installed" = "Not installed";
 "Fix" = "Fix";
 
-/* PIN management */
-"Remove PIN" = "Remove PIN";
-"Remove the offline PIN?" = "Remove the offline PIN?";
-"Without a PIN, pausing the protection requires a one time code from the dashboard." = "Without a PIN, pausing the protection requires a one time code from the dashboard.";
-"Change PIN" = "Change PIN";
-"Set PIN" = "Set PIN";

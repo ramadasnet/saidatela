@@ -1,7 +1,7 @@
 import SwiftUI
 import SaidatelaCore
 
-/// Child facing main screen: name, remaining time, allowed hours, protection status and the locked parent area.
+/// Child facing main screen: name, protection status, remaining time, allowed hours and the locked guardian area.
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showParentGate = false
@@ -11,9 +11,9 @@ struct HomeView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     greeting
-                    StatusCard(title: "Time left today", value: DurationFormatting.remaining(model.decision?.remainingSeconds), icon: "hourglass", tint: remainingTint)
+                    StatusCard(title: "Protection", value: protectionLabel, icon: protectionActive ? "lock.shield.fill" : "lock.open", tint: protectionActive ? .green : .orange, tintsBackground: true)
+                    StatusCard(title: "Time left today", value: DurationFormatting.remaining(model.decision?.remainingSeconds), icon: "hourglass", tint: remainingTint, detail: bonusesLabel)
                     StatusCard(title: "Allowed hours today", value: windowLabel, icon: "clock", tint: .blue)
-                    StatusCard(title: "Protection", value: protectionLabel, icon: protectionActive ? "lock.shield.fill" : "lock.open", tint: protectionActive ? .green : .orange)
                     if let schedule = model.decision?.activeSchedule {
                         StatusCard(title: "Active schedule", value: schedule.name.isEmpty ? String(localized: "Schedule") : schedule.name, icon: "calendar", tint: .purple)
                     }
@@ -65,17 +65,10 @@ struct HomeView: View {
         .padding(.vertical, 12)
     }
 
-    /// Locked entry to the parent area.
+    /// Locked entry to the guardian area.
     private var parentAreaButton: some View {
-        Button {
-            showParentGate = true
-        } label: {
-            Label("Guardian area", systemImage: "lock.fill")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-        .padding(.top, 12)
+        GuardianAreaButton { showParentGate = true }
+            .padding(.top, 12)
     }
 
     // MARK: - Derived
@@ -97,6 +90,15 @@ struct HomeView: View {
         return window.label
     }
 
+    /// "Time bonuses: 3 of 5 left this month", nil when the child has no bonuses.
+    private var bonusesLabel: String? {
+        guard let bonuses = model.state?.bonuses else { return nil }
+        if bonuses.period == .week {
+            return String(localized: "Time bonuses: \(bonuses.remaining) of \(bonuses.count) left this week")
+        }
+        return String(localized: "Time bonuses: \(bonuses.remaining) of \(bonuses.count) left this month")
+    }
+
     private var remainingTint: Color {
         guard let remaining = model.decision?.remainingSeconds else { return .green }
         if remaining <= 0 { return .red }
@@ -105,12 +107,15 @@ struct HomeView: View {
     }
 }
 
-/// Card with an icon, a title and a value.
+/// Card with an icon, a title, a value and an optional secondary line. With `tintsBackground` the status color
+/// fills the card background.
 struct StatusCard: View {
     let title: LocalizedStringKey
     let value: String
     let icon: String
     let tint: Color
+    var tintsBackground = false
+    var detail: String?
 
     var body: some View {
         HStack(spacing: 16) {
@@ -121,10 +126,13 @@ struct StatusCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.subheadline).foregroundStyle(.secondary)
                 Text(value).font(.title2.bold())
+                if let detail = detail {
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                }
             }
             Spacer()
         }
         .padding()
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemBackground)))
+        .background(RoundedRectangle(cornerRadius: 16).fill(tintsBackground ? tint.opacity(0.18) : Color(.secondarySystemBackground)))
     }
 }

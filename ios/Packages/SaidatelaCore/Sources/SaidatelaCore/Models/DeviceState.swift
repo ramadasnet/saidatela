@@ -21,10 +21,14 @@ public struct DeviceState: Codable, Equatable, Sendable {
     /// When set and still in the future, app blocks, schedules and system blocks are not applied.
     /// Daily limits and allowed hours still apply.
     public var allowAllAppsUntil: Date?
+    /// Parameters to verify guardian codes offline, nil until a state carrying them was received.
+    public var guardianCode: GuardianCodeSettings?
+    /// Live time bonus counters of the child (all devices), nil when the child has no bonuses.
+    public var bonuses: BonusStatus?
 
     // MARK: - Init
 
-    public init(revision: String, serverTime: Date, timezone: String, device: DeviceInfo, protection: ProtectionState, restricted: Bool = true, allowance: Allowance, window: TimeWindow?, config: DeviceConfig, commands: [DeviceCommand], allowAllAppsUntil: Date? = nil) {
+    public init(revision: String, serverTime: Date, timezone: String, device: DeviceInfo, protection: ProtectionState, restricted: Bool = true, allowance: Allowance, window: TimeWindow?, config: DeviceConfig, commands: [DeviceCommand], allowAllAppsUntil: Date? = nil, guardianCode: GuardianCodeSettings? = nil, bonuses: BonusStatus? = nil) {
         self.revision = revision
         self.serverTime = serverTime
         self.timezone = timezone
@@ -36,12 +40,14 @@ public struct DeviceState: Codable, Equatable, Sendable {
         self.config = config
         self.commands = commands
         self.allowAllAppsUntil = allowAllAppsUntil
+        self.guardianCode = guardianCode
+        self.bonuses = bonuses
     }
 
     // MARK: - Codable (tolerant of missing optional collections)
 
     private enum CodingKeys: String, CodingKey {
-        case revision, serverTime, timezone, device, protection, restricted, allowance, window, config, commands, allowAllAppsUntil
+        case revision, serverTime, timezone, device, protection, restricted, allowance, window, config, commands, allowAllAppsUntil, guardianCode, bonuses
     }
 
     public init(from decoder: Decoder) throws {
@@ -57,6 +63,8 @@ public struct DeviceState: Codable, Equatable, Sendable {
         config = try c.decode(DeviceConfig.self, forKey: .config)
         commands = try c.decodeIfPresent([DeviceCommand].self, forKey: .commands) ?? []
         allowAllAppsUntil = try c.decodeIfPresent(Date.self, forKey: .allowAllAppsUntil)
+        guardianCode = try c.decodeIfPresent(GuardianCodeSettings.self, forKey: .guardianCode)
+        bonuses = try c.decodeIfPresent(BonusStatus.self, forKey: .bonuses)
     }
 
     /// Family timezone, falling back to the device timezone when the identifier is unknown.
@@ -82,11 +90,67 @@ public struct DeviceInfo: Codable, Equatable, Sendable {
     }
 }
 
+/// Guardian code (TOTP) parameters of the device state. `secret` is private: never show or log it.
+public struct GuardianCodeSettings: Codable, Equatable, Sendable {
+    /// Base64url key without padding.
+    public var secret: String
+    public var digits: Int
+    public var periodSeconds: Int
+    public var toleranceSteps: Int
+
+    public init(secret: String, digits: Int = 8, periodSeconds: Int = 60, toleranceSteps: Int = 3) {
+        self.secret = secret
+        self.digits = digits
+        self.periodSeconds = periodSeconds
+        self.toleranceSteps = toleranceSteps
+    }
+}
+
+/// Live time bonus counters, see docs/device-api.md "Time bonuses". The server is authoritative.
+public struct BonusStatus: Codable, Equatable, Sendable {
+    public var count: Int
+    public var period: BonusPeriod
+    public var minutes: Int
+    public var maxPerDay: Int
+    /// First and last local date of the current week (Monday to Sunday) or calendar month.
+    public var periodStart: LocalDate
+    public var periodEnd: LocalDate
+    public var usedInPeriod: Int
+    public var usedToday: Int
+    /// `max(0, count - usedInPeriod)`.
+    public var remaining: Int
+    /// `max(0, min(remaining, maxPerDay - usedToday))`.
+    public var availableToday: Int
+
+    public init(count: Int, period: BonusPeriod, minutes: Int, maxPerDay: Int, periodStart: LocalDate, periodEnd: LocalDate, usedInPeriod: Int, usedToday: Int, remaining: Int, availableToday: Int) {
+        self.count = count
+        self.period = period
+        self.minutes = minutes
+        self.maxPerDay = maxPerDay
+        self.periodStart = periodStart
+        self.periodEnd = periodEnd
+        self.usedInPeriod = usedInPeriod
+        self.usedToday = usedToday
+        self.remaining = remaining
+        self.availableToday = availableToday
+    }
+
+    /// True when a bonus can be used right now.
+    public var canUseToday: Bool {
+        return availableToday > 0
+    }
+
+    /// True when every bonus of the period is used (the child cannot ask for more time either).
+    public var periodUsedUp: Bool {
+        return remaining <= 0
+    }
+}
+
 /// Server side view of the protection status.
 public struct ProtectionState: Codable, Equatable, Sendable {
     public var active: Bool
     public var disabledAt: Date?
-    /// `pin` or `code`.
+    /// `code` (guardian code entered on the device).
     public var disabledBy: String?
     /// When set, the client re-enables protection at this instant even if offline.
     public var reactivateAt: Date?

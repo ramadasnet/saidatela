@@ -18,7 +18,6 @@ final class AppServices {
     let network: NetworkMonitor
     let location: LocationService
     let nextDns: NextDnsService
-    let pin: PinService
     let push: PushService
     let sync: SyncService
     let protection: ProtectionService
@@ -35,9 +34,8 @@ final class AppServices {
         network = NetworkMonitor(container: container)
         location = LocationService(settings: container.settings)
         nextDns = NextDnsService(container: container)
-        pin = PinService(keychain: container.keychain)
         push = PushService(container: container)
-        sync = SyncService(container: container, enforcer: enforcer, scheduler: scheduler, screenTime: screenTime, network: network, location: location, nextDns: nextDns, pin: pin)
+        sync = SyncService(container: container, enforcer: enforcer, scheduler: scheduler, screenTime: screenTime, network: network, location: location, nextDns: nextDns)
         protection = ProtectionService(container: container, enforcer: enforcer, scheduler: scheduler, sync: sync)
         backgroundRefresh = BackgroundRefreshService(settings: container.settings, sync: sync)
         usage = UsageTracker(enforcer: enforcer, sync: sync, interval: container.settings.heartbeatActiveInterval)

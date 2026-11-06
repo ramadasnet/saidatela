@@ -4,7 +4,7 @@ import Foundation
 public enum APIError: Error, LocalizedError, Equatable {
     /// `401`: the device was revoked or unlinked, the app must unpair.
     case unauthorized
-    /// `403`: forbidden (invalid pairing / deactivation code).
+    /// `403`: forbidden (invalid pairing code).
     case forbidden(message: String?)
     /// `409` on pairing: code already used.
     case conflict(message: String?)

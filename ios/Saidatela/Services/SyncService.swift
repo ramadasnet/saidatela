@@ -13,7 +13,6 @@ final class SyncService {
     private let network: NetworkMonitor
     private let location: LocationService
     private let nextDns: NextDnsService
-    private let pin: PinService
     private let log = CoreLog(category: "Sync")
 
     /// True while a sync is in flight (syncs are coalesced).
@@ -24,7 +23,7 @@ final class SyncService {
 
     // MARK: - Init
 
-    init(container: SharedContainer, enforcer: Enforcer, scheduler: ActivityScheduler, screenTime: ScreenTimeAuthorization, network: NetworkMonitor, location: LocationService, nextDns: NextDnsService, pin: PinService) {
+    init(container: SharedContainer, enforcer: Enforcer, scheduler: ActivityScheduler, screenTime: ScreenTimeAuthorization, network: NetworkMonitor, location: LocationService, nextDns: NextDnsService) {
         self.container = container
         self.enforcer = enforcer
         self.scheduler = scheduler
@@ -32,7 +31,6 @@ final class SyncService {
         self.network = network
         self.location = location
         self.nextDns = nextDns
-        self.pin = pin
     }
 
     // MARK: - Pairing
@@ -111,6 +109,19 @@ final class SyncService {
         }
     }
 
+    /// Uses one time bonus (online only, never queued) and applies the returned state like a heartbeat
+    /// response, so the time block lifts right away. A `401` unlinks the device; other errors are rethrown.
+    func useBonus() async throws {
+        do {
+            let state = try await container.api.useBonus()
+            await handle(state: state)
+        } catch APIError.unauthorized {
+            log.warning("Device unlinked by the server (401)")
+            unlink()
+            throw APIError.unauthorized
+        }
+    }
+
     /// Heartbeat body from the local ledger, device facts and network monitors.
     private func buildHeartbeat() async -> HeartbeatRequest {
         let decision = enforcer.enforce()
@@ -124,7 +135,6 @@ final class SyncService {
             network: network.networkInfo,
             vpn: network.vpnInfo,
             protection: decision?.protection.report,
-            pinConfigured: pin.isConfigured,
             appVersion: AppSettings.appVersion,
             osVersion: DeviceInfoProvider.osVersion,
             missingPermissions: await missingPermissions()
