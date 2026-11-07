@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import ServiceManagement
 import SystemConfiguration
 
 // Saidatela guard: a root LaunchDaemon registered by the app with `SMAppService.daemon`. Standard (child) accounts
@@ -15,7 +16,6 @@ let relaunchCooldown: TimeInterval = 15
 // exist for as long as the daemon does: launchd terminates it when the service is unregistered, uninstalled or the
 // app bundles removal brings it down, and the records are then cleaned up.
 let enrollmentDirectory = "/Library/Application Support/Saidatela"
-let launchDaemonPlist = "/Library/LaunchDaemons/net.ramadasnet.saidatela.guard.plist"
 
 // The daemon runs from Saidatela.app/Contents/MacOS, next to the agent executable.
 let executableURL = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
@@ -117,7 +117,10 @@ termSource.resume()
 
 var lastRelaunch = Date.distantPast
 while true {
-    if !FileManager.default.fileExists(atPath: launchDaemonPlist) {
+    // With SMAppService the launchd plist stays inside the app bundle (Contents/Library/LaunchDaemons), so there is
+    // no copy in /Library/LaunchDaemons to check; a registration without a plist in the app means the service was
+    // removed from disk without launchd noticing, and the records start over on the next install.
+    if SMAppService.daemon(plistName: "\(bundleIdentifier).guard.plist").status == .notFound {
         clearEnrollments()
         break
     }
