@@ -30,7 +30,7 @@ export type EventType =
 export type NotificationType = "protection_paused" | "bonus_used" | "protection_tampered" | "device_paired" | "plan_changed" | "member_joined" | "time_requested" | "time_request_decided"
 export type TimeRequestStatus = "pending" | "approved" | "denied" | "expired"
 
-export const devicePermissions = ["usage_access", "accessibility", "overlay", "device_admin", "notifications", "location", "background_location", "battery", "vpn", "screen_time", "next_dns", "standard_account"] as const
+export const devicePermissions = ["usage_access", "accessibility", "overlay", "device_admin", "notifications", "location", "background_location", "battery", "vpn", "screen_time", "next_dns", "background_service", "standard_account"] as const
 export type DevicePermission = (typeof devicePermissions)[number]
 
 export const weekdays: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
