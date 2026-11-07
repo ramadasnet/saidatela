@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// First run checklist a guardian completes right after pairing.

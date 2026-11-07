@@ -42,6 +42,8 @@
     <key>LSMinimumSystemVersion</key>
     <string>$(MACOSX_DEPLOYMENT_TARGET)</string>
     <!-- Menu bar agent: no Dock icon, windows are shown on demand. -->
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSLocationUsageDescription</key>

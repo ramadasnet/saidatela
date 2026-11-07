@@ -60,7 +60,6 @@ func relaunch(uid: uid_t) {
     }
 }
 
-signal(SIGTERM, SIG_DFL)
 var lastRelaunch = Date.distantPast
 while true {
     if let user = consoleUser(), isPaired(home: user.home), !agentRunning(uid: user.uid), Date().timeIntervalSince(lastRelaunch) > relaunchCooldown {

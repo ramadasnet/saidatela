@@ -64,9 +64,11 @@ final class SyncService {
         guard model.isPaired else { return }
         do {
             if fetchStateFirst {
-                await handle(state: try await model.api.fetchState())
+                let initial = try await model.api.fetchState()
+                await handle(state: initial)
             }
-            let state = try await model.api.heartbeat(await buildHeartbeat())
+            let request = await buildHeartbeat()
+            let state = try await model.api.heartbeat(request)
             model.store.lastHeartbeatAt = Date()
             await handle(state: state)
             model.lastError = nil
@@ -92,7 +94,8 @@ final class SyncService {
             model.refresh()
         }
         do {
-            await handle(state: try await model.api.useBonus(), reportedUsage: false)
+            let state = try await model.api.useBonus()
+            await handle(state: state, reportedUsage: false)
         } catch APIError.unauthorized {
             await unlink()
             throw APIError.unauthorized

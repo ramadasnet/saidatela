@@ -60,6 +60,7 @@ targets:
         dependencies:
             - package: SaidatelaCore
             - target: SaidatelaGuard
+              embed: true
               copy:
                   destination: executables
 

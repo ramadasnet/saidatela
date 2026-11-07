@@ -32,9 +32,9 @@ final class AppModel: ObservableObject {
     @Published var isSyncing = false
     @Published var missingPermissions: [String] = []
 
-    let settings = AppSettings()
+    let settings: AppSettings
     let store: SharedStore
-    let keychain = KeychainStore()
+    let keychain: KeychainStore
     let api: APIClient
     let notifier = LocalNotifier()
     let location: LocationService
@@ -51,10 +51,13 @@ final class AppModel: ObservableObject {
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Saidatela", isDirectory: true)
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        let settings = AppSettings()
         let store = SharedStore(suiteName: nil, queueDirectory: support)
-        let keychain = keychain
+        let keychain = KeychainStore()
         let fallback = settings.defaultAPIBaseURL
+        self.settings = settings
         self.store = store
+        self.keychain = keychain
         api = APIClient(userAgent: "Saidatela-macOS", baseURL: { store.apiBaseURL ?? fallback }, token: { keychain.deviceToken })
         location = LocationService(timeout: settings.locationTimeout)
         network = NetworkMonitor(store: store)
