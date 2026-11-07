@@ -1,0 +1,102 @@
+# XcodeGen project definition for the Saidatela macOS child app.
+# Generate the project with `xcodegen generate` from this folder; the .xcodeproj is not committed.
+name: Saidatela
+
+options:
+    bundleIdPrefix: net.ramadasnet
+    # Source language of the strings; translations live in the en / pt-BR / de .lproj folders.
+    developmentLanguage: en
+    deploymentTarget:
+        macOS: "14.0"
+    # Liquid Glass needs the macOS 26 SDK; older systems fall back to materials at runtime.
+    xcodeVersion: "26.0"
+    createIntermediateGroups: true
+    generateEmptyDirectories: true
+    groupSortPosition: top
+
+# Build settings shared by every target come from the xcconfig files (no hard coded environment values).
+configs:
+    Debug: debug
+    Release: release
+
+configFiles:
+    Debug: Config/Debug.xcconfig
+    Release: Config/Release.xcconfig
+
+settings:
+    base:
+        SWIFT_VERSION: "5.9"
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 1.0.0
+        DEVELOPMENT_TEAM: $(SDT_DEVELOPMENT_TEAM)
+        CODE_SIGN_STYLE: Automatic
+
+# The portable core (API client, models, policy engine, guardian codes) is shared with the iOS app.
+packages:
+    SaidatelaCore:
+        path: ../ios/Packages/SaidatelaCore
+
+targets:
+    # Menu bar agent: onboarding, home, blocked overlay, guardian area, enforcement and all services.
+    Saidatela:
+        type: application
+        platform: macOS
+        sources:
+            - path: Saidatela
+            - path: Guard/net.ramadasnet.saidatela.guard.plist
+              buildPhase:
+                  copyFiles:
+                      destination: wrapper
+                      subpath: Contents/Library/LaunchDaemons
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela
+                PRODUCT_NAME: Saidatela
+                INFOPLIST_FILE: Saidatela/Resources/Info.plist
+                CODE_SIGN_ENTITLEMENTS: Saidatela/Saidatela.entitlements
+        dependencies:
+            - package: SaidatelaCore
+            - target: SaidatelaGuard
+              copy:
+                  destination: executables
+
+    # Root LaunchDaemon (registered with SMAppService) that relaunches the agent when it is quit or killed.
+    SaidatelaGuard:
+        type: tool
+        platform: macOS
+        sources:
+            - path: Guard
+              excludes:
+                  - "*.plist"
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela.guard
+                PRODUCT_NAME: SaidatelaGuard
+                SKIP_INSTALL: YES
+
+    # Unit tests of the macOS specific policy (bundle identifiers, exemptions, device wide blocks).
+    SaidatelaMacTests:
+        type: bundle.unit-test
+        platform: macOS
+        sources:
+            - path: SaidatelaTests
+            - path: Saidatela/Services/MacPolicy.swift
+        dependencies:
+            - package: SaidatelaCore
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela.tests
+                GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+    Saidatela:
+        build:
+            targets:
+                Saidatela: all
+                SaidatelaMacTests: [test]
+        test:
+            targets:
+                - SaidatelaMacTests

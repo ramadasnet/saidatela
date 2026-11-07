@@ -1,6 +1,6 @@
 # Saidatela
 
-Protect your child devices! Saidatela is a parental control platform: native child apps for Android, iOS and Windows paired with a parents dashboard on the web.
+Protect your child devices! Saidatela is a parental control platform: native child apps for Android, iOS, Windows and macOS paired with a parents dashboard on the web.
 
 ## Repository layout
 
@@ -10,6 +10,7 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 | [`android/`](android/README.md)            | Kotlin + Jetpack Compose child app (Device Admin, Accessibility Service, local DNS VPN for NextDNS)                 |
 | [`windows/`](windows/README.md)            | Native Windows child app (Windows service, desktop agent and local DNS forwarder for NextDNS)                       |
 | [`ios/`](ios/README.md)                    | Swift + SwiftUI child app built on the Screen Time API (FamilyControls, ManagedSettings, DeviceActivity)            |
+| [`macos/`](macos/README.md)                | Swift + SwiftUI menu bar child app with Liquid Glass, a root guard daemon and NextDNS through NEDNSSettingsManager  |
 | [`docs/device-api.md`](docs/device-api.md) | The contract between the child apps and the server                                                                  |
 | `REQUIREMENTS.md`                          | Product requirements                                                                                                |
 
@@ -35,4 +36,4 @@ bun run dev        # web app on http://localhost:3010, local SQLite unless D1 cr
 bun run check      # typecheck + unit tests
 ```
 
-See `web/README.md` for settings (SetMeUp), `android/README.md`, `ios/README.md` and [`windows/README.md`](windows/README.md) for building the apps.
+See `web/README.md` for settings (SetMeUp), `android/README.md`, `ios/README.md`, [`windows/README.md`](windows/README.md) and [`macos/README.md`](macos/README.md) for building the apps.

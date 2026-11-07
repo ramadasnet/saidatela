@@ -1,0 +1,24 @@
+// Saidatela macOS settings shared by all configurations.
+// Every value here is exposed to the app through Info.plist keys of the same name, so nothing environment
+// specific is hard coded in Swift. Override per configuration in Debug.xcconfig / Release.xcconfig or with
+// `xcodebuild ... SDT_API_BASE_URL=https://staging.example.com`.
+
+// Default server origin. The pairing link (`api` query param) overrides it at runtime.
+// `$()` is an empty expansion that prevents `//` from being parsed as a comment.
+SDT_API_BASE_URL = https:/$()/saidatela.app
+
+// URL scheme of the pairing link (`saidatela://pair?code=...&api=...`).
+SDT_PAIRING_SCHEME = saidatela
+
+// Heartbeat cadence. macOS has no push channel, so commands arrive with the heartbeat.
+SDT_HEARTBEAT_SECONDS = 60
+
+// Seconds without keyboard or mouse input after which the foreground app stops counting as screen time.
+SDT_IDLE_SECONDS = 120
+
+// One-shot location fix timeout and minimum interval between opportunistic location reports.
+SDT_LOCATION_TIMEOUT_SECONDS = 20
+SDT_LOCATION_THROTTLE_SECONDS = 600
+
+// Apple Developer team used for signing (Developer ID). Empty by default, set it locally or in CI.
+SDT_DEVELOPMENT_TEAM =

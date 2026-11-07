@@ -1,0 +1,44 @@
+# Saidatela macOS child app
+
+Native Swift + SwiftUI menu bar app installed on the child's Mac. It pairs with the parents dashboard, enforces screen time, allowed hours, schedules and app policies described in [`docs/device-api.md`](../docs/device-api.md), and reports usage, location and timeline events to the server. The interface uses Liquid Glass on macOS 26 and falls back to translucent materials on macOS 14 and 15.
+
+## Architecture
+
+```text
+macos/
+├── project.yml                     XcodeGen project (the .xcodeproj is not committed)
+├── Config/                         Settings / Debug / Release xcconfig (SDT_* build-time settings)
+├── Guard/                          SaidatelaGuard root LaunchDaemon and its launchd plist
+├── Saidatela/
+│   ├── App/                        SwiftUI entry point, app delegate and AppModel (state + dependencies)
+│   ├── Services/                   Sync, enforcement, policy, guardian codes, location, network, NextDNS, notifications
+│   ├── Features/                   Pairing, setup, home, menu bar, blocked overlay, guardian area, glass helpers
+│   └── Resources/                  Info.plist and en / pt-BR / de strings
+└── SaidatelaTests/                 Unit tests of the macOS policy
+```
+
+The portable logic (API client, models, policy engine, allowance ledger, guardian codes, notifications planner) is the [`SaidatelaCore`](../ios/Packages/SaidatelaCore) Swift package shared with the iOS app.
+
+- **Agent** (`Saidatela.app`, `LSUIElement`): runs in the child's session from a login item. Every second it checks the frontmost app, counts screen time while the child is active (not idle, locked or asleep) and closes blocked apps. Outside the allowed hours and during `block_all` schedules a full screen overlay covers every display and disables app switching, Force Quit and the Dock. When time is up the overlay offers time bonuses and extra-time requests.
+- **Guard** (`SaidatelaGuard`, root LaunchDaemon registered with `SMAppService`): relaunches the agent within a few seconds when it is quit or killed. It is only active for accounts that paired the app and never talks to the server.
+- **Guardian area**: unlocked with the current guardian code (verified offline, replays rejected, 5 attempts then a 60 second lockout). Guardians pause the protection for 10 minutes, 1 hour or 24 hours, resume it, check permissions and sync. The agent can only be quit from there.
+
+## Requirements and limitations
+
+- The child must use a **standard** macOS account. Administrator accounts are reported as `standard_account` and are not restricted, because an administrator can remove the app.
+- A guardian approves the background guard once in System Settings > General > Login Items, and the NextDNS setting in System Settings > Network > Filters when NextDNS is configured.
+- There is no push channel: configuration and commands arrive with the heartbeat (`SDT_HEARTBEAT_SECONDS`, 60 by default).
+- The app is not sandboxed (it must observe and close other apps) and is distributed with Developer ID. The `dns-settings` Network Extension entitlement must be enabled for the team.
+
+## Building
+
+Requires Xcode 26 (macOS 26 SDK) and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
+cd macos
+xcodegen generate
+xcodebuild -project Saidatela.xcodeproj -scheme Saidatela -destination 'platform=macOS' build
+xcodebuild -project Saidatela.xcodeproj -scheme Saidatela -destination 'platform=macOS' test
+```
+
+Set `SDT_DEVELOPMENT_TEAM` in `Config/Settings.xcconfig` (or on the command line) to sign. Override the server with `SDT_API_BASE_URL=https://staging.example.com`; a `saidatela://pair?code=...&api=...` link opened on the Mac pairs it with that server too.
