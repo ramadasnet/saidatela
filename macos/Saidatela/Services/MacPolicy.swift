@@ -74,7 +74,9 @@ enum MacPolicy {
         let allowAll = state.allowAllAppsUntil.map { $0 > now } ?? false
         if !allowAll && policy == .block { return .block(.core(.blockedByParents)) }
         if let schedule = decision.activeSchedule, schedule.action == .allowOnly, !schedule.apps.contains(appId) { return .block(.core(.schedule(name: schedule.name))) }
-        if !allowAll && state.config.system.settingsBlocked && settingsBundles.contains(appId) { return .block(.settingsBlocked) }
+        // An allow-all window does not lift the Settings block (the server contract keeps System Settings, Terminal
+        // and Activity Monitor out of reach during a temporary allowance).
+        if state.config.system.settingsBlocked && settingsBundles.contains(appId) { return .block(.settingsBlocked) }
         if !allowAll && state.config.system.storeBlocked && storeBundles.contains(appId) { return .block(.core(.storeBlocked)) }
         if !allowAlways && decision.allowanceExhausted { return .block(.core(.timeUp)) }
         return .allow(countsUsage: !allowAlways)

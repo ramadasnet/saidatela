@@ -51,6 +51,7 @@ final class MacPolicyTests: XCTestCase {
         XCTAssertEqual(evaluate("com.valvesoftware.steam", state(apps: apps)), .block(.core(.blockedByParents)))
         let system = SystemConfig(settingsBlocked: true, storeBlocked: true)
         XCTAssertEqual(evaluate("com.apple.systempreferences", state(system: system)), .block(.settingsBlocked))
+        XCTAssertEqual(evaluate("com.apple.systempreferences", state(system: system, allowAllUntil: now.addingTimeInterval(600))), .block(.settingsBlocked))
         XCTAssertEqual(evaluate("com.apple.AppStore", state(system: system)), .block(.core(.storeBlocked)))
         XCTAssertEqual(evaluate("com.apple.AppStore", state(system: system, allowAllUntil: now.addingTimeInterval(600))), .allow(countsUsage: true))
     }
