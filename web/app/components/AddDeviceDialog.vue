@@ -6,7 +6,7 @@ const props = defineProps<{childId: string; childName: string}>()
 const emit = defineEmits<{close: []; created: [device: DeviceSummary]}>()
 const {t, dateTime} = useI18n()
 const {busy, error, run} = useApiAction()
-const form = ref({name: "", platform: "android" as "android" | "ios" | "windows"})
+const form = ref({name: "", platform: "android" as Platform})
 const created = ref<DeviceSummary | null>(null)
 
 async function submit() {
@@ -27,7 +27,7 @@ async function submit() {
                 <select v-model="form.platform" class="select">
                     <option value="android">{{ t("dashboard.devices.android") }}</option>
                     <option value="ios">{{ t("dashboard.devices.ios") }}</option>
-                    <option value="macos" disabled>{{ t("dashboard.devices.macos") }}</option>
+                    <option value="macos">{{ t("dashboard.devices.macos") }}</option>
                     <option value="windows">{{ t("dashboard.devices.windows") }}</option>
                 </select>
             </label>

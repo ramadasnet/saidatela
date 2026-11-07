@@ -14,7 +14,7 @@ import {localizedError} from "../../utils/i18n"
 
 const bodySchema = z.object({
     code: z.string().min(6).max(20),
-    platform: z.enum(["android", "ios", "windows"]),
+    platform: z.enum(["android", "ios", "windows", "macos"]),
     name: z.string().trim().max(60).optional(),
     model: z.string().trim().max(120).optional(),
     osVersion: z.string().trim().max(40).optional(),

@@ -17,15 +17,15 @@ const site: Messages["site"] = {
         logoutConfirm: "Deseja sair da sua conta?"
     },
     footer: {
-        about: "Tempo de tela, regras de apps e tranquilidade para famílias com dispositivos Android, iOS e Windows.",
+        about: "Tempo de tela, regras de apps e tranquilidade para famílias com dispositivos Android, iOS, Windows e macOS.",
         navigation: "Navegação do rodapé"
     },
     home: {
         seoTitle: "Tempo de tela e controle de apps nos dispositivos dos seus filhos",
         seoDescription:
-            "O Saidatela combina um app para crianças no Android, iOS e Windows com um painel para os responsáveis: limites de tempo de tela sincronizados entre dispositivos, horários permitidos, regras de apps, agendas, modo férias, localização e uma linha do tempo de atividades.",
+            "O Saidatela combina um app para crianças no Android, iOS, Windows e macOS com um painel para os responsáveis: limites de tempo de tela sincronizados entre dispositivos, horários permitidos, regras de apps, agendas, modo férias, localização e uma linha do tempo de atividades.",
         hero: {
-            eyebrow: "Controle parental para Android, iOS e Windows",
+            eyebrow: "Controle parental para Android, iOS, Windows e macOS",
             titleLead: "Menos tela,",
             titleEmphasis: "mais vida.",
             copy: "O {app} fica de olho nas telas para você ficar de olho nas crianças. Um tempo diário por criança, compartilhado entre todos os celulares e tablets dela, além de horários permitidos, regras de apps e agendas que você configura em um minuto.",
@@ -100,7 +100,7 @@ const site: Messages["site"] = {
             addTitle: "Adicione seu filho",
             addText: "Entre com Google, Microsoft, Apple ou um link por e-mail, adicione a criança e escolha os limites diários e os horários.",
             pairTitle: "Pareie o dispositivo",
-            pairText: "Instale o app no dispositivo Android, iOS ou Windows da criança e escaneie o QR code mostrado no seu painel ou, no Windows, digite o código.",
+            pairText: "Instale o app no dispositivo Android, iOS, Windows ou macOS da criança e escaneie o QR code mostrado no seu painel ou, no Windows e no macOS, digite o código.",
             relaxTitle: "Siga com o seu dia",
             relaxText: "As regras valem na hora. Ajuste tudo pelo painel, dê tempo extra ou pause a proteção com um código."
         },
@@ -115,12 +115,12 @@ const site: Messages["site"] = {
     },
     features: {
         seoTitle: "Recursos",
-        seoDescription: "Tudo o que o Saidatela faz em dispositivos Android, iOS e Windows.",
+        seoDescription: "Tudo o que o Saidatela faz em dispositivos Android, iOS, Windows e macOS.",
         eyebrow: "Recursos",
         titleLead: "O que o {app} faz",
         titleEmphasis: "em cada plataforma.",
         titleTail: "",
-        intro: "O Android oferece o controle mais completo, porque os apps podem atuar como administrador do dispositivo. No iOS, o {app} usa a API Tempo de Uso da Apple, que é poderosa, mas tem alguns limites da plataforma, listados com transparência abaixo. No Windows, a criança precisa de uma conta padrão (sem privilégios de administrador).",
+        intro: "O Android oferece o controle mais completo, porque os apps podem atuar como administrador do dispositivo. No iOS, o {app} usa a API Tempo de Uso da Apple, que é poderosa, mas tem alguns limites da plataforma, listados com transparência abaixo. No Windows e no macOS, a criança precisa de uma conta padrão (sem privilégios de administrador).",
         feature: "Recurso",
         yes: "Sim",
         partial: "Parcial",
@@ -143,14 +143,18 @@ const site: Messages["site"] = {
             },
             blockSettings: {name: "Bloquear as configurações do sistema", description: "Impede que a criança abra as configurações do sistema.", note: "A API Tempo de Uso da Apple não consegue bloquear o app Ajustes."},
             blockStore: {name: "Bloquear a loja de apps", description: "Impede a instalação de novos apps."},
-            nextdns: {name: "Integração com NextDNS", description: "DNS criptografado pela sua configuração do NextDNS, para filtrar conteúdo.", note: "No iOS é instalado um perfil de DNS que precisa ser ativado uma vez nos Ajustes."},
+            nextdns: {
+                name: "Integração com NextDNS",
+                description: "DNS criptografado pela sua configuração do NextDNS, para filtrar conteúdo.",
+                note: "No iOS é instalado um perfil de DNS que precisa ser ativado uma vez nos Ajustes. No macOS, a configuração de DNS é ativada uma vez nos Ajustes do Sistema."
+            },
             schedules: {name: "Agendas", description: "Permita só alguns apps, ou bloqueie tudo, em dias da semana e horários definidos."},
-            location: {name: "Pedidos de localização", description: "Peça a localização de um dispositivo e veja no mapa.", note: "No Windows, os serviços de localização precisam estar ativados."},
+            location: {name: "Pedidos de localização", description: "Peça a localização de um dispositivo e veja no mapa.", note: "No Windows e no macOS, os serviços de localização precisam estar ativados."},
             timeline: {name: "Linha do tempo de atividades", description: "Instalações de apps, redes Wi-Fi, conexões VPN, pausas na proteção, tempo extra.", note: "O iOS não informa os apps instalados."},
             tamper: {
                 name: "Proteção contra adulteração",
                 description: "Administrador do dispositivo, telas de configuração protegidas, proteção contra desinstalação.",
-                note: "No iOS, conta com a restrição de remoção de apps do próprio Tempo de Uso. No Windows, a criança deve usar uma conta padrão (sem privilégios de administrador)."
+                note: "No iOS, conta com a restrição de remoção de apps do próprio Tempo de Uso. No Windows e no macOS, a criança deve usar uma conta padrão (sem privilégios de administrador)."
             },
             guardianCode: {name: "Códigos do responsável offline", description: "Pause a proteção com um código do painel que muda a cada minuto e é verificado no próprio dispositivo, mesmo sem internet."},
             notifications: {name: "Notificações para a criança", description: "15 e 5 minutos antes de o tempo acabar ou de o dispositivo bloquear. Aviso de tempo extra recebido."},

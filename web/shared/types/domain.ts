@@ -4,7 +4,7 @@ import type {Locale, MessageKey, MessageParams} from "../i18n"
 // A stored document. Identifiers are UUID strings.
 export type Doc<T> = T & {_id: string}
 
-export type Platform = "android" | "ios" | "windows"
+export type Platform = "android" | "ios" | "windows" | "macos"
 export type PlanId = "free" | "plus" | "max"
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun"
 export type AppPolicy = "allow_always" | "block"

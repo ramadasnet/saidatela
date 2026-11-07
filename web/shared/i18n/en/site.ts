@@ -15,14 +15,14 @@ export default {
         logoutConfirm: "Log out of your account?"
     },
     footer: {
-        about: "Screen time, app rules and peace of mind for families with Android, iOS and Windows devices.",
+        about: "Screen time, app rules and peace of mind for families with Android, iOS, Windows and macOS devices.",
         navigation: "Footer navigation"
     },
     home: {
         seoTitle: "Screen time and app control for your kids' devices",
-        seoDescription: "Saidatela pairs a child app for Android, iOS and Windows with a guardian dashboard: screen time limits synced across devices, allowed hours, app policies, schedules, holiday mode, location and an activity timeline.",
+        seoDescription: "Saidatela pairs a child app for Android, iOS, Windows and macOS with a guardian dashboard: screen time limits synced across devices, allowed hours, app policies, schedules, holiday mode, location and an activity timeline.",
         hero: {
-            eyebrow: "Parental controls for Android, iOS & Windows",
+            eyebrow: "Parental controls for Android, iOS, Windows & macOS",
             titleLead: "Less screen, more",
             titleEmphasis: "everything else.",
             copy: "{app} keeps an eye on the screens, so you can keep an eye on the kids. One daily time budget per child, shared across every phone and tablet they own, plus allowed hours, app rules and schedules you set in a minute.",
@@ -97,7 +97,7 @@ export default {
             addTitle: "Add your child",
             addText: "Sign in with Google, Microsoft, Apple or an email link, add a child and pick their daily limits and hours.",
             pairTitle: "Pair the device",
-            pairText: "Install the app on the child's Android, iOS or Windows device and scan the QR code shown in your dashboard, or type the code on Windows.",
+            pairText: "Install the app on the child's Android, iOS, Windows or macOS device and scan the QR code shown in your dashboard, or type the code on Windows and macOS.",
             relaxTitle: "Get on with your day",
             relaxText: "Rules apply instantly. Adjust anything from the dashboard, give extra time, or pause protection with a code."
         },
@@ -112,12 +112,12 @@ export default {
     },
     features: {
         seoTitle: "Features",
-        seoDescription: "Everything Saidatela can do on Android, iOS and Windows devices.",
+        seoDescription: "Everything Saidatela can do on Android, iOS, Windows and macOS devices.",
         eyebrow: "Features",
         titleLead: "What {app} does",
         titleEmphasis: "on each platform.",
         titleTail: "",
-        intro: "Android offers the deepest control because apps can act as a device administrator. On iOS {app} builds on Apple's Screen Time API, which is powerful but comes with a few platform limits, listed honestly below. Windows requires a standard (non-administrator) child account.",
+        intro: "Android offers the deepest control because apps can act as a device administrator. On iOS {app} builds on Apple's Screen Time API, which is powerful but comes with a few platform limits, listed honestly below. Windows and macOS require a standard (non-administrator) child account.",
         feature: "Feature",
         yes: "Yes",
         partial: "Partial",
@@ -140,14 +140,18 @@ export default {
             },
             blockSettings: {name: "Block system Settings", description: "Prevent the child from opening the OS settings.", note: "Apple's Screen Time API cannot block the Settings app."},
             blockStore: {name: "Block the app store", description: "Prevent installing new apps."},
-            nextdns: {name: "NextDNS integration", description: "Encrypted DNS through your NextDNS configuration for filtering.", note: "iOS installs a DNS profile that must be enabled once in Settings."},
+            nextdns: {
+                name: "NextDNS integration",
+                description: "Encrypted DNS through your NextDNS configuration for filtering.",
+                note: "iOS installs a DNS profile that must be enabled once in Settings. On macOS the DNS setting is enabled once in System Settings."
+            },
             schedules: {name: "Schedules", description: "Allow only specific apps, or block everything, on given weekdays and hours."},
-            location: {name: "Location requests", description: "Ask a device for its position and see it on the map.", note: "Windows requires location services to be enabled."},
+            location: {name: "Location requests", description: "Ask a device for its position and see it on the map.", note: "Windows and macOS require location services to be enabled."},
             timeline: {name: "Activity timeline", description: "App installs, Wi-Fi networks, VPN connections, protection pauses, extra time.", note: "iOS cannot report installed apps."},
             tamper: {
                 name: "Tamper resistance",
                 description: "Device administrator, protected settings screens, uninstall protection.",
-                note: "iOS relies on Screen Time's built in app removal restriction. On Windows the child must use a standard (non-administrator) account."
+                note: "iOS relies on Screen Time's built in app removal restriction. On Windows and macOS the child must use a standard (non-administrator) account."
             },
             guardianCode: {name: "Offline guardian codes", description: "Pause protection with a code from the dashboard that changes every minute and is verified on the device, even without internet."},
             notifications: {name: "Child notifications", description: "15 and 5 minutes before the budget runs out or the device locks. Extra time received."},

@@ -17,15 +17,15 @@ const site: Messages["site"] = {
         logoutConfirm: "Möchtest du dich wirklich abmelden?"
     },
     footer: {
-        about: "Bildschirmzeit, App-Regeln und ein gutes Gefühl für Familien mit Android-, iOS- und Windows-Geräten.",
+        about: "Bildschirmzeit, App-Regeln und ein gutes Gefühl für Familien mit Android-, iOS-, Windows- und macOS-Geräten.",
         navigation: "Footer-Navigation"
     },
     home: {
         seoTitle: "Bildschirmzeit und App-Kontrolle für die Geräte deiner Kinder",
         seoDescription:
-            "Saidatela verbindet eine Kinder-App für Android, iOS und Windows mit einem Dashboard für Erziehungsberechtigte: geräteübergreifende Bildschirmzeit-Limits, erlaubte Zeiten, App-Regeln, Zeitpläne, Ferienmodus, Standort und ein Aktivitätsverlauf.",
+            "Saidatela verbindet eine Kinder-App für Android, iOS, Windows und macOS mit einem Dashboard für Erziehungsberechtigte: geräteübergreifende Bildschirmzeit-Limits, erlaubte Zeiten, App-Regeln, Zeitpläne, Ferienmodus, Standort und ein Aktivitätsverlauf.",
         hero: {
-            eyebrow: "Kindersicherung für Android, iOS & Windows",
+            eyebrow: "Kindersicherung für Android, iOS, Windows & macOS",
             titleLead: "Weniger Bildschirm,",
             titleEmphasis: "mehr Leben.",
             copy: "{app} behält die Bildschirme im Blick, damit du deine Kinder im Blick behalten kannst. Ein tägliches Zeitbudget pro Kind, gemeinsam für alle Handys und Tablets, dazu erlaubte Zeiten, App-Regeln und Zeitpläne – in einer Minute eingerichtet.",
@@ -100,7 +100,7 @@ const site: Messages["site"] = {
             addTitle: "Kind hinzufügen",
             addText: "Melde dich mit Google, Microsoft, Apple oder per E-Mail-Link an, füge dein Kind hinzu und leg Tageslimits und Zeiten fest.",
             pairTitle: "Gerät koppeln",
-            pairText: "Installiere die App auf dem Android-, iOS- oder Windows-Gerät deines Kindes und scanne den QR-Code aus deinem Dashboard oder gib unter Windows den Code ein.",
+            pairText: "Installiere die App auf dem Android-, iOS-, Windows- oder macOS-Gerät deines Kindes und scanne den QR-Code aus deinem Dashboard oder gib unter Windows und macOS den Code ein.",
             relaxTitle: "Entspannt durch den Tag",
             relaxText: "Die Regeln greifen sofort. Passe alles im Dashboard an, schenk Extrazeit oder pausiere den Schutz mit einem Code."
         },
@@ -115,12 +115,12 @@ const site: Messages["site"] = {
     },
     features: {
         seoTitle: "Funktionen",
-        seoDescription: "Alles, was Saidatela auf Android-, iOS- und Windows-Geräten kann.",
+        seoDescription: "Alles, was Saidatela auf Android-, iOS-, Windows- und macOS-Geräten kann.",
         eyebrow: "Funktionen",
         titleLead: "Was {app}",
         titleEmphasis: "auf jeder Plattform",
         titleTail: "kann.",
-        intro: "Android bietet die umfassendste Kontrolle, weil Apps dort als Geräteadministrator arbeiten können. Unter iOS nutzt {app} Apples Bildschirmzeit-API – leistungsstark, aber mit ein paar Grenzen der Plattform, die wir unten offen auflisten. Unter Windows benötigt das Kind ein Standardkonto (ohne Administratorrechte).",
+        intro: "Android bietet die umfassendste Kontrolle, weil Apps dort als Geräteadministrator arbeiten können. Unter iOS nutzt {app} Apples Bildschirmzeit-API – leistungsstark, aber mit ein paar Grenzen der Plattform, die wir unten offen auflisten. Unter Windows und macOS benötigt das Kind ein Standardkonto (ohne Administratorrechte).",
         feature: "Funktion",
         yes: "Ja",
         partial: "Teilweise",
@@ -143,14 +143,18 @@ const site: Messages["site"] = {
             },
             blockSettings: {name: "Systemeinstellungen sperren", description: "Verhindert, dass dein Kind die Systemeinstellungen öffnet.", note: "Apples Bildschirmzeit-API kann die Einstellungen-App nicht sperren."},
             blockStore: {name: "App Store sperren", description: "Verhindert, dass neue Apps installiert werden."},
-            nextdns: {name: "NextDNS-Integration", description: "Verschlüsseltes DNS über deine NextDNS-Konfiguration zum Filtern.", note: "iOS installiert ein DNS-Profil, das einmalig in den Einstellungen aktiviert werden muss."},
+            nextdns: {
+                name: "NextDNS-Integration",
+                description: "Verschlüsseltes DNS über deine NextDNS-Konfiguration zum Filtern.",
+                note: "iOS installiert ein DNS-Profil, das einmalig in den Einstellungen aktiviert werden muss. Unter macOS wird die DNS-Einstellung einmalig in den Systemeinstellungen aktiviert."
+            },
             schedules: {name: "Zeitpläne", description: "Nur bestimmte Apps erlauben oder alles sperren – an festgelegten Wochentagen und Uhrzeiten."},
-            location: {name: "Standortabfragen", description: "Frag ein Gerät nach seinem Standort und sieh ihn auf der Karte.", note: "Unter Windows müssen die Standortdienste aktiviert sein."},
+            location: {name: "Standortabfragen", description: "Frag ein Gerät nach seinem Standort und sieh ihn auf der Karte.", note: "Unter Windows und macOS müssen die Standortdienste aktiviert sein."},
             timeline: {name: "Aktivitätsverlauf", description: "App-Installationen, WLAN-Netze, VPN-Verbindungen, Schutzpausen, Extrazeit.", note: "iOS kann installierte Apps nicht melden."},
             tamper: {
                 name: "Manipulationsschutz",
                 description: "Geräteadministrator, geschützte Einstellungsseiten, Schutz vor Deinstallation.",
-                note: "iOS setzt auf die eingebaute Bildschirmzeit-Sperre gegen das Löschen von Apps. Unter Windows muss das Kind ein Standardkonto (ohne Administratorrechte) verwenden."
+                note: "iOS setzt auf die eingebaute Bildschirmzeit-Sperre gegen das Löschen von Apps. Unter Windows und macOS muss das Kind ein Standardkonto (ohne Administratorrechte) verwenden."
             },
             guardianCode: {name: "Offline-Freigabecodes", description: "Pausiere den Schutz mit einem Code aus dem Dashboard, der sich jede Minute ändert und auf dem Gerät geprüft wird, auch ohne Internet."},
             notifications: {name: "Hinweise für Kinder", description: "15 und 5 Minuten bevor das Budget aufgebraucht ist oder das Gerät sperrt. Erhaltene Extrazeit."},
