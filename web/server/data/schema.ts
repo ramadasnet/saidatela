@@ -157,17 +157,8 @@ export const schemaStatements = [
     )`,
     `CREATE INDEX IF NOT EXISTS device_commands_pending ON device_commands (device_id, acked_at, created_at)`,
     `CREATE INDEX IF NOT EXISTS device_commands_created ON device_commands (created_at)`,
-    `CREATE TABLE IF NOT EXISTS deactivation_codes (
-        id TEXT PRIMARY KEY,
-        family_id TEXT NOT NULL,
-        device_id TEXT NOT NULL,
-        code_hash TEXT NOT NULL,
-        created_by_user_id TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        expires_at TEXT NOT NULL,
-        used_at TEXT
-    )`,
-    `CREATE INDEX IF NOT EXISTS deactivation_codes_lookup ON deactivation_codes (device_id, code_hash)`,
+    // Online deactivation codes were replaced by guardian codes that devices verify offline.
+    `DROP TABLE IF EXISTS deactivation_codes`,
     `CREATE TABLE IF NOT EXISTS time_requests (
         id TEXT PRIMARY KEY,
         family_id TEXT NOT NULL,
@@ -186,6 +177,18 @@ export const schemaStatements = [
     `CREATE INDEX IF NOT EXISTS time_requests_lookup ON time_requests (family_id, child_id, date, status)`,
     // One pending request per child and day. NULL pending_date (decided or expired) is not unique.
     `CREATE UNIQUE INDEX IF NOT EXISTS time_requests_one_pending ON time_requests (child_id, pending_date) WHERE pending_date IS NOT NULL`,
+    // Time bonuses a child used, counted per family-local date to enforce the weekly or monthly and daily limits.
+    `CREATE TABLE IF NOT EXISTS bonus_uses (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        child_id TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        date TEXT NOT NULL,
+        minutes INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS bonus_uses_child ON bonus_uses (child_id, date)`,
+    `CREATE INDEX IF NOT EXISTS bonus_uses_created ON bonus_uses (created_at)`,
     `CREATE TABLE IF NOT EXISTS events (
         id TEXT PRIMARY KEY,
         family_id TEXT NOT NULL,

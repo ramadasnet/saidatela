@@ -8,10 +8,14 @@ const emit = defineEmits<{changed: []}>()
 const config = useRuntimeConfig()
 const children = useChildrenStore()
 const {t} = useI18n()
+const {confirmExtraTime} = useConfirm()
 const {busy, error, success, run} = useApiAction()
 const presets = config.public.extraTimePresets as number[]
 
 async function grant(minutes: number) {
+    if (!(await confirmExtraTime(props.child))) {
+        return
+    }
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}/extra-time`, {method: "POST", body: {minutes}}), t("dashboard.extraTime.added", {count: minutes}))
     if (updated) {
         children.upsert(updated)

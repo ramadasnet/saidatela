@@ -69,6 +69,39 @@
   <data name="blocked_title" xml:space="preserve">
     <value>Bloqueado</value>
   </data>
+  <data name="bonus_daily_limit" xml:space="preserve">
+    <value>Limite diário atingido. Mais bônus amanhã.</value>
+  </data>
+  <data name="bonus_home_month" xml:space="preserve">
+    <value>Bônus de tempo: {0} de {1} restantes neste mês</value>
+  </data>
+  <data name="bonus_home_week" xml:space="preserve">
+    <value>Bônus de tempo: {0} de {1} restantes nesta semana</value>
+  </data>
+  <data name="bonus_no_requests_month" xml:space="preserve">
+    <value>Você usou todos os seus bônus de tempo deste mês, então não pode pedir mais tempo até o próximo mês.</value>
+  </data>
+  <data name="bonus_no_requests_week" xml:space="preserve">
+    <value>Você usou todos os seus bônus de tempo desta semana, então não pode pedir mais tempo até a próxima semana.</value>
+  </data>
+  <data name="bonus_status_month" xml:space="preserve">
+    <value>{0} de {1} restantes neste mês · mais {2} hoje</value>
+  </data>
+  <data name="bonus_status_week" xml:space="preserve">
+    <value>{0} de {1} restantes nesta semana · mais {2} hoje</value>
+  </data>
+  <data name="bonus_title" xml:space="preserve">
+    <value>Bônus de tempo</value>
+  </data>
+  <data name="bonus_use" xml:space="preserve">
+    <value>Usar um bônus de tempo (+{0} min)</value>
+  </data>
+  <data name="bonus_used_up_month" xml:space="preserve">
+    <value>Todos os bônus de tempo deste mês foram usados.</value>
+  </data>
+  <data name="bonus_used_up_week" xml:space="preserve">
+    <value>Todos os bônus de tempo desta semana foram usados.</value>
+  </data>
   <data name="channel_alerts_description" xml:space="preserve">
     <value>Avisos quando a proteção está incompleta.</value>
   </data>
@@ -123,20 +156,20 @@
   <data name="duration_minutes_long_other" xml:space="preserve">
     <value>{0} minutos</value>
   </data>
-  <data name="duration_never" xml:space="preserve">
-    <value>Nunca</value>
-  </data>
   <data name="duration_seconds" xml:space="preserve">
     <value>{0} s</value>
   </data>
   <data name="duration_unlimited" xml:space="preserve">
     <value>Ilimitado</value>
   </data>
-  <data name="error_code_used" xml:space="preserve">
-    <value>Este código já foi usado</value>
-  </data>
   <data name="error_generic" xml:space="preserve">
     <value>Algo deu errado. Tente novamente.</value>
+  </data>
+  <data name="error_guardian_code_missing" xml:space="preserve">
+    <value>Este dispositivo ainda não recebeu as configurações do código do responsável. Conecte-o à internet uma vez e tente novamente.</value>
+  </data>
+  <data name="error_guardian_code_wrong" xml:space="preserve">
+    <value>Código do responsável incorreto ou expirado.</value>
   </data>
   <data name="error_invalid_code" xml:space="preserve">
     <value>Código inválido ou expirado</value>
@@ -156,8 +189,11 @@
   <data name="error_too_many_attempts" xml:space="preserve">
     <value>Muitas tentativas, aguarde um momento</value>
   </data>
-  <data name="error_wrong_pin" xml:space="preserve">
-    <value>PIN incorreto</value>
+  <data name="guardian_code_hint" xml:space="preserve">
+    <value>Abra o painel dos responsáveis, selecione este dispositivo e toque em "Código do responsável". Os códigos mudam a cada minuto.</value>
+  </data>
+  <data name="guardian_code_label" xml:space="preserve">
+    <value>Código do responsável</value>
   </data>
   <data name="home_active_schedule" xml:space="preserve">
     <value>Programação ativa: {0}</value>
@@ -336,12 +372,6 @@
   <data name="parent_permissions_text" xml:space="preserve">
     <value>Revise as configurações do serviço, da conta, da localização e das notificações.</value>
   </data>
-  <data name="parent_pin_configured" xml:space="preserve">
-    <value>Há um PIN configurado neste dispositivo.</value>
-  </data>
-  <data name="parent_pin_none" xml:space="preserve">
-    <value>Nenhum PIN configurado. Os responsáveis ainda podem usar um código online.</value>
-  </data>
   <data name="parent_session_expired" xml:space="preserve">
     <value>Sua sessão de responsável expirou. Desbloqueie novamente.</value>
   </data>
@@ -483,48 +513,6 @@
   <data name="permissions_title" xml:space="preserve">
     <value>Permissões</value>
   </data>
-  <data name="pin_change" xml:space="preserve">
-    <value>Alterar PIN</value>
-  </data>
-  <data name="pin_confirm" xml:space="preserve">
-    <value>Confirmar PIN</value>
-  </data>
-  <data name="pin_error_invalid" xml:space="preserve">
-    <value>O PIN deve ter de 4 a 8 dígitos</value>
-  </data>
-  <data name="pin_error_mismatch" xml:space="preserve">
-    <value>Os PINs não coincidem</value>
-  </data>
-  <data name="pin_error_save" xml:space="preserve">
-    <value>Não foi possível salvar o PIN</value>
-  </data>
-  <data name="pin_label" xml:space="preserve">
-    <value>PIN</value>
-  </data>
-  <data name="pin_label_digits" xml:space="preserve">
-    <value>PIN (4 a 8 dígitos)</value>
-  </data>
-  <data name="pin_remove" xml:space="preserve">
-    <value>Remover PIN</value>
-  </data>
-  <data name="pin_removed" xml:space="preserve">
-    <value>PIN removido</value>
-  </data>
-  <data name="pin_save" xml:space="preserve">
-    <value>Salvar PIN</value>
-  </data>
-  <data name="pin_set" xml:space="preserve">
-    <value>Definir um PIN</value>
-  </data>
-  <data name="pin_skip" xml:space="preserve">
-    <value>Pular por enquanto</value>
-  </data>
-  <data name="pin_subtitle" xml:space="preserve">
-    <value>Os responsáveis podem usar este PIN para pausar a proteção quando o dispositivo estiver offline. Ele é opcional e fica salvo apenas neste dispositivo, como hash.</value>
-  </data>
-  <data name="pin_title" xml:space="preserve">
-    <value>PIN offline</value>
-  </data>
   <data name="protection_reactivate" xml:space="preserve">
     <value>Retomar proteção</value>
   </data>
@@ -636,23 +624,11 @@
   <data name="tray_open" xml:space="preserve">
     <value>Abrir Saidatela</value>
   </data>
-  <data name="unlock_code_hint" xml:space="preserve">
-    <value>Gere o código no painel dos responsáveis. A proteção fica pausada enquanto a área dos responsáveis estiver aberta.</value>
-  </data>
-  <data name="unlock_code_label" xml:space="preserve">
-    <value>Código de desativação</value>
-  </data>
   <data name="unlock_failed" xml:space="preserve">
     <value>Não foi possível desbloquear</value>
   </data>
-  <data name="unlock_online_code" xml:space="preserve">
-    <value>Código online</value>
-  </data>
-  <data name="unlock_pin_resumes_after" xml:space="preserve">
-    <value>A proteção é retomada automaticamente após:</value>
-  </data>
-  <data name="unlock_resume_after" xml:space="preserve">
-    <value>Retomar a proteção automaticamente após:</value>
+  <data name="unlock_pause_for" xml:space="preserve">
+    <value>Pausar a proteção por:</value>
   </data>
   <data name="unlock_submit" xml:space="preserve">
     <value>Desbloquear</value>

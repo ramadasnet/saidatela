@@ -84,11 +84,16 @@ public struct UsageLedger: Codable, Equatable, Sendable {
         return copy
     }
 
-    /// Records the server allowance received for this ledger's date.
-    public func synced(with allowance: Allowance) -> UsageLedger {
+    /// Records the server allowance received for this ledger's date. A response to a request that did not
+    /// report the local usage (a bonus) passes `reportedUsage: false` and keeps the last reported anchor.
+    public func synced(with allowance: Allowance, reportedUsage: Bool = true) -> UsageLedger {
         var copy = self
         if allowance.date != date {
             copy = UsageLedger(date: allowance.date)
+        } else if !reportedUsage {
+            copy.serverRemainingAtSync = allowance.remainingSeconds
+            copy.hasServerValue = true
+            return copy
         }
         copy.usedSecondsAtSync = copy.usedSeconds
         copy.serverRemainingAtSync = allowance.remainingSeconds

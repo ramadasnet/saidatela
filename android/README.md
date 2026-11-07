@@ -11,13 +11,13 @@ app/src/main/kotlin/net/ramadasnet/saidatela/
 ├── data/
 │   ├── api/                OkHttp + kotlinx.serialization client for the device API
 │   ├── model/              State and request/response models (mirror docs/device-api.md)
-│   └── store/              DataStore (state, usage, queues) and EncryptedSharedPreferences (token, PIN hash)
-├── domain/                 Pure, unit tested logic: PolicyEngine, TimeRules, AllowanceCalculator, UsageTracker, PinHasher
+│   └── store/              DataStore (state, usage, queues, guardian code counter) and EncryptedSharedPreferences (token)
+├── domain/                 Pure, unit tested logic: PolicyEngine, TimeRules, AllowanceCalculator, UsageTracker, GuardianCode
 ├── dns/                    IPv4/UDP DNS packet parser, checksums and the DoH client
 ├── service/                MonitorService, AppAccessibilityService, DnsVpnService, FCM service, receivers, enforcement glue
 ├── sync/                   SyncManager (heartbeats, commands, apps), ProtectionManager, EventReporter, PairingManager, Unlinker
 ├── system/                 Android facades: permissions, notifications, network, location, alarms, app inventory
-├── ui/                     Compose screens (pairing, QR scanner, permissions, PIN, home, parent area, blocked)
+├── ui/                     Compose screens (pairing, QR scanner, permissions, home, guardian area, blocked)
 └── work/                   WorkManager workers (idle heartbeat, daily app inventory)
 ```
 
@@ -86,16 +86,17 @@ To add a language (for example French):
 ## Runtime behaviour
 
 - **Pairing**: 10 character code typed (auto uppercase) or scanned from the dashboard QR (`saidatela://pair?code=...&api=...`). `POST /api/device/pair`, token stored in EncryptedSharedPreferences, state stored in DataStore.
-- **Permissions walkthrough**: usage access, accessibility service, display over other apps, device admin, notifications (Android 13+), location + background location, ignore battery optimizations, VPN consent (only when NextDNS is enabled). Required ones must be granted to continue.
-- **Optional offline PIN** (4-8 digits) stored as a salted SHA-256 hash. Can be skipped; changeable from the parent area.
+- **Permissions walkthrough**: usage access, accessibility service, display over other apps, device admin, notifications (Android 13+), location + background location, ignore battery optimizations, VPN consent (only when NextDNS is enabled). Required ones must be granted to continue. Each Grant tap opens a short grace (`SettingsGuard`) during which Settings and the VPN consent dialog are never blocked (even when Settings is blocked, the time is up or a schedule is active), so a permission that becomes required later can always be granted; the grace ends when the app comes back to the foreground. Finishing the walkthrough uploads a full app inventory.
+- **Guardian codes**: the parent reads a time based code (TOTP, HMAC-SHA256, 8 digits, new every minute) from the dashboard. The app verifies it offline with the `guardianCode` parameters of the device state (`domain/GuardianCode.kt`) and stores the last accepted counter so a code works only once.
 - **State sync**: heartbeat every 60 s while the screen is on (`MonitorService`), every 15 min while idle (WorkManager), immediately on FCM data messages and when the app opens. Commands are executed and acknowledged; the last state is persisted so enforcement works offline using the family `timezone`.
 - **Usage counting**: seconds of screen-on foreground use, excluding `allow_always` apps, Saidatela, the launcher and system UI. Resets at family midnight, sent as a running total (`usedSecondsToday`).
 - **Enforcement**: the accessibility service reports the foreground package, the pure `PolicyEngine` applies the precedence list of `docs/device-api.md`, blocked apps are sent home (`GLOBAL_ACTION_HOME`) and `BlockedActivity` covers the screen. Without the accessibility service the monitor falls back to `UsageStatsManager` polling (slower, no home action).
-- **Blocked screen**: reason text, 5 taps on the title within 2 s reveal the PIN form (if a PIN exists) and the online code flow. PIN -> mandatory 10 min / 1 h auto reactivation, `POST /api/device/protection`. Code -> optional 10 min / 1 h / 24 h / never, `POST /api/device/deactivate`. Reactivation uses `AlarmManager` (exact when allowed) and works offline.
+- **Blocked screen**: reason text and a "Guardian area" button revealing the guardian code form. A valid code pauses protection for 10 min / 1 h / 24 h (10 min by default), reported with `POST /api/device/protection` (`method: "code"`, queued while offline). Reactivation uses `AlarmManager` (exact when allowed) and works offline.
+- **Guardian area**: the home "Guardian area" button asks for a guardian code and the pause duration, then opens the guardian area; leaving it resumes protection.
 - **Child notifications**: allowance < 15 / < 5 min, device locks in < 15 / < 5 min, extra time granted; each once per family day. Opening a blocked app also posts a "<App> was blocked" notification with the reason. A persistent low priority notification belongs to the foreground service.
 - **Timeline events**: `wifi_connected` (only when the SSID changes), `vpn_connected` (third party VPNs only), queued offline and flushed with exponential backoff. `app_installed` is derived server side from `PUT /api/device/apps`.
-- **Installed apps**: uploaded after pairing, on package added / removed / fully removed, and daily.
-- **Unlink**: any `401` wipes token, PIN, state and queues, stops the services and the DNS tunnel and returns to pairing.
+- **Installed apps**: every app with a launcher entry (preinstalled ones included) plus Settings and the stores, without Saidatela and the home launchers. Uploaded after pairing, once the permissions walkthrough is finished, on package added / removed / fully removed, and daily.
+- **Unlink**: any `401` wipes token, state (guardian code parameters and last accepted counter included) and queues, stops the services and the DNS tunnel and returns to pairing.
 
 ## Permissions rationale
 

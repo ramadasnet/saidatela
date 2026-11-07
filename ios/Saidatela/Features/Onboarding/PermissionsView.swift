@@ -38,8 +38,9 @@ struct PermissionsView: View {
                 }
 
                 Button {
+                    guard !requesting else { return }
+                    requesting = true
                     Task {
-                        requesting = true
                         await requestAll()
                         requesting = false
                     }
@@ -52,8 +53,9 @@ struct PermissionsView: View {
                 .disabled(requesting || checking)
 
                 Button("Continue") {
+                    guard !checking else { return }
+                    checking = true
                     Task {
-                        checking = true
                         await refreshStatuses()
                         checking = false
                         guard screenTimeApproved else { return }

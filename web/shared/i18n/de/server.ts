@@ -39,6 +39,12 @@ const server: Messages["server"] = {
         deviceLimit: {one: "Dein {plan}-Tarif erlaubt {count} Gerät pro Kind. Wechsle den Tarif, um weitere hinzuzufügen.", other: "Dein {plan}-Tarif erlaubt {count} Geräte pro Kind. Wechsle den Tarif, um weitere hinzuzufügen."},
         schedulesRequirePlan: "Eigene Zeitpläne erfordern den Plus- oder Max-Tarif",
         extraTimePreset: "Die Extrazeit muss {presets} Minuten betragen",
+        bonusesDisabled: "Dieses Kind hat keine Zeitboni",
+        bonusesUsedUpWeek: "Alle Zeitboni dieser Woche sind aufgebraucht",
+        bonusesUsedUpMonth: "Alle Zeitboni dieses Monats sind aufgebraucht",
+        bonusDailyLimit: "Das Tageslimit für Zeitboni ist erreicht. Weitere Boni gibt es morgen",
+        timeRequestBonusesUsedUpWeek: "Alle Zeitboni dieser Woche sind aufgebraucht, daher kannst du erst nächste Woche wieder um mehr Zeit bitten",
+        timeRequestBonusesUsedUpMonth: "Alle Zeitboni dieses Monats sind aufgebraucht, daher kannst du erst nächsten Monat wieder um mehr Zeit bitten",
         childNotFound: "Kind nicht gefunden",
         deviceNotFound: "Gerät nicht gefunden",
         requestNotFound: "Anfrage nicht gefunden",
@@ -48,7 +54,6 @@ const server: Messages["server"] = {
         billingNotConfigured: "Die Abrechnung ist noch nicht eingerichtet",
         checkoutFailed: "Creem hat keinen Bezahllink zurückgegeben",
         noBillingAccount: "Diese Familie hat noch kein Abrechnungskonto",
-        pinNeedsReactivation: "Beim Entsperren mit PIN ist die automatische Reaktivierung Pflicht",
         reactivationPreset: "Die automatische Reaktivierung muss nach {presets} Minuten erfolgen",
         deviceAlreadyPaired: "Dieses Gerät ist bereits gekoppelt",
         deviceNotPaired: "Dieses Gerät wurde noch nicht gekoppelt",
@@ -57,7 +62,6 @@ const server: Messages["server"] = {
         pairingCodeUsed: "Dieser Kopplungscode wurde bereits verwendet",
         wrongPlatform: "Dieses Gerät wurde als {platform} registriert",
         childGone: "Das Kind dieses Geräts existiert nicht mehr",
-        deactivationCodeInvalid: "Ungültiger oder abgelaufener Deaktivierungscode",
         commandNotFound: "Befehl nicht gefunden",
         deviceTokenRequired: "Geräte-Token erforderlich",
         deviceNotLinked: "Das Gerät ist nicht verknüpft"
@@ -100,11 +104,10 @@ const server: Messages["server"] = {
             children: {one: "das erste Kind", other: "die ersten {count} Kinder"},
             devices: {one: "das erste Gerät", other: "die ersten {count} Geräte"}
         },
-        pinUnlock: {
-            title: "Gerät mit PIN entsperrt",
-            message: "{device} wurde mit der Offline-PIN entsperrt. Der Schutz wird in {minutes} Minuten automatisch wieder aktiviert.",
-            messageUntil: "{device} wurde mit der Offline-PIN entsperrt. Der Schutz wird am {reactivateAt} automatisch wieder aktiviert.",
-            messageManual: "{device} wurde mit der Offline-PIN entsperrt."
+        codeUnlock: {
+            title: "Schutz mit einem Freigabecode pausiert",
+            message: "{device} wurde mit einem Freigabecode entsperrt. Der Schutz wird am {reactivateAt} automatisch wieder aktiviert.",
+            messageManual: "{device} wurde mit einem Freigabecode entsperrt."
         },
         tampered: {
             title: "Schutz manipuliert",
@@ -112,6 +115,11 @@ const server: Messages["server"] = {
             accessibility_disabled: "Auf {device} wurde der Bedienungshilfen-Dienst ausgeschaltet. Bitte überprüfe das Gerät.",
             authorization_revoked: "Auf {device} wurde die Bildschirmzeit-Berechtigung widerrufen. Bitte überprüfe das Gerät.",
             service_stopped: "Auf {device} wurde der Saidatela-Dienst beendet. Bitte überprüfe das Gerät."
+        },
+        bonusUsed: {
+            title: "Zeitbonus genutzt",
+            messageWeek: "{child} hat auf {device} einen Zeitbonus genutzt: {minutes} Minuten mehr ({used} von {count} diese Woche)",
+            messageMonth: "{child} hat auf {device} einen Zeitbonus genutzt: {minutes} Minuten mehr ({used} von {count} diesen Monat)"
         },
         timeRequested: {title: "Extrazeit angefragt", message: "{child} bittet um {minutes} Minuten mehr"},
         timeApproved: {title: "Extrazeit genehmigt", message: "{child} hat {minutes} Minuten mehr bekommen ({by})", messageViaLink: "{child} hat {minutes} Minuten mehr bekommen (E-Mail-Link)"},

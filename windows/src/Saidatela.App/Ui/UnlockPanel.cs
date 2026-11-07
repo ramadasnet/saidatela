@@ -13,55 +13,40 @@ internal sealed record Choice<T>(T Value, string Label)
 
 internal sealed class UnlockPanel : StackPanel
 {
-    internal UnlockPanel(AgentRuntime runtime, string purpose, Action<string?, bool> unlocked)
+    internal UnlockPanel(AgentRuntime runtime, string purpose, Action<string?> unlocked)
     {
         var s = Strings.Current;
-        var mode = new ComboBox();
-        if (runtime.View.HasPin) mode.Items.Add(new Choice<bool>(true, s.pin_label));
-        mode.Items.Add(new Choice<bool>(false, s.unlock_online_code));
-        var body = new StackPanel();
-        Children.Add(mode); Children.Add(body);
-        mode.SelectionChanged += (_, _) =>
+        var code = NewDigitsBox(runtime.View.GuardianCodeDigits);
+        Children.Add(Controls.Field("guardian_code_label", code));
+        Children.Add(Controls.Text("guardian_code_hint", 13, true));
+        var minutes = new ComboBox();
+        minutes.Items.Add(new Choice<int>(10, s.Format("duration_minutes", 10)));
+        minutes.Items.Add(new Choice<int>(60, s.Format("duration_hours", 1)));
+        minutes.Items.Add(new Choice<int>(1440, s.Format("duration_hours", 24)));
+        minutes.SelectedIndex = 0;
+        Children.Add(Controls.Field("unlock_pause_for", minutes));
+        var error = Controls.Error();
+        Children.Add(Controls.Button(purpose == "parentArea" ? "unlock_submit" : "blocked_pause", async () =>
         {
-            body.Children.Clear();
-            var pinMode = ((Choice<bool>)mode.SelectedItem).Value;
-            var pin = NewPinBox();
-            var code = new TextBox { MaxLength = 10, CharacterCasing = CharacterCasing.Upper };
-            code.TextChanged += (_, _) => NormalizeCode(code);
-            body.Children.Add(Controls.Field(pinMode ? "pin_label_digits" : "unlock_code_label", pinMode ? pin : code));
-            if (!pinMode && purpose == "parentArea") body.Children.Add(Controls.Text("unlock_code_hint", 13, true));
-            var minutes = new ComboBox();
-            minutes.Items.Add(new Choice<int?>(10, s.Format("duration_minutes", 10)));
-            minutes.Items.Add(new Choice<int?>(60, s.Format("duration_hours", 1)));
-            if (!pinMode)
-            {
-                minutes.Items.Add(new Choice<int?>(1440, s.Format("duration_hours", 24)));
-                minutes.Items.Add(new Choice<int?>(null, s.duration_never));
-            }
-            minutes.SelectedIndex = pinMode ? 0 : 3;
-            if (!pinMode || purpose != "parentArea") body.Children.Add(Controls.Field(pinMode ? "unlock_pin_resumes_after" : "unlock_resume_after", minutes));
-            var error = Controls.Error();
-            var submit = Controls.Button("unlock_submit", async () =>
-            {
-                UnlockResponse? response;
-                var duration = ((Choice<int?>)minutes.SelectedItem).Value;
-                if (pinMode) response = await runtime.Client.Call<UnlockResponse>("unlockWithPin", new UnlockWithPinRequest(pin.Password, duration ?? 10, purpose));
-                else response = await runtime.Client.Call<UnlockResponse>("unlockWithCode", new UnlockWithCodeRequest(code.Text, purpose, duration));
-                pin.Clear(); code.Clear();
-                unlocked(response?.ParentToken, !pinMode);
-            }, error, true);
-            body.Children.Add(submit); body.Children.Add(error);
-        };
-        mode.SelectedIndex = 0;
+            var response = await runtime.Client.Call<UnlockResponse>("unlockWithGuardianCode", new UnlockWithGuardianCodeRequest(code.Text, ((Choice<int>)minutes.SelectedItem).Value, purpose));
+            code.Clear();
+            unlocked(response?.ParentToken);
+        }, error, true));
+        Children.Add(error);
+        Loaded += (_, _) => code.Focus();
     }
 
-    internal static PasswordBox NewPinBox()
+    internal static TextBox NewDigitsBox(int digits)
     {
-        var box = new PasswordBox { MaxLength = 8 };
+        var box = new TextBox { MaxLength = digits, FontSize = 24, FontWeight = FontWeights.SemiBold };
+        InputMethod.SetIsInputMethodEnabled(box, false);
         box.PreviewTextInput += (_, args) => args.Handled = args.Text.Any(c => c is < '0' or > '9');
         DataObject.AddPastingHandler(box, (_, args) =>
         {
-            if (!args.DataObject.GetDataPresent(DataFormats.UnicodeText) || args.DataObject.GetData(DataFormats.UnicodeText) is not string text || text.Any(c => c is < '0' or > '9')) args.CancelCommand();
+            if (!args.DataObject.GetDataPresent(DataFormats.UnicodeText) || args.DataObject.GetData(DataFormats.UnicodeText) is not string text) { args.CancelCommand(); return; }
+            var digits = new string(text.Where(c => c is not (' ' or '-')).ToArray());
+            if (digits.Length == 0 || digits.Any(c => c is < '0' or > '9')) { args.CancelCommand(); return; }
+            args.DataObject = new DataObject(DataFormats.UnicodeText, digits);
         });
         return box;
     }
@@ -78,7 +63,7 @@ internal sealed class UnlockPanel : StackPanel
 
 internal sealed class UnlockWindow : Window
 {
-    internal UnlockWindow(AgentRuntime runtime, string purpose, Action<string?, bool> unlocked)
+    internal UnlockWindow(AgentRuntime runtime, string purpose, Action<string?> unlocked)
     {
         Style = (Style)Application.Current.FindResource(typeof(Window));
         Title = Strings.Current.parent_area_title;
@@ -87,8 +72,8 @@ internal sealed class UnlockWindow : Window
         ShowInTaskbar = false;
         var page = Controls.Page(purpose == "parentArea" ? "parent_area_title" : "blocked_pause");
         page.Margin = new Thickness(24);
-        page.Children.Add(new UnlockPanel(runtime, purpose, (token, code) => { unlocked(token, code); Close(); }));
-        page.Children.Add(Controls.Button("action_cancel", Close));
+        page.Children.Add(new UnlockPanel(runtime, purpose, token => { unlocked(token); Close(); }));
+        page.Children.Add(Controls.Button(purpose == "parentArea" ? "action_cancel" : "blocked_hide", Close));
         Content = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         PreviewKeyDown += (_, args) => { if (args.Key == Key.Escape) Close(); };
     }

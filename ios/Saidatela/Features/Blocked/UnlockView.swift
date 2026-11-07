@@ -1,47 +1,46 @@
 import SwiftUI
 import SaidatelaCore
 
-/// Parent unlock form: offline PIN (mandatory 10 min / 1 h re-activation) or online code
-/// (optional 10 min / 1 h / 24 h / none). Used by the blocked screen and the parent area gate.
+/// Guardian code form: the code from the guardian dashboard plus when protection resumes (10 min / 1 h / 24 h).
+/// The code is verified offline. Used by the blocked screen and the guardian area gate.
 struct UnlockView: View {
     /// Called once protection was paused successfully.
     let onUnlocked: () -> Void
+    /// Shows a "Hide" action when set.
+    var onHide: (() -> Void)?
 
     @EnvironmentObject private var model: AppModel
-    @State private var mode: Mode
-    @State private var pin = ""
     @State private var code = ""
-    @State private var pinMinutes = 10
-    @State private var codeMinutes: Int? = 60
+    @State private var minutes = ProtectionService.presets[0]
     @State private var working = false
     @State private var error: String?
 
-    /// Which credential is being entered.
-    enum Mode: Hashable {
-        case pin
-        case code
-    }
-
-    init(onUnlocked: @escaping () -> Void, initialMode: Mode? = nil) {
-        self.onUnlocked = onUnlocked
-        _mode = State(initialValue: initialMode ?? (AppModel.shared.pinConfigured ? .pin : .code))
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if model.pinConfigured {
-                Picker("Method", selection: $mode) {
-                    Text("Offline PIN").tag(Mode.pin)
-                    Text("Online code").tag(Mode.code)
+            VStack(alignment: .leading, spacing: 12) {
+                TextField("Guardian code", text: $code)
+                    .keyboardType(.numberPad)
+                    .textContentType(.oneTimeCode)
+                    .font(.system(.title3, design: .monospaced))
+                    .autocorrectionDisabled()
+                    .padding()
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(.tertiarySystemFill)))
+                    .onChange(of: code) { value in
+                        let trimmed = String(value.filter { $0 != " " && $0 != "-" }.prefix(digits))
+                        if trimmed != value { code = trimmed }
+                    }
+                Text("Open the guardian dashboard, select this device and tap \"Guardian code\". Codes change every minute.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Text("Protection resumes automatically after:")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Picker("Resume after", selection: $minutes) {
+                    ForEach(ProtectionService.presets, id: \.self) { preset in
+                        Text(DurationFormatting.preset(minutes: preset)).tag(preset)
+                    }
                 }
                 .pickerStyle(.segmented)
-            }
-
-            switch mode {
-            case .pin:
-                pinForm
-            case .code:
-                codeForm
             }
 
             if let error = error {
@@ -60,80 +59,37 @@ struct UnlockView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .disabled(working || !canSubmit)
-        }
-    }
 
-    // MARK: - Forms
-
-    /// Offline PIN with the mandatory re-activation delay.
-    private var pinForm: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SecureField("Guardian PIN", text: $pin)
-                .keyboardType(.numberPad)
-                .padding()
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
-            Text("Protection resumes automatically after:")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Picker("Resume after", selection: $pinMinutes) {
-                ForEach(ProtectionService.pinPresets, id: \.self) { minutes in
-                    Text(DurationFormatting.preset(minutes: minutes)).tag(minutes)
-                }
+            if let onHide = onHide {
+                Button("Hide", action: onHide)
+                    .frame(maxWidth: .infinity)
             }
-            .pickerStyle(.segmented)
-            Text("Guardians receive a notification on their dashboard when the PIN is used.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    /// Online one time code with an optional re-activation delay.
-    private var codeForm: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TextField("Deactivation code", text: $code)
-                .font(.system(.body, design: .monospaced))
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-                .padding()
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
-            Text("Generate the code in the guardian dashboard. Protection resumes after:")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Picker("Resume after", selection: $codeMinutes) {
-                ForEach(ProtectionService.codePresets, id: \.self) { minutes in
-                    Text(DurationFormatting.preset(minutes: minutes)).tag(Optional(minutes))
-                }
-                Text("Manually").tag(Optional<Int>.none)
-            }
-            .pickerStyle(.segmented)
         }
     }
 
     // MARK: - Submit
 
-    private var canSubmit: Bool {
-        switch mode {
-        case .pin: return model.services.pin.isValid(pin)
-        case .code: return PairingPayload.isValid(code: PairingPayload.normalize(code: code))
-        }
+    /// Code length of the device's guardian code parameters.
+    private var digits: Int {
+        return model.state?.guardianCode?.digits ?? 8
     }
 
-    /// Runs the selected deactivation flow.
+    private var canSubmit: Bool {
+        return GuardianCode.normalize(code)?.count == digits
+    }
+
+    /// Verifies the code and pauses protection.
     private func submit() async {
         working = true
         error = nil
         defer { working = false }
         do {
-            switch mode {
-            case .pin:
-                try await model.services.protection.pause(withPin: pin, verify: { await model.services.pin.verify($0) }, reactivateAfterMinutes: pinMinutes)
-            case .code:
-                try await model.services.protection.deactivate(withCode: code, reactivateAfterMinutes: codeMinutes)
-            }
+            try await model.services.protection.pause(withCode: code, reactivateAfterMinutes: minutes)
             model.refresh()
             onUnlocked()
         } catch {
             self.error = error.localizedDescription
+            code = ""
         }
     }
 }

@@ -1,6 +1,6 @@
 // JSON payloads exchanged between the server, the dashboard and the child apps.
 import type {Locale} from "../i18n"
-import type {AppPolicy, ChildConfig, ClockWindow, DeviceCommandType, DevicePermission, EventType, NotificationType, PlanId, Platform, ProtectionMethod, Weekday} from "./domain"
+import type {AppPolicy, BonusConfig, ChildConfig, ClockWindow, DeviceCommandType, DevicePermission, EventType, NotificationType, PlanId, Platform, ProtectionMethod, Weekday} from "./domain"
 
 // ---- Parent dashboard ----
 
@@ -82,7 +82,6 @@ export interface DeviceSummary {
     status: "pending" | "active"
     online: boolean
     protection: ProtectionSummary
-    pinConfigured: boolean
     lastSeenAt?: string
     lastHeartbeat?: {foregroundApp?: string; batteryLevel?: number; network?: {type: string; ssid?: string | null}; vpn?: {active: boolean; name?: string | null}; missingPermissions?: DevicePermission[]; at: string}
     lastLocation?: {latitude: number; longitude: number; accuracyMeters: number; at: string}
@@ -101,6 +100,7 @@ export interface ChildSummary {
     devices: DeviceSummary[]
     today: {date: string; weekday: Weekday; dailyLimitMinutes: number | null; window: ClockWindow | null; holiday: boolean; usedSeconds: number; extraMinutes: number; remainingSeconds: number | null}
     apps: {appId: string; name: string; platforms: Platform[]}[]
+    bonuses: BonusStatus | null
     createdAt: string
     updatedAt: string
 }
@@ -183,6 +183,28 @@ export interface DeviceState {
     // When set and still in the future, clients must not apply app blocks, schedules or system app blocks.
     // Daily limits and allowed hours still apply. Null when the device is under the normal rules.
     allowAllAppsUntil: string | null
+    // Offline verification of the guardian codes shown in the dashboard. Null before pairing.
+    guardianCode: DeviceGuardianCode | null
+    // Live time bonus counters of the child (all devices). Null when the child has no bonuses.
+    bonuses: BonusStatus | null
+}
+
+// Time bonus configuration plus the counters of the current week or month (family timezone).
+export type BonusStatus = BonusConfig & {
+    periodStart: string
+    periodEnd: string
+    usedInPeriod: number
+    usedToday: number
+    remaining: number
+    availableToday: number
+}
+
+export interface DeviceGuardianCode {
+    // Base64url HMAC key, never shown to anyone.
+    secret: string
+    digits: number
+    periodSeconds: number
+    toleranceSteps: number
 }
 
 export interface DevicePairResponse {

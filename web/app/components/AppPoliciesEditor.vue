@@ -20,7 +20,7 @@ function toForm() {
         nextDns: {enabled: props.child.config.nextDns?.enabled ?? false, code: props.child.config.nextDns?.code ?? ""}
     }
 }
-const {form, saved} = useFormSync(toForm)
+const {form, dirty, saved} = useFormSync(toForm)
 
 // Apps with no explicit entry use the "Default" policy; the map alone cannot express that.
 function policyOf(appId: string): AppPolicyOption {
@@ -121,7 +121,7 @@ async function save() {
             </table>
         </div>
         <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy">{{ t("dashboard.apps.save") }}</button>
+            <button class="button button-primary" type="submit" :disabled="busy || !dirty">{{ t("dashboard.apps.save") }}</button>
             <span v-if="success" class="alert alert-success">{{ success }}</span>
             <span v-if="error" class="alert alert-error">{{ error }}</span>
         </div>

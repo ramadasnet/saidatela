@@ -9,7 +9,7 @@ const children = useChildrenStore()
 const {t} = useI18n()
 const {busy, error, success, run} = useApiAction()
 
-const {form: schedules, saved} = useFormSync(() => props.child.config.schedules.map((schedule) => ({...schedule, days: [...schedule.days], apps: [...schedule.apps]})))
+const {form: schedules, dirty, saved} = useFormSync(() => props.child.config.schedules.map((schedule) => ({...schedule, days: [...schedule.days], apps: [...schedule.apps]})))
 
 // Inline validation naming the offending schedule before anything reaches the server.
 const formError = computed(() => {
@@ -88,7 +88,7 @@ async function save() {
             </div>
         </div>
         <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy || Boolean(formError) || (!limits.customSchedules && schedules.length > 0)">{{ t("dashboard.schedules.save") }}</button>
+            <button class="button button-primary" type="submit" :disabled="busy || !dirty || Boolean(formError) || (!limits.customSchedules && schedules.length > 0)">{{ t("dashboard.schedules.save") }}</button>
             <span v-if="formError" class="alert alert-error">{{ formError }}</span>
             <span v-if="success" class="alert alert-success">{{ success }}</span>
             <span v-if="error" class="alert alert-error">{{ error }}</span>

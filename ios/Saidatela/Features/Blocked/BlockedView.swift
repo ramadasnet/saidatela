@@ -2,11 +2,10 @@ import SwiftUI
 import SaidatelaCore
 
 /// Full screen "Blocked" view shown while the device is blocked or after the child hit a shield over a blocked
-/// app. Tapping the title 5 times within 2 seconds reveals the parent unlock form; when the shield's
-/// "Guardian unlock" button requested it, the form is shown right away.
+/// app. The "Guardian area" button reveals the guardian code form; when the shield's "Guardian unlock" button
+/// requested it, the form is shown right away.
 struct BlockedView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var detector = SecretTapDetector()
     @State private var showUnlock = false
 
     /// True when the block is caused by exhausted allowance (the only reason that offers extra-time requests).
@@ -24,9 +23,6 @@ struct BlockedView: View {
                     .foregroundStyle(.red)
                 Text("Blocked")
                     .font(.system(size: 44, weight: .heavy))
-                    .contentShape(Rectangle())
-                    .onTapGesture { titleTapped() }
-                    .accessibilityHint("Guardians: tap five times quickly to unlock")
                 Text(reason.title)
                     .font(.title2.bold())
                 Text(reason.message)
@@ -35,17 +31,32 @@ struct BlockedView: View {
                 details
 
                 if isTimeUp {
-                    TimeRequestSection()
-                        .environmentObject(model)
-                        .padding()
-                        .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemBackground)))
+                    if let bonuses = model.state?.bonuses {
+                        TimeBonusSection(bonuses: bonuses)
+                            .environmentObject(model)
+                            .padding()
+                            .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemBackground)))
+                    }
+                    if model.state?.bonuses?.periodUsedUp ?? false {
+                        Text(bonusesUsedUpMessage)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    } else {
+                        TimeRequestSection()
+                            .environmentObject(model)
+                            .padding()
+                            .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemBackground)))
+                    }
                 }
+
+                GuardianAreaButton { showUnlock.toggle() }
 
                 if showUnlock {
                     UnlockView(onUnlocked: {
                         showUnlock = false
                         model.dismissBlocked()
-                    })
+                    }, onHide: { showUnlock = false })
                     .padding()
                     .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemBackground)))
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -92,15 +103,91 @@ struct BlockedView: View {
         return model.decision?.plan.reason ?? .blockedByParents
     }
 
+    /// Replaces "Ask for more time" while every time bonus of the period is used.
+    private var bonusesUsedUpMessage: String {
+        if model.state?.bonuses?.period == .week {
+            return String(localized: "You used all your time bonuses this week, so you cannot ask for more time until next week.")
+        }
+        return String(localized: "You used all your time bonuses this month, so you cannot ask for more time until next month.")
+    }
+
     /// True when the screen was opened after a shield interaction and can be closed again.
     private var showsDismiss: Bool {
         return model.services.container.store.parentUnlockRequested || model.services.container.store.blockEncountered
     }
+}
 
-    /// Counts secret taps on the title.
-    private func titleTapped() {
-        if detector.register() {
-            showUnlock = true
+/// Self-service time bonuses, shown only when the allowance is exhausted and the child has bonuses.
+/// The server counts the bonuses across all devices and answers with the new state, which lifts the block.
+private struct TimeBonusSection: View {
+    @EnvironmentObject private var model: AppModel
+    let bonuses: BonusStatus
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Time bonuses")
+                .font(.headline)
+            Text(statusLine)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button {
+                use()
+            } label: {
+                if busy { ProgressView() } else { Text("Use a time bonus (+\(bonuses.minutes) min)").frame(maxWidth: .infinity) }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(busy || !bonuses.canUseToday)
+            if let disabledReason = disabledReason {
+                Text(disabledReason)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            if let error = error {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    /// "3 of 5 left this month · 1 more today".
+    private var statusLine: String {
+        if bonuses.period == .week {
+            return String(localized: "\(bonuses.remaining) of \(bonuses.count) left this week · \(bonuses.availableToday) more today")
+        }
+        return String(localized: "\(bonuses.remaining) of \(bonuses.count) left this month · \(bonuses.availableToday) more today")
+    }
+
+    /// Why the button is disabled, nil while a bonus can be used.
+    private var disabledReason: String? {
+        if bonuses.periodUsedUp {
+            if bonuses.period == .week { return String(localized: "All time bonuses of this week are used.") }
+            return String(localized: "All time bonuses of this month are used.")
+        }
+        if !bonuses.canUseToday { return String(localized: "Daily limit reached. More bonuses tomorrow.") }
+        return nil
+    }
+
+    /// Uses one bonus; the returned state is applied like a heartbeat response so the block lifts on its own.
+    private func use() {
+        busy = true
+        error = nil
+        Task {
+            defer { busy = false }
+            do {
+                try await model.services.sync.useBonus()
+                model.dismissBlocked()
+            } catch let error as APIError {
+                if case .unauthorized = error { return }
+                self.error = error.errorDescription
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 }

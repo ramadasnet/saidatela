@@ -69,6 +69,39 @@
   <data name="blocked_title" xml:space="preserve">
     <value>Gesperrt</value>
   </data>
+  <data name="bonus_daily_limit" xml:space="preserve">
+    <value>Tageslimit erreicht. Morgen gibt es wieder Zeitboni.</value>
+  </data>
+  <data name="bonus_home_month" xml:space="preserve">
+    <value>Zeitboni: noch {0} von {1} in diesem Monat</value>
+  </data>
+  <data name="bonus_home_week" xml:space="preserve">
+    <value>Zeitboni: noch {0} von {1} in dieser Woche</value>
+  </data>
+  <data name="bonus_no_requests_month" xml:space="preserve">
+    <value>Du hast alle Zeitboni dieses Monats verbraucht. Deshalb kannst du erst nächsten Monat wieder um mehr Zeit bitten.</value>
+  </data>
+  <data name="bonus_no_requests_week" xml:space="preserve">
+    <value>Du hast alle Zeitboni dieser Woche verbraucht. Deshalb kannst du erst nächste Woche wieder um mehr Zeit bitten.</value>
+  </data>
+  <data name="bonus_status_month" xml:space="preserve">
+    <value>Noch {0} von {1} in diesem Monat · heute noch {2}</value>
+  </data>
+  <data name="bonus_status_week" xml:space="preserve">
+    <value>Noch {0} von {1} in dieser Woche · heute noch {2}</value>
+  </data>
+  <data name="bonus_title" xml:space="preserve">
+    <value>Zeitboni</value>
+  </data>
+  <data name="bonus_use" xml:space="preserve">
+    <value>Zeitbonus einlösen (+{0} Min.)</value>
+  </data>
+  <data name="bonus_used_up_month" xml:space="preserve">
+    <value>Alle Zeitboni dieses Monats sind aufgebraucht.</value>
+  </data>
+  <data name="bonus_used_up_week" xml:space="preserve">
+    <value>Alle Zeitboni dieser Woche sind aufgebraucht.</value>
+  </data>
   <data name="channel_alerts_description" xml:space="preserve">
     <value>Warnungen, wenn der Schutz unvollständig ist.</value>
   </data>
@@ -123,20 +156,20 @@
   <data name="duration_minutes_long_other" xml:space="preserve">
     <value>{0} Minuten</value>
   </data>
-  <data name="duration_never" xml:space="preserve">
-    <value>Nie</value>
-  </data>
   <data name="duration_seconds" xml:space="preserve">
     <value>{0} Sek.</value>
   </data>
   <data name="duration_unlimited" xml:space="preserve">
     <value>Unbegrenzt</value>
   </data>
-  <data name="error_code_used" xml:space="preserve">
-    <value>Dieser Code wurde bereits verwendet</value>
-  </data>
   <data name="error_generic" xml:space="preserve">
     <value>Etwas ist schiefgelaufen. Bitte versuche es erneut.</value>
+  </data>
+  <data name="error_guardian_code_missing" xml:space="preserve">
+    <value>Dieses Gerät hat die Einstellungen für den Freigabecode noch nicht erhalten. Verbinde es einmal mit dem Internet und versuche es erneut.</value>
+  </data>
+  <data name="error_guardian_code_wrong" xml:space="preserve">
+    <value>Falscher oder abgelaufener Freigabecode.</value>
   </data>
   <data name="error_invalid_code" xml:space="preserve">
     <value>Ungültiger oder abgelaufener Code</value>
@@ -156,8 +189,11 @@
   <data name="error_too_many_attempts" xml:space="preserve">
     <value>Zu viele Versuche, bitte warte einen Moment</value>
   </data>
-  <data name="error_wrong_pin" xml:space="preserve">
-    <value>Falsche PIN</value>
+  <data name="guardian_code_hint" xml:space="preserve">
+    <value>Öffne das Eltern-Dashboard, wähle dieses Gerät und tippe auf "Freigabecode". Die Codes ändern sich jede Minute.</value>
+  </data>
+  <data name="guardian_code_label" xml:space="preserve">
+    <value>Freigabecode</value>
   </data>
   <data name="home_active_schedule" xml:space="preserve">
     <value>Aktiver Zeitplan: {0}</value>
@@ -336,12 +372,6 @@
   <data name="parent_permissions_text" xml:space="preserve">
     <value>Prüfe Dienst, Konto, Standort und Benachrichtigungseinstellungen.</value>
   </data>
-  <data name="parent_pin_configured" xml:space="preserve">
-    <value>Auf diesem Gerät ist eine PIN eingerichtet.</value>
-  </data>
-  <data name="parent_pin_none" xml:space="preserve">
-    <value>Keine PIN eingerichtet. Erziehungsberechtigte können weiterhin einen Online-Code verwenden.</value>
-  </data>
   <data name="parent_session_expired" xml:space="preserve">
     <value>Deine Sitzung im Erziehungsberechtigtenbereich ist abgelaufen. Bitte entsperre erneut.</value>
   </data>
@@ -483,48 +513,6 @@
   <data name="permissions_title" xml:space="preserve">
     <value>Berechtigungen</value>
   </data>
-  <data name="pin_change" xml:space="preserve">
-    <value>PIN ändern</value>
-  </data>
-  <data name="pin_confirm" xml:space="preserve">
-    <value>PIN bestätigen</value>
-  </data>
-  <data name="pin_error_invalid" xml:space="preserve">
-    <value>Die PIN muss 4 bis 8 Ziffern haben</value>
-  </data>
-  <data name="pin_error_mismatch" xml:space="preserve">
-    <value>Die PINs stimmen nicht überein</value>
-  </data>
-  <data name="pin_error_save" xml:space="preserve">
-    <value>Die PIN konnte nicht gespeichert werden</value>
-  </data>
-  <data name="pin_label" xml:space="preserve">
-    <value>PIN</value>
-  </data>
-  <data name="pin_label_digits" xml:space="preserve">
-    <value>PIN (4–8 Ziffern)</value>
-  </data>
-  <data name="pin_remove" xml:space="preserve">
-    <value>PIN entfernen</value>
-  </data>
-  <data name="pin_removed" xml:space="preserve">
-    <value>PIN entfernt</value>
-  </data>
-  <data name="pin_save" xml:space="preserve">
-    <value>PIN speichern</value>
-  </data>
-  <data name="pin_set" xml:space="preserve">
-    <value>PIN festlegen</value>
-  </data>
-  <data name="pin_skip" xml:space="preserve">
-    <value>Jetzt überspringen</value>
-  </data>
-  <data name="pin_subtitle" xml:space="preserve">
-    <value>Mit dieser PIN können Erziehungsberechtigte den Schutz pausieren, wenn das Gerät offline ist. Sie ist optional und wird nur als Hash auf diesem Gerät gespeichert.</value>
-  </data>
-  <data name="pin_title" xml:space="preserve">
-    <value>Offline-PIN</value>
-  </data>
   <data name="protection_reactivate" xml:space="preserve">
     <value>Schutz fortsetzen</value>
   </data>
@@ -636,23 +624,11 @@
   <data name="tray_open" xml:space="preserve">
     <value>Saidatela öffnen</value>
   </data>
-  <data name="unlock_code_hint" xml:space="preserve">
-    <value>Erstelle ihn im Dashboard für Erziehungsberechtigte. Der Schutz ist pausiert, solange der Bereich für Erziehungsberechtigte geöffnet ist.</value>
-  </data>
-  <data name="unlock_code_label" xml:space="preserve">
-    <value>Deaktivierungscode</value>
-  </data>
   <data name="unlock_failed" xml:space="preserve">
     <value>Entsperren fehlgeschlagen</value>
   </data>
-  <data name="unlock_online_code" xml:space="preserve">
-    <value>Online-Code</value>
-  </data>
-  <data name="unlock_pin_resumes_after" xml:space="preserve">
-    <value>Der Schutz wird automatisch fortgesetzt nach:</value>
-  </data>
-  <data name="unlock_resume_after" xml:space="preserve">
-    <value>Schutz automatisch fortsetzen nach:</value>
+  <data name="unlock_pause_for" xml:space="preserve">
+    <value>Schutz pausieren für:</value>
   </data>
   <data name="unlock_submit" xml:space="preserve">
     <value>Entsperren</value>

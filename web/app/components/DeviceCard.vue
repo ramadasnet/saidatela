@@ -10,7 +10,7 @@ const {confirm} = useConfirm()
 const {busy, error, success, run} = useApiAction()
 
 const pairing = ref(props.device.pairing)
-const deactivation = ref<{code: string; expiresAt: string} | null>(null)
+const unlockCode = ref<{code: string; expiresAt: string} | null>(null)
 const renaming = ref(false)
 const name = ref(props.device.name)
 
@@ -26,8 +26,8 @@ async function locate() {
     }
 }
 
-async function createDeactivationCode() {
-    deactivation.value = (await run(() => $fetch<{code: string; expiresAt: string}>(`/api/devices/${props.device.id}/deactivation-code`, {method: "POST"}))) ?? null
+async function showUnlockCode() {
+    unlockCode.value = (await run(() => $fetch<{code: string; expiresAt: string}>(`/api/devices/${props.device.id}/unlock-code`, {method: "POST"}))) ?? null
 }
 
 async function reactivate() {
@@ -67,7 +67,7 @@ async function remove() {
             <div style="flex: 1; min-width: 0">
                 <form v-if="renaming" class="row" style="gap: 6px" @submit.prevent="rename">
                     <input v-model="name" class="input compact" type="text" required maxlength="60" :aria-label="t('dashboard.devices.name')" />
-                    <button class="button button-small button-primary" type="submit" :disabled="busy">{{ t("dashboard.actions.save") }}</button>
+                    <button class="button button-small button-primary" type="submit" :disabled="busy || !name.trim() || name.trim() === device.name">{{ t("dashboard.actions.save") }}</button>
                     <button class="button button-small" type="button" @click="renaming = false">{{ t("dashboard.actions.cancel") }}</button>
                 </form>
                 <h3 v-else style="margin: 0">
@@ -110,10 +110,6 @@ async function remove() {
                 </dd>
             </div>
             <div>
-                <dt>{{ t("dashboard.devices.offlinePin") }}</dt>
-                <dd>{{ t(device.pinConfigured ? "dashboard.devices.pinSet" : "dashboard.devices.pinNotSet") }}</dd>
-            </div>
-            <div>
                 <dt>{{ t("dashboard.devices.apps") }}</dt>
                 <dd>{{ device.appsCount }}</dd>
             </div>
@@ -126,7 +122,7 @@ async function remove() {
             {{ t("dashboard.devices.allowAllUntil", {time: dateTime(device.allowAllAppsUntil)}) }}
         </p>
         <p v-if="!device.protection.active" class="alert alert-warn">
-            {{ t(device.protection.disabledBy === "pin" ? "dashboard.devices.pausedPin" : "dashboard.devices.pausedCode", {ago: timeAgo(device.protection.disabledAt)}) }}
+            {{ t("dashboard.devices.pausedCode", {ago: timeAgo(device.protection.disabledAt)}) }}
             {{ device.protection.reactivateAt ? t("dashboard.devices.resumesAt", {time: dateTime(device.protection.reactivateAt)}) : t("dashboard.devices.noAutoResume") }}
         </p>
         <div v-if="device.status === 'active' && device.lastHeartbeat?.missingPermissions?.length" class="alert alert-warn device-permissions">
@@ -143,9 +139,9 @@ async function remove() {
             <p class="muted" style="margin: 0; font-size: 0.85rem">{{ t("dashboard.devices.pairingHint", {time: dateTime(pairing.expiresAt)}) }}</p>
         </div>
 
-        <div v-if="deactivation" class="qr-box">
-            <CopyCode :code="deactivation.code" />
-            <p class="muted" style="margin: 0; font-size: 0.85rem">{{ t("dashboard.devices.pauseHint", {time: dateTime(deactivation.expiresAt)}) }}</p>
+        <div v-if="unlockCode" class="qr-box">
+            <CopyCode :code="unlockCode.code" />
+            <p class="muted" style="margin: 0; font-size: 0.85rem">{{ t("dashboard.devices.pauseHint", {time: dateTime(unlockCode.expiresAt)}) }}</p>
         </div>
 
         <p v-if="success" class="alert alert-success">{{ success }}</p>
@@ -158,7 +154,7 @@ async function remove() {
             <template v-else>
                 <button v-if="!device.protection.active" class="button button-small button-teal" type="button" :disabled="busy" @click="reactivate"><ShieldCheck :size="15" /> {{ t("dashboard.devices.resume") }}</button>
                 <button class="button button-small" type="button" :disabled="busy" @click="locate"><MapPin :size="15" /> {{ t("dashboard.actions.locate") }}</button>
-                <button class="button button-small" type="button" :disabled="busy" @click="createDeactivationCode"><KeyRound :size="15" /> {{ t("dashboard.devices.pauseCode") }}</button>
+                <button class="button button-small" type="button" :disabled="busy" @click="showUnlockCode"><KeyRound :size="15" /> {{ t("dashboard.devices.pauseCode") }}</button>
             </template>
             <button class="button button-small button-danger" type="button" :disabled="busy" @click="remove"><Trash2 :size="15" /> {{ t("dashboard.actions.remove") }}</button>
         </div>

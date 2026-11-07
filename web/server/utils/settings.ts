@@ -86,7 +86,6 @@ export const settingsSchema = z.object({
         // direct connection address is used so callers cannot rotate IPs by spoofing the header.
         trustProxy: bool,
         devicePair: rateLimitBucketSchema,
-        deviceDeactivate: rateLimitBucketSchema,
         magicLink: rateLimitBucketSchema,
         codeIssue: rateLimitBucketSchema,
         timeRequest: rateLimitBucketSchema
@@ -102,7 +101,8 @@ export const settingsSchema = z.object({
     devices: z.object({
         codeLength: int.min(6).max(16),
         pairingCodeMinutes: int.min(1),
-        deactivationCodeMinutes: int.min(1),
+        // Guardian codes (TOTP) that devices verify offline: see docs/device-api.md.
+        guardianCode: z.object({digits: int.min(6).max(10), periodSeconds: int.min(30), toleranceSteps: int.min(0).max(10)}),
         heartbeatSeconds: int.min(10),
         idleHeartbeatMinutes: int.min(1),
         offlineAfterMinutes: int.min(1),
@@ -111,8 +111,7 @@ export const settingsSchema = z.object({
     }),
     screenTime: z.object({
         extraTimePresets: intList,
-        reactivatePresetsCode: intList,
-        reactivatePresetsPin: intList,
+        reactivatePresets: intList,
         defaultDailyLimitMinutes: int.min(0),
         defaultWindow: z.object({start: clock, end: clock}),
         timeRequestExpiryMinutes: int.min(5)

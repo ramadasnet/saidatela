@@ -8,7 +8,7 @@ using Saidatela.Core.Data.Api;
 
 namespace Saidatela.Service.System;
 
-internal record Credentials(string? Token = null, string? PinHash = null, string? PinSalt = null, string? ApiBaseUrl = null);
+internal record Credentials(string? Token = null, string? ApiBaseUrl = null);
 
 /// <summary>Private ProgramData files; DPAPI additionally binds credentials to this machine.</summary>
 internal sealed class SecureStore

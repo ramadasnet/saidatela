@@ -1,7 +1,7 @@
 import SwiftUI
 import SaidatelaCore
 
-/// Protected parent area: protection control, app selections, permissions, PIN, sync and NextDNS status.
+/// Protected guardian area: protection control, app selections, permissions, sync and NextDNS status.
 struct ParentAreaView: View {
     @EnvironmentObject private var model: AppModel
     @State private var reactivating = false
@@ -24,11 +24,6 @@ struct ParentAreaView: View {
                     PermissionsChecklistView()
                 } label: {
                     Label("Permissions checklist", systemImage: "checklist")
-                }
-                NavigationLink {
-                    PinManagementView()
-                } label: {
-                    Label(model.pinConfigured ? LocalizedStringKey("Change or remove PIN") : LocalizedStringKey("Set an offline PIN"), systemImage: "key")
                 }
                 NavigationLink {
                     NextDnsStatusView()
@@ -64,7 +59,7 @@ struct ParentAreaView: View {
                 .disabled(reactivating)
             } else {
                 Label("Active", systemImage: "lock.shield.fill").foregroundStyle(.green)
-                Text("Use the dashboard, the offline PIN or a one time code from the blocked screen to pause it.")
+                Text("Protection can only be paused with a guardian code.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

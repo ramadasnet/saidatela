@@ -11,14 +11,12 @@ public record ForegroundApp(string AppId, string Name, int Pid, long Hwnd);
 public record TickRequest(ForegroundApp? Foreground, double IdleSeconds, bool Locked, string Language, List<string>? MissingPermissions = null);
 public record PairIpcRequest(string Code, string? ApiBaseUrl = null, string? Name = null);
 public record SetOnboardingStepRequest(string Step);
-public record SetPinRequest(string Pin, string? ParentToken = null);
-public record ClearPinRequest(string ParentToken);
-public record UnlockWithPinRequest(string Pin, int Minutes, string Purpose);
-public record UnlockWithCodeRequest(string Code, string Purpose, int? Minutes = null);
+public record UnlockWithGuardianCodeRequest(string Code, int Minutes, string Purpose);
 public record UnlockResponse(string? ParentToken = null);
 public record LeaveParentAreaRequest(string ParentToken);
 public record RequestTimeRequest(int Minutes);
 public record CurrentTimeRequest;
+public record UseBonusRequest;
 public record HeartbeatIpcRequest;
 public record SyncNowRequest(string ParentToken);
 public record LocationResultRequest(string CommandId, double? Latitude = null, double? Longitude = null, double? AccuracyMeters = null, string? Error = null);
@@ -42,10 +40,11 @@ public record AgentView
     public List<string> ActiveSchedules { get; init; } = [];
     public ProtectionReport Protection { get; init; } = new(true);
     public bool ProtectionIncomplete { get; init; }
-    public bool HasPin { get; init; }
+    public int GuardianCodeDigits { get; init; } = 8;
     public AgentBlock? Block { get; init; }
     public List<AgentNotification> Notifications { get; init; } = [];
     public string? LocateCommandId { get; init; }
     public List<int> ExtraTimePresets { get; init; } = [];
     public TimeRequest? TimeRequest { get; init; }
+    public BonusStatus? Bonuses { get; init; }
 }

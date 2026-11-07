@@ -9,11 +9,11 @@ public protocol DeviceAPI: Sendable {
     func replaceApps(_ apps: [InstalledApp]) async throws -> AppsResponse
     func sendLocation(_ request: LocationRequest) async throws
     func registerPushToken(_ request: PushTokenRequest) async throws
-    func deactivate(_ request: DeactivateRequest) async throws -> ProtectionResponse
     func setProtection(_ request: ProtectionRequest) async throws -> ProtectionResponse
     func acknowledge(commandId: String, _ request: AckRequest) async throws
     func requestTime(_ request: TimeRequestBody) async throws -> TimeRequest
     func currentTimeRequest() async throws -> TimeRequest?
+    func useBonus() async throws -> DeviceState
 }
 
 /// `URLSession` based implementation of the device API.
@@ -85,10 +85,6 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
         _ = try await send(method: "POST", path: "/api/device/push-token", body: request, authenticated: true, expecting: OkResponse.self)
     }
 
-    public func deactivate(_ request: DeactivateRequest) async throws -> ProtectionResponse {
-        return try await send(method: "POST", path: "/api/device/deactivate", body: request, authenticated: true, expecting: ProtectionResponse.self)
-    }
-
     public func setProtection(_ request: ProtectionRequest) async throws -> ProtectionResponse {
         return try await send(method: "POST", path: "/api/device/protection", body: request, authenticated: true, expecting: ProtectionResponse.self)
     }
@@ -107,6 +103,11 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
     public func currentTimeRequest() async throws -> TimeRequest? {
         let response = try await send(method: "GET", path: "/api/device/time-requests/current", body: Optional<Int>.none, authenticated: true, expecting: CurrentTimeRequestResponse.self)
         return response.request
+    }
+
+    /// Uses one time bonus now; returns the full device state with the new allowance and counters.
+    public func useBonus() async throws -> DeviceState {
+        return try await send(method: "POST", path: "/api/device/bonus", body: EmptyBody(), authenticated: true, expecting: DeviceState.self)
     }
 
     // MARK: - Transport

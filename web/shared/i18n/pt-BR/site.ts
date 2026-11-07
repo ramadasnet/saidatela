@@ -90,9 +90,9 @@ const site: Messages["site"] = {
             text: "Novos apps, redes Wi-Fi, VPNs, pausas na proteção e tempo extra, tudo em um só feed por dispositivo."
         },
         pause: {
-            code: "Código único · a proteção volta às {time}",
-            title: "Pausa com PIN ou código",
-            text: "Desbloqueie um dispositivo com o PIN offline ou com um código único do painel. Desbloqueios por PIN sempre reativam a proteção sozinhos, e você recebe uma notificação."
+            code: "Código do responsável · a proteção volta às {time}",
+            title: "Pausa com código do responsável",
+            text: "Veja o código do responsável atual no painel e digite-o no dispositivo. Funciona mesmo offline, só pode ser usado uma vez, e a proteção sempre volta sozinha após 10 minutos, 1 hora ou 24 horas."
         },
         steps: {
             eyebrow: "Funcionando em minutos",
@@ -152,7 +152,7 @@ const site: Messages["site"] = {
                 description: "Administrador do dispositivo, telas de configuração protegidas, proteção contra desinstalação.",
                 note: "No iOS, conta com a restrição de remoção de apps do próprio Tempo de Uso. No Windows, a criança deve usar uma conta padrão (sem privilégios de administrador)."
             },
-            pin: {name: "PIN offline e códigos online", description: "Pause a proteção com um PIN definido no dispositivo ou com um código único do painel."},
+            guardianCode: {name: "Códigos do responsável offline", description: "Pause a proteção com um código do painel que muda a cada minuto e é verificado no próprio dispositivo, mesmo sem internet."},
             notifications: {name: "Notificações para a criança", description: "15 e 5 minutos antes de o tempo acabar ou de o dispositivo bloquear. Aviso de tempo extra recebido."},
             mcp: {name: "Servidor MCP", description: "Deixe clientes MCP, como assistentes de IA, gerenciarem a família: respostas sobre tempo de tela, regras, dispositivos e pedidos de tempo extra. Só no plano Max."}
         }

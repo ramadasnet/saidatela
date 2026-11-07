@@ -36,10 +36,10 @@ public sealed class DeviceApi : IDisposable
     public Task<AppsResponse> PutApps(AppsRequest body, CancellationToken ct = default) => Call<AppsResponse>(HttpMethod.Put, "/apps", body, ct: ct);
     public Task<OkResponse> SendLocation(LocationRequest body, CancellationToken ct = default) => Call<OkResponse>(HttpMethod.Post, "/location", body, ct: ct);
     public Task<OkResponse> SendPushToken(PushTokenRequest body, CancellationToken ct = default) => Call<OkResponse>(HttpMethod.Post, "/push-token", body, ct: ct);
-    public Task<ProtectionResponse> Deactivate(DeactivateRequest body, CancellationToken ct = default) => Call<ProtectionResponse>(HttpMethod.Post, "/deactivate", body, ct: ct);
     public Task<ProtectionResponse> ReportProtection(ProtectionRequest body, CancellationToken ct = default) => Call<ProtectionResponse>(HttpMethod.Post, "/protection", body, ct: ct);
     public Task<OkResponse> AckCommand(string id, CommandAckRequest body, CancellationToken ct = default) => Call<OkResponse>(HttpMethod.Post, $"/commands/{Uri.EscapeDataString(id)}/ack", body, ct: ct);
     public Task<TimeRequest> RequestTime(TimeRequestBody body, CancellationToken ct = default) => Call<TimeRequest>(HttpMethod.Post, "/time-request", body, ct: ct);
+    public Task<DeviceState> UseBonus(CancellationToken ct = default) => Call<DeviceState>(HttpMethod.Post, "/bonus", new { }, ct: ct);
     public async Task<TimeRequest?> CurrentTimeRequest(CancellationToken ct = default) =>
         (await Call<CurrentTimeRequestResponse>(HttpMethod.Get, "/time-requests/current", ct: ct)).Request;
 

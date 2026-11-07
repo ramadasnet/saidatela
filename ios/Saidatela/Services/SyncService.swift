@@ -13,7 +13,6 @@ final class SyncService {
     private let network: NetworkMonitor
     private let location: LocationService
     private let nextDns: NextDnsService
-    private let pin: PinService
     private let log = CoreLog(category: "Sync")
 
     /// True while a sync is in flight (syncs are coalesced).
@@ -24,7 +23,7 @@ final class SyncService {
 
     // MARK: - Init
 
-    init(container: SharedContainer, enforcer: Enforcer, scheduler: ActivityScheduler, screenTime: ScreenTimeAuthorization, network: NetworkMonitor, location: LocationService, nextDns: NextDnsService, pin: PinService) {
+    init(container: SharedContainer, enforcer: Enforcer, scheduler: ActivityScheduler, screenTime: ScreenTimeAuthorization, network: NetworkMonitor, location: LocationService, nextDns: NextDnsService) {
         self.container = container
         self.enforcer = enforcer
         self.scheduler = scheduler
@@ -32,7 +31,6 @@ final class SyncService {
         self.network = network
         self.location = location
         self.nextDns = nextDns
-        self.pin = pin
     }
 
     // MARK: - Pairing
@@ -111,6 +109,28 @@ final class SyncService {
         }
     }
 
+    /// Uses one time bonus (online only, never queued) and applies the returned state like a heartbeat
+    /// response, so the time block lifts right away. A `401` unlinks the device; other errors are rethrown.
+    func useBonus() async throws {
+        // Waits for a running sync: an older heartbeat response must not overwrite the bonus state.
+        while isSyncing {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        isSyncing = true
+        defer {
+            isSyncing = false
+            NotificationCenter.default.post(name: .saidatelaDidUpdate, object: nil)
+        }
+        do {
+            let state = try await container.api.useBonus()
+            await handle(state: state, reportedUsage: false)
+        } catch APIError.unauthorized {
+            log.warning("Device unlinked by the server (401)")
+            unlink()
+            throw APIError.unauthorized
+        }
+    }
+
     /// Heartbeat body from the local ledger, device facts and network monitors.
     private func buildHeartbeat() async -> HeartbeatRequest {
         let decision = enforcer.enforce()
@@ -124,7 +144,6 @@ final class SyncService {
             network: network.networkInfo,
             vpn: network.vpnInfo,
             protection: decision?.protection.report,
-            pinConfigured: pin.isConfigured,
             appVersion: AppSettings.appVersion,
             osVersion: DeviceInfoProvider.osVersion,
             missingPermissions: await missingPermissions()
@@ -180,14 +199,15 @@ final class SyncService {
     // MARK: - State handling
 
     /// Persists the state, reconciles the ledger, re-enforces, refreshes schedules/notifications/DNS and runs commands.
-    func handle(state: DeviceState) async {
+    /// `reportedUsage` is false for a response to a request that did not send the local usage (a bonus).
+    func handle(state: DeviceState, reportedUsage: Bool = true) async {
         let store = container.store
         let now = Date()
         let clock = FamilyClock(identifier: state.timezone)
 
         store.deviceState = state
         let ledger = (store.usageLedger ?? UsageLedger(date: clock.localDate(now))).rolled(to: clock.localDate(now))
-        store.usageLedger = ledger.synced(with: state.allowance)
+        store.usageLedger = ledger.synced(with: state.allowance, reportedUsage: reportedUsage)
         container.selections.pruneSchedules(keeping: state.config.schedules.map { $0.id })
 
         // Server side pause with a timer: make sure the device wakes up to re-enable.

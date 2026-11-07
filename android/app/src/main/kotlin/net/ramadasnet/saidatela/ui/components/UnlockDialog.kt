@@ -14,104 +14,62 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.R
-
-/** How the parent area was unlocked. */
-enum class UnlockMethod {
-    PIN,
-    CODE
-}
+import net.ramadasnet.saidatela.sync.ProtectionManager
 
 /**
- * Dialog asking for the offline PIN or an online deactivation code. `onVerifyPin` runs locally; `onVerifyCode`
- * talks to the server and may fail with a message. The code path offers the auto reactivation presets of
- * REQUIREMENTS.md (10 min, 1 hour, 24 hours, never) like the blocked screen.
+ * Dialog opening the guardian area: a guardian code (verified offline) pauses protection for the chosen duration.
+ * `onUnlock` may fail with a localized message.
  */
 @Composable
 fun UnlockDialog(
-    hasPin: Boolean,
+    digits: Int,
     onDismiss: () -> Unit,
-    onVerifyPin: (String) -> Boolean,
-    onVerifyCode: suspend (code: String, reactivateAfterMinutes: Int?) -> Result<Unit>,
-    onUnlocked: (UnlockMethod) -> Unit
+    onUnlock: suspend (code: String, reactivateAfterMinutes: Int) -> Result<Unit>,
+    onUnlocked: () -> Unit
 ) {
-    var usePin by remember { mutableStateOf(hasPin) }
-    var value by remember { mutableStateOf("") }
-    var minutes by remember { mutableStateOf<Int?>(null) }
+    var code by remember { mutableStateOf("") }
+    var minutes by remember { mutableIntStateOf(ProtectionManager.DEFAULT_PAUSE_MINUTES) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val wrongPin = stringResource(R.string.error_wrong_pin)
-    val invalidCode = stringResource(R.string.error_invalid_code)
+    val unlockFailed = stringResource(R.string.unlock_failed)
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(R.string.parent_area_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (hasPin) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = usePin, onClick = { usePin = true; value = ""; error = null }, label = { Text(stringResource(R.string.pin_label)) })
-                        FilterChip(selected = !usePin, onClick = { usePin = false; value = ""; error = null }, label = { Text(stringResource(R.string.unlock_online_code)) })
-                    }
-                }
-                if (usePin) {
-                    OutlinedTextField(
-                        value = value,
-                        onValueChange = { value = it.filter { c -> c.isDigit() }.take(8); error = null },
-                        label = { Text(stringResource(R.string.pin_label)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    OutlinedTextField(
-                        value = value,
-                        onValueChange = { value = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(10); error = null },
-                        label = { Text(stringResource(R.string.unlock_code_label)) },
-                        supportingText = { Text(stringResource(R.string.unlock_code_hint)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(stringResource(R.string.unlock_resume_after), style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = minutes == 10, onClick = { minutes = 10 }, label = { Text(stringResource(R.string.duration_minutes, 10)) })
-                        FilterChip(selected = minutes == 60, onClick = { minutes = 60 }, label = { Text(stringResource(R.string.duration_hours, 1)) })
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = minutes == 1440, onClick = { minutes = 1440 }, label = { Text(stringResource(R.string.duration_hours, 24)) })
-                        FilterChip(selected = minutes == null, onClick = { minutes = null }, label = { Text(stringResource(R.string.duration_never)) })
-                    }
-                }
+                GuardianCodeFields(
+                    code = code,
+                    onCodeChange = { code = it; error = null },
+                    minutes = minutes,
+                    onMinutesChange = { minutes = it },
+                    digits = digits,
+                    enabled = !busy
+                )
                 AlertMessage(error)
             }
         },
         confirmButton = {
             Button(
-                enabled = !busy && value.isNotBlank(),
+                enabled = !busy && code.length == digits,
                 onClick = {
-                    if (usePin) {
-                        if (onVerifyPin(value)) onUnlocked(UnlockMethod.PIN) else error = wrongPin
-                    } else {
-                        busy = true
-                        scope.launch {
-                            val result = onVerifyCode(value, minutes)
-                            busy = false
-                            if (result.isSuccess) onUnlocked(UnlockMethod.CODE) else error = result.exceptionOrNull()?.message ?: invalidCode
-                        }
+                    busy = true
+                    scope.launch {
+                        val result = onUnlock(code, minutes)
+                        busy = false
+                        if (result.isSuccess) onUnlocked() else error = result.exceptionOrNull()?.message ?: unlockFailed
                     }
                 }
             ) { Text(stringResource(if (busy) R.string.action_checking else R.string.unlock_submit)) }
@@ -120,4 +78,33 @@ fun UnlockDialog(
             TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.action_cancel)) }
         }
     )
+}
+
+/**
+ * Guardian code input (digits only, at most `digits` characters) plus the "Pause protection for" choice
+ * (10 min, 1 h, 24 h). Shared by the guardian area dialog and the blocked screen.
+ */
+@Composable
+fun GuardianCodeFields(code: String, onCodeChange: (String) -> Unit, minutes: Int, onMinutesChange: (Int) -> Unit, digits: Int, enabled: Boolean) {
+    OutlinedTextField(
+        value = code,
+        onValueChange = { onCodeChange(it.filter { c -> c in '0'..'9' }.take(digits)) },
+        label = { Text(stringResource(R.string.guardian_code_label)) },
+        supportingText = { Text(stringResource(R.string.guardian_code_hint)) },
+        singleLine = true,
+        enabled = enabled,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Text(stringResource(R.string.unlock_pause_for), style = MaterialTheme.typography.bodyMedium)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ProtectionManager.PAUSE_MINUTES.forEach { choice ->
+            FilterChip(
+                selected = minutes == choice,
+                onClick = { onMinutesChange(choice) },
+                enabled = enabled,
+                label = { Text(if (choice < 60) stringResource(R.string.duration_minutes, choice) else stringResource(R.string.duration_hours, choice / 60)) }
+            )
+        }
+    }
 }

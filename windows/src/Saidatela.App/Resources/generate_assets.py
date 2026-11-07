@@ -56,6 +56,20 @@ EXTRA = {
     "permission_consequence_location": ("Guardians cannot request this device’s location.", "Erziehungsberechtigte können den Standort dieses Geräts nicht anfragen.", "Os responsáveis não podem solicitar a localização deste dispositivo."),
     "permission_consequence_notifications": ("Time warnings and extra-time alerts may not appear; notification settings or Focus Assist can suppress them.", "Warnungen zu Restzeit und Extrazeit erscheinen eventuell nicht; Benachrichtigungseinstellungen oder die Fokus-Assistenz können sie unterdrücken.", "Avisos de tempo restante e de tempo extra podem não aparecer; as configurações de notificação ou a Assistência de foco podem suprimi-los."),
     "permission_consequence_standard_account": ("This account is an administrator: screen time and app blocking do not apply.", "Dieses Konto ist ein Administratorkonto: Bildschirmzeit und App-Sperren greifen nicht.", "Esta conta é de administrador: o tempo de tela e o bloqueio de apps não se aplicam."),
+    # Windows-only plural (the Android app no longer uses it).
+    "duration_minutes_long_one": ("{0} minute", "{0} Minute", "{0} minuto"),
+    "duration_minutes_long_other": ("{0} minutes", "{0} Minuten", "{0} minutos"),
+    "bonus_title": ("Time bonuses", "Zeitboni", "Bônus de tempo"),
+    "bonus_status_week": ("{0} of {1} left this week · {2} more today", "Noch {0} von {1} in dieser Woche · heute noch {2}", "{0} de {1} restantes nesta semana · mais {2} hoje"),
+    "bonus_status_month": ("{0} of {1} left this month · {2} more today", "Noch {0} von {1} in diesem Monat · heute noch {2}", "{0} de {1} restantes neste mês · mais {2} hoje"),
+    "bonus_use": ("Use a time bonus (+{0} min)", "Zeitbonus einlösen (+{0} Min.)", "Usar um bônus de tempo (+{0} min)"),
+    "bonus_used_up_week": ("All time bonuses of this week are used.", "Alle Zeitboni dieser Woche sind aufgebraucht.", "Todos os bônus de tempo desta semana foram usados."),
+    "bonus_used_up_month": ("All time bonuses of this month are used.", "Alle Zeitboni dieses Monats sind aufgebraucht.", "Todos os bônus de tempo deste mês foram usados."),
+    "bonus_daily_limit": ("Daily limit reached. More bonuses tomorrow.", "Tageslimit erreicht. Morgen gibt es wieder Zeitboni.", "Limite diário atingido. Mais bônus amanhã."),
+    "bonus_no_requests_week": ("You used all your time bonuses this week, so you cannot ask for more time until next week.", "Du hast alle Zeitboni dieser Woche verbraucht. Deshalb kannst du erst nächste Woche wieder um mehr Zeit bitten.", "Você usou todos os seus bônus de tempo desta semana, então não pode pedir mais tempo até a próxima semana."),
+    "bonus_no_requests_month": ("You used all your time bonuses this month, so you cannot ask for more time until next month.", "Du hast alle Zeitboni dieses Monats verbraucht. Deshalb kannst du erst nächsten Monat wieder um mehr Zeit bitten.", "Você usou todos os seus bônus de tempo deste mês, então não pode pedir mais tempo até o próximo mês."),
+    "bonus_home_week": ("Time bonuses: {0} of {1} left this week", "Zeitboni: noch {0} von {1} in dieser Woche", "Bônus de tempo: {0} de {1} restantes nesta semana"),
+    "bonus_home_month": ("Time bonuses: {0} of {1} left this month", "Zeitboni: noch {0} von {1} in diesem Monat", "Bônus de tempo: {0} de {1} restantes neste mês"),
 }
 
 def android_text(element):

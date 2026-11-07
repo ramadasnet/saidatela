@@ -19,7 +19,7 @@ import net.ramadasnet.saidatela.system.ProtectionScheduler
 import net.ramadasnet.saidatela.ui.MainActivity
 import net.ramadasnet.saidatela.work.WorkScheduler
 
-/** Handles the 401 / unlink flow: wipes token, PIN and state, stops every service and returns to pairing. */
+/** Handles the 401 / unlink flow: wipes token, state (guardian code included), stops every service and returns to pairing. */
 class Unlinker(
     private val context: Context,
     private val secureStore: SecureStore,

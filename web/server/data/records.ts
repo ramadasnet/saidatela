@@ -2,7 +2,6 @@
 import type {
     ChildConfig,
     ChildDocument,
-    DeactivationCodeDocument,
     DeviceCommandDocument,
     DeviceCommandType,
     DeviceDocument,
@@ -678,7 +677,41 @@ export async function deleteUsageByChild(childId: string): Promise<void> {
     await execute(`DELETE FROM app_usage WHERE child_id = ?`, [childId])
 }
 
-// ---- Commands and deactivation codes ----
+// ---- Time bonuses ----
+
+// Bonuses a child used in a date range and on one date.
+export async function countBonusUses(childId: string, periodStart: string, periodEnd: string, date: string): Promise<{inPeriod: number; onDate: number}> {
+    const row = await one<{in_period: number; on_date: number}>(`SELECT COUNT(*) AS in_period, COALESCE(SUM(CASE WHEN date = ? THEN 1 ELSE 0 END), 0) AS on_date FROM bonus_uses WHERE child_id = ? AND date >= ? AND date <= ?`, [
+        date,
+        childId,
+        periodStart,
+        periodEnd
+    ])
+    return {inPeriod: Number(row?.in_period ?? 0), onDate: Number(row?.on_date ?? 0)}
+}
+
+// Record a bonus only while the period and daily limits allow it. A single statement, so concurrent
+// uses from two devices can never exceed the limits. Returns false when a limit was reached.
+export async function insertBonusUseWithinLimits(
+    use: {id: string; familyId: string; childId: string; deviceId: string; date: string; minutes: number; createdAt: Date},
+    limits: {periodStart: string; periodEnd: string; perPeriod: number; perDay: number}
+): Promise<boolean> {
+    const changes = await execute(
+        `INSERT INTO bonus_uses (id, family_id, child_id, device_id, date, minutes, created_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM bonus_uses WHERE child_id = ? AND date >= ? AND date <= ?) < ? AND (SELECT COUNT(*) FROM bonus_uses WHERE child_id = ? AND date = ?) < ?`,
+        [use.id, use.familyId, use.childId, use.deviceId, use.date, use.minutes, iso(use.createdAt), use.childId, limits.periodStart, limits.periodEnd, limits.perPeriod, use.childId, use.date, limits.perDay]
+    )
+    return changes > 0
+}
+
+export async function deleteBonusUse(id: string): Promise<void> {
+    await execute(`DELETE FROM bonus_uses WHERE id = ?`, [id])
+}
+
+export async function deleteBonusUsesByChild(childId: string): Promise<void> {
+    await execute(`DELETE FROM bonus_uses WHERE child_id = ?`, [childId])
+}
+
+// ---- Commands ----
 
 export async function deletePendingCommands(deviceId: string, type: DeviceCommandType): Promise<void> {
     await execute(`DELETE FROM device_commands WHERE device_id = ? AND type = ? AND acked_at IS NULL`, [deviceId, type])
@@ -712,35 +745,6 @@ export async function deleteCommandsForDevice(deviceId: string): Promise<void> {
 
 export async function deleteCommandsForChild(childId: string): Promise<void> {
     await execute(`DELETE FROM device_commands WHERE device_id IN (SELECT id FROM devices WHERE child_id = ?)`, [childId])
-}
-
-export async function deleteUnusedDeactivationCodes(deviceId: string): Promise<void> {
-    await execute(`DELETE FROM deactivation_codes WHERE device_id = ? AND used_at IS NULL`, [deviceId])
-}
-
-export async function insertDeactivationCode(code: Doc<DeactivationCodeDocument>): Promise<void> {
-    await execute(`INSERT INTO deactivation_codes (id, family_id, device_id, code_hash, created_by_user_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)`, [
-        code._id,
-        code.familyId,
-        code.deviceId,
-        code.codeHash,
-        code.createdByUserId,
-        iso(code.createdAt),
-        iso(code.expiresAt)
-    ])
-}
-
-export async function consumeDeactivationCode(deviceId: string, codeHash: string, now: Date): Promise<boolean> {
-    const row = await one<{id: string}>(`UPDATE deactivation_codes SET used_at = ? WHERE device_id = ? AND code_hash = ? AND used_at IS NULL AND expires_at > ? RETURNING id`, [iso(now), deviceId, codeHash, iso(now)])
-    return Boolean(row)
-}
-
-export async function deleteDeactivationCodesForDevice(deviceId: string): Promise<void> {
-    await execute(`DELETE FROM deactivation_codes WHERE device_id = ?`, [deviceId])
-}
-
-export async function deleteDeactivationCodesForChild(childId: string): Promise<void> {
-    await execute(`DELETE FROM deactivation_codes WHERE device_id IN (SELECT id FROM devices WHERE child_id = ?)`, [childId])
 }
 
 // ---- Time requests ----

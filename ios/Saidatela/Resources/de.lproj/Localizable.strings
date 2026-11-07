@@ -13,6 +13,8 @@
 "Paused" = "Pausiert";
 "Paused until %@" = "Pausiert bis %@";
 "Any time" = "Jederzeit";
+"Time bonuses: %lld of %lld left this month" = "Zeitboni: noch %1$lld von %2$lld in diesem Monat";
+"Time bonuses: %lld of %lld left this week" = "Zeitboni: noch %1$lld von %2$lld in dieser Woche";
 
 /* Protection incomplete screen */
 "Protection incomplete" = "Schutz unvollständig";
@@ -22,7 +24,6 @@
 
 /* Blocked screen */
 "Blocked" = "Gesperrt";
-"Guardians: tap five times quickly to unlock" = "Erziehungsberechtigte: Tippt fünfmal schnell, um zu entsperren";
 "OK" = "OK";
 "Allowed hours today: %@" = "Erlaubte Zeiten heute: %@";
 "Time left today: %@" = "Verbleibende Zeit heute: %@";
@@ -36,20 +37,25 @@
 "Your guardians denied the request." = "Deine Erziehungsberechtigten haben die Anfrage abgelehnt.";
 "The request expired. You can ask again." = "Die Anfrage ist abgelaufen. Du kannst erneut fragen.";
 "Request sent! Waiting for your guardians." = "Anfrage gesendet! Warte auf deine Erziehungsberechtigten.";
+"Time bonuses" = "Zeitboni";
+"%lld of %lld left this month · %lld more today" = "Noch %1$lld von %2$lld in diesem Monat · heute noch %3$lld";
+"%lld of %lld left this week · %lld more today" = "Noch %1$lld von %2$lld in dieser Woche · heute noch %3$lld";
+"Use a time bonus (+%lld min)" = "Zeitbonus nutzen (+%lld Min.)";
+"All time bonuses of this month are used." = "Alle Zeitboni dieses Monats sind aufgebraucht.";
+"All time bonuses of this week are used." = "Alle Zeitboni dieser Woche sind aufgebraucht.";
+"Daily limit reached. More bonuses tomorrow." = "Tageslimit erreicht. Morgen gibt es weitere Zeitboni.";
+"You used all your time bonuses this month, so you cannot ask for more time until next month." = "Du hast alle Zeitboni dieses Monats genutzt, deshalb kannst du erst nächsten Monat wieder um mehr Zeit bitten.";
+"You used all your time bonuses this week, so you cannot ask for more time until next week." = "Du hast alle Zeitboni dieser Woche genutzt, deshalb kannst du erst nächste Woche wieder um mehr Zeit bitten.";
 
 /* Unlock form */
-"Method" = "Methode";
-"Offline PIN" = "Offline-PIN";
-"Online code" = "Online-Code";
 "Pause protection" = "Schutz pausieren";
-"Guardian PIN" = "PIN der Erziehungsberechtigten";
 "Protection resumes automatically after:" = "Der Schutz wird automatisch wieder aktiviert nach:";
 "Resume after" = "Fortsetzen nach";
-"Guardians receive a notification on their dashboard when the PIN is used." = "Erziehungsberechtigte erhalten eine Benachrichtigung im Dashboard, wenn die PIN verwendet wird.";
-"Deactivation code" = "Deaktivierungscode";
-"Generate the code in the guardian dashboard. Protection resumes after:" = "Erstelle den Code im Dashboard für Erziehungsberechtigte. Der Schutz wird wieder aktiviert nach:";
-"Manually" = "Manuell";
-"Wrong PIN." = "Falsche PIN.";
+"Guardian code" = "Freigabecode";
+"Open the guardian dashboard, select this device and tap \"Guardian code\". Codes change every minute." = "Öffne das Eltern-Dashboard, wähle dieses Gerät und tippe auf \"Freigabecode\". Die Codes ändern sich jede Minute.";
+"Hide" = "Ausblenden";
+"Wrong or expired guardian code." = "Falscher oder abgelaufener Freigabecode.";
+"This device has not received its guardian code settings yet. Connect it to the internet once and try again." = "Dieses Gerät hat die Einstellungen für den Freigabecode noch nicht erhalten. Verbinde es einmal mit dem Internet und versuche es erneut.";
 "Choose when protection should resume." = "Wähle, wann der Schutz wieder aktiviert werden soll.";
 
 /* Pairing */
@@ -110,33 +116,18 @@
 "Re-apply configuration" = "Konfiguration erneut anwenden";
 "The DNS profile requires the Network Extension (dns-settings) capability granted by Apple. Only DNS queries are filtered; the profile is not a VPN." = "Das DNS-Profil benötigt die von Apple freigegebene Network-Extension-Berechtigung (dns-settings). Es werden nur DNS-Anfragen gefiltert; das Profil ist kein VPN.";
 
-/* Offline PIN setup */
-"Guardians can set an offline PIN to pause the protection temporarily when the device has no internet. This step is optional: without a PIN, a one time code from the dashboard is required." = "Erziehungsberechtigte können eine Offline-PIN festlegen, um den Schutz vorübergehend zu pausieren, wenn das Gerät kein Internet hat. Dieser Schritt ist optional: Ohne PIN wird ein Einmalcode aus dem Dashboard benötigt.";
-"PIN (4-8 digits)" = "PIN (4–8 Ziffern)";
-"Repeat PIN" = "PIN wiederholen";
-"Save PIN" = "PIN speichern";
-"Skip for now" = "Vorerst überspringen";
-"The PIN must have 4 to 8 digits." = "Die PIN muss 4 bis 8 Ziffern haben.";
-"The PINs do not match." = "Die PINs stimmen nicht überein.";
-"The PIN could not be saved." = "Die PIN konnte nicht gespeichert werden.";
-
 /* Parent area */
 "Guardians only" = "Nur für Erziehungsberechtigte";
+"Enter a guardian code to pause the protection while you make changes." = "Gib einen Freigabecode ein, um den Schutz zu pausieren, während du Änderungen vornimmst.";
 "Close" = "Schließen";
-"Enter the guardian PIN" = "Gib die PIN der Erziehungsberechtigten ein";
-"PIN" = "PIN";
-"Unlock" = "Entsperren";
-"No offline PIN is configured on this device. Enter a one time code from the guardian dashboard; this pauses the protection while you make changes." = "Auf diesem Gerät ist keine Offline-PIN eingerichtet. Gib einen Einmalcode aus dem Dashboard für Erziehungsberechtigte ein; dadurch wird der Schutz pausiert, während du Änderungen vornimmst.";
 "Apps on this device" = "Apps auf diesem Gerät";
 "App selections" = "App-Auswahl";
 "iOS app identities are chosen here, on the device. The dashboard controls the time limits, hours and schedules." = "Unter iOS werden die Apps hier auf dem Gerät ausgewählt. Das Dashboard steuert Zeitlimits, Zeiten und Zeitpläne.";
 "Setup" = "Einrichtung";
 "Permissions checklist" = "Berechtigungs-Checkliste";
-"Change or remove PIN" = "PIN ändern oder entfernen";
-"Set an offline PIN" = "Offline-PIN festlegen";
 "Paused until re-enabled" = "Pausiert bis zur Reaktivierung";
 "Re-enable protection now" = "Schutz jetzt wieder aktivieren";
-"Use the dashboard, the offline PIN or a one time code from the blocked screen to pause it." = "Nutze das Dashboard, die Offline-PIN oder einen Einmalcode auf dem Sperrbildschirm, um ihn zu pausieren.";
+"Protection can only be paused with a guardian code." = "Der Schutz kann nur mit einem Freigabecode pausiert werden.";
 "Blocking the Settings app is not supported on iOS" = "Das Sperren der Einstellungen-App wird unter iOS nicht unterstützt";
 "Sync" = "Synchronisierung";
 "Sync now" = "Jetzt synchronisieren";
@@ -182,9 +173,3 @@
 "Not installed" = "Nicht installiert";
 "Fix" = "Beheben";
 
-/* PIN management */
-"Remove PIN" = "PIN entfernen";
-"Remove the offline PIN?" = "Offline-PIN entfernen?";
-"Without a PIN, pausing the protection requires a one time code from the dashboard." = "Ohne PIN braucht man zum Pausieren des Schutzes einen Einmalcode aus dem Dashboard.";
-"Change PIN" = "PIN ändern";
-"Set PIN" = "PIN festlegen";

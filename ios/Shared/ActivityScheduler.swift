@@ -10,16 +10,30 @@ import SaidatelaCore
 /// - `saidatela.reactivate`: one-shot interval starting when a protection pause ends.
 /// Lives in `Shared` because the monitor extension re-registers the activities from its own process at the
 /// day boundary (offline rollover), when the cached plan no longer matches the registered thresholds.
+///
+/// (Re)registering an activity makes the DeviceActivity agent call the monitor extension synchronously
+/// (interval end / start) while the registering call is still pending. Any `DeviceActivityCenter` call made
+/// from inside such a callback deadlocks until the agent cancels the extension (~30 s), and the registering
+/// process (often the app, on the main thread) hangs meanwhile. So the registered state is stored before
+/// registering, `update` is a no-op when nothing changed, and the extension never touches DeviceActivity while
+/// another registration is in progress.
 final class ActivityScheduler {
     private let container: SharedContainer
     private let center = DeviceActivityCenter()
     private let log = CoreLog(category: "Activity")
     private let windowKey = "saidatela.monitoringWindow"
+    private let registrationKey = "saidatela.activityRegistrationStartedAt"
+    /// True in the DeviceActivityMonitor extension, where DeviceActivity must not be called re-entrantly.
+    private let runsInMonitorExtension: Bool
+
+    /// After this delay a registration marker is considered stale (the registering process died mid-call).
+    private static let registrationMarkerLifetime: TimeInterval = 90
 
     // MARK: - Init
 
-    init(container: SharedContainer) {
+    init(container: SharedContainer, runsInMonitorExtension: Bool = false) {
         self.container = container
+        self.runsInMonitorExtension = runsInMonitorExtension
     }
 
     // MARK: - Monitoring
@@ -30,49 +44,58 @@ final class ActivityScheduler {
     /// amount. Foreground time in this app is outside that counted domain and does move the thresholds,
     /// which is why a refresh after foreground usage restarts the day activity.
     func update(with decision: PolicyDecision, force: Bool = false) {
+        if runsInMonitorExtension && registrationInProgress {
+            log.info("Activity registration in progress in another process, monitoring left unchanged")
+            return
+        }
+
         let plan = ActivityPlanner.plan(for: decision)
         let clock = container.familyClock
         let store = container.store
+        let targets = countedTargets()
+        // Without "counted" apps no threshold event can be registered: compare against what is really
+        // registered, otherwise every refresh would restart the day activity.
+        let thresholds = targets.isEmpty ? [] : plan.thresholds
 
-        let storedThresholds = store.monitoringThresholds ?? []
-        if force || storedThresholds != plan.thresholds || !isMonitoring(ActivityNames.day) {
-            startDayActivity(plan: plan, clock: clock)
+        // The extension only follows plan changes (day rollover). Checking the registered activities is
+        // left to the app: it is an agent call too, and would deadlock inside a callback.
+        let verifyRegistration = !runsInMonitorExtension
+        if force || store.monitoringThresholds != thresholds || (verifyRegistration && !isMonitoring(ActivityNames.day)) {
+            registering {
+                startDayActivity(plan: plan, thresholds: thresholds, targets: targets, clock: clock)
+            }
         }
 
         let storedWindow = store.read(TimeWindow.self, forKey: windowKey)
-        if storedWindow != plan.window || (plan.window != nil && !isMonitoring(ActivityNames.window)) {
-            startWindowActivity(plan.window, clock: clock)
+        if storedWindow != plan.window || (verifyRegistration && plan.window != nil && !isMonitoring(ActivityNames.window)) {
+            registering {
+                startWindowActivity(plan.window, clock: clock)
+            }
         }
     }
 
     /// Whole day interval with the usage thresholds on the "counted" apps minus the always allowed ones.
-    private func startDayActivity(plan: MonitoringPlan, clock: FamilyClock) {
+    private func startDayActivity(plan: MonitoringPlan, thresholds: [UsageThreshold], targets: UsageTargets, clock: FamilyClock) {
         let name = DeviceActivityName(ActivityNames.day)
         center.stopMonitoring([name])
 
         let schedule = DeviceActivitySchedule(intervalStart: clock.scheduleComponents(plan.dayStart), intervalEnd: clock.scheduleComponents(plan.dayEnd, second: 59), repeats: true)
 
         var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
-        let counted = container.selections.selection(for: .counted)
-        let allowAlways = container.selections.selection(for: .allowAlways)
-        let apps = counted.applicationTokens.subtracting(allowAlways.applicationTokens)
-        let categories = counted.categoryTokens
-        let web = counted.webDomainTokens
-        let hasTargets = !(apps.isEmpty && categories.isEmpty && web.isEmpty)
-
-        if hasTargets {
-            for threshold in plan.thresholds {
-                events[DeviceActivityEvent.Name(threshold.name)] = DeviceActivityEvent(applications: apps, categories: categories, webDomains: web, threshold: Self.components(seconds: threshold.seconds))
-            }
-        } else if !plan.thresholds.isEmpty {
+        for threshold in thresholds {
+            events[DeviceActivityEvent.Name(threshold.name)] = DeviceActivityEvent(applications: targets.applications, categories: targets.categories, webDomains: targets.webDomains, threshold: Self.components(seconds: threshold.seconds))
+        }
+        if targets.isEmpty && !plan.thresholds.isEmpty {
             log.warning("No 'counted' selection: usage thresholds cannot be registered, only foreground time is counted")
         }
 
+        // Stored first: the callbacks fired while registering must already see the new state.
+        container.store.monitoringThresholds = thresholds
         do {
             try center.startMonitoring(name, during: schedule, events: events)
-            container.store.monitoringThresholds = hasTargets ? plan.thresholds : []
             log.info("Day activity started with \(events.count) thresholds")
         } catch {
+            container.store.monitoringThresholds = nil
             log.error("Could not start day activity: \(error.localizedDescription)")
         }
     }
@@ -80,8 +103,8 @@ final class ActivityScheduler {
     /// Allowed window interval (no events, only start/end callbacks).
     private func startWindowActivity(_ window: TimeWindow?, clock: FamilyClock) {
         let name = DeviceActivityName(ActivityNames.window)
-        center.stopMonitoring([name])
         container.store.write(window, forKey: windowKey)
+        center.stopMonitoring([name])
         guard let window = window else { return }
         // DeviceActivity requires at least 15 minutes between start and end.
         let durationSeconds: Int
@@ -134,6 +157,38 @@ final class ActivityScheduler {
     }
 
     // MARK: - Helpers
+
+    /// Apps, categories and web domains whose usage counts against the budget.
+    private struct UsageTargets {
+        let applications: Set<ApplicationToken>
+        let categories: Set<ActivityCategoryToken>
+        let webDomains: Set<WebDomainToken>
+
+        var isEmpty: Bool {
+            return applications.isEmpty && categories.isEmpty && webDomains.isEmpty
+        }
+    }
+
+    /// The "counted" selection minus the always allowed apps.
+    private func countedTargets() -> UsageTargets {
+        let counted = container.selections.selection(for: .counted)
+        let allowAlways = container.selections.selection(for: .allowAlways)
+        return UsageTargets(applications: counted.applicationTokens.subtracting(allowAlways.applicationTokens), categories: counted.categoryTokens, webDomains: counted.webDomainTokens)
+    }
+
+    /// Marks a registration as in progress (shared with the extension) for the duration of `body`.
+    private func registering(_ body: () -> Void) {
+        container.store.write(Date(), forKey: registrationKey)
+        defer { container.store.write(Optional<Date>.none, forKey: registrationKey) }
+        body()
+    }
+
+    /// True while a process is (re)registering activities; stale markers are ignored.
+    private var registrationInProgress: Bool {
+        guard let startedAt = container.store.read(Date.self, forKey: registrationKey) else { return false }
+        let age = Date().timeIntervalSince(startedAt)
+        return age >= 0 && age < Self.registrationMarkerLifetime
+    }
 
     private func isMonitoring(_ name: String) -> Bool {
         return center.activities.contains(DeviceActivityName(name))

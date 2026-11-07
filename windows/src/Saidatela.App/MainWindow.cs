@@ -10,7 +10,6 @@ using Saidatela.App.Native;
 using Saidatela.App.Resources;
 using Saidatela.App.Ui;
 using Saidatela.Core;
-using Saidatela.Core.Domain;
 using Saidatela.Core.Ipc;
 
 namespace Saidatela.App;
@@ -25,7 +24,7 @@ internal sealed class MainWindow : Window
     private Action<AgentView>? updatePage;
     private string pairCode = "", pairServer = BuildConfig.ApiBaseUrl, pairName = Environment.MachineName;
     private string? parentToken;
-    private bool parentCode, pendingReactivation, reactivating, selectingLanguage;
+    private bool pendingReactivation, reactivating, selectingLanguage;
     private long parentExpiry;
     internal bool AllowClose { get; set; }
 
@@ -110,9 +109,9 @@ internal sealed class MainWindow : Window
         connection.Text = runtime.Connected ? s.service_running : s.service_reconnecting;
         if (parentToken is not null && Environment.TickCount64 >= parentExpiry) _ = LeaveParent();
         if (runtime.Connected && pendingReactivation && !reactivating) _ = RetryReactivation();
-        if (runtime.Connected && !runtime.View.Paired) { parentToken = null; parentCode = false; pendingReactivation = false; subpage = ""; }
+        if (runtime.Connected && !runtime.View.Paired) { parentToken = null; pendingReactivation = false; subpage = ""; }
         var route = !runtime.Connected ? "service" : !runtime.View.Paired ? "pair"
-            : runtime.View.OnboardingStep == "permissions" ? "setup" : runtime.View.OnboardingStep == "pin" ? "pin"
+            : runtime.View.OnboardingStep == "permissions" ? "setup"
             : subpage.Length > 0 ? subpage : parentToken is not null ? "parent" : "home";
         if (route != screen) Render(route);
         updatePage?.Invoke(runtime.View);
@@ -124,7 +123,6 @@ internal sealed class MainWindow : Window
         {
             "pair" => Pairing(),
             "setup" or "review" => Setup(),
-            "pin" or "editPin" => Pin(),
             "parent" => ParentArea(),
             "home" => Home(),
             _ => Unavailable()
@@ -184,7 +182,7 @@ internal sealed class MainWindow : Window
             var missing = new List<string>(runtime.MissingPermissions ?? []);
             if (runtime.View.IsAdminAccount) missing.Add("standard_account");
             if (missing.Count > 0 && !ConfirmMissing(missing)) return;
-            await runtime.Client.Call<object>("setOnboardingStep", new SetOnboardingStepRequest("pin"));
+            await runtime.Client.Call<object>("setOnboardingStep", new SetOnboardingStepRequest("done"));
             await runtime.Heartbeat();
         }, error, true));
         page.Children.Add(error);
@@ -236,65 +234,48 @@ internal sealed class MainWindow : Window
         return dialog.ShowDialog() == true;
     }
     private static void OpenSettings(string uri) => Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
-    private UIElement Pin()
-    {
-        var page = Controls.Page("pin_title", "pin_subtitle");
-        var pin = UnlockPanel.NewPinBox(); var confirm = UnlockPanel.NewPinBox();
-        page.Children.Add(Controls.Field("pin_label_digits", pin)); page.Children.Add(Controls.Field("pin_confirm", confirm));
-        var error = Controls.Error();
-        page.Children.Add(Controls.Button("pin_save", async () =>
-        {
-            if (!PinHasher.IsValidPin(pin.Password)) { error.Text = Strings.Current.pin_error_invalid; pin.Focus(); return; }
-            if (pin.Password != confirm.Password) { error.Text = Strings.Current.pin_error_mismatch; confirm.Focus(); return; }
-            await runtime.Client.Call<object>("setPin", new SetPinRequest(pin.Password, parentToken));
-            pin.Clear(); confirm.Clear(); subpage = ""; Updated();
-        }, error, true));
-        page.Children.Add(error);
-        page.Children.Add(Controls.Button(screen == "pin" ? "pin_skip" : "action_back", async () =>
-        {
-            if (screen == "pin") await runtime.Client.Call<object>("setOnboardingStep", new SetOnboardingStepRequest("done"));
-            else { subpage = ""; Updated(); }
-        }, error));
-        return page;
-    }
     private UIElement Home()
     {
         var page = new StackPanel();
         var title = Controls.Value("", 28); title.FontWeight = FontWeights.SemiBold;
         var device = Controls.Value(); device.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         page.Children.Add(title); page.Children.Add(device);
-        var warning = Controls.Card(Controls.Text("notification_incomplete_title", 16), Controls.Text("home_incomplete_text", 13, true), Controls.Button("home_fix_permissions", () => { subpage = "review"; Updated(); }));
-        warning.SetResourceReference(Border.BorderBrushProperty, "WarningBrush"); page.Children.Add(warning);
+        var protection = Controls.Value("", 20); protection.FontWeight = FontWeights.SemiBold;
+        var incomplete = Controls.Text("home_incomplete_text", 13);
+        var fix = Controls.Button("home_fix_permissions", () => { subpage = "review"; Updated(); });
+        var reactivate = Controls.Button("protection_reactivate", async () => await runtime.Client.Call<object>("reactivate", new ReactivateRequest()));
+        var protectionCard = Controls.Card(Controls.Text("home_protection", 13), protection, incomplete, fix, reactivate);
+        page.Children.Add(protectionCard);
         var remaining = Controls.Value("", 40); remaining.FontWeight = FontWeights.SemiBold;
         var used = Controls.Value(); used.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         var holiday = Controls.Text("home_holiday", 13); holiday.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
-        page.Children.Add(Controls.Card(Controls.Text("home_time_left", 13, true), remaining, used, holiday));
+        var bonuses = Controls.Value("", 13); bonuses.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        page.Children.Add(Controls.Card(Controls.Text("home_time_left", 13, true), remaining, used, holiday, bonuses));
         var hours = Controls.Value("", 20); var schedules = Controls.Value(); schedules.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         page.Children.Add(Controls.Card(Controls.Text("home_allowed_hours", 13, true), hours, schedules));
-        var protection = Controls.Value("", 20);
-        var reactivate = Controls.Button("protection_reactivate", async () => await runtime.Client.Call<object>("reactivate", new ReactivateRequest()));
-        page.Children.Add(Controls.Card(Controls.Text("home_protection", 13, true), protection, reactivate));
-        page.Children.Add(Controls.Button("parent_area_title", () => ((App)Application.Current).Unlock(this, "parentArea", (token, code) =>
+        page.Children.Add(Controls.GuardianButton(() => ((App)Application.Current).Unlock(this, "parentArea", token =>
         {
             if (token is null) return;
-            parentToken = token; parentCode = code; parentExpiry = Environment.TickCount64 + 15 * 60_000; subpage = ""; Updated();
+            parentToken = token; parentExpiry = Environment.TickCount64 + 15 * 60_000; subpage = ""; Updated();
         })));
         updatePage = view =>
         {
             var s = Strings.Current; var a = view.Allowance;
             title.Text = view.ChildName.Length == 0 ? s.home_title_anonymous : s.Format("home_title", view.ChildName);
             device.Text = s.Format("home_device", view.DeviceName);
-            warning.Visibility = view.ProtectionIncomplete ? Visibility.Visible : Visibility.Collapsed;
+            incomplete.Visibility = fix.Visibility = view.ProtectionIncomplete ? Visibility.Visible : Visibility.Collapsed;
             remaining.Text = a is null ? s.loading_value : Controls.Duration(a.RemainingSeconds);
             used.Text = a is null ? "" : a.ExtraSeconds > 0
                 ? s.Format("home_used_with_extra", Controls.Duration(a.UsedSeconds), Controls.Duration(a.LimitSeconds + a.ExtraSeconds), Controls.Duration(a.ExtraSeconds))
                 : s.Format("home_used", Controls.Duration(a.UsedSeconds), Controls.Duration(a.LimitSeconds));
             holiday.Visibility = a?.Holiday == true ? Visibility.Visible : Visibility.Collapsed;
+            bonuses.Text = view.Bonuses is { } b ? Controls.Bonus("bonus_home", b.Period, b.Remaining, b.Count) : "";
+            bonuses.Visibility = view.Bonuses is null ? Visibility.Collapsed : Visibility.Visible;
             hours.Text = a?.Window is { } w ? s.Format("time_range", Controls.Clock(w.Start), Controls.Clock(w.End)) : s.home_any_time;
             schedules.Text = view.ActiveSchedules.Count == 0 ? "" : s.Format("home_active_schedule", string.Join(", ", view.ActiveSchedules));
             protection.Text = view.Protection.Active ? view.ProtectionIncomplete ? s.home_protection_incomplete : s.home_protection_active
                 : view.Protection.ReactivateAt is { } at ? s.Format("home_protection_paused_until", Controls.Reactivation(at, view.Timezone)) : s.home_protection_paused;
-            protection.SetResourceReference(TextBlock.ForegroundProperty, view.Protection.Active && !view.ProtectionIncomplete ? "SuccessBrush" : "WarningBrush");
+            Controls.Tint(protectionCard, view.Protection.Active && !view.ProtectionIncomplete ? "SuccessTintBrush" : "WarningTintBrush");
             reactivate.Visibility = view.Protection.Active ? Visibility.Collapsed : Visibility.Visible;
         };
         return page;
@@ -303,15 +284,7 @@ internal sealed class MainWindow : Window
     {
         var page = Controls.Page("parent_area_title", "parent_area_subtitle");
         page.Children.Add(Controls.Card(Controls.Text("parent_permissions_text", 14, true), Controls.Button("parent_permissions_review", () => { subpage = "review"; Updated(); })));
-        var pinStatus = Controls.Value();
         var error = Controls.Error();
-        var changePin = Controls.Button(runtime.View.HasPin ? "pin_change" : "pin_set", () => { subpage = "editPin"; Updated(); });
-        var clearPin = Controls.Button("pin_remove", async () =>
-        {
-            await runtime.Client.Call<object>("clearPin", new ClearPinRequest(parentToken!));
-            error.Text = Strings.Current.pin_removed;
-        }, error);
-        page.Children.Add(Controls.Card(pinStatus, changePin, clearPin));
         var syncStatus = Controls.Error();
         page.Children.Add(Controls.Card(Controls.Text("parent_sync_title", 16), Controls.Text("parent_sync_text", 13, true), Controls.Button("parent_sync_force", async () =>
         {
@@ -322,20 +295,14 @@ internal sealed class MainWindow : Window
         page.Children.Add(Controls.Card(Controls.Text("parent_unlink_title", 16), Controls.Text("parent_unlink_text", 13, true)));
         page.Children.Add(error);
         page.Children.Add(Controls.Button("parent_area_close", LeaveParent, error, true));
-        updatePage = view =>
-        {
-            pinStatus.Text = view.HasPin ? Strings.Current.parent_pin_configured : Strings.Current.parent_pin_none;
-            clearPin.Visibility = view.HasPin ? Visibility.Visible : Visibility.Collapsed;
-            Controls.Bind(changePin, ContentControl.ContentProperty, view.HasPin ? "pin_change" : "pin_set");
-        };
         return page;
     }
     internal async Task LeaveParent()
     {
         var token = parentToken;
         parentToken = null; subpage = "";
-        pendingReactivation |= parentCode;
-        parentCode = false;
+        // Entering the guardian area paused protection, so leaving it resumes protection.
+        pendingReactivation |= token is not null;
         if (token is not null)
         {
             try { await runtime.Client.Call<object>("leaveParentArea", new LeaveParentAreaRequest(token)); pendingReactivation = false; }

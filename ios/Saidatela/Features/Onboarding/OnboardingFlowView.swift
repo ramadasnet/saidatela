@@ -1,13 +1,12 @@
 import SwiftUI
 import SaidatelaCore
 
-/// Steps shown right after pairing: permissions, NextDNS instructions (when enabled) and the optional PIN.
+/// Steps shown right after pairing: permissions and NextDNS instructions (when enabled).
 struct OnboardingFlowView: View {
     /// Onboarding steps in order.
     enum Step: Hashable {
         case permissions
         case nextDns
-        case pin
     }
 
     @EnvironmentObject private var model: AppModel
@@ -20,21 +19,19 @@ struct OnboardingFlowView: View {
                 case .permissions:
                     PermissionsView(onContinue: advanceFromPermissions)
                 case .nextDns:
-                    NextDnsSetupView(onContinue: { step = .pin })
-                case .pin:
-                    PinSetupView(onFinished: { model.completeOnboarding() })
+                    NextDnsSetupView(onContinue: { model.completeOnboarding() })
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
         }
     }
 
-    /// Skips the NextDNS step when the integration is not enabled for this child.
+    /// Finishes right away when the NextDNS integration is not enabled for this child.
     private func advanceFromPermissions() {
         if model.state?.config.nextDns?.isEffective == true {
             step = .nextDns
         } else {
-            step = .pin
+            model.completeOnboarding()
         }
     }
 }

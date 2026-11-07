@@ -9,7 +9,7 @@ import SaidatelaCore
 /// from here (`SyncBridge`) because the app itself may not wake up for hours.
 final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
     private let container = SharedContainer.shared
-    private lazy var scheduler = ActivityScheduler(container: container)
+    private lazy var scheduler = ActivityScheduler(container: container, runsInMonitorExtension: true)
     private lazy var sync = SyncBridge(container: container)
     private lazy var enforcer: Enforcer = {
         let enforcer = Enforcer(container: container, scheduler: scheduler)

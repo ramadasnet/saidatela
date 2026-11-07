@@ -65,11 +65,11 @@ object AppGraph {
     val settingsGuard: SettingsGuard by lazy { SettingsGuard(application.getString(R.string.app_name), application.getString(R.string.accessibility_service_label)) }
 
     val usageSession: UsageSession by lazy { UsageSession(usageStore, stateStore) }
-    val enforcement: EnforcementController by lazy { EnforcementController(AndroidEnforcementHost(application, permissions, inventory, notifications), policyEngine, stateStore, usageSession) }
+    val enforcement: EnforcementController by lazy { EnforcementController(AndroidEnforcementHost(application, permissions, inventory, notifications), policyEngine, stateStore, usageSession) { settingsGuard.inGrace } }
 
     val unlinker: Unlinker by lazy { Unlinker(application, secureStore, stateStore, usageSession, queueStore, notifications, scheduler, enforcement) }
     val events: EventReporter by lazy { EventReporter(api, queueStore) { unlinker.unlink("401 on events") } }
-    val protection: ProtectionManager by lazy { ProtectionManager(application, api, secureStore, stateStore, scheduler) { unlinker.unlink("401 on protection") } }
+    val protection: ProtectionManager by lazy { ProtectionManager(application, api, stateStore, scheduler) { unlinker.unlink("401 on protection") } }
     val location: LocationReporter by lazy { LocationReporter(application, api, permissions) }
     val sync: SyncManager by lazy {
         SyncManager(application, api, secureStore, stateStore, queueStore, usageSession, protection, events, notifications, inventory, location, enforcement, deviceInfo, foreground, unlinker, permissions) { networkSnapshotProvider() }

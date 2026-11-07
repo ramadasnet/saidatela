@@ -31,7 +31,6 @@ data class HeartbeatRequest(
     val network: NetworkInfo? = null,
     val vpn: VpnInfo? = null,
     val protection: ProtectionReport? = null,
-    val pinConfigured: Boolean = false,
     val appVersion: String? = null,
     val osVersion: String? = null,
     val missingPermissions: List<String>? = null
@@ -122,14 +121,7 @@ data class PushTokenRequest(
     val provider: String = "fcm"
 )
 
-/** Body of POST /api/device/deactivate (online code). */
-@Serializable
-data class DeactivateRequest(
-    val code: String,
-    val reactivateAfterMinutes: Int? = null
-)
-
-/** Body of POST /api/device/protection (offline PIN and re-enabling). */
+/** Body of POST /api/device/protection (guardian code pause and re-enabling). */
 @Serializable
 data class ProtectionRequest(
     val active: Boolean,
@@ -137,7 +129,7 @@ data class ProtectionRequest(
     val reactivateAfterMinutes: Int? = null
 )
 
-/** Response of the deactivation and protection endpoints. */
+/** Response of POST /api/device/protection. */
 @Serializable
 data class ProtectionResponse(
     val protection: ProtectionState

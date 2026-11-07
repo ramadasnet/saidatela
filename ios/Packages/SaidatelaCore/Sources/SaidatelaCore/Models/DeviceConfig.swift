@@ -14,10 +14,12 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
     public var schedules: [Schedule]
     /// Server-configured choices displayed by the extra-time request control.
     public var extraTimePresets: [Int]
+    /// Self-service time bonuses configured by the guardians, nil when the child has none.
+    public var bonuses: BonusConfig?
 
     // MARK: - Init
 
-    public init(dailyLimitMinutes: [Weekday: Int?] = [:], windows: [Weekday: TimeWindow?] = [:], holiday: HolidayConfig? = nil, apps: [AppPolicyEntry] = [], system: SystemConfig = SystemConfig(), nextDns: NextDnsConfig? = nil, schedules: [Schedule] = [], extraTimePresets: [Int] = []) {
+    public init(dailyLimitMinutes: [Weekday: Int?] = [:], windows: [Weekday: TimeWindow?] = [:], holiday: HolidayConfig? = nil, apps: [AppPolicyEntry] = [], system: SystemConfig = SystemConfig(), nextDns: NextDnsConfig? = nil, schedules: [Schedule] = [], extraTimePresets: [Int] = [], bonuses: BonusConfig? = nil) {
         self.dailyLimitMinutes = dailyLimitMinutes
         self.windows = windows
         self.holiday = holiday
@@ -26,12 +28,13 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
         self.nextDns = nextDns
         self.schedules = schedules
         self.extraTimePresets = extraTimePresets
+        self.bonuses = bonuses
     }
 
     // MARK: - Codable
 
     private enum CodingKeys: String, CodingKey {
-        case dailyLimitMinutes, windows, holiday, apps, system, nextDns, schedules, extraTimePresets
+        case dailyLimitMinutes, windows, holiday, apps, system, nextDns, schedules, extraTimePresets, bonuses
     }
 
     public init(from decoder: Decoder) throws {
@@ -57,6 +60,7 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
         nextDns = try c.decodeIfPresent(NextDnsConfig.self, forKey: .nextDns)
         schedules = try c.decodeIfPresent([Schedule].self, forKey: .schedules) ?? []
         extraTimePresets = try c.decodeIfPresent([Int].self, forKey: .extraTimePresets) ?? []
+        bonuses = try c.decodeIfPresent(BonusConfig.self, forKey: .bonuses)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -73,6 +77,7 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
         try c.encodeIfPresent(nextDns, forKey: .nextDns)
         try c.encode(schedules, forKey: .schedules)
         try c.encode(extraTimePresets, forKey: .extraTimePresets)
+        try c.encodeIfPresent(bonuses, forKey: .bonuses)
     }
 
     // MARK: - Lookups
@@ -121,6 +126,33 @@ public struct HolidayConfig: Codable, Equatable, Sendable {
     public func isActive(on date: LocalDate) -> Bool {
         guard enabled, let start = startDate, let end = endDate else { return false }
         return date >= start && date <= end
+    }
+}
+
+/// Period over which time bonuses are counted. Unknown periods decode as `.unknown`.
+public enum BonusPeriod: String, Codable, Equatable, Sendable {
+    case week
+    case month
+    case unknown
+
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = BonusPeriod(rawValue: raw) ?? .unknown
+    }
+}
+
+/// Time bonuses: `count` bonuses per `period`, each adding `minutes` of extra time, at most `maxPerDay` per day.
+public struct BonusConfig: Codable, Equatable, Sendable {
+    public var count: Int
+    public var period: BonusPeriod
+    public var minutes: Int
+    public var maxPerDay: Int
+
+    public init(count: Int, period: BonusPeriod, minutes: Int, maxPerDay: Int) {
+        self.count = count
+        self.period = period
+        self.minutes = minutes
+        self.maxPerDay = maxPerDay
     }
 }
 

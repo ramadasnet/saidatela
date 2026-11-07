@@ -70,7 +70,10 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
         }
     }
 
+    // Back from Settings (or a permission dialog): end the grace so Settings is guarded and blocked again. The next
+    // Grant tap opens a new one.
     LifecycleResumeEffect(Unit) {
+        AppGraph.settingsGuard.revokeGrace()
         refresh()
         onPauseOrDispose { }
     }
@@ -78,7 +81,10 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     val runtimeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
     val activityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
 
-    /** Opens the right flow for a permission. Settings screens about Saidatela are allowed during the grace period. */
+    /**
+     * Opens the right flow for a permission. The grace granted first lets Settings, the permission dialogs and the VPN
+     * consent through the enforcement and the settings guard until the user comes back.
+     */
     fun request(item: PermissionStatus) {
         AppGraph.settingsGuard.grantGrace()
         when (item.kind) {

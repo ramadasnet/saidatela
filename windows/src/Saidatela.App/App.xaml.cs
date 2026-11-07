@@ -96,13 +96,13 @@ public partial class App : Application
         }
         var previous = tray.ContextMenuStrip; tray.ContextMenuStrip = menu; previous?.Dispose();
     }
-    internal void Unlock(Window owner, string purpose, Action<string?, bool> unlocked)
+    internal void Unlock(Window owner, string purpose, Action<string?> unlocked)
     {
         if (runtime is null || Modal) return;
         Modal = true;
         try
         {
-            var dialog = new UnlockWindow(runtime, purpose, (token, code) => { overlays?.Pause(); unlocked(token, code); }) { Owner = owner };
+            var dialog = new UnlockWindow(runtime, purpose, token => { overlays?.Pause(); unlocked(token); }) { Owner = owner };
             dialog.ShowDialog();
         }
         finally { Modal = false; }

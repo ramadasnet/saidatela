@@ -12,12 +12,14 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.data.api.ApiException
+import net.ramadasnet.saidatela.data.model.GuardianCodeConfig
 import net.ramadasnet.saidatela.data.model.TimeRequestBody
 import net.ramadasnet.saidatela.domain.BlockReason
 import net.ramadasnet.saidatela.ui.screens.BlockedScreen
@@ -25,7 +27,7 @@ import net.ramadasnet.saidatela.ui.theme.SaidatelaTheme
 
 /**
  * Full screen "Blocked" view shown on top of blocked apps (and the lock screen). Back is disabled; the activity
- * closes itself as soon as the EnforcementController lifts the block. Hosts the hidden PIN / online code forms.
+ * closes itself as soon as the EnforcementController lifts the block. Hosts the guardian code form.
  */
 class BlockedActivity : ComponentActivity() {
 
@@ -56,16 +58,18 @@ class BlockedActivity : ComponentActivity() {
         })
 
         setContent {
+            val state by AppGraph.stateStore.state.collectAsStateWithLifecycle()
             SaidatelaTheme(darkTheme = true) {
                 BlockedScreen(
                     reason = reason,
-                    hasPin = AppGraph.protection.hasPin,
-                    onPinUnlock = { pin, minutes -> AppGraph.protection.disableWithPin(pin, minutes).also { if (it.isSuccess) finishBlock() } },
-                    onCodeUnlock = { code, minutes -> AppGraph.protection.disableWithCode(code, minutes).also { if (it.isSuccess) finishBlock() } },
+                    digits = state?.guardianCode?.digits ?: GuardianCodeConfig().digits,
+                    onUnlock = { code, minutes -> AppGraph.protection.pauseWithGuardianCode(code, minutes).also { if (it.isSuccess) finishBlock() } },
                     onOpenApp = { openMainApp() },
-                    presets = AppGraph.stateStore.current?.config?.extraTimePresets.orEmpty(),
+                    presets = state?.config?.extraTimePresets.orEmpty(),
                     onRequestTime = { minutes -> requestTime(minutes) },
-                    onRefreshRequest = { currentRequest() }
+                    onRefreshRequest = { currentRequest() },
+                    bonuses = state?.bonuses,
+                    onUseBonus = { AppGraph.sync.useBonus() }
                 )
             }
         }

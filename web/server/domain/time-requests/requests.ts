@@ -27,7 +27,9 @@ import logger from "../../utils/logger"
 import {parseId} from "../../utils/object-id"
 import {getSettings} from "../../utils/settings"
 import type {AuthContext} from "../auth/session"
+import {bonusesUsedUp, getBonusStatus} from "../children/bonuses"
 import {enqueueTimeRequestExtraTime} from "../devices/commands"
+import {currentChildConfig} from "../devices/state"
 import {recordEvent, recordEventOnce} from "../events/record"
 import {sendMail} from "../mail/send"
 import {timeRequestEmail, type TimeRequestRedirect} from "../mail/templates"
@@ -103,6 +105,11 @@ export async function createTimeRequest(family: Doc<FamilyDocument>, child: Doc<
         throw localizedError(400, "server.errors.extraTimePreset", {presets: presets.join(", ")})
     }
     const today = localDate(new Date(), family.timezone)
+    // A child who used every time bonus of the week or month cannot ask the guardians for more time.
+    const bonuses = await getBonusStatus(child._id, await currentChildConfig(child, today), today)
+    if (bonusesUsedUp(bonuses)) {
+        throw localizedError(409, bonuses!.period === "week" ? "server.errors.timeRequestBonusesUsedUpWeek" : "server.errors.timeRequestBonusesUsedUpMonth")
+    }
     let request: Doc<TimeRequestDocument>
     let token: string
     // The unique (child_id, pending_date) index makes this safe across concurrently running

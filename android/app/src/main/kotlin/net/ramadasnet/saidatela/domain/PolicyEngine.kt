@@ -49,6 +49,9 @@ data class PolicyInput(
         /** App stores (Play Store and Galaxy Store). */
         val DEFAULT_STORE_PACKAGES: Set<String> = setOf("com.android.vending", "com.sec.android.app.samsungapps")
 
+        /** System VPN consent dialog: it can only grant the VPN consent Saidatela needs for NextDNS. */
+        const val VPN_DIALOGS_PACKAGE = "com.android.vpndialogs"
+
         /** System packages that are never blocked nor counted (system UI, permission dialogs, keyboards). */
         val DEFAULT_EXEMPT_PACKAGES: Set<String> = setOf(
             "com.android.systemui",

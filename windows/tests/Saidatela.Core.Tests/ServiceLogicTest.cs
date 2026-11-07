@@ -28,12 +28,12 @@ public sealed class ServiceLogicTest : IDisposable
     [Fact]
     public void CountsWallTimeOnceAcrossSessionsAndCapsGaps()
     {
-        controller.Tick(child, Tick(), false, true);
+        controller.Tick(child, Tick(), true);
         instant = 1000;
-        controller.Tick(child, Tick(), false, true);
-        controller.Tick(child with { SessionId = 2 }, Tick(), false, true);
+        controller.Tick(child, Tick(), true);
+        controller.Tick(child with { SessionId = 2 }, Tick(), true);
         instant = 20_000;
-        controller.Tick(child, Tick(), false, true);
+        controller.Tick(child, Tick(), true);
         controller.Persist();
         Assert.Equal(6, usage.Read().UsedSeconds);
         Assert.Equal(6, usage.Read().AppSeconds["chrome.exe"]);
@@ -45,9 +45,9 @@ public sealed class ServiceLogicTest : IDisposable
     [InlineData(false, 0, "explorer.exe")]
     public void LockedIdleAndExemptDoNotCount(bool locked, int idle, string app)
     {
-        controller.Tick(child, Tick(), false, true);
+        controller.Tick(child, Tick(), true);
         instant = 1000;
-        controller.Tick(child, Tick(app, locked, idle), false, true);
+        controller.Tick(child, Tick(app, locked, idle), true);
         controller.Persist();
         Assert.Equal(0, usage.Read().UsedSeconds);
     }
@@ -55,12 +55,12 @@ public sealed class ServiceLogicTest : IDisposable
     [Fact]
     public void LockedSecondSessionCannotConsumeTheActiveSessionsClock()
     {
-        controller.Tick(child, Tick(), false, true);
+        controller.Tick(child, Tick(), true);
         for (var i = 1; i <= 3; i++)
         {
             instant = i * 1000;
-            controller.Tick(child with { SessionId = 2 }, Tick(locked: true), false, true);
-            controller.Tick(child, Tick(), false, true);
+            controller.Tick(child with { SessionId = 2 }, Tick(locked: true), true);
+            controller.Tick(child, Tick(), true);
         }
         Assert.Equal(3, controller.Allowance()!.UsedSeconds);
     }
@@ -69,9 +69,9 @@ public sealed class ServiceLogicTest : IDisposable
     public void AdminNeverBlocksCountsOrCloses()
     {
         states.Save(states.Current! with { Config = new() { Apps = [new("chrome.exe", "block")] } });
-        controller.Tick(child with { IsAdmin = true }, Tick(), true, true);
+        controller.Tick(child with { IsAdmin = true }, Tick(), true);
         instant = 3000;
-        var result = controller.Tick(child with { IsAdmin = true }, Tick(), true, true);
+        var result = controller.Tick(child with { IsAdmin = true }, Tick(), true);
         Assert.Null(result.View.Block);
         Assert.Null(result.Close);
         Assert.True(result.View.IsAdminAccount);
@@ -83,10 +83,10 @@ public sealed class ServiceLogicTest : IDisposable
     public void AppBlockClosesButDeviceBlockOnExemptDoesNot()
     {
         states.Save(states.Current! with { Window = new("14:00", "15:00") });
-        var blocked = controller.Tick(child, Tick(), false, true);
+        var blocked = controller.Tick(child, Tick(), true);
         Assert.True(blocked.View.Block!.Close);
         Assert.NotNull(blocked.Close);
-        var exempt = controller.Tick(child, Tick("explorer.exe"), false, true);
+        var exempt = controller.Tick(child, Tick("explorer.exe"), true);
         Assert.False(exempt.View.Block!.Close);
         Assert.Null(exempt.Close);
         states.UpdateProtection(new(false));
@@ -97,23 +97,23 @@ public sealed class ServiceLogicTest : IDisposable
     public void OwnOverlayKeepsActiveBlockAndPolicyChangesLiftIt()
     {
         states.Save(states.Current! with { Config = new() { Apps = [new("chrome.exe", "block")] } });
-        Assert.True(controller.Tick(child, Tick(), false, true).View.Block!.Close);
-        var overlay = controller.Tick(child, Tick("saidatela.exe"), false, true);
+        Assert.True(controller.Tick(child, Tick(), true).View.Block!.Close);
+        var overlay = controller.Tick(child, Tick("saidatela.exe"), true);
         Assert.False(overlay.View.Block!.Close);
         Assert.Equal(BlockReason.AppBlocked, overlay.View.Block.Reason);
         Assert.Null(overlay.Close);
         states.Save(states.Current! with { Config = new() });
-        Assert.Null(controller.Tick(child, Tick("saidatela.exe"), false, true).View.Block);
+        Assert.Null(controller.Tick(child, Tick("saidatela.exe"), true).View.Block);
     }
 
     [Fact]
     public void AllowedAppLiftsActiveBlockButAnotherSessionNeverInheritsIt()
     {
         states.Save(states.Current! with { Config = new() { Apps = [new("chrome.exe", "block")] } });
-        controller.Tick(child, Tick(), false, true);
-        Assert.Null(controller.Tick(child with { SessionId = 2 }, Tick("saidatela.exe"), false, true).View.Block);
-        Assert.Null(controller.Tick(child, Tick("notepad.exe"), false, true).View.Block);
-        Assert.Null(controller.Tick(child, Tick("saidatela.exe"), false, true).View.Block);
+        controller.Tick(child, Tick(), true);
+        Assert.Null(controller.Tick(child with { SessionId = 2 }, Tick("saidatela.exe"), true).View.Block);
+        Assert.Null(controller.Tick(child, Tick("notepad.exe"), true).View.Block);
+        Assert.Null(controller.Tick(child, Tick("saidatela.exe"), true).View.Block);
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class ServiceLogicTest : IDisposable
         Assert.Equal(0, controller.Allowance()!.UsedSeconds);
         controller.Clear();
         states.Clear();
-        Assert.False(controller.Tick(child, Tick(), false, false).View.Paired);
+        Assert.False(controller.Tick(child, Tick(), false).View.Paired);
         Assert.Equal(0, usage.Read().UsedSeconds);
     }
 
@@ -134,13 +134,13 @@ public sealed class ServiceLogicTest : IDisposable
     public void TokensAreRandomBoundToUserAndSessionExpireAndConsume()
     {
         var access = new ParentAccess(() => instant);
-        var token = access.Issue(child, true);
-        Assert.True(access.Require(child, token));
+        var token = access.Issue(child);
+        access.Require(child, token);
         Assert.Throws<UnauthorizedAccessException>(() => access.Require(child with { SessionId = 2 }, token));
         Assert.Throws<UnauthorizedAccessException>(() => access.Require(child with { UserSid = "other" }, token));
-        Assert.True(access.Require(child, token, true));
+        access.Require(child, token, true);
         Assert.Throws<UnauthorizedAccessException>(() => access.Require(child, token));
-        var next = access.Issue(child, false);
+        var next = access.Issue(child);
         Assert.NotEqual(token, next);
         instant = 15 * 60_000;
         Assert.Throws<UnauthorizedAccessException>(() => access.Require(child, next));
@@ -150,13 +150,13 @@ public sealed class ServiceLogicTest : IDisposable
     [Fact]
     public void SyncAnchorsTheSentUsageNotTicksDuringTheRequest()
     {
-        controller.Tick(child, Tick(), false, true);
+        controller.Tick(child, Tick(), true);
         instant = 1000;
-        controller.Tick(child, Tick(), false, true);
+        controller.Tick(child, Tick(), true);
         controller.Persist();
         var sent = usage.Read();
         instant = 3000;
-        controller.Tick(child, Tick(), false, true);
+        controller.Tick(child, Tick(), true);
         var response = states.Current! with { Allowance = new("2026-05-04", 3600, UsedSeconds: 1) };
         states.SaveServerState(response);
         controller.MarkSynced(response, sent.UsedSeconds, sent.Date);
@@ -167,44 +167,44 @@ public sealed class ServiceLogicTest : IDisposable
     public void MissingForegroundAndAllowAlwaysDoNotCountWhilePausedAppsStillCount()
     {
         states.Save(states.Current! with { Config = new() { Apps = [new("chrome.exe", "allow_always")] } });
-        controller.Tick(child, Tick(), false, true);
+        controller.Tick(child, Tick(), true);
         instant = 1000;
-        controller.Tick(child, new(null, 0, false, "en"), false, true);
+        controller.Tick(child, new(null, 0, false, "en"), true);
         instant = 2000;
-        controller.Tick(child, Tick(), false, true);
+        controller.Tick(child, Tick(), true);
         Assert.Equal(0, controller.Allowance()!.UsedSeconds);
         states.UpdateProtection(new(false));
         instant = 3000;
-        controller.Tick(child, Tick("game.exe"), false, true);
+        controller.Tick(child, Tick("game.exe"), true);
         Assert.Equal(1, controller.Allowance()!.UsedSeconds);
     }
 
     [Fact]
-    public void ClearingAccessRevokesCapabilitiesAndMalformedPinsConsumeAttempts()
+    public void ClearingAccessRevokesCapabilitiesAndRejectedCodesConsumeAttempts()
     {
         var access = new ParentAccess(() => instant);
-        var token = access.Issue(child, false);
+        var token = access.Issue(child);
         access.Clear();
         Assert.Throws<UnauthorizedAccessException>(() => access.Require(child, token));
-        for (var i = 0; i < 5; i++) Assert.Equal("wrong_pin", Assert.Throws<InvalidOperationException>(() => access.VerifyPin("", _ => true)).Message);
-        Assert.Equal("pin_locked", Assert.Throws<InvalidOperationException>(() => access.VerifyPin("1234", _ => true)).Message);
+        for (var i = 0; i < 5; i++) Assert.Equal("wrong_guardian_code", Assert.Throws<InvalidOperationException>(() => access.VerifyGuardianCode(() => null)).Message);
+        Assert.Equal("guardian_code_locked", Assert.Throws<InvalidOperationException>(() => access.VerifyGuardianCode(() => 1)).Message);
     }
 
     [Fact]
-    public void PinLockoutIsGlobalDoublesAndSuccessResets()
+    public void GuardianCodeLockoutIsGlobalDoublesAndSuccessResets()
     {
         var access = new ParentAccess(() => instant);
-        for (var i = 0; i < 5; i++) Assert.Throws<InvalidOperationException>(() => access.VerifyPin("0000", _ => false));
-        Assert.Equal("pin_locked", Assert.Throws<InvalidOperationException>(() => access.VerifyPin("1234", _ => true)).Message);
+        for (var i = 0; i < 5; i++) Assert.Throws<InvalidOperationException>(() => access.VerifyGuardianCode(() => null));
+        Assert.Equal("guardian_code_locked", Assert.Throws<InvalidOperationException>(() => access.VerifyGuardianCode(() => 1)).Message);
         instant = 30_000;
-        for (var i = 0; i < 5; i++) Assert.Throws<InvalidOperationException>(() => access.VerifyPin("0000", _ => false));
+        for (var i = 0; i < 5; i++) Assert.Throws<InvalidOperationException>(() => access.VerifyGuardianCode(() => null));
         instant = 60_000;
-        Assert.Equal("pin_locked", Assert.Throws<InvalidOperationException>(() => access.VerifyPin("1234", _ => true)).Message);
+        Assert.Equal("guardian_code_locked", Assert.Throws<InvalidOperationException>(() => access.VerifyGuardianCode(() => 1)).Message);
         instant = 90_000;
-        access.VerifyPin("1234", _ => true);
-        for (var i = 0; i < 5; i++) Assert.Throws<InvalidOperationException>(() => access.VerifyPin("0000", _ => false));
+        Assert.Equal(7, access.VerifyGuardianCode(() => 7));
+        for (var i = 0; i < 5; i++) Assert.Throws<InvalidOperationException>(() => access.VerifyGuardianCode(() => null));
         instant += 30_000;
-        access.VerifyPin("1234", _ => true);
+        access.VerifyGuardianCode(() => 1);
     }
 
     public void Dispose() { if (Directory.Exists(directory)) Directory.Delete(directory, true); }

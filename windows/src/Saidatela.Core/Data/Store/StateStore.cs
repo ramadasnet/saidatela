@@ -12,13 +12,14 @@ public record StoredState
     public long Generation { get; init; }
     public long ProtectionRetryAt { get; init; }
     public long ProtectionBackoffMillis { get; init; } = 30_000;
+    public long? GuardianCodeCounter { get; init; }
 }
 
-/// <summary>Cached state and local protection reports share one atomic file to prevent lost PIN pauses.</summary>
+/// <summary>Cached state and local protection reports share one atomic file to prevent lost guardian code pauses.</summary>
 public sealed class StateStore(string directory)
 {
     private readonly JsonFile<StoredState> file = new(directory, "state.json");
-    public const string StepPermissions = "permissions", StepPin = "pin", StepDone = "done";
+    public const string StepPermissions = "permissions", StepDone = "done";
     public DeviceState? Current => Read();
     public DeviceState? Read() => file.Read().State;
     public void Save(DeviceState state) => file.Update(s => s with { State = state, SavedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
@@ -34,7 +35,7 @@ public sealed class StateStore(string directory)
     }
     public void UpdateProtection(ProtectionState protection) =>
         file.Update(s => s.State is null ? s : s with { State = s.State with { Protection = protection } });
-    public long ApplyLocalProtection(ProtectionState protection, ProtectionRequest pending)
+    public long ApplyLocalProtection(ProtectionState protection, ProtectionRequest pending, long? guardianCodeCounter = null)
     {
         long generation = 0;
         file.Update(s =>
@@ -45,6 +46,7 @@ public sealed class StateStore(string directory)
                 State = s.State is null ? null : s.State with { Protection = protection },
                 Pending = new(generation, pending),
                 Generation = generation,
+                GuardianCodeCounter = guardianCodeCounter ?? s.GuardianCodeCounter,
                 SavedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
             };
         });
@@ -64,7 +66,9 @@ public sealed class StateStore(string directory)
             ProtectionBackoffMillis = Math.Min(30 * 60_000, s.ProtectionBackoffMillis * 2)
         });
     public void ResetProtectionRetry() => file.Update(s => s with { ProtectionRetryAt = 0, ProtectionBackoffMillis = 30_000 });
-    public string ReadOnboardingStep() => file.Read().OnboardingStep;
+    public long? GuardianCodeCounter() => file.Read().GuardianCodeCounter;
+    // Legacy steps (the removed "pin" step) count as finished onboarding.
+    public string ReadOnboardingStep() => file.Read().OnboardingStep == StepPermissions ? StepPermissions : StepDone;
     public void SetOnboardingStep(string step) => file.Update(s => s with { OnboardingStep = step });
     public long LastSyncAt() => file.Read().SavedAt;
     public void Clear() => file.Clear();

@@ -74,14 +74,32 @@ internal static class Controls
         return button;
     }
     internal static Button Button(string key, Action action, bool primary = false) => Button(key, () => { action(); return Task.CompletedTask; }, primary: primary);
+    /// <summary>Tonal "Guardian area" button with a lock icon; <paramref name="overlay"/> selects the dark blocked-screen variant.</summary>
+    internal static Button GuardianButton(Action action, bool overlay = false)
+    {
+        var button = Button("parent_area_title", action);
+        var label = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+        Bind(label, TextBlock.TextProperty, "parent_area_title");
+        var icon = new TextBlock { Text = "\uE72E", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontWeight = FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        button.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, label } };
+        Bind(button, AutomationProperties.NameProperty, "parent_area_title");
+        button.SetResourceReference(FrameworkElement.StyleProperty, overlay ? "OverlayTonalButton" : "TonalButton");
+        return button;
+    }
+    /// <summary>Card whose background is tinted with a status colour (SuccessTintBrush, WarningTintBrush).</summary>
+    internal static void Tint(Border card, string brush)
+    {
+        card.SetResourceReference(Border.BackgroundProperty, brush);
+        card.SetResourceReference(Border.BorderBrushProperty, brush);
+    }
     internal static string ErrorText(Exception error) => error switch
     {
         ServiceError e => e.Message switch
         {
-            "wrong_pin" => S.error_wrong_pin,
-            "pin_locked" or "retry_later" => S.error_too_many_attempts,
+            "wrong_guardian_code" => S.error_guardian_code_wrong,
+            "guardian_code_missing" => S.error_guardian_code_missing,
+            "guardian_code_locked" or "retry_later" => S.error_too_many_attempts,
             "parent_token_required" => S.parent_session_expired,
-            "invalid_pin" => S.pin_error_invalid,
             "invalid_origin" => S.pairing_invalid_server,
             "invalid_code" => S.error_invalid_code,
             "not_paired" => S.error_service,
@@ -99,6 +117,8 @@ internal static class Controls
         return value >= 3600 ? S.Format("duration_hours_minutes", value / 3600, value % 3600 / 60)
             : value >= 60 ? S.Format("duration_minutes", value / 60) : S.Format("duration_seconds", value);
     }
+    /// <summary>Formats a time bonus text in its "_week" or "_month" variant.</summary>
+    internal static string Bonus(string key, string period, params object?[] args) => S.Format(key + (period == "week" ? "_week" : "_month"), args);
     internal static string Clock(string clock) => TimeRules.ParseClock(clock) is { } time
         ? (time == TimeOnly.MaxValue ? TimeOnly.MinValue : time).ToString("t", S.Culture) : clock;
     internal static string Reactivation(string? instant, string zone) => TimeRules.ParseInstant(instant) is { } parsed

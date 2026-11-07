@@ -95,12 +95,14 @@ class AndroidEnforcementHost(
 /**
  * Glue between the pure PolicyEngine and Android: gathers the inputs (state, usage, permissions, launcher), decides
  * for the foreground package, asks the accessibility service to go home and shows the BlockedActivity.
+ * `inPermissionGrace` is true while the permissions screen sent the user to grant a permission (SettingsGuard grace).
  */
 class EnforcementController(
     private val host: EnforcementHost,
     private val engine: PolicyEngine,
     private val stateStore: StateStore,
-    private val usage: UsageSession
+    private val usage: UsageSession,
+    private val inPermissionGrace: () -> Boolean = { false }
 ) {
     private val mutableActiveBlock = MutableStateFlow<ActiveBlock?>(null)
 
@@ -131,10 +133,15 @@ class EnforcementController(
     /** Evaluates a package with the current state. Without state nothing is enforced. */
     fun evaluate(packageName: String): Decision {
         val state = stateStore.current ?: return Decision.Allow(countsUsage = false)
+        // The permission flow opened from the permissions screen must work whatever the rules say (Settings blocked,
+        // time up, outside the window, schedules...), or a newly required permission could never be granted.
+        if (PERMISSION_FLOW_PACKAGES.contains(packageName) && inPermissionGrace()) return Decision.Allow(countsUsage = false)
+
         val exempt = isExempt(packageName)
 
-        // A missing required permission blocks everything except Settings (needed to restore it), the launcher and us.
-        if (protectionIncomplete && state.protection.active && state.restricted && !exempt && !PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName)) {
+        // A missing required permission blocks everything except Settings and the VPN consent dialog (needed to
+        // restore it), the launcher and us.
+        if (protectionIncomplete && state.protection.active && state.restricted && !exempt && !PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName) && packageName != PolicyInput.VPN_DIALOGS_PACKAGE) {
             return Decision.Block(BlockReason.PROTECTION_INCOMPLETE)
         }
 
@@ -247,5 +254,8 @@ class EnforcementController(
         private const val TAG = "Enforcement"
         private const val RELAUNCH_DEBOUNCE_MILLIS = 1_500L
         private const val LAUNCHER_REFRESH_MILLIS = 5 * 60_000L
+
+        /** Packages a permission request may open (the permission controllers are exempt anyway). */
+        private val PERMISSION_FLOW_PACKAGES = PolicyInput.DEFAULT_SETTINGS_PACKAGES + PolicyInput.VPN_DIALOGS_PACKAGE
     }
 }

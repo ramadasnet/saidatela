@@ -25,7 +25,7 @@ const rows: {id: RowId; android: Support; ios: Support; windows: Support; note?:
     {id: "location", android: "yes", ios: "yes", windows: "yes", note: true},
     {id: "timeline", android: "yes", ios: "partial", windows: "yes", note: true},
     {id: "tamper", android: "yes", ios: "partial", windows: "partial", note: true},
-    {id: "pin", android: "yes", ios: "yes", windows: "yes"},
+    {id: "guardianCode", android: "yes", ios: "yes", windows: "yes"},
     {id: "notifications", android: "yes", ios: "yes", windows: "yes"},
     {id: "mcp", android: "yes", ios: "yes", windows: "yes"}
 ]

@@ -9,18 +9,22 @@ public class StoreTest : IDisposable
     private readonly string directory = Path.Combine(Path.GetTempPath(), "saidatela-tests-" + Guid.NewGuid());
     private StateStore State => new(directory);
     private QueueStore Queue => new(directory);
-    private static readonly ProtectionState Pause = new(false, "2026-10-04T10:00:00Z", "pin", "2026-10-04T10:10:00Z");
-    private static readonly ProtectionRequest Report = new(false, "pin", 10);
+    private static readonly ProtectionState Pause = new(false, "2026-10-04T10:00:00Z", "code", "2026-10-04T10:10:00Z");
+    private static readonly ProtectionRequest Report = new(false, "code", 10);
     public void Dispose() { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
 
     [Fact]
     public void LocalPauseSurvivesOlderServerStateAndRestart()
     {
         State.Save(new());
-        State.ApplyLocalProtection(Pause, Report);
+        State.ApplyLocalProtection(Pause, Report, 42);
         State.SaveServerState(new());
+        State.ApplyLocalProtection(new(), new(true, "manual"));
+        Assert.Equal(42, State.GuardianCodeCounter());
+        State.ApplyLocalProtection(Pause, Report);
         Assert.Equal(Pause, State.Read()!.Protection);
         Assert.Equal(Report, State.PendingProtection());
+        Assert.Equal(42, State.GuardianCodeCounter());
     }
     [Fact]
     public void ServerWinsAfterReportDelivered()
@@ -140,8 +144,9 @@ public class StoreTest : IDisposable
     public void EmptyCorruptAndUnlinkStores()
     {
         Assert.Null(State.Read());
-        State.SetOnboardingStep(StateStore.StepDone);
+        State.SetOnboardingStep("pin");
         Assert.Equal(StateStore.StepDone, State.ReadOnboardingStep());
+        State.ApplyLocalProtection(Pause, Report, 7);
         Queue.SetLastSsid("Home");
         Queue.SetAppsSignature("apps");
         Queue.SetLastLocationAt(42);
@@ -154,6 +159,7 @@ public class StoreTest : IDisposable
         State.Clear();
         Queue.Clear();
         Assert.Equal(StateStore.StepPermissions, State.ReadOnboardingStep());
+        Assert.Null(State.GuardianCodeCounter());
         Assert.Null(Queue.LastSsid());
         Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
     }

@@ -6,7 +6,7 @@ import ptBR from "../shared/i18n/pt-BR"
 
 ;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string; message?: string}) => Object.assign(new Error(options.message ?? options.statusMessage), options)
 
-const {renderNotification} = await import("../server/domain/notifications/notify")
+const {localized, renderNotification} = await import("../server/domain/notifications/notify")
 const {localizedError, setLocaleResolver, tr} = await import("../server/utils/i18n")
 
 const dictionaries = {en, "pt-BR": ptBR, de} as const
@@ -98,7 +98,7 @@ describe("server translations", () => {
         expect(german.message).not.toBe(english.message)
         expect(german.message).not.toContain("{")
 
-        const pin = renderNotification({title: "server.notifications.pinUnlock.title", message: "server.notifications.pinUnlock.messageUntil", params: {device: "Pixel", reactivateAt: "2026-05-01T18:30:00.000Z"}}, "pt-BR", "America/Sao_Paulo")
+        const pin = renderNotification({title: "server.notifications.codeUnlock.title", message: "server.notifications.codeUnlock.message", params: {device: "Pixel", reactivateAt: "2026-05-01T18:30:00.000Z"}}, "pt-BR", "America/Sao_Paulo")
         expect(pin.message).toContain("Pixel")
         expect(pin.message).toContain("15:30")
         expect(pin.message).not.toContain("2026-05-01T")
@@ -109,5 +109,10 @@ describe("server translations", () => {
             expect(paired.message).toContain("Noah")
             expect(paired.message).not.toContain("{")
         }
+    })
+
+    test("a stored notification whose keys were removed falls back to its saved English text", () => {
+        const saved = {_id: "n1", familyId: "f1", type: "pin_unlock", title: "Device unblocked with PIN", message: "Pixel was unblocked with the offline PIN.", createdAt: new Date(), i18n: {title: "server.notifications.pinUnlock.title", message: "server.notifications.pinUnlock.messageManual", params: {device: "Pixel"}}}
+        expect(localized(saved as never, "de", "UTC")).toEqual({title: "Device unblocked with PIN", message: "Pixel was unblocked with the offline PIN."})
     })
 })

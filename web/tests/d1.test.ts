@@ -8,6 +8,7 @@ import {
     claimPromoExpiry,
     clearSchedulesIfUnentitled,
     compareAndSetChildConfig,
+    countBonusUses,
     completePromoExpiry,
     deleteUsageByChild,
     findUserByProvider,
@@ -15,6 +16,7 @@ import {
     getDevice,
     getFamily,
     grantRequestMinutes,
+    insertBonusUseWithinLimits,
     insertChild,
     insertDevice,
     insertFamily,
@@ -45,7 +47,8 @@ const config: ChildConfig = {
     apps: [],
     system: {settingsBlocked: false, storeBlocked: false},
     nextDns: null,
-    schedules: []
+    schedules: [],
+    bonuses: null
 }
 
 beforeAll(async () => {
@@ -87,7 +90,6 @@ describe("D1 constraints", () => {
             platform: "android",
             status: "pending",
             protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
-            pinConfigured: false,
             apps: [],
             allowAllAppsUntil: null,
             createdAt: now,
@@ -243,7 +245,6 @@ describe("D1 constraints", () => {
                 platform: "android",
                 status,
                 protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
-                pinConfigured: false,
                 apps: [],
                 allowAllAppsUntil: null,
                 createdAt: now,
@@ -276,7 +277,6 @@ describe("heartbeat missingPermissions", () => {
             platform: "ios",
             status: "active",
             protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
-            pinConfigured: false,
             apps: [],
             createdAt: now,
             updatedAt: now
@@ -304,7 +304,6 @@ describe("heartbeat missingPermissions", () => {
             platform: "windows",
             status: "active",
             protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
-            pinConfigured: false,
             apps: [],
             createdAt: now,
             updatedAt: now
@@ -312,5 +311,21 @@ describe("heartbeat missingPermissions", () => {
         await updateDevice(otherId, {lastHeartbeat: beat()})
         const other = await getDevice(otherId)
         expect("missingPermissions" in (other?.lastHeartbeat ?? {})).toBe(false)
+    })
+
+    test("time bonuses never exceed the period or daily limits", async () => {
+        const childId = createId()
+        const limits = {periodStart: "2026-11-01", periodEnd: "2026-11-30", perPeriod: 3, perDay: 2}
+        const use = (date: string) => insertBonusUseWithinLimits({id: createId(), familyId: createId(), childId, deviceId: createId(), date, minutes: 30, createdAt: new Date()}, limits)
+        expect(await use("2026-11-05")).toBe(true)
+        expect(await use("2026-11-05")).toBe(true)
+        expect(await use("2026-11-05")).toBe(false)
+        expect(await use("2026-11-06")).toBe(true)
+        expect(await use("2026-11-07")).toBe(false)
+        // A new period starts from zero again.
+        expect(await insertBonusUseWithinLimits({id: createId(), familyId: createId(), childId, deviceId: createId(), date: "2026-12-01", minutes: 30, createdAt: new Date()}, {...limits, periodStart: "2026-12-01", periodEnd: "2026-12-31"})).toBe(
+            true
+        )
+        expect(await countBonusUses(childId, "2026-11-01", "2026-11-30", "2026-11-05")).toEqual({inPeriod: 3, onDate: 2})
     })
 })

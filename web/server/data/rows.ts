@@ -4,7 +4,6 @@ import type {
     AuthProvider,
     ChildConfig,
     ChildDocument,
-    DeactivationCodeDocument,
     DeviceCommandDocument,
     DeviceCommandType,
     DeviceDocument,
@@ -277,7 +276,7 @@ export interface ChildRow {
 }
 
 export function childFromRow(row: ChildRow): Doc<ChildDocument> {
-    return {_id: row.id, familyId: row.family_id, name: row.name, color: row.color, config: JSON.parse(row.config) as ChildConfig, createdAt: new Date(row.created_at), updatedAt: new Date(row.updated_at)}
+    return {_id: row.id, familyId: row.family_id, name: row.name, color: row.color, config: {bonuses: null, ...(JSON.parse(row.config) as Omit<ChildConfig, "bonuses">)}, createdAt: new Date(row.created_at), updatedAt: new Date(row.updated_at)}
 }
 
 export interface DeviceRow {
@@ -296,7 +295,6 @@ export interface DeviceRow {
     push_token: string | null
     push_provider: string | null
     protection: string
-    pin_configured: number
     last_seen_at: string | null
     last_heartbeat: string | null
     last_location: string | null
@@ -319,7 +317,6 @@ export function deviceFromRow(row: DeviceRow): Doc<DeviceDocument> {
         platform: row.platform,
         status: row.status,
         protection: protectionFromJson(row.protection),
-        pinConfigured: Boolean(row.pin_configured),
         apps: jsonParse(row.apps, []) as InstalledApp[],
         allowAllAppsUntil: row.allow_all_apps_until ? new Date(row.allow_all_apps_until) : null,
         createdAt: new Date(row.created_at),
@@ -398,7 +395,8 @@ export function deviceInsert(device: Doc<DeviceDocument>): {columns: string; par
             device.pushToken ?? null,
             device.pushProvider ?? null,
             protectionToJson(device.protection),
-            device.pinConfigured ? 1 : 0,
+            // pin_configured: legacy column (the offline PIN was replaced by guardian codes).
+            0,
             device.lastSeenAt ? iso(device.lastSeenAt) : null,
             device.lastHeartbeat ? heartbeatToJson(device.lastHeartbeat) : null,
             device.lastLocation ? locationToJson(device.lastLocation) : null,
@@ -427,7 +425,6 @@ export interface DevicePatch {
     pushToken?: string | null
     pushProvider?: string | null
     protection?: ProtectionState
-    pinConfigured?: boolean
     lastSeenAt?: Date | null
     lastHeartbeat?: DeviceHeartbeatInfo | null
     lastLocation?: GeoLocation | null
@@ -472,9 +469,6 @@ export function deviceSet(patch: DevicePatch): {sql: string; params: (string | n
     assign("push_provider", patch.pushProvider, columns, params)
     if (patch.protection) {
         assign("protection", protectionToJson(patch.protection), columns, params)
-    }
-    if (patch.pinConfigured !== undefined) {
-        assign("pin_configured", patch.pinConfigured ? 1 : 0, columns, params)
     }
     assign("last_seen_at", dateColumn(patch.lastSeenAt), columns, params)
     if (patch.lastHeartbeat && patch.lastHeartbeat.missingPermissions === undefined) {
@@ -568,34 +562,6 @@ export function commandFromRow(row: DeviceCommandRow): Doc<DeviceCommandDocument
         command.error = row.error
     }
     return command
-}
-
-export interface DeactivationCodeRow {
-    id: string
-    family_id: string
-    device_id: string
-    code_hash: string
-    created_by_user_id: string
-    created_at: string
-    expires_at: string
-    used_at: string | null
-}
-
-export function deactivationFromRow(row: DeactivationCodeRow): Doc<DeactivationCodeDocument> {
-    const code: Doc<DeactivationCodeDocument> = {
-        _id: row.id,
-        familyId: row.family_id,
-        deviceId: row.device_id,
-        codeHash: row.code_hash,
-        createdByUserId: row.created_by_user_id,
-        createdAt: new Date(row.created_at),
-        expiresAt: new Date(row.expires_at)
-    }
-    const usedAt = dateOrUndefined(row.used_at)
-    if (usedAt) {
-        code.usedAt = usedAt
-    }
-    return code
 }
 
 export interface TimeRequestRow {

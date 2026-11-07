@@ -290,8 +290,9 @@ export async function purgeExpired(now = new Date()): Promise<void> {
     await execute(`DELETE FROM login_tokens WHERE expires_at <= ?`, [instant])
     await execute(`DELETE FROM oauth_transactions WHERE expires_at <= ?`, [instant])
     await execute(`DELETE FROM family_invites WHERE expires_at <= ?`, [instant])
-    await execute(`DELETE FROM deactivation_codes WHERE expires_at <= ?`, [ago(1)])
     await execute(`DELETE FROM time_requests WHERE expires_at <= ?`, [ago(1)])
+    // Longer than any bonus period (a calendar month).
+    await execute(`DELETE FROM bonus_uses WHERE created_at <= ?`, [ago(40)])
     await execute(`DELETE FROM device_commands WHERE created_at <= ?`, [ago(7)])
     await execute(`DELETE FROM events WHERE at <= ?`, [ago(retention.eventsRetentionDays)])
     await execute(`DELETE FROM usage_days WHERE updated_at <= ?`, [ago(retention.usageRetentionDays)])

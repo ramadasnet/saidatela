@@ -2,7 +2,6 @@ package net.ramadasnet.saidatela.system
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import java.security.MessageDigest
 import net.ramadasnet.saidatela.data.model.InstalledApp
@@ -11,21 +10,21 @@ import net.ramadasnet.saidatela.domain.PolicyInput
 /** Builds the list of user visible apps for PUT /api/device/apps. */
 class AppInventory(private val context: Context) {
 
-    /** Launchable non system apps plus the OS Settings and app stores when installed. */
+    /**
+     * Every app with a launcher entry, preinstalled system apps included (Chrome, YouTube, OEM apps...), plus the OS
+     * Settings and app stores when installed. Saidatela itself and the home launchers are left out.
+     */
     fun collect(): List<InstalledApp> {
         val pm = context.packageManager
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = pm.queryIntentActivities(launcherIntent, 0)
+        val excluded = launcherPackages() + context.packageName
 
         val apps = linkedMapOf<String, InstalledApp>()
         for (info in resolved) {
             val appInfo = info.activityInfo?.applicationInfo ?: continue
             val pkg = appInfo.packageName
-            if (pkg == context.packageName || apps.containsKey(pkg)) continue
-            val isSystem = appInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0
-            val isUpdatedSystem = appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
-            val isStoreOrSettings = PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(pkg) || PolicyInput.DEFAULT_STORE_PACKAGES.contains(pkg)
-            if (isSystem && !isUpdatedSystem && !isStoreOrSettings) continue
+            if (pkg in excluded || apps.containsKey(pkg)) continue
             apps[pkg] = InstalledApp(appId = pkg, name = appInfo.loadLabel(pm).toString(), version = versionOf(pm, pkg))
         }
 

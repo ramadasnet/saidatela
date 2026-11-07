@@ -20,7 +20,7 @@ watch(confirmButton, (button) => {
     <OverlayDialog v-if="pending" :title="pending.title" @close="settle(false)">
         <p class="confirm-message">{{ pending.message }}</p>
         <div class="form-actions">
-            <button ref="confirmButton" class="button" :class="pending.danger ? 'button-danger' : 'button-primary'" type="button" @click="settle(true)">{{ pending.title }}</button>
+            <button ref="confirmButton" class="button" :class="pending.danger ? 'button-danger' : 'button-primary'" type="button" @click="settle(true)">{{ pending.action ?? pending.title }}</button>
             <button class="button" type="button" @click="settle(false)">{{ t("dashboard.actions.cancel") }}</button>
         </div>
     </OverlayDialog>

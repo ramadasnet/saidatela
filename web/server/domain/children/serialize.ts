@@ -8,6 +8,7 @@ import {listDevicesByChild, listChildren} from "../../data/records"
 import {currentChildConfig} from "../devices/state"
 import {serializeDevice} from "../devices/serialize"
 import {getUsage} from "../usage/usage"
+import {getBonusStatus} from "./bonuses"
 
 // Merge the installed app lists of all devices into one list with the platforms each app was seen on.
 export function mergeInstalledApps(devices: DeviceDocument[]): ChildSummary["apps"] {
@@ -29,6 +30,7 @@ export function mergeInstalledApps(devices: DeviceDocument[]): ChildSummary["app
 export async function serializeChild(child: Doc<ChildDocument>, family: FamilyDocument): Promise<ChildSummary> {
     const today = localDate(new Date(), family.timezone)
     const [config, devices, usage] = await Promise.all([currentChildConfig(child, today), listDevicesByChild(child._id), getUsage(child._id, today)])
+    const bonuses = await getBonusStatus(child._id, config, today)
     const day = effectiveDay(config, today)
     return {
         id: child._id,
@@ -47,6 +49,7 @@ export async function serializeChild(child: Doc<ChildDocument>, family: FamilyDo
             remainingSeconds: remainingSeconds(day.dailyLimitMinutes, usage.extraMinutes, usage.usedSeconds)
         },
         apps: mergeInstalledApps(devices),
+        bonuses,
         createdAt: child.createdAt.toISOString(),
         updatedAt: child.updatedAt.toISOString()
     }

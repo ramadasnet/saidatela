@@ -42,9 +42,9 @@ final class PolicyEngineTests: XCTestCase {
         XCTAssertEqual(decision.plan, .clear)
     }
 
-    func testLocalPinPauseWinsOverServer() throws {
+    func testLocalCodePauseWinsOverServer() throws {
         let state = try Fixtures.state()
-        let local = LocalProtectionOverride(method: "pin", disabledAt: Fixtures.berlin("22:00"), reactivateAt: Fixtures.berlin("22:10"))
+        let local = LocalProtectionOverride(method: "code", disabledAt: Fixtures.berlin("22:00"), reactivateAt: Fixtures.berlin("22:10"))
         XCTAssertEqual(decide(state, at: "22:05", local: local).plan, .clear)
         // After the timer, protection is back and outside the window everything is blocked.
         let after = decide(state, at: "22:11", local: local)

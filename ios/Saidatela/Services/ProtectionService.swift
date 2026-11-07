@@ -2,29 +2,28 @@ import Foundation
 import SaidatelaCore
 
 /// Pauses and re-enables protection following the Deactivation rules of the device API:
-/// - offline PIN: verified locally, mandatory 10 or 60 minutes, reported with `POST /api/device/protection`,
-/// - online code: `POST /api/device/deactivate` with optional 10 / 60 / 1440 minutes,
+/// - guardian code: verified locally (works offline), mandatory 10 / 60 / 1440 minutes, reported with
+///   `POST /api/device/protection {active: false, method: code, reactivateAfterMinutes}`,
 /// - re-activation: local override cleared and `POST /api/device/protection {active: true, method: auto|manual}`.
 @MainActor
 final class ProtectionService {
     /// Errors surfaced to the unlock UI.
     enum ProtectionError: LocalizedError {
-        case wrongPin
+        case wrongCode
+        case guardianCodeUnavailable
         case invalidReactivation
-        case api(APIError)
 
         var errorDescription: String? {
             switch self {
-            case .wrongPin: return String(localized: "Wrong PIN.")
+            case .wrongCode: return String(localized: "Wrong or expired guardian code.")
+            case .guardianCodeUnavailable: return String(localized: "This device has not received its guardian code settings yet. Connect it to the internet once and try again.")
             case .invalidReactivation: return String(localized: "Choose when protection should resume.")
-            case .api(let error): return error.errorDescription
             }
         }
     }
 
-    /// Allowed presets (minutes).
-    static let pinPresets = [10, 60]
-    static let codePresets = [10, 60, 1440]
+    /// Allowed re-activation delays (minutes).
+    static let presets = [10, 60, 1440]
 
     private let container: SharedContainer
     private let enforcer: Enforcer
@@ -48,46 +47,27 @@ final class ProtectionService {
         return enforcer.enforce()?.protection
     }
 
-    // MARK: - PIN path
+    // MARK: - Guardian code
 
-    /// Pauses protection with the offline PIN. The re-activation delay is mandatory (10 or 60 minutes).
-    /// `verify` is async because hashing the PIN happens off the main actor.
-    func pause(withPin pin: String, verify: (String) async -> Bool, reactivateAfterMinutes: Int) async throws {
-        guard Self.pinPresets.contains(reactivateAfterMinutes) else { throw ProtectionError.invalidReactivation }
-        guard await verify(pin) else { throw ProtectionError.wrongPin }
+    /// Pauses protection with a guardian code verified offline against the cached `guardianCode` parameters.
+    /// The matched counter is stored so the same code can never be used twice.
+    func pause(withCode code: String, reactivateAfterMinutes: Int) async throws {
+        guard Self.presets.contains(reactivateAfterMinutes) else { throw ProtectionError.invalidReactivation }
+        let store = container.store
+        guard let settings = store.deviceState?.guardianCode else { throw ProtectionError.guardianCodeUnavailable }
         let now = Date()
+        guard let counter = GuardianCode.verify(code, settings: settings, at: now, lastAcceptedCounter: store.guardianCodeLastCounter) else {
+            throw ProtectionError.wrongCode
+        }
+        store.guardianCodeLastCounter = counter
         let reactivateAt = now.addingTimeInterval(TimeInterval(reactivateAfterMinutes * 60))
-        container.store.localProtection = LocalProtectionOverride(method: "pin", disabledAt: now, reactivateAt: reactivateAt)
+        store.localProtection = LocalProtectionOverride(method: "code", disabledAt: now, reactivateAt: reactivateAt)
         enforcer.enforce()
         scheduler.scheduleReactivation(at: reactivateAt)
-        try container.store.enqueue(protectionReport: ProtectionRequest(active: false, method: "pin", reactivateAfterMinutes: reactivateAfterMinutes))
-        log.info("Protection paused with PIN for \(reactivateAfterMinutes) min")
+        try store.enqueue(protectionReport: ProtectionRequest(active: false, method: "code", reactivateAfterMinutes: reactivateAfterMinutes))
+        log.info("Protection paused with a guardian code for \(reactivateAfterMinutes) min")
         await sync.flushQueues()
         NotificationCenter.default.post(name: .saidatelaDidUpdate, object: nil)
-    }
-
-    // MARK: - Code path
-
-    /// Pauses protection with a one time online code. Requires connectivity; the server validates the code.
-    func deactivate(withCode code: String, reactivateAfterMinutes: Int?) async throws {
-        if let minutes = reactivateAfterMinutes, !Self.codePresets.contains(minutes) { throw ProtectionError.invalidReactivation }
-        let normalized = PairingPayload.normalize(code: code)
-        do {
-            let response = try await container.api.deactivate(DeactivateRequest(code: normalized, reactivateAfterMinutes: reactivateAfterMinutes))
-            let reactivateAt = response.protection.reactivateAt ?? reactivateAfterMinutes.map { Date().addingTimeInterval(TimeInterval($0 * 60)) }
-            container.store.localProtection = LocalProtectionOverride(method: "code", disabledAt: response.protection.disabledAt ?? Date(), reactivateAt: reactivateAt)
-            enforcer.enforce()
-            if let reactivateAt = reactivateAt {
-                scheduler.scheduleReactivation(at: reactivateAt)
-            } else {
-                scheduler.cancelReactivation()
-            }
-            log.info("Protection deactivated with code, reactivateAt=\(reactivateAt.map(JSONCoding.string(from:)) ?? "none")")
-            NotificationCenter.default.post(name: .saidatelaDidUpdate, object: nil)
-        } catch let error as APIError {
-            if case .unauthorized = error { sync.unlink() }
-            throw ProtectionError.api(error)
-        }
     }
 
     // MARK: - Re-activation

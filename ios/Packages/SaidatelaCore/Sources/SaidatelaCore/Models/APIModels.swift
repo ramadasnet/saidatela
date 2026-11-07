@@ -77,12 +77,11 @@ public struct HeartbeatRequest: Codable, Equatable, Sendable {
     public var network: NetworkInfo?
     public var vpn: VpnInfo?
     public var protection: ProtectionReport?
-    public var pinConfigured: Bool?
     public var appVersion: String?
     public var osVersion: String?
     public var missingPermissions: [String]?
 
-    public init(date: LocalDate, usedSecondsToday: Int, foregroundApp: String? = nil, batteryLevel: Int? = nil, network: NetworkInfo? = nil, vpn: VpnInfo? = nil, protection: ProtectionReport? = nil, pinConfigured: Bool? = nil, appVersion: String? = nil, osVersion: String? = nil, missingPermissions: [String]? = nil) {
+    public init(date: LocalDate, usedSecondsToday: Int, foregroundApp: String? = nil, batteryLevel: Int? = nil, network: NetworkInfo? = nil, vpn: VpnInfo? = nil, protection: ProtectionReport? = nil, appVersion: String? = nil, osVersion: String? = nil, missingPermissions: [String]? = nil) {
         self.date = date
         self.usedSecondsToday = usedSecondsToday
         self.foregroundApp = foregroundApp
@@ -90,7 +89,6 @@ public struct HeartbeatRequest: Codable, Equatable, Sendable {
         self.network = network
         self.vpn = vpn
         self.protection = protection
-        self.pinConfigured = pinConfigured
         self.appVersion = appVersion
         self.osVersion = osVersion
         self.missingPermissions = missingPermissions
@@ -251,24 +249,12 @@ public struct PushTokenRequest: Codable, Equatable, Sendable {
     }
 }
 
-/// `POST /api/device/deactivate` body (online code path).
-public struct DeactivateRequest: Codable, Equatable, Sendable {
-    public var code: String
-    /// Optional: 10, 60 or 1440.
-    public var reactivateAfterMinutes: Int?
-
-    public init(code: String, reactivateAfterMinutes: Int? = nil) {
-        self.code = code
-        self.reactivateAfterMinutes = reactivateAfterMinutes
-    }
-}
-
-/// `POST /api/device/protection` body (offline PIN path and re-activation).
+/// `POST /api/device/protection` body (guardian code pause and re-activation).
 public struct ProtectionRequest: Codable, Equatable, Sendable {
     public var active: Bool
-    /// `pin` when deactivating, `auto` or `manual` when re-activating.
+    /// `code` when pausing, `auto` or `manual` when re-activating.
     public var method: String
-    /// Mandatory for the PIN path: 10 or 60.
+    /// Mandatory when pausing: 10, 60 or 1440.
     public var reactivateAfterMinutes: Int?
 
     public init(active: Bool, method: String, reactivateAfterMinutes: Int? = nil) {
@@ -278,7 +264,7 @@ public struct ProtectionRequest: Codable, Equatable, Sendable {
     }
 }
 
-/// Response of the deactivation / protection endpoints.
+/// Response of `POST /api/device/protection`.
 public struct ProtectionResponse: Codable, Equatable, Sendable {
     public var protection: ProtectionState
 }
@@ -300,6 +286,11 @@ public struct AckRequest: Codable, Equatable, Sendable {
     public static func failed(_ error: String) -> AckRequest {
         return AckRequest(result: "failed", error: error)
     }
+}
+
+/// Empty `{}` body (`POST /api/device/bonus`).
+public struct EmptyBody: Codable, Equatable, Sendable {
+    public init() {}
 }
 
 /// Generic `{"ok": true}` response.

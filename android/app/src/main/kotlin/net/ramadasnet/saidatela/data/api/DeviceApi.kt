@@ -11,7 +11,6 @@ import net.ramadasnet.saidatela.data.model.AppsRequest
 import net.ramadasnet.saidatela.data.model.AppsResponse
 import net.ramadasnet.saidatela.data.model.CommandAckRequest
 import net.ramadasnet.saidatela.data.model.CurrentTimeRequestResponse
-import net.ramadasnet.saidatela.data.model.DeactivateRequest
 import net.ramadasnet.saidatela.data.model.DeviceState
 import net.ramadasnet.saidatela.data.model.EventsRequest
 import net.ramadasnet.saidatela.data.model.EventsResponse
@@ -71,10 +70,7 @@ class DeviceApi(
     /** POST /api/device/push-token: registers the FCM token. */
     suspend fun sendPushToken(request: PushTokenRequest): OkResponse = call("POST", "/api/device/push-token", request, PushTokenRequest.serializer(), OkResponse.serializer())
 
-    /** POST /api/device/deactivate: pauses protection with an online code. */
-    suspend fun deactivate(request: DeactivateRequest): ProtectionResponse = call("POST", "/api/device/deactivate", request, DeactivateRequest.serializer(), ProtectionResponse.serializer())
-
-    /** POST /api/device/protection: reports a PIN deactivation or a re-activation. */
+    /** POST /api/device/protection: reports a guardian code pause or a re-activation. */
     suspend fun reportProtection(request: ProtectionRequest): ProtectionResponse = call("POST", "/api/device/protection", request, ProtectionRequest.serializer(), ProtectionResponse.serializer())
 
     /** POST /api/device/commands/{id}/ack: acknowledges a handled command. */
@@ -82,6 +78,9 @@ class DeviceApi(
 
     /** POST /api/device/time-request: asks the parents for more time (block screen, allowance exhausted). */
     suspend fun requestTime(request: TimeRequestBody): TimeRequest = call("POST", "/api/device/time-request", request, TimeRequestBody.serializer(), TimeRequest.serializer())
+
+    /** POST /api/device/bonus: uses one time bonus and receives the full state (already including the extra time). */
+    suspend fun useBonus(): DeviceState = call<Unit, DeviceState>("POST", "/api/device/bonus", null, null, DeviceState.serializer())
 
     /** GET /api/device/time-requests/current: latest extra-time request of today, if any. */
     suspend fun currentTimeRequest(): TimeRequest? = call<Unit, CurrentTimeRequestResponse>("GET", "/api/device/time-requests/current", null, null, CurrentTimeRequestResponse.serializer()).request

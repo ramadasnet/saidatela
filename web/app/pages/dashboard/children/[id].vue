@@ -37,7 +37,7 @@ const {data: events, refresh: refreshEvents} = await useFetch<TimelineEvent[]>((
 const addingDevice = ref(false)
 const {busy, error, run} = useApiAction()
 // Local profile buffer: only follows the store copy while untouched, so the 60s poll cannot reset it mid-typing.
-const {form: settings, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: child.value?.name ?? "", color: child.value?.color ?? ""}))
+const {form: settings, dirty: settingsDirty, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: child.value?.name ?? "", color: child.value?.color ?? ""}))
 // The page component is reused across /dashboard/children/:id. A dirty profile must not follow the route.
 watch(childId, () => resetSettings())
 
@@ -112,6 +112,7 @@ onBeforeUnmount(() => clearInterval(timer))
                 </div>
             </div>
             <WeekLimitsEditor :key="child.id" :child="child" />
+            <BonusesEditor :key="`bonuses-${child.id}`" :child="child" />
         </div>
 
         <AppPoliciesEditor v-else-if="tab === 'apps'" :key="child.id" :child="child" />
@@ -175,7 +176,7 @@ onBeforeUnmount(() => clearInterval(timer))
                     </div>
                 </div>
                 <div class="form-actions">
-                    <button class="button button-primary" type="submit" :disabled="busy">{{ t("dashboard.actions.save") }}</button>
+                    <button class="button button-primary" type="submit" :disabled="busy || !settingsDirty">{{ t("dashboard.actions.save") }}</button>
                     <span v-if="error" class="alert alert-error">{{ error }}</span>
                 </div>
             </form>

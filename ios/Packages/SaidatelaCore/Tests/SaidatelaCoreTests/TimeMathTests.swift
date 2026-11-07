@@ -119,10 +119,10 @@ final class TimeMathTests: XCTestCase {
 
         XCTAssertTrue(ProtectionResolver.resolve(server: server, local: nil, now: now).active)
 
-        let local = LocalProtectionOverride(method: "pin", disabledAt: now, reactivateAt: now.addingTimeInterval(600))
+        let local = LocalProtectionOverride(method: "code", disabledAt: now, reactivateAt: now.addingTimeInterval(600))
         let paused = ProtectionResolver.resolve(server: server, local: local, now: now.addingTimeInterval(60))
         XCTAssertFalse(paused.active)
-        XCTAssertEqual(paused.method, "pin")
+        XCTAssertEqual(paused.method, "code")
 
         let expired = ProtectionResolver.resolve(server: server, local: local, now: now.addingTimeInterval(601))
         XCTAssertTrue(expired.active)

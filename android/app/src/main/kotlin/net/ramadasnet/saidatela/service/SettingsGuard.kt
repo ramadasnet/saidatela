@@ -17,12 +17,15 @@ class SettingsGuard(
     @Volatile
     private var graceUntilMillis: Long = 0L
 
-    /** Allows Settings screens about Saidatela for a while: used when the app itself opens them during onboarding. */
+    /**
+     * Allows Settings screens about Saidatela for a while: used when the permissions screen opens them. While active,
+     * the EnforcementController also lets the permission flow (Settings, VPN consent) through any block.
+     */
     fun grantGrace(durationMillis: Long = DEFAULT_GRACE_MILLIS) {
         graceUntilMillis = System.currentTimeMillis() + durationMillis
     }
 
-    /** Ends the grace period (onboarding finished). */
+    /** Ends the grace period (back from Settings, onboarding finished). */
     fun revokeGrace() {
         graceUntilMillis = 0L
     }

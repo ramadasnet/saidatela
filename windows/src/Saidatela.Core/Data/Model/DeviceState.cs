@@ -16,12 +16,21 @@ public record DeviceState
     public DeviceConfig Config { get; init; } = new();
     public List<DeviceCommand> Commands { get; init; } = [];
     public string? AllowAllAppsUntil { get; init; }
+    public GuardianCodeConfig? GuardianCode { get; init; }
+    public BonusStatus? Bonuses { get; init; }
 }
 
 public record DeviceInfo(string Id = "", string Name = "", string Platform = "windows", string ChildId = "", string ChildName = "");
 public record ProtectionState(bool Active = true, string? DisabledAt = null, string? DisabledBy = null, string? ReactivateAt = null);
 public record Allowance(string Date = "", int? DailyLimitSeconds = null, int ExtraSeconds = 0, int UsedSeconds = 0, int? RemainingSeconds = null, bool Holiday = false);
 public record TimeWindow(string Start, string End);
+/// <summary>Guardian code (TOTP) parameters. The secret is private: never show or log it.</summary>
+public record GuardianCodeConfig(string Secret = "", int Digits = 8, int PeriodSeconds = 60, int ToleranceSteps = 3);
+/// <summary>Self-service time bonuses configured by the guardians; <c>Period</c> is "week" or "month".</summary>
+public record BonusConfig(int Count = 0, string Period = "month", int Minutes = 0, int MaxPerDay = 0);
+/// <summary>Live time bonus counters of the child, computed by the server across all devices.</summary>
+public record BonusStatus(int Count = 0, string Period = "month", int Minutes = 0, int MaxPerDay = 0, string PeriodStart = "", string PeriodEnd = "",
+    int UsedInPeriod = 0, int UsedToday = 0, int Remaining = 0, int AvailableToday = 0);
 
 /// <summary>Weekly configuration used when the cached allowance belongs to a previous day.</summary>
 public record DeviceConfig
@@ -34,6 +43,7 @@ public record DeviceConfig
     public NextDnsConfig? NextDns { get; init; }
     public List<Schedule> Schedules { get; init; } = [];
     public List<int> ExtraTimePresets { get; init; } = [];
+    public BonusConfig? Bonuses { get; init; }
 }
 public record HolidayConfig(bool Enabled = false, string? StartDate = null, string? EndDate = null, int? DailyLimitMinutes = null, TimeWindow? Window = null);
 public record AppPolicy(string AppId, string Policy)
