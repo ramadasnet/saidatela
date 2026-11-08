@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import SaidatelaCore
 import ServiceManagement
 import SystemConfiguration
 
@@ -38,6 +39,23 @@ func isEnrolled(uid: uid_t) -> Bool {
 /// Whether the user's preferences file ever appeared in the home: the agent creates it with the first heartbeat.
 func isPaired(home: String) -> Bool {
     return FileManager.default.fileExists(atPath: "\(home)/Library/Preferences/\(bundleIdentifier).plist")
+}
+
+/// Keep an intentionally quit agent stopped during a pause, but relaunch it as soon as protection resumes.
+func protectionPaused(home: String) -> Bool {
+    let url = URL(fileURLWithPath: "\(home)/Library/Preferences/\(bundleIdentifier).plist")
+    guard FileManager.default.fileExists(atPath: url.path) else { return false }
+    do {
+        let data = try Data(contentsOf: url)
+        guard let preferences = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+            NSLog("Saidatela guard could not read the preferences dictionary")
+            return false
+        }
+        return try MacLifecycle.protectionPaused(preferences: preferences)
+    } catch {
+        NSLog("Saidatela guard could not read protection: %@", error.localizedDescription)
+        return false
+    }
 }
 
 /// Whether the user belongs to the `admin` group: administrators are not restricted and can remove the app anyway.
@@ -134,7 +152,7 @@ while true {
             }
             guarded = true
         }
-        if guarded, !agentRunning(uid: user.uid), Date().timeIntervalSince(lastRelaunch) > relaunchCooldown {
+        if guarded, !agentRunning(uid: user.uid), !protectionPaused(home: user.home), Date().timeIntervalSince(lastRelaunch) > relaunchCooldown {
             lastRelaunch = Date()
             relaunch(uid: user.uid)
         }

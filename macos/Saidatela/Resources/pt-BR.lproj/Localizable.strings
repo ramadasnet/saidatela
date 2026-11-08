@@ -38,6 +38,7 @@
 "Paused" = "Pausada";
 "Paused until %@" = "Pausada até %@";
 "Protection" = "Proteção";
+"Quit Saidatela" = "Sair do Saidatela";
 "Reopens Saidatela if it is closed. Approve it in Login Items." = "Reabre o Saidatela se ele for fechado. Aprove em Itens de Início.";
 "Saidatela" = "Saidatela";
 "Saidatela needs a few permissions to protect this Mac. A guardian with an administrator password should complete these steps." = "O Saidatela precisa de algumas permissões para proteger este Mac. Um responsável com a senha de administrador deve concluir estas etapas.";
