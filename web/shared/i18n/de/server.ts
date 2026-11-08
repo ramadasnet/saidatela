@@ -15,6 +15,7 @@ const server: Messages["server"] = {
         loginCancelled: "Die Anmeldung wurde abgebrochen oder abgelehnt",
         emailLoginNotConfigured: "Die Anmeldung per E-Mail ist nicht eingerichtet",
         loginLinkInvalid: "Dieser Anmeldelink ist ungültig oder abgelaufen",
+        loginNoAccount: "Für diese E-Mail-Adresse gibt es kein Konto. Erstelle zuerst eins mit Google, Microsoft oder Apple.",
         providerFailed: "Anmeldung mit {provider} fehlgeschlagen ({status})",
         loginSessionExpired: "Die Anmeldesitzung ist ungültig oder abgelaufen, bitte versuche es erneut",
         profileUnreadable: "Das {provider}-Profil konnte nicht gelesen werden",

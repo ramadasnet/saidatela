@@ -13,6 +13,7 @@ export default {
         loginCancelled: "Login was cancelled or denied",
         emailLoginNotConfigured: "Email login is not configured",
         loginLinkInvalid: "This login link is invalid or has expired",
+        loginNoAccount: "There is no account for this email address. Create one with Google, Microsoft or Apple first.",
         providerFailed: "Login with {provider} failed ({status})",
         loginSessionExpired: "Login session is invalid or expired, please try again",
         profileUnreadable: "Could not read the {provider} profile",
