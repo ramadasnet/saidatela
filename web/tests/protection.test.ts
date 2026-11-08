@@ -2,8 +2,11 @@
 import {describe, expect, test} from "bun:test"
 import {currentGuardianCode, guardianCodeParams, hotp} from "../server/domain/devices/guardian-code"
 import {planProtectionDisable} from "../server/domain/devices/protection"
+import {resetSettings} from "../server/utils/settings"
 
+// Settings may already be loaded by the imports above, so reload them with the test secret.
 process.env.SDT_security_sessionSecret = "test-secret"
+resetSettings()
 
 describe("planProtectionDisable", () => {
     const now = new Date("2026-10-04T12:00:00.000Z")

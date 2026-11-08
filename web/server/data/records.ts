@@ -205,11 +205,15 @@ export interface FamilyPatch {
     creemSubscriptionId?: string | null
     creemSubscriptionStatus?: string | null
     creemProductId?: string | null
+    creemReplacedSubscriptionId?: string | null
     planPeriodEnd?: Date | null
     updatedAt?: Date
 }
 
-export async function updateFamily(id: string, patch: FamilyPatch): Promise<void> {
+// `ifSubscriptionId` makes the write conditional on the family still having that Creem subscription
+// (null for none), so a writer working from an outdated copy cannot overwrite a newer subscription.
+// Returns whether the family was updated.
+export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptionId?: string | null): Promise<boolean> {
     const columns: string[] = []
     const params: SqlValue[] = []
     const add = (column: string, value: SqlValue | undefined) => {
@@ -226,6 +230,7 @@ export async function updateFamily(id: string, patch: FamilyPatch): Promise<void
     add("creem_subscription_id", patch.creemSubscriptionId)
     add("creem_subscription_status", patch.creemSubscriptionStatus)
     add("creem_product_id", patch.creemProductId)
+    add("creem_replaced_subscription_id", patch.creemReplacedSubscriptionId)
     if (patch.planPeriodEnd !== undefined) {
         add("plan_period_end", patch.planPeriodEnd ? iso(patch.planPeriodEnd) : null)
     }
@@ -233,10 +238,15 @@ export async function updateFamily(id: string, patch: FamilyPatch): Promise<void
         add("updated_at", iso(patch.updatedAt))
     }
     if (!columns.length) {
-        return
+        return false
     }
     params.push(id)
-    await execute(`UPDATE families SET ${columns.join(", ")} WHERE id = ?`, params)
+    let where = "id = ?"
+    if (ifSubscriptionId !== undefined) {
+        where += " AND creem_subscription_id IS ?"
+        params.push(ifSubscriptionId)
+    }
+    return (await execute(`UPDATE families SET ${columns.join(", ")} WHERE ${where}`, params)) > 0
 }
 
 export async function deleteOwnedFamily(id: string, ownerUserId: string): Promise<void> {
@@ -902,4 +912,9 @@ export async function deleteNotificationsByChild(childId: string): Promise<void>
 
 export async function insertWebhookEvent(eventId: string, processedAt: Date): Promise<void> {
     await execute(`INSERT INTO webhook_events (id, event_id, processed_at) VALUES (?, ?, ?)`, [createId(), eventId, iso(processedAt)])
+}
+
+// Forget a webhook event whose processing failed, so Creem's redelivery is processed again.
+export async function deleteWebhookEvent(eventId: string): Promise<void> {
+    await execute(`DELETE FROM webhook_events WHERE event_id = ?`, [eventId])
 }

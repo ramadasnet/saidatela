@@ -2,12 +2,12 @@
 import type {H3Event} from "h3"
 import {isValidTimezone} from "~~/shared/time"
 import {createId} from "../../data/ids"
-import {consumeLoginToken, deleteLoginTokens, insertLoginToken} from "../../data/records"
+import {consumeLoginToken, deleteLoginTokens, findUserByEmail, insertLoginToken} from "../../data/records"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {enforceRateLimit} from "../../utils/rate-limit"
 import {getSettings} from "../../utils/settings"
-import {acceptInvite, findOrCreateUser, signupTimezone} from "../family/account"
+import {acceptInvite} from "../family/account"
 import {isMailConfigured, sendMail} from "../mail/send"
 import {magicLinkEmail} from "../mail/templates"
 import {createSession, normalizeRedirect} from "./session"
@@ -40,14 +40,19 @@ export async function requestMagicLink(event: H3Event, email: string, redirect: 
     logger.info("MagicLink.request", `Sent to ${normalized}`)
 }
 
-// Verify a magic link token, create the account when needed and start a session.
+// Verify a magic link token and start a session. Magic links only sign in: they never create an
+// account, so an email without a user fails instead of registering.
 export async function verifyMagicLink(event: H3Event, token: string): Promise<string> {
     const record = await consumeLoginToken(hashSecret(token), new Date())
     if (!record) {
         logger.warn("MagicLink.verify", "Token is invalid or expired")
         throw localizedError(400, "server.errors.loginLinkInvalid")
     }
-    const user = await findOrCreateUser({email: record.email}, signupTimezone(event, record.timezone))
+    const user = await findUserByEmail(record.email)
+    if (!user) {
+        logger.warn("MagicLink.verify", `No account for ${record.email}`)
+        throw localizedError(400, "server.errors.loginNoAccount")
+    }
     if (record.inviteToken) {
         await acceptInvite(user, record.inviteToken).catch((error) => logger.warn("MagicLink.verify", `User ${user._id}`, "Invite could not be accepted", error))
     }

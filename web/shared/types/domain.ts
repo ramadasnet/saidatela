@@ -151,6 +151,8 @@ export interface FamilyDocument {
     creemSubscriptionId?: string
     creemSubscriptionStatus?: string
     creemProductId?: string
+    // Subscription replaced by a plan upgrade: its later events must not change the family plan.
+    creemReplacedSubscriptionId?: string
     planPeriodEnd?: Date
     // End of the free promo already processed for this family by the promoExpiry job.
     promoExpiredAt?: Date

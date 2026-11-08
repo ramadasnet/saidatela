@@ -135,7 +135,10 @@ export const settingsSchema = z.object({
     creem: z.object({
         apiKey: str,
         webhookSecret: str,
-        server: z.enum(["test", "prod"]).default("test")
+        server: z.enum(["test", "prod"]).default("test"),
+        upgradeFeePercent: z.coerce.number().min(0).max(100).default(15),
+        upgradeDiscountDays: int.min(1).default(7),
+        priceTimeoutMs: int.min(1).default(5000)
     }),
     firebase: z.object({
         projectId: str,

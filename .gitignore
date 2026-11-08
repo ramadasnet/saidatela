@@ -67,6 +67,14 @@ ios/Pods
 ios/**/xcuserdata
 ios/**/*.xcuserstate
 
+# macOS / XcodeGen
+macos/*.xcodeproj
+macos/*.xcworkspace
+macos/DerivedData
+macos/build
+macos/**/xcuserdata
+macos/**/*.xcuserstate
+
 # Local databases and dumps
 *.db
 *.dump

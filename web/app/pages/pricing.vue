@@ -13,7 +13,8 @@ const config = useRuntimeConfig()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const plans = config.public.plans as Record<PlanId, PlanLimits>
+// Live plan data with the Creem prices loaded at startup; the baked public config is the fallback.
+const {data: plans} = await useFetch<Record<PlanId, PlanLimits>>("/api/plans", {default: () => config.public.plans as Record<PlanId, PlanLimits>})
 const promo = config.public.promo as {plan: Exclude<PlanId, "free">; endsAt: string}
 const promoActive = !!promo.endsAt && Date.parse(promo.endsAt) > Date.now()
 const {busy, error, run} = useApiAction()

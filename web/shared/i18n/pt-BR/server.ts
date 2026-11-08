@@ -15,6 +15,7 @@ const server: Messages["server"] = {
         loginCancelled: "O login foi cancelado ou negado",
         emailLoginNotConfigured: "O login por e-mail não está configurado",
         loginLinkInvalid: "Este link de login é inválido ou expirou",
+        loginNoAccount: "Não existe uma conta para este e-mail. Crie uma primeiro com Google, Microsoft ou Apple.",
         providerFailed: "Falha no login com {provider} ({status})",
         loginSessionExpired: "A sessão de login é inválida ou expirou, tente novamente",
         profileUnreadable: "Não foi possível ler o perfil de {provider}",

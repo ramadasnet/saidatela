@@ -135,6 +135,7 @@ export interface FamilyRow {
     creem_subscription_id: string | null
     creem_subscription_status: string | null
     creem_product_id: string | null
+    creem_replaced_subscription_id: string | null
     plan_period_end: string | null
     promo_expired_at: string | null
     promo_expiry_claimed_at: string | null
@@ -163,6 +164,9 @@ export function familyFromRow(row: FamilyRow): Doc<FamilyDocument> {
     }
     if (row.creem_product_id) {
         family.creemProductId = row.creem_product_id
+    }
+    if (row.creem_replaced_subscription_id) {
+        family.creemReplacedSubscriptionId = row.creem_replaced_subscription_id
     }
     const planPeriodEnd = dateOrUndefined(row.plan_period_end)
     if (planPeriodEnd) {
