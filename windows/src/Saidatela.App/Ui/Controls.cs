@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
@@ -37,12 +38,19 @@ internal static class Controls
         {
             text.Inlines.Add(new Run(rest[..at]));
             var hyper = new Hyperlink(new Run(link));
-            hyper.Click += (_, _) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            hyper.Click += (_, _) => OpenLink(url);
             text.Inlines.Add(hyper);
             rest = rest[(at + link.Length)..];
         }
         text.Inlines.Add(new Run(rest));
         return text;
+    }
+    /// <summary>Opens a link in the default browser; shows the address when no browser can be launched, instead of crashing the app.</summary>
+    private static void OpenLink(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        { MessageBox.Show(url, S.app_name, MessageBoxButton.OK, MessageBoxImage.Information); }
     }
     internal static StackPanel Page(string title, string? subtitle = null)
     {
