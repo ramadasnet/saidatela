@@ -121,7 +121,7 @@ const deviceNameSchema = z.object({
 const addDeviceSchema = z.object({
     child: z.string(),
     name: z.string().trim().min(1).max(60),
-    platform: z.enum(["android", "ios", "windows"])
+    platform: z.enum(["android", "ios", "windows", "macos"])
 })
 
 const updateDeviceSchema = z.object({

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Not sandboxed: the agent must observe and terminate other apps. Distributed with Developer ID. -->
+    <key>com.apple.security.app-sandbox</key>
+    <false/>
+    <!-- Hardened runtime access to Core Location (locate requests and the Wi-Fi name). -->
+    <key>com.apple.security.personal-information.location</key>
+    <true/>
+    <!-- NEDNSSettingsManager for the NextDNS DNS-over-HTTPS configuration. -->
+    <key>com.apple.developer.networking.networkextension</key>
+    <array>
+        <string>dns-settings</string>
+    </array>
+</dict>
+</plist>

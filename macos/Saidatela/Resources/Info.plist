@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>$(DEVELOPMENT_LANGUAGE)</string>
+    <key>CFBundleDisplayName</key>
+    <string>Saidatela</string>
+    <key>CFBundleExecutable</key>
+    <string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundleIdentifier</key>
+    <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>$(PRODUCT_NAME)</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>$(MARKETING_VERSION)</string>
+    <key>CFBundleVersion</key>
+    <string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>pt-BR</string>
+        <string>de</string>
+    </array>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>net.ramadasnet.saidatela.pairing</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>$(SDT_PAIRING_SCHEME)</string>
+            </array>
+        </dict>
+    </array>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+    <!-- Menu bar agent: no Dock icon, windows are shown on demand. -->
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSLocationUsageDescription</key>
+    <string>Your guardians can ask where this Mac is. The location is only sent when they request it.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Your guardians can ask where this Mac is. The location is only sent when they request it.</string>
+    <key>SDT_API_BASE_URL</key>
+    <string>$(SDT_API_BASE_URL)</string>
+    <key>SDT_PAIRING_SCHEME</key>
+    <string>$(SDT_PAIRING_SCHEME)</string>
+    <key>SDT_HEARTBEAT_SECONDS</key>
+    <string>$(SDT_HEARTBEAT_SECONDS)</string>
+    <key>SDT_IDLE_SECONDS</key>
+    <string>$(SDT_IDLE_SECONDS)</string>
+    <key>SDT_LOCATION_TIMEOUT_SECONDS</key>
+    <string>$(SDT_LOCATION_TIMEOUT_SECONDS)</string>
+    <key>SDT_LOCATION_THROTTLE_SECONDS</key>
+    <string>$(SDT_LOCATION_THROTTLE_SECONDS)</string>
+</dict>
+</plist>
