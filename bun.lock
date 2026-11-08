@@ -10,7 +10,7 @@
     },
     "web": {
       "name": "@saidatela/web",
-      "version": "26.455.12259",
+      "version": "26.457.12138",
       "dependencies": {
         "@pinia/nuxt": "^1.0.3",
         "anyhow": "^3.4.0",
