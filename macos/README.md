@@ -29,6 +29,7 @@ The portable logic (API client, models, policy engine, allowance ledger, guardia
 - The child must use a **standard** macOS account. Administrator accounts are reported as `standard_account` and are not restricted, because an administrator can remove the app.
 - A guardian approves the background guard once in System Settings > General > Login Items, and the NextDNS setting in System Settings > Network > Filters when NextDNS is configured.
 - There is no push channel: configuration and commands arrive with the heartbeat (`SDT_HEARTBEAT_SECONDS`, 60 by default).
+- While protection is paused, the guard reads the pause from the child's own preferences file, because it has no server access and no other trusted source. A child who can write that file and quit the agent can keep it stopped, and a parent's resume from the dashboard reaches the agent only once it runs again (at the latest when the pause ends). Closing both gaps needs a root-owned pause record set through a trusted channel.
 - The app is not sandboxed (it must observe and close other apps) and is distributed with Developer ID. The `dns-settings` Network Extension entitlement must be enabled for the team.
 
 ## Building
