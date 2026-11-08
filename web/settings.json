@@ -148,7 +148,12 @@
         "apiKey": "",
         "webhookSecret": "",
         // "test" hits https://test-api.creem.io, "prod" the live API.
-        "server": "test"
+        "server": "test",
+        // Plus to Max upgrades get a single-use discount on the Max checkout crediting the unused Plus time,
+        // minus this admin fee in percentage points of the Plus price (Creem has no partial refunds).
+        "upgradeFeePercent": 15,
+        // Days the upgrade discount code stays valid, so an abandoned upgrade can resume with the same code.
+        "upgradeDiscountDays": 7
     },
     "firebase": {
         // Firebase project used for Cloud Messaging (FCM HTTP v1).

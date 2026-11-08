@@ -11,7 +11,8 @@ import path from "node:path"
 const {createId} = await import("../server/data/ids")
 const {getFamily, insertFamily, updateFamily} = await import("../server/data/records")
 const {closeDatabase, one} = await import("../server/data/sql")
-const {applySubscription, handleWebhook, isBillingConfigured, planForProduct} = await import("../server/domain/billing/creem")
+const {applySubscription, createCheckoutSession, getCreem, handleWebhook, isBillingConfigured, planForProduct, upgradeDiscountPercent} = await import("../server/domain/billing/creem")
+const {CreemError} = await import("creem/models/errors")
 const {resetPlanPrices, setPlanPriceEur} = await import("../server/domain/billing/prices")
 const {effectivePlan, planLimits, publicPlans} = await import("../server/domain/family/entitlement")
 const {getSettings, resetSettings} = await import("../server/utils/settings")
@@ -88,6 +89,7 @@ beforeAll(async () => {
     // Fixed product ids and credentials so billing reads as configured without any network calls.
     settings.creem.apiKey = "creem_test_key"
     settings.creem.webhookSecret = "whsec_test"
+    settings.security.sessionSecret = "billing-test-secret"
     settings.plans.plus.creemProductId = "prod_plus"
     settings.plans.max.creemProductId = "prod_max"
     // The free promo would lift every plan, so these tests run with it switched off.
@@ -243,5 +245,107 @@ describe("handleWebhook", () => {
         expect(family.plan).toBe("plus")
         expect(family.creemCustomerId).toBe("cus_checkout")
         expect(family.creemSubscriptionId).toBe("sub_checkout")
+    })
+})
+
+describe("Plus to Max upgrade", () => {
+    const owner = {_id: createId(), email: "Parent@Example.com", displayName: "Parent"} as Parameters<typeof createCheckoutSession>[1]
+    const periodStart = new Date(Date.now() - 61 * 86400000)
+    const periodEnd = new Date(periodStart.getTime() + 365 * 86400000)
+
+    // Stub the Creem calls of the upgrade checkout; discounts live in an in-memory map keyed by code.
+    function stubCreem(discounts: Map<string, Record<string, unknown>>) {
+        const calls = {created: [] as Record<string, unknown>[], checkouts: [] as Record<string, unknown>[], cancelled: [] as string[]}
+        const creem = getCreem()
+        Object.assign(creem.subscriptions, {
+            get: async (id: string) => ({id, product: "prod_plus", customer: "cus_up", status: "active", currentPeriodStartDate: periodStart, currentPeriodEndDate: periodEnd}),
+            cancel: async (id: string) => calls.cancelled.push(id)
+        })
+        Object.assign(creem.discounts, {
+            get: async (_id: undefined, code: string) => {
+                const found = discounts.get(code)
+                if (!found) {
+                    throw new CreemError("Not found", {response: new Response("", {status: 404}), request: new Request("https://test-api.creem.io"), body: ""})
+                }
+                return found
+            },
+            create: async (request: Record<string, unknown>) => {
+                calls.created.push(request)
+                discounts.set(request.code as string, {...request, status: "active", redeemCount: 0})
+                return request
+            }
+        })
+        Object.assign(creem.checkouts, {
+            create: async (request: Record<string, unknown>) => {
+                calls.checkouts.push(request)
+                return {id: "ch_up", checkoutUrl: "https://checkout.example/ch_up"}
+            }
+        })
+        return calls
+    }
+
+    test("upgradeDiscountPercent credits the unused Plus time minus the admin fee", () => {
+        resetPlanPrices()
+        const start = new Date("2026-01-01T00:00:00.000Z")
+        const end = new Date("2027-01-01T00:00:00.000Z")
+        // 10 of 12 months left: (83.3% - 15%) of 39 EUR = 26.6 EUR, 45% of 59 EUR.
+        expect(upgradeDiscountPercent(start, end, new Date(start.getTime() + (end.getTime() - start.getTime()) / 6))).toBe(45)
+        expect(upgradeDiscountPercent(start, end, start)).toBe(56)
+        // Less unused time than the fee: no credit.
+        expect(upgradeDiscountPercent(start, end, new Date("2026-12-15T00:00:00.000Z"))).toBe(0)
+    })
+
+    test("creates a single-use discount once, reuses it, and replaces a spent one", async () => {
+        const familyId = await seedFamily({plan: "plus", creemCustomerId: "cus_up", creemSubscriptionId: "sub_plus", creemSubscriptionStatus: "active"})
+        const family = (await getFamily(familyId))!
+        const discounts = new Map<string, Record<string, unknown>>()
+        const calls = stubCreem(discounts)
+
+        expect(await createCheckoutSession(family, owner, "max")).toBe("https://checkout.example/ch_up")
+        expect(calls.created).toHaveLength(1)
+        const created = calls.created[0]!
+        expect(created).toMatchObject({type: "percentage", duration: "once", maxRedemptions: 1, appliesToProducts: ["prod_max"]})
+        expect(created.percentage).toBe(upgradeDiscountPercent(periodStart, periodEnd))
+        expect((created.expiryDate as Date).getTime() - Date.now()).toBeGreaterThan(6.9 * 86400000)
+        expect(calls.checkouts[0]).toMatchObject({productId: "prod_max", discountCode: created.code, metadata: {familyId, plan: "max", replacesSubscriptionId: "sub_plus"}})
+
+        // Resuming an abandoned upgrade reuses the same code.
+        await createCheckoutSession(family, owner, "max")
+        expect(calls.created).toHaveLength(1)
+        expect(calls.checkouts[1]?.discountCode).toBe(created.code)
+
+        // An expired code is replaced by the next one.
+        discounts.set(created.code as string, {...created, status: "expired"})
+        await createCheckoutSession(family, owner, "max")
+        expect(calls.created).toHaveLength(2)
+        expect(calls.created[1]!.code).not.toBe(created.code)
+        expect(calls.checkouts[2]?.discountCode).toBe(calls.created[1]!.code)
+
+        // Checking out Plus again or a family without a Plus subscription gets no upgrade discount.
+        await createCheckoutSession(family, owner, "plus")
+        await createCheckoutSession((await getFamily(await seedFamily({creemCustomerId: "cus_free"})))!, owner, "max")
+        expect(calls.checkouts[3]).toMatchObject({discountCode: undefined, metadata: {plan: "plus"}})
+        expect(calls.checkouts[4]).toMatchObject({discountCode: undefined, metadata: {plan: "max"}})
+        expect(calls.checkouts[4]?.metadata).not.toHaveProperty("replacesSubscriptionId")
+    })
+
+    test("checkout.completed cancels the replaced Plus subscription and its cancellation keeps Max", async () => {
+        const familyId = await seedFamily({plan: "plus", creemCustomerId: "cus_upgrade", creemSubscriptionId: "sub_old_plus", creemSubscriptionStatus: "active"})
+        const calls = stubCreem(new Map())
+        const customer = {...customerEntity, id: "cus_upgrade"}
+        const maxSubscription = {...webhookSubscription(familyId), id: "sub_new_max", customer, product: {...productEntity, id: "prod_max"}}
+        const checkout = {id: "ch_upgrade", mode: "test", object: "checkout", status: "completed", product: "prod_max", customer: "cus_upgrade", subscription: maxSubscription, metadata: {familyId, plan: "max", replacesSubscriptionId: "sub_old_plus"}}
+        const body = webhookBody("evt_upgrade", "checkout.completed", checkout)
+        await handleWebhook(body, sign(body))
+        expect(calls.cancelled).toEqual(["sub_old_plus"])
+        expect((await getFamily(familyId))!.creemSubscriptionId).toBe("sub_new_max")
+
+        const cancelled = {...webhookSubscription(familyId, "canceled"), id: "sub_old_plus", customer}
+        const cancelBody = webhookBody("evt_old_plus_canceled", "subscription.canceled", cancelled)
+        await handleWebhook(cancelBody, sign(cancelBody))
+        const family = (await getFamily(familyId))!
+        expect(family.plan).toBe("max")
+        expect(family.creemSubscriptionId).toBe("sub_new_max")
+        expect(effectivePlan(family)).toBe("max")
     })
 })

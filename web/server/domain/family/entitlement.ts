@@ -22,9 +22,14 @@ export function promoPlan(now = new Date()): PlanId | null {
     return endsAt && now.getTime() < Date.parse(endsAt) ? plan : null
 }
 
+// Whether a Creem subscription status still grants its paid plan.
+export function isActiveSubscriptionStatus(status: string | null | undefined): boolean {
+    return Boolean(status && activeStatuses.has(status))
+}
+
 // Paid plan: paid plans require an active Creem subscription.
 export function paidPlan(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">): PlanId {
-    return family.creemSubscriptionStatus && activeStatuses.has(family.creemSubscriptionStatus) ? family.plan : "free"
+    return isActiveSubscriptionStatus(family.creemSubscriptionStatus) ? family.plan : "free"
 }
 
 // Effective plan: the paid plan, raised to the promo plan while the promo runs.

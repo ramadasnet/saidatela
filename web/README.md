@@ -35,7 +35,7 @@ Key groups:
 | `plans`                       | Limits (including custom schedules and `mcp`) and prices for Free, Plus and Max, plus the Creem product ids (each paid plan is a separate Creem product; the shown prices are loaded live from it at startup) |
 | `promo`                       | Plan given for free to every family until `endsAt` (empty disables it)                                                                                                                                        |
 | `jobs`                        | Secret and cron schedules of the scheduled jobs (see below)                                                                                                                                                   |
-| `creem`, `firebase`, `mapbox` | Third party credentials (`creem.server` is `test` or `prod`)                                                                                                                                                  |
+| `creem`, `firebase`, `mapbox` | Third party credentials (`creem.server` is `test` or `prod`), and the Plus to Max upgrade discount (`creem.upgradeFeePercent`, `creem.upgradeDiscountDays`, see below)                                        |
 
 ### Secrets from Infisical
 
@@ -75,6 +75,8 @@ NODE_ENV=production bun run start   # .output/server/index.mjs
 ```
 
 Or use the `Dockerfile`. Production requires `SDT_database_accountId`, `SDT_database_databaseId` and `SDT_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Creem webhooks point to `<app.url>/api/webhooks/creem` and must subscribe to `checkout.completed` and `subscription.active`, `subscription.trialing`, `subscription.canceled`, `subscription.scheduled_cancel`, `subscription.paid`, `subscription.expired`, `subscription.unpaid`, `subscription.update`, `subscription.past_due` and `subscription.paused`.
+
+Creem has no partial refunds, so a Plus to Max upgrade credits the unused Plus time as a discount on the Max checkout. The discount is the remaining share of the Plus period minus `creem.upgradeFeePercent` percentage points (15 by default), applied to the Plus price and converted to a percentage of the Max price (10 of 12 months left: 83% - 15% = 68% of 39 EUR, so 45% off Max). It is created on Creem when the owner starts the upgrade, single use, valid for `creem.upgradeDiscountDays` days, and its code is derived from the owner email, so an abandoned upgrade resumed later reuses the same code. The code is prefilled on the checkout, and the Plus subscription is cancelled immediately once the Max checkout completes.
 
 ## Scheduled jobs
 

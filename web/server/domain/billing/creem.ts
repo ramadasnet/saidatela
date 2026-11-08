@@ -1,22 +1,35 @@
 // Creem integration: yearly subscriptions for the Plus and Max plans.
 import {Creem} from "creem"
-import type {SubscriptionEntity, WebhookEventEntity} from "creem/models/components"
+import type {DiscountEntity, SubscriptionEntity, WebhookEventEntity} from "creem/models/components"
+import {CreemError} from "creem/models/errors"
 import {constructWebhookEventEntity} from "creem/webhooks"
 import type {FamilyDocument, PlanId, UserDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {isId} from "../../data/ids"
 import {findFamilyByCreemCustomer, getFamily, insertWebhookEvent, updateFamily} from "../../data/records"
 import {isUniqueViolation} from "../../data/sql"
+import {hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {getSettings, requireSetting} from "../../utils/settings"
 import {disableMcpForFamily} from "../account/preferences"
 import {addNotification} from "../notifications/notify"
-import {planLimits, pruneCustomSchedules} from "../family/entitlement"
-import {setPlanPriceEur} from "./prices"
+import {isActiveSubscriptionStatus, paidPlan, planLimits, pruneCustomSchedules} from "../family/entitlement"
+import {planPriceEur, setPlanPriceEur} from "./prices"
 import {localizedError} from "../../utils/i18n"
 
 // Subscription fields the billing flow reads. Webhook objects and API entities both satisfy it.
 type CreemSubscription = Pick<SubscriptionEntity, "id" | "customer" | "product" | "status"> & Partial<Pick<SubscriptionEntity, "items" | "currentPeriodEndDate" | "metadata">>
+
+// A Plus to Max upgrade: the Plus subscription to cancel once Max is paid, and the discount code
+// crediting its unused time (none when nothing is left to credit).
+interface PlanUpgrade {
+    replacesSubscriptionId: string
+    discountCode?: string
+}
+
+const dayMs = 24 * 60 * 60 * 1000
+// Upgrade discount codes tried per owner and Plus period: one expires every upgradeDiscountDays at most.
+const maxUpgradeCodeAttempts = 60
 
 let client: Creem | undefined
 
@@ -79,20 +92,122 @@ export function planForProduct(productId: string | undefined): PlanId | null {
     return null
 }
 
-// Create a Creem checkout for a paid plan and return its hosted URL.
+/**
+ * Percentage off the Max price that credits the unused part of the paid Plus period, minus the
+ * admin fee in percentage points of the Plus price. Rounded down, 0 when nothing is left to credit.
+ * @param periodStart Start of the current Plus billing period.
+ * @param periodEnd End of the current Plus billing period.
+ */
+export function upgradeDiscountPercent(periodStart: Date, periodEnd: Date, now = new Date()): number {
+    const settings = getSettings()
+    const total = periodEnd.getTime() - periodStart.getTime()
+    const remaining = total > 0 ? Math.min(1, Math.max(0, (periodEnd.getTime() - now.getTime()) / total)) : 0
+    const creditEur = (remaining - settings.creem.upgradeFeePercent / 100) * planPriceEur("plus", settings.plans.plus.priceEur)
+    const maxPriceEur = planPriceEur("max", settings.plans.max.priceEur)
+    return maxPriceEur > 0 ? Math.min(100, Math.max(0, Math.floor((creditEur / maxPriceEur) * 100))) : 0
+}
+
+// Fetch a discount by code, or null when Creem does not know it.
+async function findDiscount(code: string): Promise<DiscountEntity | null> {
+    try {
+        return await getCreem().discounts.get(undefined, code)
+    } catch (error) {
+        if (error instanceof CreemError && error.statusCode === 404) {
+            return null
+        }
+        throw error
+    }
+}
+
+// Whether a discount can still be redeemed.
+function isDiscountUsable(discount: DiscountEntity, now: Date): boolean {
+    return discount.status === "active" && (!discount.expiryDate || discount.expiryDate > now) && (discount.redeemCount ?? 0) < (discount.maxRedemptions ?? 1)
+}
+
+/**
+ * Find or create the single-use upgrade discount of the owner for the current Plus period. Codes are
+ * derived from the owner email, so an abandoned upgrade reuses the same code while it is valid. A spent
+ * or expired code moves on to the next code of the sequence.
+ */
+async function upgradeDiscountCode(owner: UserDocument, subscription: SubscriptionEntity, percentage: number): Promise<string> {
+    const settings = getSettings()
+    const maxProductId = requireSetting(settings.plans.max.creemProductId, "plans.max.creemProductId")
+    const seed = `upgrade:${owner.email.trim().toLowerCase()}:${subscription.id}:${subscription.currentPeriodStartDate?.toISOString()}`
+    const now = new Date()
+    for (let attempt = 0; attempt < maxUpgradeCodeAttempts; attempt++) {
+        const code = `UPGRADE${Buffer.from(hashSecret(`${seed}:${attempt}`), "base64url")
+            .toString("hex")
+            .slice(0, 12)
+            .toUpperCase()}`
+        const existing = await findDiscount(code)
+        if (existing && isDiscountUsable(existing, now)) {
+            return code
+        }
+        if (!existing) {
+            await getCreem().discounts.create({
+                name: `Plus to Max upgrade for ${owner.email}`,
+                code,
+                type: "percentage",
+                percentage,
+                duration: "once",
+                maxRedemptions: 1,
+                expiryDate: new Date(now.getTime() + settings.creem.upgradeDiscountDays * dayMs),
+                appliesToProducts: [maxProductId]
+            })
+            logger.info("Billing.upgrade", `Subscription ${subscription.id}`, `Created a ${percentage}% upgrade discount`)
+            return code
+        }
+    }
+    throw localizedError(502, "server.errors.checkoutFailed")
+}
+
+// Upgrade details when a family with an active Plus subscription checks out Max, otherwise null.
+async function planUpgrade(family: Doc<FamilyDocument>, owner: UserDocument, plan: Exclude<PlanId, "free">): Promise<PlanUpgrade | null> {
+    if (plan !== "max" || paidPlan(family) !== "plus" || !family.creemSubscriptionId) {
+        return null
+    }
+    const subscription = await getCreem().subscriptions.get(family.creemSubscriptionId)
+    const productId = (typeof subscription.product === "string" ? subscription.product : subscription.product?.id) ?? subscription.items?.[0]?.productId
+    if (planForProduct(productId) !== "plus" || !isActiveSubscriptionStatus(subscription.status)) {
+        return null
+    }
+    // Only a paid period is credited: trials and unpaid renewals are replaced without a discount.
+    const paid = ["active", "scheduled_cancel"].includes(subscription.status)
+    const {currentPeriodStartDate: start, currentPeriodEndDate: end} = subscription
+    const percentage = paid && start && end ? upgradeDiscountPercent(start, end) : 0
+    return {replacesSubscriptionId: subscription.id, discountCode: percentage > 0 ? await upgradeDiscountCode(owner, subscription, percentage) : undefined}
+}
+
+// Create a Creem checkout for a paid plan and return its hosted URL. A Plus to Max upgrade gets the
+// upgrade discount prefilled, and its Plus subscription is cancelled once the checkout completes.
 export async function createCheckoutSession(family: Doc<FamilyDocument>, owner: UserDocument, plan: Exclude<PlanId, "free">): Promise<string> {
     const settings = getSettings()
+    const upgrade = await planUpgrade(family, owner, plan)
     const checkout = await getCreem().checkouts.create({
         productId: requireSetting(settings.plans[plan].creemProductId, `plans.${plan}.creemProductId`),
         customer: family.creemCustomerId ? {id: family.creemCustomerId} : {email: owner.email, name: owner.displayName},
         successUrl: `${settings.app.url}/dashboard/family?checkout=success`,
-        metadata: {familyId: family._id, plan}
+        discountCode: upgrade?.discountCode,
+        metadata: {familyId: family._id, plan, ...(upgrade ? {replacesSubscriptionId: upgrade.replacesSubscriptionId} : {})}
     })
     if (!checkout.checkoutUrl) {
         throw localizedError(502, "server.errors.checkoutFailed")
     }
-    logger.info("Billing.checkout", `Family ${family._id}`, plan, `Checkout ${checkout.id}`)
+    logger.info("Billing.checkout", `Family ${family._id}`, plan, `Checkout ${checkout.id}`, upgrade ? `Replaces ${upgrade.replacesSubscriptionId}` : "New subscription")
     return checkout.checkoutUrl
+}
+
+// Cancel the Plus subscription an upgrade replaced: its unused time was credited on the Max checkout.
+async function cancelReplacedSubscription(replacedId: unknown, newId: string): Promise<void> {
+    if (typeof replacedId !== "string" || !replacedId || replacedId === newId) {
+        return
+    }
+    try {
+        await getCreem().subscriptions.cancel(replacedId, {mode: "immediate"})
+        logger.info("Billing.upgrade", `Subscription ${replacedId}`, `Cancelled, replaced by ${newId}`)
+    } catch (error) {
+        logger.error("Billing.upgrade", `Subscription ${replacedId}`, `Could not cancel after the upgrade to ${newId}, cancel it in Creem`, error)
+    }
 }
 
 // Create a Creem customer portal link so the owner can manage or cancel the subscription.
@@ -111,6 +226,11 @@ export async function applySubscription(subscription: CreemSubscription, status:
     const family = (options?.familyId && isId(options.familyId) && (await getFamily(options.familyId))) || (isId(metadataFamilyId) && (await getFamily(metadataFamilyId))) || (await findFamilyByCreemCustomer(customerId))
     if (!family) {
         logger.warn("Billing.applySubscription", `Customer ${customerId}`, "No family for this subscription")
+        return
+    }
+    // A subscription the family moved away from (for example the Plus one an upgrade cancelled) must not end the current plan.
+    if (family.creemSubscriptionId && family.creemSubscriptionId !== subscription.id && !isActiveSubscriptionStatus(status)) {
+        logger.info("Billing.applySubscription", `Family ${family._id}`, `Ignored status ${status} of replaced subscription ${subscription.id}`)
         return
     }
     const productId = (typeof subscription.product === "string" ? subscription.product : subscription.product?.id) ?? subscription.items?.[0]?.productId
@@ -164,7 +284,9 @@ export async function handleWebhook(rawBody: string, signature: string): Promise
             const familyId = event.object.metadata?.familyId
             const subscription = event.object.subscription
             if (subscription) {
-                await applySubscription(typeof subscription === "string" ? await getCreem().subscriptions.get(subscription) : subscription, undefined, isId(familyId) ? {familyId} : undefined)
+                const entity = typeof subscription === "string" ? await getCreem().subscriptions.get(subscription) : subscription
+                await applySubscription(entity, undefined, isId(familyId) ? {familyId} : undefined)
+                await cancelReplacedSubscription(event.object.metadata?.replacesSubscriptionId, entity.id)
             }
             break
         }
