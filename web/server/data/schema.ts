@@ -14,6 +14,7 @@ export const schemaStatements = [
         creem_subscription_id TEXT UNIQUE,
         creem_subscription_status TEXT,
         creem_product_id TEXT,
+        creem_replaced_subscription_id TEXT,
         plan_period_end TEXT,
         promo_expired_at TEXT,
         promo_expiry_claimed_at TEXT,
@@ -227,6 +228,7 @@ export const schemaStatements = [
 export const addedColumns = [
     {table: "families", column: "promo_expired_at", definition: "TEXT"},
     {table: "families", column: "promo_expiry_claimed_at", definition: "TEXT"},
+    {table: "families", column: "creem_replaced_subscription_id", definition: "TEXT"},
     {table: "login_tokens", column: "timezone", definition: "TEXT"},
     {table: "oauth_transactions", column: "timezone", definition: "TEXT"},
     {table: "notifications", column: "i18n", definition: "TEXT"}

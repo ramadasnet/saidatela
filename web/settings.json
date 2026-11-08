@@ -153,7 +153,9 @@
         // minus this admin fee in percentage points of the Plus price (Creem has no partial refunds).
         "upgradeFeePercent": 15,
         // Days the upgrade discount code stays valid, so an abandoned upgrade can resume with the same code.
-        "upgradeDiscountDays": 7
+        "upgradeDiscountDays": 7,
+        // Timeout of each Creem product fetch for the live plan prices, so a slow Creem cannot stall the prices refresh.
+        "priceTimeoutMs": 5000
     },
     "firebase": {
         // Firebase project used for Cloud Messaging (FCM HTTP v1).

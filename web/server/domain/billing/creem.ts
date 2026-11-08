@@ -49,8 +49,8 @@ export function isBillingConfigured(): boolean {
 }
 
 // Fetch each paid plan's Creem product once at startup so the displayed prices track the
-// merchant of record. A product that cannot be loaded, or is not priced in EUR, keeps the
-// priceEur fallback from settings.
+// merchant of record. A product that cannot be loaded in time, or is not priced in EUR, keeps
+// the priceEur fallback from settings.
 export async function refreshPlanPrices(): Promise<void> {
     if (!isBillingConfigured()) {
         return
@@ -63,7 +63,7 @@ export async function refreshPlanPrices(): Promise<void> {
                 return
             }
             try {
-                const product = await getCreem().products.get(productId)
+                const product = await getCreem().products.get(productId, {timeoutMs: getSettings().creem.priceTimeoutMs})
                 if (product.currency === "EUR") {
                     setPlanPriceEur(plan, product.price / 100)
                     logger.info("Billing.prices", `Plan ${plan}`, `${product.price / 100} EUR from product ${productId}`)
@@ -94,17 +94,38 @@ export function planForProduct(productId: string | undefined): PlanId | null {
 
 /**
  * Percentage off the Max price that credits the unused part of the paid Plus period, minus the
- * admin fee in percentage points of the Plus price. Rounded down, 0 when nothing is left to credit.
+ * admin fee in percentage points of the paid amount. Rounded down, 0 when nothing is left to credit.
  * @param periodStart Start of the current Plus billing period.
  * @param periodEnd End of the current Plus billing period.
+ * @param now Moment of the upgrade.
+ * @param paidEur Amount paid for the Plus period in EUR, defaults to the current Plus price.
  */
-export function upgradeDiscountPercent(periodStart: Date, periodEnd: Date, now = new Date()): number {
+export function upgradeDiscountPercent(periodStart: Date, periodEnd: Date, now = new Date(), paidEur?: number): number {
     const settings = getSettings()
     const total = periodEnd.getTime() - periodStart.getTime()
     const remaining = total > 0 ? Math.min(1, Math.max(0, (periodEnd.getTime() - now.getTime()) / total)) : 0
-    const creditEur = (remaining - settings.creem.upgradeFeePercent / 100) * planPriceEur("plus", settings.plans.plus.priceEur)
+    const creditEur = (remaining - settings.creem.upgradeFeePercent / 100) * (paidEur ?? planPriceEur("plus", settings.plans.plus.priceEur))
     const maxPriceEur = planPriceEur("max", settings.plans.max.priceEur)
     return maxPriceEur > 0 ? Math.min(100, Math.max(0, Math.floor((creditEur / maxPriceEur) * 100))) : 0
+}
+
+/**
+ * Amount in EUR paid for the current period of a subscription, before tax and after discounts,
+ * taken from its last paid transaction. Undefined when unknown or not paid in EUR.
+ */
+export async function paidPeriodEur(subscription: SubscriptionEntity): Promise<number | undefined> {
+    let transaction = subscription.lastTransaction
+    if (!transaction && subscription.lastTransactionId) {
+        try {
+            transaction = await getCreem().transactions.getById(subscription.lastTransactionId)
+        } catch (error) {
+            logger.warn("Billing.upgrade", `Subscription ${subscription.id}`, `Could not load transaction ${subscription.lastTransactionId}, crediting the current Plus price`, error)
+        }
+    }
+    if (!transaction || transaction.status !== "paid" || transaction.currency !== "EUR" || (transaction.subscription && transaction.subscription !== subscription.id)) {
+        return undefined
+    }
+    return Math.max(0, transaction.amount - (transaction.discountAmount ?? 0)) / 100
 }
 
 // Fetch a discount by code, or null when Creem does not know it.
@@ -119,19 +140,20 @@ async function findDiscount(code: string): Promise<DiscountEntity | null> {
     }
 }
 
-// Whether a discount can still be redeemed.
-function isDiscountUsable(discount: DiscountEntity, now: Date): boolean {
-    return discount.status === "active" && (!discount.expiryDate || discount.expiryDate > now) && (discount.redeemCount ?? 0) < (discount.maxRedemptions ?? 1)
+// Whether a discount can still be redeemed on the given product.
+function isDiscountUsable(discount: DiscountEntity, productId: string, now: Date): boolean {
+    return discount.status === "active" && (!discount.expiryDate || discount.expiryDate > now) && (discount.redeemCount ?? 0) < (discount.maxRedemptions ?? 1) && Boolean(discount.appliesToProducts?.includes(productId))
 }
 
 /**
  * Find or create the single-use upgrade discount of the owner for the current Plus period. Codes are
  * derived from the owner email, so an abandoned upgrade reuses the same code while it is valid. A spent
- * or expired code moves on to the next code of the sequence.
+ * or expired code, or one not applying to the Max product, moves on to the next code of the sequence.
  */
 async function upgradeDiscountCode(owner: UserDocument, subscription: SubscriptionEntity, percentage: number): Promise<string> {
     const settings = getSettings()
     const maxProductId = requireSetting(settings.plans.max.creemProductId, "plans.max.creemProductId")
+    // The seed includes the subscription id and its period start, so a code is never reused for another Plus period.
     const seed = `upgrade:${owner.email.trim().toLowerCase()}:${subscription.id}:${subscription.currentPeriodStartDate?.toISOString()}`
     const now = new Date()
     for (let attempt = 0; attempt < maxUpgradeCodeAttempts; attempt++) {
@@ -140,20 +162,29 @@ async function upgradeDiscountCode(owner: UserDocument, subscription: Subscripti
             .slice(0, 12)
             .toUpperCase()}`
         const existing = await findDiscount(code)
-        if (existing && isDiscountUsable(existing, now)) {
+        if (existing && isDiscountUsable(existing, maxProductId, now)) {
             return code
         }
         if (!existing) {
-            await getCreem().discounts.create({
-                name: `Plus to Max upgrade for ${owner.email}`,
-                code,
-                type: "percentage",
-                percentage,
-                duration: "once",
-                maxRedemptions: 1,
-                expiryDate: new Date(now.getTime() + settings.creem.upgradeDiscountDays * dayMs),
-                appliesToProducts: [maxProductId]
-            })
+            try {
+                await getCreem().discounts.create({
+                    name: `Plus to Max upgrade for ${owner.email}`,
+                    code,
+                    type: "percentage",
+                    percentage,
+                    duration: "once",
+                    maxRedemptions: 1,
+                    expiryDate: new Date(now.getTime() + settings.creem.upgradeDiscountDays * dayMs),
+                    appliesToProducts: [maxProductId]
+                })
+            } catch (error) {
+                // A concurrent upgrade request may have created the same code first: reuse it.
+                const created = await findDiscount(code)
+                if (created && isDiscountUsable(created, maxProductId, now)) {
+                    return code
+                }
+                throw error
+            }
             logger.info("Billing.upgrade", `Subscription ${subscription.id}`, `Created a ${percentage}% upgrade discount`)
             return code
         }
@@ -174,7 +205,7 @@ async function planUpgrade(family: Doc<FamilyDocument>, owner: UserDocument, pla
     // Only a paid period is credited: trials and unpaid renewals are replaced without a discount.
     const paid = ["active", "scheduled_cancel"].includes(subscription.status)
     const {currentPeriodStartDate: start, currentPeriodEndDate: end} = subscription
-    const percentage = paid && start && end ? upgradeDiscountPercent(start, end) : 0
+    const percentage = paid && start && end ? upgradeDiscountPercent(start, end, new Date(), await paidPeriodEur(subscription)) : 0
     return {replacesSubscriptionId: subscription.id, discountCode: percentage > 0 ? await upgradeDiscountCode(owner, subscription, percentage) : undefined}
 }
 
@@ -219,13 +250,19 @@ export async function createPortalSession(family: Doc<FamilyDocument>): Promise<
     return links.customerPortalLink
 }
 
-// Persist the plan and subscription status from a Creem subscription object.
-export async function applySubscription(subscription: CreemSubscription, status: string = subscription.status, options?: {familyId?: string}): Promise<void> {
+// Persist the plan and subscription status from a Creem subscription object. `replacesSubscriptionId`
+// is the subscription an upgrade replaced, defaulting to the one in the subscription metadata.
+export async function applySubscription(subscription: CreemSubscription, status: string = subscription.status, options?: {familyId?: string; replacesSubscriptionId?: string}): Promise<void> {
     const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id
     const metadataFamilyId = subscription.metadata?.familyId
     const family = (options?.familyId && isId(options.familyId) && (await getFamily(options.familyId))) || (isId(metadataFamilyId) && (await getFamily(metadataFamilyId))) || (await findFamilyByCreemCustomer(customerId))
     if (!family) {
         logger.warn("Billing.applySubscription", `Customer ${customerId}`, "No family for this subscription")
+        return
+    }
+    // Events of the subscription an upgrade replaced never change the plan, whatever their status.
+    if (family.creemReplacedSubscriptionId === subscription.id) {
+        logger.info("Billing.applySubscription", `Family ${family._id}`, `Ignored status ${status} of upgraded subscription ${subscription.id}`)
         return
     }
     // A subscription the family moved away from (for example the Plus one an upgrade cancelled) must not end the current plan.
@@ -235,6 +272,7 @@ export async function applySubscription(subscription: CreemSubscription, status:
     }
     const productId = (typeof subscription.product === "string" ? subscription.product : subscription.product?.id) ?? subscription.items?.[0]?.productId
     const plan = planForProduct(productId)
+    const replacedId = options?.replacesSubscriptionId ?? subscription.metadata?.replacesSubscriptionId
     const ended = ["canceled", "expired", "unpaid"].includes(status)
     const nextPlan: PlanId = ended || !plan ? "free" : plan
     await updateFamily(family._id, {
@@ -243,6 +281,7 @@ export async function applySubscription(subscription: CreemSubscription, status:
         creemSubscriptionId: subscription.id,
         creemSubscriptionStatus: status,
         creemProductId: productId ?? null,
+        ...(typeof replacedId === "string" && replacedId && replacedId !== subscription.id ? {creemReplacedSubscriptionId: replacedId} : {}),
         ...(subscription.currentPeriodEndDate ? {planPeriodEnd: subscription.currentPeriodEndDate} : {}),
         updatedAt: new Date()
     })
@@ -285,8 +324,9 @@ export async function handleWebhook(rawBody: string, signature: string): Promise
             const subscription = event.object.subscription
             if (subscription) {
                 const entity = typeof subscription === "string" ? await getCreem().subscriptions.get(subscription) : subscription
-                await applySubscription(entity, undefined, isId(familyId) ? {familyId} : undefined)
-                await cancelReplacedSubscription(event.object.metadata?.replacesSubscriptionId, entity.id)
+                const replacesSubscriptionId = event.object.metadata?.replacesSubscriptionId
+                await applySubscription(entity, undefined, {...(isId(familyId) ? {familyId} : {}), ...(typeof replacesSubscriptionId === "string" ? {replacesSubscriptionId} : {})})
+                await cancelReplacedSubscription(replacesSubscriptionId, entity.id)
             }
             break
         }

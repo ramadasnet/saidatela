@@ -205,6 +205,7 @@ export interface FamilyPatch {
     creemSubscriptionId?: string | null
     creemSubscriptionStatus?: string | null
     creemProductId?: string | null
+    creemReplacedSubscriptionId?: string | null
     planPeriodEnd?: Date | null
     updatedAt?: Date
 }
@@ -226,6 +227,7 @@ export async function updateFamily(id: string, patch: FamilyPatch): Promise<void
     add("creem_subscription_id", patch.creemSubscriptionId)
     add("creem_subscription_status", patch.creemSubscriptionStatus)
     add("creem_product_id", patch.creemProductId)
+    add("creem_replaced_subscription_id", patch.creemReplacedSubscriptionId)
     if (patch.planPeriodEnd !== undefined) {
         add("plan_period_end", patch.planPeriodEnd ? iso(patch.planPeriodEnd) : null)
     }
