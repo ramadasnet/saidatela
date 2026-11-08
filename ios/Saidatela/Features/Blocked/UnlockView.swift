@@ -23,8 +23,7 @@ struct UnlockView: View {
                     .textContentType(.oneTimeCode)
                     .font(.system(.title3, design: .monospaced))
                     .autocorrectionDisabled()
-                    .padding()
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(.tertiarySystemFill)))
+                    .glassField()
                     .onChange(of: code) { value in
                         let trimmed = String(value.filter { $0 != " " && $0 != "-" }.prefix(digits))
                         if trimmed != value { code = trimmed }
@@ -56,8 +55,7 @@ struct UnlockView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .glassButton(prominent: true)
             .disabled(working || !canSubmit)
 
             if let onHide = onHide {

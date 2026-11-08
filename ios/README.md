@@ -1,6 +1,6 @@
 # Saidatela iOS child app
 
-Native child app for iPhone and iPad (iOS 16+) built on the Apple Screen Time API: `FamilyControls` (authorization + `FamilyActivityPicker`), `ManagedSettings` (shields, app removal / store / date restrictions) and `DeviceActivity` (schedules + usage thresholds). No MDM. The device <-> server protocol is documented in [`../docs/device-api.md`](../docs/device-api.md) (see its "iOS notes").
+Native child app for iPhone and iPad (iOS 16+) built on the Apple Screen Time API: `FamilyControls` (authorization + `FamilyActivityPicker`), `ManagedSettings` (shields, app removal / store / date restrictions) and `DeviceActivity` (schedules + usage thresholds). No MDM. The interface uses Liquid Glass on iOS 26 and falls back to translucent materials on iOS 16 to 18 (helpers in `Saidatela/Features/Glass.swift`). The device <-> server protocol is documented in [`../docs/device-api.md`](../docs/device-api.md) (see its "iOS notes").
 
 ## Layout
 
@@ -10,6 +10,7 @@ ios/
 ├── Config/                         Settings.xcconfig + Debug/Release.xcconfig -> Info.plist keys
 ├── Saidatela/                     App target
 │   ├── App/                        Entry point, AppDelegate (FCM/APNs, BG tasks), AppModel (routing), AppServices
+│   ├── Features/Glass.swift        Liquid Glass helpers (cards, buttons, background) with pre iOS 26 fallbacks
 │   ├── Features/Onboarding/        Pairing (code / QR), permissions, NextDNS instructions
 │   ├── Features/Home/              Child main screen, "Protection incomplete" screen
 │   ├── Features/Blocked/           Blocked screen ("Guardian area" -> guardian code form, polls time requests)
@@ -28,10 +29,11 @@ ios/
 
 ## Building
 
-1. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen` (or download a release binary).
-2. Copy your Firebase iOS config to `Saidatela/Resources/GoogleService-Info.plist` (see `GoogleService-Info.example.plist`). Without it the app runs but logs a warning and push notifications are disabled.
-3. Set your team in `Config/Settings.xcconfig` (`SDT_DEVELOPMENT_TEAM`) or pass it on the command line.
-4. Generate and open the project:
+1. Install Xcode 26 or later (the iOS 26 SDK is required for Liquid Glass).
+2. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen` (or download a release binary).
+3. Copy your Firebase iOS config to `Saidatela/Resources/GoogleService-Info.plist` (see `GoogleService-Info.example.plist`). Without it the app runs but logs a warning and push notifications are disabled.
+4. Set your team in `Config/Settings.xcconfig` (`SDT_DEVELOPMENT_TEAM`) or pass it on the command line.
+5. Generate and open the project:
 
 ```sh
 cd ios

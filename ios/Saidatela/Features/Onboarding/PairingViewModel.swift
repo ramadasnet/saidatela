@@ -33,7 +33,7 @@ final class PairingViewModel: ObservableObject {
         return PairingPayload.isValid(code: code) && !isPairing
     }
 
-    /// Server the app will talk to.
+    /// Server the app will talk to (shown on the pairing screen in Debug builds only).
     var serverLabel: String {
         return (apiBaseURL ?? defaultBaseURL).host ?? defaultBaseURL.absoluteString
     }

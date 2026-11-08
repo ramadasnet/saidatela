@@ -21,7 +21,7 @@ struct ParentGateView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
+                    DismissToolbarButton(title: "Close") { dismiss() }
                 }
             }
         }
@@ -36,11 +36,13 @@ struct ParentGateView: View {
                 Text("Enter a guardian code to pause the protection while you make changes.")
                     .foregroundStyle(.secondary)
                 UnlockView(onUnlocked: { unlocked = true })
+                    .glassCard()
             }
             .padding(24)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
+        .background(AuroraBackground())
     }
 
     // MARK: - Helpers

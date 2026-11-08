@@ -8,7 +8,8 @@ options:
     developmentLanguage: en
     deploymentTarget:
         iOS: "16.0"
-    xcodeVersion: "15.0"
+    # Liquid Glass needs the iOS 26 SDK; older systems fall back to materials at runtime.
+    xcodeVersion: "26.0"
     createIntermediateGroups: true
     generateEmptyDirectories: true
     groupSortPosition: top

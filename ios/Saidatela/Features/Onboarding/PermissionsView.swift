@@ -21,14 +21,18 @@ struct PermissionsView: View {
                 Text("Saidatela needs a few permissions to protect this device.")
                     .font(.headline)
 
-                PermissionRow(icon: "hourglass", title: "Screen Time", detail: "Required. Lets Saidatela limit apps and screen time on this device.", done: screenTimeApproved) {
-                    await requestScreenTime()
-                }
-                PermissionRow(icon: "bell.badge", title: "Notifications", detail: "Warns when screen time is about to end and shows extra time.", done: notificationsGranted == true) {
-                    notificationsGranted = await model.services.push.requestNotificationPermission()
-                }
-                PermissionRow(icon: "location", title: "Location", detail: "Lets guardians locate this device from the dashboard and detects the Wi-Fi network name.", done: locationStatus == .authorizedAlways || locationStatus == .authorizedWhenInUse) {
-                    locationStatus = await model.services.location.requestPermissions()
+                GlassGroup {
+                    VStack(spacing: 12) {
+                        PermissionRow(icon: "hourglass", title: "Screen Time", detail: "Required. Lets Saidatela limit apps and screen time on this device.", done: screenTimeApproved) {
+                            await requestScreenTime()
+                        }
+                        PermissionRow(icon: "bell.badge", title: "Notifications", detail: "Warns when screen time is about to end and shows extra time.", done: notificationsGranted == true) {
+                            notificationsGranted = await model.services.push.requestNotificationPermission()
+                        }
+                        PermissionRow(icon: "location", title: "Location", detail: "Lets guardians locate this device from the dashboard and detects the Wi-Fi network name.", done: locationStatus == .authorizedAlways || locationStatus == .authorizedWhenInUse) {
+                            locationStatus = await model.services.location.requestPermissions()
+                        }
+                    }
                 }
 
                 if !screenTimeApproved {
@@ -48,8 +52,7 @@ struct PermissionsView: View {
                     Text(requesting ? LocalizedStringKey("Requesting…") : LocalizedStringKey("Grant all"))
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .glassButton(prominent: true)
                 .disabled(requesting || checking)
 
                 Button("Continue") {
@@ -66,8 +69,7 @@ struct PermissionsView: View {
                         }
                     }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .glassButton()
                 .frame(maxWidth: .infinity)
                 .disabled(requesting || checking || !screenTimeApproved)
             }
@@ -75,6 +77,7 @@ struct PermissionsView: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
+        .background(AuroraBackground())
         .navigationTitle("Permissions")
         .task { await refreshStatuses() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
@@ -139,7 +142,7 @@ struct PermissionsView: View {
     }
 }
 
-/// One permission line with its request button.
+/// One permission line on glass with its request button.
 struct PermissionRow: View {
     let icon: String
     let title: LocalizedStringKey
@@ -162,10 +165,9 @@ struct PermissionRow: View {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
             } else {
                 Button("Allow") { Task { await action() } }
-                    .buttonStyle(.bordered)
+                    .glassButton(size: .regular)
             }
         }
-        .padding()
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
+        .glassCard(cornerRadius: 22, padding: 16)
     }
 }

@@ -22,7 +22,7 @@ struct QRScannerView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    DismissToolbarButton(title: "Cancel") { dismiss() }
                 }
             }
         }
