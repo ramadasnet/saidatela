@@ -59,8 +59,7 @@
 "Choose when protection should resume." = "Choose when protection should resume.";
 
 /* Pairing */
-"Pair this device" = "Pair this device";
-"Ask a guardian to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code." = "Ask a guardian to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code.";
+"Ask a guardian to add this device in the Saidatela dashboard and enter the 10 character code shown there." = "Ask a guardian to add this device in the Saidatela dashboard and enter the 10 character code shown there.";
 "Pairing…" = "Pairing…";
 "Pair device" = "Pair device";
 "Scan QR code" = "Scan QR code";

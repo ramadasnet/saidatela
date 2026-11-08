@@ -59,8 +59,7 @@
 "Choose when protection should resume." = "Wähle, wann der Schutz wieder aktiviert werden soll.";
 
 /* Pairing */
-"Pair this device" = "Dieses Gerät koppeln";
-"Ask a guardian to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code." = "Bitte eine erziehungsberechtigte Person, dieses Gerät im Saidatela-Dashboard hinzuzufügen, und gib den dort angezeigten 10-stelligen Code ein oder scanne den QR-Code.";
+"Ask a guardian to add this device in the Saidatela dashboard and enter the 10 character code shown there." = "Bitte eine erziehungsberechtigte Person, dieses Gerät im Saidatela-Dashboard hinzuzufügen, und gib den dort angezeigten 10-stelligen Code ein.";
 "Pairing…" = "Wird gekoppelt…";
 "Pair device" = "Gerät koppeln";
 "Scan QR code" = "QR-Code scannen";

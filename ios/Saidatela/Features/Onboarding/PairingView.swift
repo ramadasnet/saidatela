@@ -13,43 +13,50 @@ struct PairingView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
-                    header
-                    codeField
-                    if let error = viewModel.errorMessage {
-                        Text(error)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                            .multilineTextAlignment(.center)
+        ScrollView {
+            VStack(spacing: 24) {
+                header
+                GlassGroup {
+                    VStack(spacing: 16) {
+                        codeField
+                        if let error = viewModel.errorMessage {
+                            Text(error)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                                .multilineTextAlignment(.center)
+                        }
+                        actions
                     }
-                    actions
-                    Text("Server: \(viewModel.serverLabel)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    .glassCard()
                 }
-                .padding(24)
-                .frame(maxWidth: 480)
-                .frame(maxWidth: .infinity)
+                #if DEBUG
+                // Development builds only: App Store and TestFlight (Release) builds never show the server.
+                Text("Server: \(viewModel.serverLabel)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                #endif
             }
-            .navigationTitle("Pair this device")
-            .sheet(isPresented: $viewModel.showScanner) {
-                QRScannerView { raw in
-                    viewModel.handleScanned(raw)
-                }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 48)
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity)
+        }
+        .background(AuroraBackground())
+        .sheet(isPresented: $viewModel.showScanner) {
+            QRScannerView { raw in
+                viewModel.handleScanned(raw)
             }
-            .onAppear {
-                if let payload = model.pendingPairing {
-                    viewModel.apply(payload: payload)
-                    model.pendingPairing = nil
-                }
+        }
+        .onAppear {
+            if let payload = model.pendingPairing {
+                viewModel.apply(payload: payload)
+                model.pendingPairing = nil
             }
-            .onChange(of: model.pendingPairing) { payload in
-                if let payload = payload {
-                    viewModel.apply(payload: payload)
-                    model.pendingPairing = nil
-                }
+        }
+        .onChange(of: model.pendingPairing) { payload in
+            if let payload = payload {
+                viewModel.apply(payload: payload)
+                model.pendingPairing = nil
             }
         }
     }
@@ -61,10 +68,11 @@ struct PairingView: View {
         VStack(spacing: 12) {
             Image(systemName: "figure.and.child.holdinghands")
                 .font(.system(size: 56))
+                .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(.tint)
             Text("Saidatela")
                 .font(.largeTitle.bold())
-            Text("Ask a guardian to add this device in the Saidatela dashboard and enter the 10 character code shown there, or scan its QR code.")
+            Text("Ask a guardian to add this device in the Saidatela dashboard and enter the 10 character code shown there.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -81,8 +89,7 @@ struct PairingView: View {
             .keyboardType(.asciiCapable)
             .textContentType(.oneTimeCode)
             .focused($codeFocused)
-            .padding()
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
+            .glassField()
             .submitLabel(.go)
             .onSubmit { Task { await pair() } }
     }
@@ -99,8 +106,7 @@ struct PairingView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .glassButton(prominent: true)
             .disabled(!viewModel.canPair)
 
             Button {
@@ -110,8 +116,7 @@ struct PairingView: View {
                 Label("Scan QR code", systemImage: "qrcode.viewfinder")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            .glassButton()
         }
     }
 
