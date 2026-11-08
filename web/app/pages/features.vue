@@ -54,8 +54,8 @@ const rowText = (id: RowId, field: "name" | "description" | "note") => t(`site.f
             <tbody>
                 <tr v-for="row in rows" :key="row.id">
                     <td>
-                        <strong>{{ rowText(row.id, "name") }}</strong>
-                        <p class="muted" style="margin: 4px 0 0; font-size: 0.92rem">{{ rowText(row.id, "description") }}</p>
+                        <strong><LinkedText :text="rowText(row.id, 'name')" /></strong>
+                        <p class="muted" style="margin: 4px 0 0; font-size: 0.92rem"><LinkedText :text="rowText(row.id, 'description')" /></p>
                         <p v-if="row.note" class="feature-note"><Info :size="14" /> {{ rowText(row.id, "note") }}</p>
                     </td>
                     <td v-for="platform in ['android', 'ios', 'windows', 'macos'] as const" :key="platform">

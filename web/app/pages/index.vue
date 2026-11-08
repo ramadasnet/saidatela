@@ -171,7 +171,7 @@ const hours = [
                         </div>
                     </div>
                     <h3>{{ t("site.home.apps.title") }}</h3>
-                    <p>{{ t("site.home.apps.text") }}</p>
+                    <p><LinkedText :text="t('site.home.apps.text')" /></p>
                 </article>
                 <article class="feature">
                     <div class="vignette v-map">

@@ -217,7 +217,7 @@ internal sealed class MainWindow : Window
         content.Children.Add(heading);
         foreach (var id in missing)
         {
-            var text = Controls.Value(s["permission_consequence_" + id]);
+            var text = Controls.LinkedValue(s["permission_consequence_" + id], "NextDNS", Controls.NextDnsUrl);
             text.SetResourceReference(TextBlock.ForegroundProperty, "WarningBrush");
             content.Children.Add(text);
         }

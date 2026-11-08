@@ -92,12 +92,12 @@
 "Notifications are off: no warnings about remaining time, extra time or protection problems." = "Benachrichtigungen sind aus: keine Warnungen zu Restzeit, Extrazeit oder Schutzproblemen.";
 "Location is set to \"While Using\": locating this device in the background may be unavailable." = "Der Standort ist auf „Beim Verwenden“ eingestellt: das Orten dieses Geräts im Hintergrund ist eventuell nicht verfügbar.";
 "Location is off: guardians cannot locate this device or see the Wi-Fi name." = "Der Standort ist aus: Erziehungsberechtigte können das Gerät nicht orten und den WLAN-Namen nicht sehen.";
-"The DNS profile is not enabled, so the configured NextDNS filtering will not work." = "Das DNS-Profil ist nicht aktiviert, die konfigurierte NextDNS-Filterung funktioniert nicht.";
+"The DNS profile is not enabled, so the configured NextDNS filtering will not work." = "Das DNS-Profil ist nicht aktiviert, die konfigurierte [NextDNS](https://nextdns.io/?from=rwtvvhda)-Filterung funktioniert nicht.";
 
 /* NextDNS */
 "NextDNS" = "NextDNS";
-"Safe browsing with NextDNS" = "Sicheres Surfen mit NextDNS";
-"Your guardians enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:" = "Deine Erziehungsberechtigten haben den NextDNS-Filter aktiviert. Saidatela hat ein DNS-Profil installiert, aber iOS verlangt, dass es einmal von Hand eingeschaltet wird:";
+"Safe browsing with NextDNS" = "Sicheres Surfen mit [NextDNS](https://nextdns.io/?from=rwtvvhda)";
+"Your guardians enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:" = "Deine Erziehungsberechtigten haben den [NextDNS](https://nextdns.io/?from=rwtvvhda)-Filter aktiviert. Saidatela hat ein DNS-Profil installiert, aber iOS verlangt, dass es einmal von Hand eingeschaltet wird:";
 "Open Settings > General > VPN & Device Management > DNS and select \"Saidatela (NextDNS)\"." = "Öffne Einstellungen > Allgemein > VPN und Geräteverwaltung > DNS und wähle „Saidatela (NextDNS)“ aus.";
 "Open Settings" = "Einstellungen öffnen";
 "DNS profile is active" = "DNS-Profil ist aktiv";
@@ -160,7 +160,7 @@
 "Registered" = "Registriert";
 "Waiting for token" = "Warte auf Token";
 "Firebase not configured" = "Firebase nicht konfiguriert";
-"NextDNS profile" = "NextDNS-Profil";
+"NextDNS profile" = "[NextDNS](https://nextdns.io/?from=rwtvvhda)-Profil";
 "The Screen Time passcode of this device must stay unknown to the child: with it, Screen Time restrictions can be changed or removed." = "Das Kind darf den Bildschirmzeit-Code dieses Geräts nicht kennen: Damit können die Bildschirmzeit-Beschränkungen geändert oder entfernt werden.";
 "Allowed" = "Erlaubt";
 "Denied in Settings" = "In den Einstellungen abgelehnt";

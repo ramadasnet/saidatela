@@ -92,12 +92,12 @@
 "Notifications are off: no warnings about remaining time, extra time or protection problems." = "Notifications are off: no warnings about remaining time, extra time or protection problems.";
 "Location is set to \"While Using\": locating this device in the background may be unavailable." = "Location is set to \"While Using\": locating this device in the background may be unavailable.";
 "Location is off: guardians cannot locate this device or see the Wi-Fi name." = "Location is off: guardians cannot locate this device or see the Wi-Fi name.";
-"The DNS profile is not enabled, so the configured NextDNS filtering will not work." = "The DNS profile is not enabled, so the configured NextDNS filtering will not work.";
+"The DNS profile is not enabled, so the configured NextDNS filtering will not work." = "The DNS profile is not enabled, so the configured [NextDNS](https://nextdns.io/?from=rwtvvhda) filtering will not work.";
 
 /* NextDNS */
 "NextDNS" = "NextDNS";
-"Safe browsing with NextDNS" = "Safe browsing with NextDNS";
-"Your guardians enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:" = "Your guardians enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:";
+"Safe browsing with NextDNS" = "Safe browsing with [NextDNS](https://nextdns.io/?from=rwtvvhda)";
+"Your guardians enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:" = "Your guardians enabled [NextDNS](https://nextdns.io/?from=rwtvvhda) filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:";
 "Open Settings > General > VPN & Device Management > DNS and select \"Saidatela (NextDNS)\"." = "Open Settings > General > VPN & Device Management > DNS and select \"Saidatela (NextDNS)\".";
 "Open Settings" = "Open Settings";
 "DNS profile is active" = "DNS profile is active";
@@ -160,7 +160,7 @@
 "Registered" = "Registered";
 "Waiting for token" = "Waiting for token";
 "Firebase not configured" = "Firebase not configured";
-"NextDNS profile" = "NextDNS profile";
+"NextDNS profile" = "[NextDNS](https://nextdns.io/?from=rwtvvhda) profile";
 "The Screen Time passcode of this device must stay unknown to the child: with it, Screen Time restrictions can be changed or removed." = "The Screen Time passcode of this device must stay unknown to the child: with it, Screen Time restrictions can be changed or removed.";
 "Allowed" = "Allowed";
 "Denied in Settings" = "Denied in Settings";
