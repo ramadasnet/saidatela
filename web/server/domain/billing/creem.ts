@@ -364,7 +364,13 @@ async function processWebhookEvent(event: WebhookEventEntity): Promise<void> {
             if (subscription) {
                 const entity = typeof subscription === "string" ? await getCreem().subscriptions.get(subscription) : subscription
                 const replacesSubscriptionId = event.object.metadata?.replacesSubscriptionId
-                await applySubscription(entity, undefined, {...(isId(familyId) ? {familyId} : {}), ...(typeof replacesSubscriptionId === "string" ? {replacesSubscriptionId} : {})})
+                // On a redelivery (a failed cancellation below) the family already holds this subscription: its own
+                // events keep it current, so reapplying the checkout copy could bring back a Max that was cancelled since.
+                const family = isId(familyId) ? await getFamily(familyId) : null
+                const applied = family?.creemSubscriptionId === entity.id && (typeof replacesSubscriptionId !== "string" || family.creemReplacedSubscriptionId === replacesSubscriptionId)
+                if (!applied) {
+                    await applySubscription(entity, undefined, {...(isId(familyId) ? {familyId} : {}), ...(typeof replacesSubscriptionId === "string" ? {replacesSubscriptionId} : {})})
+                }
                 await cancelReplacedSubscription(replacesSubscriptionId, entity.id)
             }
             break

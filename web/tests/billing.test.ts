@@ -517,6 +517,34 @@ describe("Plus to Max upgrade", () => {
         expect(family.creemSubscriptionId).toBe("sub_retry_max")
     })
 
+    test("a redelivered checkout.completed does not restore a Max cancelled in the meantime", async () => {
+        const familyId = await seedFamily({plan: "plus", creemCustomerId: "cus_upgrade_redeliver", creemSubscriptionId: "sub_redeliver_plus", creemSubscriptionStatus: "active"})
+        const calls = stubCreem(new Map())
+        let failures = 1
+        Object.assign(getCreem().subscriptions, {
+            cancel: async (id: string) => {
+                if (failures-- > 0) {
+                    throw new Error("Creem is down")
+                }
+                calls.cancelled.push(id)
+            }
+        })
+        const customer = {...customerEntity, id: "cus_upgrade_redeliver"}
+        const maxSubscription = {...webhookSubscription(familyId), id: "sub_redeliver_max", customer, product: {...productEntity, id: "prod_max"}}
+        const checkout = {id: "ch_redeliver", mode: "test", object: "checkout", status: "completed", product: "prod_max", customer: "cus_upgrade_redeliver", subscription: maxSubscription, metadata: {familyId, plan: "max", replacesSubscriptionId: "sub_redeliver_plus"}}
+        const body = webhookBody("evt_upgrade_redeliver", "checkout.completed", checkout)
+        await expect(handleWebhook(body, sign(body))).rejects.toThrow("Creem is down")
+
+        const canceled = webhookBody("evt_max_canceled", "subscription.canceled", {...maxSubscription, status: "canceled"})
+        await handleWebhook(canceled, sign(canceled))
+        await handleWebhook(body, sign(body))
+        expect(calls.cancelled).toEqual(["sub_redeliver_plus"])
+        const family = (await getFamily(familyId))!
+        expect(family.creemSubscriptionId).toBe("sub_redeliver_max")
+        expect(family.creemSubscriptionStatus).toBe("canceled")
+        expect(family.plan).toBe("free")
+    })
+
     test("a family write based on an outdated subscription is rejected", async () => {
         const familyId = await seedFamily({plan: "max", creemSubscriptionId: "sub_current_max", creemSubscriptionStatus: "active"})
         expect(await updateFamily(familyId, {plan: "plus", creemSubscriptionId: "sub_stale_plus"}, "sub_previous")).toBe(false)
