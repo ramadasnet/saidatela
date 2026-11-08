@@ -9,7 +9,7 @@ import path from "node:path"
 ;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string}) => Object.assign(new Error(options.statusMessage), options)
 
 const {createId} = await import("../server/data/ids")
-const {getFamily, insertFamily, updateFamily} = await import("../server/data/records")
+const {getFamily, getUser, insertFamily, insertUser, updateFamily} = await import("../server/data/records")
 const {closeDatabase, one} = await import("../server/data/sql")
 const {applySubscription, createCheckoutSession, getCreem, handleWebhook, isBillingConfigured, paidPeriodEur, planForProduct, refreshPlanPrices, upgradeDiscountPercent} = await import("../server/domain/billing/creem")
 const {CreemError} = await import("creem/models/errors")
@@ -543,6 +543,22 @@ describe("Plus to Max upgrade", () => {
         expect(family.creemSubscriptionId).toBe("sub_redeliver_max")
         expect(family.creemSubscriptionStatus).toBe("canceled")
         expect(family.plan).toBe("free")
+    })
+
+    test("a redelivered checkout.completed repeats the plan cleanup that failed after the family write", async () => {
+        const familyId = await seedFamily({plan: "plus", creemCustomerId: "cus_cleanup", creemSubscriptionId: "sub_cleanup_plus", creemSubscriptionStatus: "active"})
+        await updateFamily(familyId, {creemReplacedSubscriptionId: "sub_cleanup_max"})
+        const userId = createId()
+        const now = new Date()
+        await insertUser({_id: userId, email: `${userId}@example.com`, familyId, providers: [], preferences: {mcpEnabled: true}, createdAt: now, updatedAt: now})
+        stubCreem(new Map())
+        const customer = {...customerEntity, id: "cus_cleanup"}
+        const plusSubscription = {...webhookSubscription(familyId), id: "sub_cleanup_plus", customer}
+        const checkout = {id: "ch_cleanup", mode: "test", object: "checkout", status: "completed", product: "prod_plus", customer: "cus_cleanup", subscription: plusSubscription, metadata: {familyId, plan: "plus", replacesSubscriptionId: "sub_cleanup_max"}}
+        const body = webhookBody("evt_cleanup", "checkout.completed", checkout)
+        await handleWebhook(body, sign(body))
+        expect((await getUser(userId))!.preferences?.mcpEnabled).toBe(false)
+        expect((await getFamily(familyId))!.plan).toBe("plus")
     })
 
     test("a family write based on an outdated subscription is rejected", async () => {

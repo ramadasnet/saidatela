@@ -315,16 +315,19 @@ async function applySubscriptionOnce(subscription: CreemSubscription, status: st
     if (family.plan !== nextPlan) {
         await addNotification(family._id, {type: "plan_changed", title: "server.notifications.planChanged.title", message: "server.notifications.planChanged.message", params: {plan: getSettings().plans[nextPlan].name}})
     }
-    // Entitlements can shrink on downgrade or subscription end: prune what the new effective plan
-    // no longer allows (custom schedules) so nothing keeps being enforced without entitlement.
-    const updatedFamily = {...family, plan: nextPlan, creemSubscriptionStatus: status}
-    await pruneCustomSchedules(updatedFamily)
-    // A plan without MCP turns the opt-in off for every parent and revokes all assistant sessions.
-    if (!planLimits(updatedFamily).mcp) {
-        await disableMcpForFamily(family._id)
-    }
+    await enforceEntitlements({...family, plan: nextPlan, creemSubscriptionStatus: status})
     logger.info("Billing.applySubscription", `Family ${family._id}`, `Plan ${nextPlan}`, `Status ${status}`)
     return true
+}
+
+// Entitlements can shrink on downgrade or subscription end: prune what the effective plan no longer
+// allows (custom schedules) so nothing keeps being enforced without entitlement.
+async function enforceEntitlements(family: Doc<FamilyDocument>): Promise<void> {
+    await pruneCustomSchedules(family)
+    // A plan without MCP turns the opt-in off for every parent and revokes all assistant sessions.
+    if (!planLimits(family).mcp) {
+        await disableMcpForFamily(family._id)
+    }
 }
 
 // Verify and process a webhook event exactly once: one whose processing fails is released for redelivery.
@@ -368,7 +371,10 @@ async function processWebhookEvent(event: WebhookEventEntity): Promise<void> {
                 // events keep it current, so reapplying the checkout copy could bring back a Max that was cancelled since.
                 const family = isId(familyId) ? await getFamily(familyId) : null
                 const applied = family?.creemSubscriptionId === entity.id && (typeof replacesSubscriptionId !== "string" || family.creemReplacedSubscriptionId === replacesSubscriptionId)
-                if (!applied) {
+                if (family && applied) {
+                    // The cleanup after the family write may be the part that failed: repeat it against the current plan.
+                    await enforceEntitlements(family)
+                } else {
                     await applySubscription(entity, undefined, {...(isId(familyId) ? {familyId} : {}), ...(typeof replacesSubscriptionId === "string" ? {replacesSubscriptionId} : {})})
                 }
                 await cancelReplacedSubscription(replacesSubscriptionId, entity.id)
