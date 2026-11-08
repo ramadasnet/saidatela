@@ -6,7 +6,7 @@ import {constructWebhookEventEntity} from "creem/webhooks"
 import type {FamilyDocument, PlanId, UserDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {isId} from "../../data/ids"
-import {findFamilyByCreemCustomer, getFamily, insertWebhookEvent, updateFamily} from "../../data/records"
+import {deleteWebhookEvent, findFamilyByCreemCustomer, getFamily, insertWebhookEvent, updateFamily} from "../../data/records"
 import {isUniqueViolation} from "../../data/sql"
 import {hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
@@ -30,6 +30,8 @@ interface PlanUpgrade {
 const dayMs = 24 * 60 * 60 * 1000
 // Upgrade discount codes tried per owner and Plus period: one expires every upgradeDiscountDays at most.
 const maxUpgradeCodeAttempts = 60
+// Re-evaluations of one event when the family is changed by a concurrent webhook.
+const maxApplyAttempts = 3
 
 let client: Creem | undefined
 
@@ -229,16 +231,22 @@ export async function createCheckoutSession(family: Doc<FamilyDocument>, owner: 
 }
 
 // Cancel the Plus subscription an upgrade replaced: its unused time was credited on the Max checkout.
+// A failure is thrown so the webhook is delivered again: the cancellation is retried until it succeeds.
 async function cancelReplacedSubscription(replacedId: unknown, newId: string): Promise<void> {
     if (typeof replacedId !== "string" || !replacedId || replacedId === newId) {
         return
     }
     try {
         await getCreem().subscriptions.cancel(replacedId, {mode: "immediate"})
-        logger.info("Billing.upgrade", `Subscription ${replacedId}`, `Cancelled, replaced by ${newId}`)
     } catch (error) {
-        logger.error("Billing.upgrade", `Subscription ${replacedId}`, `Could not cancel after the upgrade to ${newId}, cancel it in Creem`, error)
+        // A retry finds it already cancelled when the first attempt succeeded but its response was lost.
+        const replaced = await getCreem().subscriptions.get(replacedId).catch(() => null)
+        if (!replaced || !["canceled", "expired"].includes(replaced.status)) {
+            logger.error("Billing.upgrade", `Subscription ${replacedId}`, `Could not cancel after the upgrade to ${newId}, it will be retried`, error)
+            throw error
+        }
     }
+    logger.info("Billing.upgrade", `Subscription ${replacedId}`, `Cancelled, replaced by ${newId}`)
 }
 
 // Create a Creem customer portal link so the owner can manage or cancel the subscription.
@@ -252,39 +260,58 @@ export async function createPortalSession(family: Doc<FamilyDocument>): Promise<
 
 // Persist the plan and subscription status from a Creem subscription object. `replacesSubscriptionId`
 // is the subscription an upgrade replaced, defaulting to the one in the subscription metadata.
+// The family is written only if its subscription did not change since it was read, otherwise the event is
+// evaluated again against the newer state: a concurrent older event cannot bring back a replaced plan.
 export async function applySubscription(subscription: CreemSubscription, status: string = subscription.status, options?: {familyId?: string; replacesSubscriptionId?: string}): Promise<void> {
+    for (let attempt = 0; attempt < maxApplyAttempts; attempt++) {
+        if (await applySubscriptionOnce(subscription, status, options)) {
+            return
+        }
+    }
+    throw new Error(`The family of subscription ${subscription.id} kept changing while applying status ${status}`)
+}
+
+// Returns false when the family changed under the write, so the caller must evaluate the event again.
+async function applySubscriptionOnce(subscription: CreemSubscription, status: string, options?: {familyId?: string; replacesSubscriptionId?: string}): Promise<boolean> {
     const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id
     const metadataFamilyId = subscription.metadata?.familyId
     const family = (options?.familyId && isId(options.familyId) && (await getFamily(options.familyId))) || (isId(metadataFamilyId) && (await getFamily(metadataFamilyId))) || (await findFamilyByCreemCustomer(customerId))
     if (!family) {
         logger.warn("Billing.applySubscription", `Customer ${customerId}`, "No family for this subscription")
-        return
+        return true
     }
     // Events of the subscription an upgrade replaced never change the plan, whatever their status.
     if (family.creemReplacedSubscriptionId === subscription.id) {
         logger.info("Billing.applySubscription", `Family ${family._id}`, `Ignored status ${status} of upgraded subscription ${subscription.id}`)
-        return
+        return true
     }
     // A subscription the family moved away from (for example the Plus one an upgrade cancelled) must not end the current plan.
     if (family.creemSubscriptionId && family.creemSubscriptionId !== subscription.id && !isActiveSubscriptionStatus(status)) {
         logger.info("Billing.applySubscription", `Family ${family._id}`, `Ignored status ${status} of replaced subscription ${subscription.id}`)
-        return
+        return true
     }
     const productId = (typeof subscription.product === "string" ? subscription.product : subscription.product?.id) ?? subscription.items?.[0]?.productId
     const plan = planForProduct(productId)
     const replacedId = options?.replacesSubscriptionId ?? subscription.metadata?.replacesSubscriptionId
     const ended = ["canceled", "expired", "unpaid"].includes(status)
     const nextPlan: PlanId = ended || !plan ? "free" : plan
-    await updateFamily(family._id, {
-        plan: nextPlan,
-        creemCustomerId: customerId,
-        creemSubscriptionId: subscription.id,
-        creemSubscriptionStatus: status,
-        creemProductId: productId ?? null,
-        ...(typeof replacedId === "string" && replacedId && replacedId !== subscription.id ? {creemReplacedSubscriptionId: replacedId} : {}),
-        ...(subscription.currentPeriodEndDate ? {planPeriodEnd: subscription.currentPeriodEndDate} : {}),
-        updatedAt: new Date()
-    })
+    const written = await updateFamily(
+        family._id,
+        {
+            plan: nextPlan,
+            creemCustomerId: customerId,
+            creemSubscriptionId: subscription.id,
+            creemSubscriptionStatus: status,
+            creemProductId: productId ?? null,
+            ...(typeof replacedId === "string" && replacedId && replacedId !== subscription.id ? {creemReplacedSubscriptionId: replacedId} : {}),
+            ...(subscription.currentPeriodEndDate ? {planPeriodEnd: subscription.currentPeriodEndDate} : {}),
+            updatedAt: new Date()
+        },
+        family.creemSubscriptionId ?? null
+    )
+    if (!written) {
+        return false
+    }
     if (family.plan !== nextPlan) {
         await addNotification(family._id, {type: "plan_changed", title: "server.notifications.planChanged.title", message: "server.notifications.planChanged.message", params: {plan: getSettings().plans[nextPlan].name}})
     }
@@ -297,9 +324,10 @@ export async function applySubscription(subscription: CreemSubscription, status:
         await disableMcpForFamily(family._id)
     }
     logger.info("Billing.applySubscription", `Family ${family._id}`, `Plan ${nextPlan}`, `Status ${status}`)
+    return true
 }
 
-// Verify and process a webhook event exactly once.
+// Verify and process a webhook event exactly once: one whose processing fails is released for redelivery.
 export async function handleWebhook(rawBody: string, signature: string): Promise<void> {
     const secret = requireSetting(getSettings().creem.webhookSecret, "creem.webhookSecret")
     let event: WebhookEventEntity
@@ -318,6 +346,17 @@ export async function handleWebhook(rawBody: string, signature: string): Promise
         }
         throw error
     }
+    try {
+        await processWebhookEvent(event)
+    } catch (error) {
+        // Forget the event so that Creem's redelivery is processed again instead of skipped as a duplicate.
+        await deleteWebhookEvent(event.id).catch((deleteError) => logger.error("Billing.webhook", `Event ${event.id}`, "Could not release the failed event", deleteError))
+        throw error
+    }
+}
+
+// Apply a verified webhook event to the family.
+async function processWebhookEvent(event: WebhookEventEntity): Promise<void> {
     switch (event.eventType) {
         case "checkout.completed": {
             const familyId = event.object.metadata?.familyId

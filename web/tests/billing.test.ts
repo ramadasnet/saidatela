@@ -492,6 +492,39 @@ describe("Plus to Max upgrade", () => {
         }
     })
 
+    test("a failed cancellation of the replaced Plus subscription is retried on redelivery", async () => {
+        const familyId = await seedFamily({plan: "plus", creemCustomerId: "cus_upgrade_retry", creemSubscriptionId: "sub_retry_plus", creemSubscriptionStatus: "active"})
+        const calls = stubCreem(new Map())
+        let failures = 1
+        Object.assign(getCreem().subscriptions, {
+            cancel: async (id: string) => {
+                if (failures-- > 0) {
+                    throw new Error("Creem is down")
+                }
+                calls.cancelled.push(id)
+            }
+        })
+        const customer = {...customerEntity, id: "cus_upgrade_retry"}
+        const maxSubscription = {...webhookSubscription(familyId), id: "sub_retry_max", customer, product: {...productEntity, id: "prod_max"}}
+        const checkout = {id: "ch_retry", mode: "test", object: "checkout", status: "completed", product: "prod_max", customer: "cus_upgrade_retry", subscription: maxSubscription, metadata: {familyId, plan: "max", replacesSubscriptionId: "sub_retry_plus"}}
+        const body = webhookBody("evt_upgrade_retry", "checkout.completed", checkout)
+        await expect(handleWebhook(body, sign(body))).rejects.toThrow("Creem is down")
+        expect(calls.cancelled).toEqual([])
+        await handleWebhook(body, sign(body))
+        expect(calls.cancelled).toEqual(["sub_retry_plus"])
+        const family = (await getFamily(familyId))!
+        expect(family.plan).toBe("max")
+        expect(family.creemSubscriptionId).toBe("sub_retry_max")
+    })
+
+    test("a family write based on an outdated subscription is rejected", async () => {
+        const familyId = await seedFamily({plan: "max", creemSubscriptionId: "sub_current_max", creemSubscriptionStatus: "active"})
+        expect(await updateFamily(familyId, {plan: "plus", creemSubscriptionId: "sub_stale_plus"}, "sub_previous")).toBe(false)
+        expect((await getFamily(familyId))!.plan).toBe("max")
+        expect(await updateFamily(familyId, {creemSubscriptionStatus: "past_due"}, "sub_current_max")).toBe(true)
+        expect((await getFamily(familyId))!.creemSubscriptionStatus).toBe("past_due")
+    })
+
     test("a Max subscription event ahead of checkout.completed already ignores the replaced Plus", async () => {
         const familyId = await seedFamily({plan: "plus", creemCustomerId: "cus_upgrade_early", creemSubscriptionId: "sub_early_plus", creemSubscriptionStatus: "active"})
         await applySubscription(subscription({id: "sub_early_max", customer: "cus_upgrade_early", product: "prod_max", metadata: {familyId, replacesSubscriptionId: "sub_early_plus"}}))
