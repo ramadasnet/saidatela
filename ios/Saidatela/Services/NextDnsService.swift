@@ -73,6 +73,9 @@ final class NextDnsService {
         }
     }
 
+    /// NextDNS site, for places where inline markdown links are not interactive (alerts).
+    static let affiliateURL = URL(string: "https://nextdns.io/?from=rwtvvhda")!
+
     /// Instructions shown to the parent.
     static let enableInstructions = String(localized: "Open Settings > General > VPN & Device Management > DNS and select \"Saidatela (NextDNS)\".")
 }
