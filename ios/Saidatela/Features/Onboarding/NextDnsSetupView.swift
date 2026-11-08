@@ -56,6 +56,7 @@ struct NextDnsSetupView: View {
         }
         .alert("Missing permissions", isPresented: $showMissingAlert) {
             Button("Continue anyway") { continueSetup() }
+            Button("Open NextDNS") { UIApplication.shared.open(NextDnsService.affiliateURL) }
             Button("Review permissions", role: .cancel) { }
         } message: {
             Text("The DNS profile is not enabled, so the configured NextDNS filtering will not work.")

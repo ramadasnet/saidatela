@@ -1,8 +1,11 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Media;
 using Saidatela.App.Resources;
 using Saidatela.Core.Domain;
@@ -11,6 +14,9 @@ namespace Saidatela.App.Ui;
 
 internal static class Controls
 {
+    /// <summary>Affiliate link used wherever the UI mentions NextDNS.</summary>
+    internal const string NextDnsUrl = "https://nextdns.io/?from=rwtvvhda";
+
     internal static readonly Strings S = Strings.Current;
     internal static void Bind(FrameworkElement element, DependencyProperty property, string key) => element.SetBinding(property, new Binding($"[{key}]") { Source = S });
     internal static TextBlock Text(string key, double size = 14, bool muted = false)
@@ -22,6 +28,30 @@ internal static class Controls
     }
     internal static TextBlock Value(string value = "", double size = 14)
         => new() { Text = value, FontSize = size, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap, LineHeight = size * 1.45 };
+    /// <summary>Like Value, but every <paramref name="link"/> substring becomes a clickable hyperlink to <paramref name="url"/>.</summary>
+    internal static TextBlock LinkedValue(string value, string link, string url, double size = 14)
+    {
+        var text = new TextBlock { FontSize = size, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap, LineHeight = size * 1.45 };
+        var rest = value;
+        int at;
+        while ((at = rest.IndexOf(link, StringComparison.Ordinal)) >= 0)
+        {
+            text.Inlines.Add(new Run(rest[..at]));
+            var hyper = new Hyperlink(new Run(link));
+            hyper.Click += (_, _) => OpenLink(url);
+            text.Inlines.Add(hyper);
+            rest = rest[(at + link.Length)..];
+        }
+        text.Inlines.Add(new Run(rest));
+        return text;
+    }
+    /// <summary>Opens a link in the default browser; shows the address when no browser can be launched, instead of crashing the app.</summary>
+    private static void OpenLink(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        { MessageBox.Show(url, S.app_name, MessageBoxButton.OK, MessageBoxImage.Information); }
+    }
     internal static StackPanel Page(string title, string? subtitle = null)
     {
         var page = new StackPanel();

@@ -93,11 +93,12 @@
 "Location is set to \"While Using\": locating this device in the background may be unavailable." = "A localização está em \"Durante o uso\": localizar este dispositivo em segundo plano pode não funcionar.";
 "Location is off: guardians cannot locate this device or see the Wi-Fi name." = "A localização está desativada: os responsáveis não podem localizar o dispositivo nem ver o nome do Wi-Fi.";
 "The DNS profile is not enabled, so the configured NextDNS filtering will not work." = "O perfil de DNS não está ativado, então o filtro NextDNS configurado não vai funcionar.";
+"Open NextDNS" = "Abrir NextDNS";
 
 /* NextDNS */
 "NextDNS" = "NextDNS";
-"Safe browsing with NextDNS" = "Navegação segura com NextDNS";
-"Your guardians enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:" = "Seus responsáveis ativaram o filtro NextDNS. O Saidatela instalou um perfil DNS, mas o iOS exige que ele seja ativado manualmente uma vez:";
+"Safe browsing with NextDNS" = "Navegação segura com [NextDNS](https://nextdns.io/?from=rwtvvhda)";
+"Your guardians enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:" = "Seus responsáveis ativaram o filtro [NextDNS](https://nextdns.io/?from=rwtvvhda). O Saidatela instalou um perfil DNS, mas o iOS exige que ele seja ativado manualmente uma vez:";
 "Open Settings > General > VPN & Device Management > DNS and select \"Saidatela (NextDNS)\"." = "Abra Ajustes > Geral > VPN e Gerenciamento de Dispositivos > DNS e selecione \"Saidatela (NextDNS)\".";
 "Open Settings" = "Abrir Ajustes";
 "DNS profile is active" = "O perfil DNS está ativo";
@@ -160,7 +161,7 @@
 "Registered" = "Registrado";
 "Waiting for token" = "Aguardando token";
 "Firebase not configured" = "Firebase não configurado";
-"NextDNS profile" = "Perfil NextDNS";
+"NextDNS profile" = "Perfil [NextDNS](https://nextdns.io/?from=rwtvvhda)";
 "The Screen Time passcode of this device must stay unknown to the child: with it, Screen Time restrictions can be changed or removed." = "A criança não pode saber o código do Tempo de Uso deste dispositivo: com ele, as restrições do Tempo de Uso podem ser alteradas ou removidas.";
 "Allowed" = "Permitido";
 "Denied in Settings" = "Negado nos Ajustes";

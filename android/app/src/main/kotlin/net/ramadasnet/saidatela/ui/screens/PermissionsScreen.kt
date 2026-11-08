@@ -32,6 +32,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
@@ -43,6 +50,24 @@ import net.ramadasnet.saidatela.ui.components.AlertMessage
 import net.ramadasnet.saidatela.ui.components.PageScaffold
 import net.ramadasnet.saidatela.ui.theme.BrandAmber
 import net.ramadasnet.saidatela.ui.theme.BrandGreen
+
+/** Affiliate link used wherever the UI mentions NextDNS. */
+private const val NEXT_DNS_URL = "https://nextdns.io/?from=rwtvvhda"
+
+/** `text` with every "NextDNS" substring turned into a tappable link to nextdns.io. */
+private fun nextDnsLinks(text: String, linkStyle: SpanStyle): AnnotatedString = buildAnnotatedString {
+    var index = 0
+    while (true) {
+        val at = text.indexOf("NextDNS", index)
+        if (at < 0) {
+            append(text, index, text.length)
+            return@buildAnnotatedString
+        }
+        append(text, index, at)
+        withLink(LinkAnnotation.Url(NEXT_DNS_URL, TextLinkStyles(style = linkStyle))) { append("NextDNS") }
+        index = at + "NextDNS".length
+    }
+}
 
 /**
  * Walks the parent through every permission with an explanation and a button opening the right Settings screen.
@@ -142,10 +167,11 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
             title = { Text(stringResource(R.string.permissions_missing_optional_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    val linkStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
                     optionalMissing.forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(text = stringResource(item.title), style = MaterialTheme.typography.titleSmall)
-                            Text(text = stringResource(item.id.consequence), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(text = nextDnsLinks(stringResource(item.id.consequence), linkStyle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -173,8 +199,9 @@ private fun PermissionCard(item: PermissionStatus, onRequest: () -> Unit) {
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val title = stringResource(item.title)
+                val linkStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
                 Text(text = if (item.required) stringResource(R.string.permissions_required, title) else title, style = MaterialTheme.typography.titleMedium)
-                Text(text = stringResource(item.description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = nextDnsLinks(stringResource(item.description), linkStyle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!item.granted) {
                 OutlinedButton(onClick = onRequest) { Text(stringResource(R.string.permissions_grant)) }

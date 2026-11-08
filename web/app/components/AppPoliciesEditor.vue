@@ -71,7 +71,7 @@ async function save() {
                 >
                 <label class="checkbox"><input v-model="form.system.storeBlocked" type="checkbox" /> {{ t("dashboard.apps.blockStore") }}</label>
                 <div class="row" style="margin-top: 8px">
-                    <label class="checkbox"><input v-model="form.nextDns.enabled" type="checkbox" /> {{ t("dashboard.apps.useNextDns") }}</label>
+                    <label class="checkbox"><input v-model="form.nextDns.enabled" type="checkbox" /> <LinkedText :text="t('dashboard.apps.useNextDns')" /></label>
                     <input v-model="form.nextDns.code" class="input compact" type="text" :placeholder="t('dashboard.apps.nextDnsId')" :required="form.nextDns.enabled" maxlength="12" />
                     <small class="muted"
                         >{{ t("dashboard.apps.nextDnsEndpoint") }} <span class="mono">https://dns.nextdns.io/{{ form.nextDns.code || "id" }}</span></small

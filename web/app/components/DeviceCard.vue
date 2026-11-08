@@ -128,7 +128,9 @@ async function remove() {
         <div v-if="device.status === 'active' && device.lastHeartbeat?.missingPermissions?.length" class="alert alert-warn device-permissions">
             <strong>{{ t("dashboard.devices.missingPermissions") }}</strong>
             <ul>
-                <li v-for="permission in device.lastHeartbeat.missingPermissions" :key="permission">{{ t(`dashboard.devices.permissions.${permission === "location" && device.platform === "windows" ? "location_windows" : permission}`) }}</li>
+                <li v-for="permission in device.lastHeartbeat.missingPermissions" :key="permission">
+                    <LinkedText :text="t(`dashboard.devices.permissions.${permission === 'location' && device.platform === 'windows' ? 'location_windows' : permission}`)" />
+                </li>
             </ul>
             <span>{{ t("dashboard.devices.missingPermissionsHint") }}</span>
         </div>
