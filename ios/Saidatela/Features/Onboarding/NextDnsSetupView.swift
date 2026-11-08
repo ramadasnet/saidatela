@@ -18,16 +18,15 @@ struct NextDnsSetupView: View {
                 Text("Your guardians enabled NextDNS filtering. Saidatela installed a DNS profile, but iOS requires it to be turned on manually once:")
                 Text(NextDnsService.enableInstructions)
                     .font(.callout)
-                    .padding()
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassCard(cornerRadius: 22, padding: 16)
                 statusLine
                 Button("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         UIApplication.shared.open(url)
                     }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .glassButton()
                 .frame(maxWidth: .infinity)
                 Button("Continue") {
                     Task {
@@ -41,8 +40,7 @@ struct NextDnsSetupView: View {
                         }
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .glassButton(prominent: true)
                 .frame(maxWidth: .infinity)
                 .disabled(checking)
             }
@@ -50,6 +48,7 @@ struct NextDnsSetupView: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
+        .background(AuroraBackground())
         .navigationTitle("NextDNS")
         .task { await refresh() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in

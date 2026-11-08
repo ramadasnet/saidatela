@@ -92,7 +92,7 @@ struct ChecklistRow: View {
             }
             Spacer()
             if !ok {
-                Button("Fix") { fix() }.buttonStyle(.bordered)
+                Button("Fix") { fix() }.glassButton(size: .regular)
             }
         }
     }

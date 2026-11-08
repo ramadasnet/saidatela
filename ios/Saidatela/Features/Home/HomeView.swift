@@ -9,25 +9,28 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
-                    greeting
-                    StatusCard(title: "Protection", value: protectionLabel, icon: protectionActive ? "lock.shield.fill" : "lock.open", tint: protectionActive ? .green : .orange, tintsBackground: true)
-                    StatusCard(title: "Time left today", value: DurationFormatting.remaining(model.decision?.remainingSeconds), icon: "hourglass", tint: remainingTint, detail: bonusesLabel)
-                    StatusCard(title: "Allowed hours today", value: windowLabel, icon: "clock", tint: .blue)
-                    if let schedule = model.decision?.activeSchedule {
-                        StatusCard(title: "Active schedule", value: schedule.name.isEmpty ? String(localized: "Schedule") : schedule.name, icon: "calendar", tint: .purple)
+                GlassGroup {
+                    VStack(spacing: 16) {
+                        greeting
+                        StatusCard(title: "Protection", value: protectionLabel, icon: protectionActive ? "lock.shield.fill" : "lock.open", tint: protectionActive ? .green : .orange, tintsBackground: true)
+                        StatusCard(title: "Time left today", value: DurationFormatting.remaining(model.decision?.remainingSeconds), icon: "hourglass", tint: remainingTint, detail: bonusesLabel)
+                        StatusCard(title: "Allowed hours today", value: windowLabel, icon: "clock", tint: .blue)
+                        if let schedule = model.decision?.activeSchedule {
+                            StatusCard(title: "Active schedule", value: schedule.name.isEmpty ? String(localized: "Schedule") : schedule.name, icon: "calendar", tint: .purple)
+                        }
+                        if let error = model.lastSyncError {
+                            Text("Offline: \(error)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        parentAreaButton
                     }
-                    if let error = model.lastSyncError {
-                        Text("Offline: \(error)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    parentAreaButton
                 }
                 .padding(20)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
+            .background(AuroraBackground())
             .navigationTitle("Saidatela")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -107,8 +110,8 @@ struct HomeView: View {
     }
 }
 
-/// Card with an icon, a title, a value and an optional secondary line. With `tintsBackground` the status color
-/// fills the card background.
+/// Glass card with an icon, a title, a value and an optional secondary line. With `tintsBackground` the status
+/// color tints the glass.
 struct StatusCard: View {
     let title: LocalizedStringKey
     let value: String
@@ -121,6 +124,7 @@ struct StatusCard: View {
         HStack(spacing: 16) {
             Image(systemName: icon)
                 .font(.title)
+                .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(tint)
                 .frame(width: 44)
             VStack(alignment: .leading, spacing: 4) {
@@ -132,7 +136,6 @@ struct StatusCard: View {
             }
             Spacer()
         }
-        .padding()
-        .background(RoundedRectangle(cornerRadius: 16).fill(tintsBackground ? tint.opacity(0.18) : Color(.secondarySystemBackground)))
+        .glassCard(tint: tintsBackground ? tint : nil)
     }
 }

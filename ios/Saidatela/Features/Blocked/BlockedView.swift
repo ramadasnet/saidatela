@@ -16,63 +16,51 @@ struct BlockedView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
-                Spacer(minLength: 40)
-                Image(systemName: "hand.raised.fill")
-                    .font(.system(size: 72))
-                    .foregroundStyle(.red)
-                Text("Blocked")
-                    .font(.system(size: 44, weight: .heavy))
-                Text(reason.title)
-                    .font(.title2.bold())
-                Text(reason.message)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                details
+            GlassGroup(spacing: 20) {
+                VStack(spacing: 20) {
+                    Spacer(minLength: 24)
+                    summary
 
-                if isTimeUp {
-                    if let bonuses = model.state?.bonuses {
-                        TimeBonusSection(bonuses: bonuses)
-                            .environmentObject(model)
-                            .padding()
-                            .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemBackground)))
+                    if isTimeUp {
+                        if let bonuses = model.state?.bonuses {
+                            TimeBonusSection(bonuses: bonuses)
+                                .environmentObject(model)
+                                .glassCard()
+                        }
+                        if model.state?.bonuses?.periodUsedUp ?? false {
+                            Text(bonusesUsedUpMessage)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        } else {
+                            TimeRequestSection()
+                                .environmentObject(model)
+                                .glassCard()
+                        }
                     }
-                    if model.state?.bonuses?.periodUsedUp ?? false {
-                        Text(bonusesUsedUpMessage)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    } else {
-                        TimeRequestSection()
-                            .environmentObject(model)
-                            .padding()
-                            .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemBackground)))
+
+                    GuardianAreaButton { showUnlock.toggle() }
+
+                    if showUnlock {
+                        UnlockView(onUnlocked: {
+                            showUnlock = false
+                            model.dismissBlocked()
+                        }, onHide: { showUnlock = false })
+                        .glassCard()
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                }
 
-                GuardianAreaButton { showUnlock.toggle() }
-
-                if showUnlock {
-                    UnlockView(onUnlocked: {
-                        showUnlock = false
-                        model.dismissBlocked()
-                    }, onHide: { showUnlock = false })
-                    .padding()
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemBackground)))
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-
-                if showsDismiss && !(model.decision?.plan.blocksEverything ?? false) {
-                    Button("OK") { model.dismissBlocked() }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                    if showsDismiss && !(model.decision?.plan.blocksEverything ?? false) {
+                        Button("OK") { model.dismissBlocked() }
+                            .glassButton()
+                    }
                 }
             }
             .padding(24)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(.systemBackground))
+        .background(AuroraBackground(tint: .red))
         .animation(.easeInOut, value: showUnlock)
         .onAppear {
             // The shield's "Guardian unlock" already revealed the parent flow: show the form directly.
@@ -83,6 +71,27 @@ struct BlockedView: View {
     }
 
     // MARK: - Sections
+
+    /// Why the device is blocked, on red tinted glass.
+    private var summary: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "hand.raised.fill")
+                .font(.system(size: 72))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.red)
+            Text("Blocked")
+                .font(.system(size: 44, weight: .heavy))
+            Text(reason.title)
+                .font(.title2.bold())
+                .multilineTextAlignment(.center)
+            Text(reason.message)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            details
+        }
+        .frame(maxWidth: .infinity)
+        .glassCard(tint: .red, padding: 24)
+    }
 
     /// Remaining time / window facts.
     private var details: some View {
@@ -138,7 +147,7 @@ private struct TimeBonusSection: View {
             } label: {
                 if busy { ProgressView() } else { Text("Use a time bonus (+\(bonuses.minutes) min)").frame(maxWidth: .infinity) }
             }
-            .buttonStyle(.borderedProminent)
+            .glassButton(prominent: true, size: .regular)
             .disabled(busy || !bonuses.canUseToday)
             if let disabledReason = disabledReason {
                 Text(disabledReason)
@@ -219,8 +228,7 @@ private struct TimeRequestSection: View {
                     HStack(spacing: 8) {
                         ForEach(presets, id: \.self) { preset in
                             Button("\(preset) min") { selectedMinutes = preset }
-                                .buttonStyle(.bordered)
-                                .tint(preset == selectedMinutes ? .accentColor : .secondary)
+                                .glassButton(prominent: preset == selectedMinutes, size: .regular)
                         }
                     }
                     Button {
@@ -228,7 +236,7 @@ private struct TimeRequestSection: View {
                     } label: {
                         if busy { ProgressView() } else { Text("Ask guardians for \(selectedMinutes) min").frame(maxWidth: .infinity) }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .glassButton(prominent: true, size: .regular)
                     .disabled(busy)
                 }
             } else {
@@ -237,12 +245,12 @@ private struct TimeRequestSection: View {
                     .multilineTextAlignment(.center)
                 if status == "pending" {
                     Button("Check again") { refresh() }
-                        .buttonStyle(.bordered)
+                        .glassButton(size: .regular)
                         .disabled(busy)
                 }
                 if status == "denied" || status == "expired" {
                     Button("Ask again") { ask() }
-                        .buttonStyle(.bordered)
+                        .glassButton(size: .regular)
                         .disabled(busy)
                 }
             }
