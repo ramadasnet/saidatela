@@ -112,7 +112,15 @@ describe("server translations", () => {
     })
 
     test("a stored notification whose keys were removed falls back to its saved English text", () => {
-        const saved = {_id: "n1", familyId: "f1", type: "pin_unlock", title: "Device unblocked with PIN", message: "Pixel was unblocked with the offline PIN.", createdAt: new Date(), i18n: {title: "server.notifications.pinUnlock.title", message: "server.notifications.pinUnlock.messageManual", params: {device: "Pixel"}}}
+        const saved = {
+            _id: "n1",
+            familyId: "f1",
+            type: "pin_unlock",
+            title: "Device unblocked with PIN",
+            message: "Pixel was unblocked with the offline PIN.",
+            createdAt: new Date(),
+            i18n: {title: "server.notifications.pinUnlock.title", message: "server.notifications.pinUnlock.messageManual", params: {device: "Pixel"}}
+        }
         expect(localized(saved as never, "de", "UTC")).toEqual({title: "Device unblocked with PIN", message: "Pixel was unblocked with the offline PIN."})
     })
 })
