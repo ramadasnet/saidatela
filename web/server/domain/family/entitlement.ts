@@ -5,10 +5,11 @@ import type {FamilyDocument, PlanId} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {clearSchedulesIfUnentitled, countChildren, countDevices, listActiveDeviceChildIds, listChildIds, listChildrenWithSchedules, listDeviceIds} from "../../data/records"
 import logger from "../../utils/logger"
-import {getSettings, type PlanSettings} from "../../utils/settings"
+import {getSettings} from "../../utils/settings"
 import {deleteChildRecords, deleteDeviceRecords} from "../children/remove"
 import {enqueueForChild} from "../devices/commands"
 import {localizedError} from "../../utils/i18n"
+import {planPriceEur} from "../billing/prices"
 
 // Subscription statuses that keep a paid plan active. scheduled_cancel still grants the plan until
 // the period ends. The schedule prune SQL must use this same list.
@@ -33,15 +34,20 @@ export function effectivePlan(family: Pick<FamilyDocument, "plan" | "creemSubscr
     return promo && !isPlanAtLeast(paid, promo) ? promo : paid
 }
 
-// Plan settings for a family.
-export function planSettings(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">): PlanSettings {
-    return getSettings().plans[effectivePlan(family)]
+// Public limits payload for one plan, with the live Creem price when it was loaded.
+function limitsForPlan(id: PlanId): PlanLimits {
+    const plan = getSettings().plans[id]
+    return {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, mcp: plan.mcp, priceEur: planPriceEur(id, plan.priceEur)}
 }
 
 // Public limits payload for a family.
 export function planLimits(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">): PlanLimits {
-    const plan = planSettings(family)
-    return {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, mcp: plan.mcp, priceEur: plan.priceEur}
+    return limitsForPlan(effectivePlan(family))
+}
+
+// Every plan's public limits, for the pricing page and the dashboard checkout labels.
+export function publicPlans(): Record<PlanId, PlanLimits> {
+    return Object.fromEntries(planIds.map((id) => [id, limitsForPlan(id)])) as Record<PlanId, PlanLimits>
 }
 
 // Fail when the family already has as many children as the plan allows.

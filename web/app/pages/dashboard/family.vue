@@ -13,7 +13,8 @@ useSeoMeta({title: () => t("dashboard.family.title")})
 const auth = useAuthStore()
 const route = useRoute()
 const config = useRuntimeConfig()
-const plans = config.public.plans as Record<PlanId, PlanLimits>
+// Live plan data with the Creem prices loaded at startup; the baked public config is the fallback.
+const {data: plans} = await useFetch<Record<PlanId, PlanLimits>>("/api/plans", {default: () => config.public.plans as Record<PlanId, PlanLimits>})
 const {data: family, refresh} = await useFetch<FamilySummary>("/api/family")
 const {form: settings, dirty: settingsDirty, saved: settingsSaved} = useFormSync(() => ({name: family.value?.name ?? "", timezone: family.value?.timezone ?? ""}))
 const inviteEmail = ref("")

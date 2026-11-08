@@ -12,7 +12,8 @@ const {createId} = await import("../server/data/ids")
 const {getFamily, insertFamily, updateFamily} = await import("../server/data/records")
 const {closeDatabase, one} = await import("../server/data/sql")
 const {applySubscription, handleWebhook, isBillingConfigured, planForProduct} = await import("../server/domain/billing/creem")
-const {effectivePlan} = await import("../server/domain/family/entitlement")
+const {resetPlanPrices, setPlanPriceEur} = await import("../server/domain/billing/prices")
+const {effectivePlan, planLimits, publicPlans} = await import("../server/domain/family/entitlement")
 const {getSettings, resetSettings} = await import("../server/utils/settings")
 
 const dir = mkdtempSync(path.join(tmpdir(), "saidatela-billing-"))
@@ -129,6 +130,22 @@ describe("billing configuration", () => {
         settings.plans.plus.creemProductId = "prod_plus"
         settings.plans.max.creemProductId = "prod_max"
         expect(isBillingConfigured()).toBe(true)
+    })
+})
+
+describe("plan prices", () => {
+    test("publicPlans and planLimits show the live Creem price once loaded", async () => {
+        const settings = getSettings()
+        resetPlanPrices()
+        expect(publicPlans().plus.priceEur).toBe(settings.plans.plus.priceEur)
+        setPlanPriceEur("plus", 45)
+        expect(publicPlans().plus.priceEur).toBe(45)
+        // Plans without a fetched product keep the settings price.
+        expect(publicPlans().max.priceEur).toBe(settings.plans.max.priceEur)
+        const familyId = await seedFamily({plan: "plus", creemSubscriptionStatus: "active"})
+        expect(planLimits((await getFamily(familyId))!).priceEur).toBe(45)
+        resetPlanPrices()
+        expect(publicPlans().plus.priceEur).toBe(settings.plans.plus.priceEur)
     })
 })
 

@@ -12,6 +12,7 @@ import {getSettings, requireSetting} from "../../utils/settings"
 import {disableMcpForFamily} from "../account/preferences"
 import {addNotification} from "../notifications/notify"
 import {planLimits, pruneCustomSchedules} from "../family/entitlement"
+import {setPlanPriceEur} from "./prices"
 import {localizedError} from "../../utils/i18n"
 
 // Subscription fields the billing flow reads. Webhook objects and API entities both satisfy it.
@@ -32,6 +33,35 @@ export function getCreem(): Creem {
 export function isBillingConfigured(): boolean {
     const settings = getSettings()
     return Boolean(settings.creem.apiKey && (settings.plans.plus.creemProductId || settings.plans.max.creemProductId))
+}
+
+// Fetch each paid plan's Creem product once at startup so the displayed prices track the
+// merchant of record. A product that cannot be loaded, or is not priced in EUR, keeps the
+// priceEur fallback from settings.
+export async function refreshPlanPrices(): Promise<void> {
+    if (!isBillingConfigured()) {
+        return
+    }
+    const plans = getSettings().plans
+    await Promise.all(
+        (["plus", "max"] as const).map(async (plan) => {
+            const productId = plans[plan].creemProductId
+            if (!productId) {
+                return
+            }
+            try {
+                const product = await getCreem().products.get(productId)
+                if (product.currency === "EUR") {
+                    setPlanPriceEur(plan, product.price / 100)
+                    logger.info("Billing.prices", `Plan ${plan}`, `${product.price / 100} EUR from product ${productId}`)
+                } else {
+                    logger.warn("Billing.prices", `Plan ${plan}`, `Product ${productId} is priced in ${product.currency}, keeping the settings price`)
+                }
+            } catch (error) {
+                logger.warn("Billing.prices", `Plan ${plan}`, `Could not load product ${productId}, keeping the settings price`, error)
+            }
+        })
+    )
 }
 
 // Map a Creem product id back to a plan.
