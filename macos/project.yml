@@ -72,6 +72,9 @@ targets:
             - path: Guard
               excludes:
                   - "*.plist"
+            - path: Saidatela/Services/MacLifecycle.swift
+        dependencies:
+            - package: SaidatelaCore
         settings:
             base:
                 PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela.guard
@@ -85,6 +88,7 @@ targets:
         sources:
             - path: SaidatelaTests
             - path: Saidatela/Services/MacPolicy.swift
+            - path: Saidatela/Services/MacLifecycle.swift
         dependencies:
             - package: SaidatelaCore
         settings:

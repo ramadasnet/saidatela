@@ -8,20 +8,22 @@ struct SaidatelaApp: App {
 
     var body: some Scene {
         Window("Saidatela", id: "main") {
-            RootView()
-                .environmentObject(delegate.model)
-                .frame(minWidth: 520, minHeight: 640)
+            MainWindowView(delegate: delegate)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
+    }
+}
 
-        MenuBarExtra {
-            MenuBarView()
-                .environmentObject(delegate.model)
-        } label: {
-            Image(systemName: "hourglass")
-        }
-        .menuBarExtraStyle(.window)
+private struct MainWindowView: View {
+    let delegate: AppDelegate
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        RootView()
+            .environmentObject(delegate.model)
+            .frame(minWidth: 520, minHeight: 640)
+            .onAppear { delegate.installMenuBar(openWindow: openWindow) }
     }
 }
 
@@ -30,6 +32,12 @@ struct SaidatelaApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     let model = AppModel()
     private var systemShutdown = false
+    private var menuBar: MenuBarController?
+
+    func installMenuBar(openWindow: OpenWindowAction) {
+        guard menuBar == nil else { return }
+        menuBar = MenuBarController(model: model, openWindow: openWindow)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = self
@@ -43,9 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         urls.forEach(model.handle(url:))
     }
 
-    /// Logging out and shutting down always work; otherwise only a guardian (or an unpaired Mac) can quit.
+    /// Logging out and shutting down always work; paused protection also permits a normal quit.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if systemShutdown || !model.isPaired || model.isAdministrator || model.protection.isGuardianUnlocked { return .terminateNow }
+        if systemShutdown || model.canQuit || model.isAdministrator || model.protection.isGuardianUnlocked { return .terminateNow }
         return .terminateCancel
     }
 

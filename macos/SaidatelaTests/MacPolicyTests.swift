@@ -70,4 +70,47 @@ final class MacPolicyTests: XCTestCase {
         XCTAssertEqual(evaluate("com.apple.Safari", state(remaining: 0, restricted: false)), .allow(countsUsage: true))
         XCTAssertNil(deviceBlock(state(window: TimeWindow(start: ClockTime(hour: 7, minute: 0), end: ClockTime(hour: 9, minute: 0)), protectionActive: false)))
     }
+
+    func testQuitRequiresUnpairedOrPausedProtection() {
+        XCTAssertTrue(MacLifecycle.canQuit(isPaired: false, server: nil, local: nil, now: now))
+        XCTAssertFalse(MacLifecycle.canQuit(isPaired: true, server: nil, local: nil, now: now))
+        XCTAssertFalse(MacLifecycle.canQuit(isPaired: true, server: state(restricted: false).protection, local: nil, now: now))
+        XCTAssertTrue(MacLifecycle.canQuit(isPaired: true, server: state(protectionActive: false).protection, local: nil, now: now))
+    }
+
+    func testQuitUsesCurrentPauseDeadlineAndLocalOverride() {
+        let deadline = now.addingTimeInterval(60)
+        let server = ProtectionState(active: false, reactivateAt: deadline)
+        XCTAssertTrue(MacLifecycle.canQuit(isPaired: true, server: server, local: nil, now: now))
+        XCTAssertFalse(MacLifecycle.canQuit(isPaired: true, server: server, local: nil, now: deadline))
+
+        let local = LocalProtectionOverride(method: "code", disabledAt: now, reactivateAt: deadline)
+        XCTAssertTrue(MacLifecycle.canQuit(isPaired: true, server: ProtectionState(active: true), local: local, now: now))
+        XCTAssertFalse(MacLifecycle.canQuit(isPaired: true, server: server, local: local, now: deadline))
+    }
+
+    func testGuardHonorsPersistedPausesAndResumesAtDeadline() throws {
+        let deadline = now.addingTimeInterval(60)
+        var preferences = [SharedStoreKey.deviceState.rawValue: try JSONCoding.encoder.encode(state())]
+        XCTAssertFalse(try MacLifecycle.protectionPaused(preferences: preferences, now: now))
+        preferences[SharedStoreKey.localProtection.rawValue] = try JSONCoding.encoder.encode(LocalProtectionOverride(method: "code", disabledAt: now, reactivateAt: deadline))
+        XCTAssertTrue(try MacLifecycle.protectionPaused(preferences: preferences, now: now))
+        XCTAssertFalse(try MacLifecycle.protectionPaused(preferences: preferences, now: deadline))
+
+        var paused = state(protectionActive: false)
+        paused.protection.reactivateAt = deadline
+        preferences = [SharedStoreKey.deviceState.rawValue: try JSONCoding.encoder.encode(paused)]
+        XCTAssertTrue(try MacLifecycle.protectionPaused(preferences: preferences, now: now))
+        XCTAssertFalse(try MacLifecycle.protectionPaused(preferences: preferences, now: deadline))
+    }
+
+    func testGuardDoesNotTreatMissingOrCorruptStateAsPaused() throws {
+        XCTAssertFalse(try MacLifecycle.protectionPaused(preferences: [:], now: now))
+        XCTAssertThrowsError(try MacLifecycle.protectionPaused(preferences: [SharedStoreKey.deviceState.rawValue: Data("invalid".utf8)], now: now))
+        let preferences = [
+            SharedStoreKey.deviceState.rawValue: try JSONCoding.encoder.encode(state()),
+            SharedStoreKey.localProtection.rawValue: Data("invalid".utf8)
+        ]
+        XCTAssertThrowsError(try MacLifecycle.protectionPaused(preferences: preferences, now: now))
+    }
 }

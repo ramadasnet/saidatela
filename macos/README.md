@@ -20,8 +20,9 @@ macos/
 The portable logic (API client, models, policy engine, allowance ledger, guardian codes, notifications planner) is the [`SaidatelaCore`](../ios/Packages/SaidatelaCore) Swift package shared with the iOS app.
 
 - **Agent** (`Saidatela.app`, `LSUIElement`): runs in the child's session from a login item. Every second it checks the frontmost app, counts screen time while the child is active (not idle, locked or asleep) and closes blocked apps. Outside the allowed hours and during `block_all` schedules a full screen overlay covers every display and disables app switching, Force Quit and the Dock. When time is up the overlay offers time bonuses and extra-time requests.
-- **Guard** (`SaidatelaGuard`, root LaunchDaemon registered with `SMAppService`): relaunches the agent within a few seconds when it is quit or killed. It is only active for accounts that paired the app, keeps a root-owned enrollment record per standard account so a child cannot stop the relaunch by removing their own preferences file, and never talks to the server.
-- **Guardian area**: unlocked with the current guardian code (verified offline, replays rejected, 5 attempts then a 60 second lockout). Guardians pause the protection for 10 minutes, 1 hour or 24 hours, resume it, check permissions and sync. The agent can only be quit from there.
+- **Guard** (`SaidatelaGuard`, root LaunchDaemon registered with `SMAppService`): relaunches the agent within a few seconds when it is quit or killed, except while protection is paused; when the pause expires, it relaunches the agent. It is only active for accounts that paired the app, keeps a root-owned enrollment record per standard account so a child cannot stop the relaunch by removing their own preferences file, and never talks to the server.
+- **Menu bar**: left-click shows the time-left popover; right-click offers **Open Saidatela** and **Quit Saidatela**. Quit is enabled only before pairing or while protection is paused.
+- **Guardian area**: unlocked with the current guardian code (verified offline, replays rejected, 5 attempts then a 60 second lockout). Guardians pause the protection for 10 minutes, 1 hour or 24 hours, resume it, check permissions and sync.
 
 ## Requirements and limitations
 

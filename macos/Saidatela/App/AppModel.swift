@@ -48,6 +48,10 @@ final class AppModel: ObservableObject {
     lazy var protection = ProtectionService(model: self)
     lazy var overlay = OverlayController(model: self)
 
+    var canQuit: Bool {
+        return MacLifecycle.canQuit(isPaired: isPaired, server: store.deviceState?.protection, local: store.localProtection)
+    }
+
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Saidatela", isDirectory: true)
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)

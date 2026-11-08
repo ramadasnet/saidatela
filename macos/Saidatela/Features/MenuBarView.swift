@@ -4,8 +4,8 @@ import SwiftUI
 
 /// Menu bar popover: a glance at the time left and a way back to the window.
 struct MenuBarView: View {
+    var onOpen: () -> Void
     @EnvironmentObject private var model: AppModel
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -23,10 +23,7 @@ struct MenuBarView: View {
             } else {
                 Text("This Mac is not paired yet.").font(.callout)
             }
-            Button {
-                NSApp.activate(ignoringOtherApps: true)
-                openWindow(id: "main")
-            } label: {
+            Button(action: onOpen) {
                 Text("Open Saidatela").frame(maxWidth: .infinity)
             }
             .glassButton(prominent: true)
