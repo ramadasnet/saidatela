@@ -229,12 +229,35 @@ public struct LocationRequest: Codable, Equatable, Sendable {
     public var longitude: Double
     public var accuracyMeters: Double
     public var at: Date
+    /// `manual` for a guardian locate command, `auto` for background movement updates.
+    public var trigger: String
 
-    public init(latitude: Double, longitude: Double, accuracyMeters: Double, at: Date) {
+    public init(latitude: Double, longitude: Double, accuracyMeters: Double, at: Date, trigger: String = "manual") {
         self.latitude = latitude
         self.longitude = longitude
         self.accuracyMeters = accuracyMeters
         self.at = at
+        self.trigger = trigger
+    }
+
+    private enum CodingKeys: String, CodingKey { case latitude, longitude, accuracyMeters, at, trigger }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        latitude = try c.decode(Double.self, forKey: .latitude)
+        longitude = try c.decode(Double.self, forKey: .longitude)
+        accuracyMeters = try c.decode(Double.self, forKey: .accuracyMeters)
+        at = try c.decode(Date.self, forKey: .at)
+        trigger = try c.decodeIfPresent(String.self, forKey: .trigger) ?? "manual"
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(latitude, forKey: .latitude)
+        try c.encode(longitude, forKey: .longitude)
+        try c.encode(accuracyMeters, forKey: .accuracyMeters)
+        try c.encode(at, forKey: .at)
+        try c.encode(trigger, forKey: .trigger)
     }
 }
 

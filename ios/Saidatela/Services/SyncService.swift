@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 import UserNotifications
 import SaidatelaCore
 
@@ -20,6 +21,7 @@ final class SyncService {
     /// Last sync error message for the UI, nil when the last sync succeeded.
     private(set) var lastError: String?
     private var protectionIncompleteNotified = false
+    private var automaticLocationSending = false
 
     // MARK: - Init
 
@@ -141,8 +143,8 @@ final class SyncService {
             usedSecondsToday: ledger.usedSeconds,
             foregroundApp: nil,
             batteryLevel: DeviceInfoProvider.batteryLevel,
-            network: network.networkInfo,
-            vpn: network.vpnInfo,
+            network: container.store.deviceState?.config.privacyMode == true ? nil : network.networkInfo,
+            vpn: container.store.deviceState?.config.privacyMode == true ? nil : network.vpnInfo,
             protection: decision?.protection.report,
             appVersion: AppSettings.appVersion,
             osVersion: DeviceInfoProvider.osVersion,
@@ -206,6 +208,7 @@ final class SyncService {
         let clock = FamilyClock(identifier: state.timezone)
 
         store.deviceState = state
+        location.reconcileAutomaticTracking()
         let ledger = (store.usageLedger ?? UsageLedger(date: clock.localDate(now))).rolled(to: clock.localDate(now))
         store.usageLedger = ledger.synced(with: state.allowance, reportedUsage: reportedUsage)
         container.selections.pruneSchedules(keeping: state.config.schedules.map { $0.id })
@@ -275,11 +278,28 @@ final class SyncService {
     private func locate() async -> AckRequest {
         do {
             let fix = try await location.requestOneShot()
-            try await container.api.sendLocation(LocationService.request(from: fix))
-            container.store.lastLocationReportAt = Date()
+            try await container.api.sendLocation(LocationService.request(from: fix, trigger: "manual"))
             return .ok
         } catch {
             return .failed(error.localizedDescription)
+        }
+    }
+
+    /// Applies the client-side interval and movement guard before sending a background fix.
+    func sendAutomaticLocation(_ fix: CLLocation) async {
+        guard container.isPaired, container.store.deviceState?.config.privacyMode != true, location.authorizationStatus == .authorizedAlways, !automaticLocationSending else { return }
+        let now = Date()
+        let accuracy = max(0, fix.horizontalAccuracy)
+        guard AutoLocationGuard.shouldSend(now: now, previous: container.store.lastAutoLocation, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude, accuracyMeters: accuracy) else { return }
+        automaticLocationSending = true
+        defer { automaticLocationSending = false }
+        do {
+            try await container.api.sendLocation(LocationService.request(from: fix, trigger: "auto"))
+            container.store.lastAutoLocation = AutoLocationFix(at: now, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude, accuracyMeters: accuracy)
+        } catch APIError.unauthorized {
+            unlink()
+        } catch {
+            log.warning("Automatic location report failed: \(error.localizedDescription)")
         }
     }
 
@@ -307,7 +327,15 @@ final class SyncService {
             }
         }
 
-        let events = store.pendingEvents
+        let pendingEvents = store.pendingEvents
+        let privacyMode = store.deviceState?.config.privacyMode == true
+        if privacyMode {
+            let suppressed = pendingEvents.filter { $0.type == .wifiConnected || $0.type == .vpnConnected }
+            if !suppressed.isEmpty {
+                try? store.removeEvents(withIds: Set(suppressed.map(\.id)))
+            }
+        }
+        let events = privacyMode ? pendingEvents.filter { $0.type != .wifiConnected && $0.type != .vpnConnected } : pendingEvents
         guard !events.isEmpty else { return }
         do {
             let response = try await container.api.sendEvents(events)
@@ -362,6 +390,7 @@ final class SyncService {
         container.keychain.removeAll()
         container.selections.clearAll()
         container.store.clearAll()
+        location.reconcileAutomaticTracking()
         lastError = nil
         Task { await nextDns.remove() }
         NotificationCenter.default.post(name: .saidatelaDidUnlink, object: nil)

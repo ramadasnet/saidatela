@@ -2,7 +2,7 @@ import Foundation
 import CoreLocation
 import SaidatelaCore
 
-/// One-shot high accuracy location fixes for the `locate` command, plus permission handling for onboarding.
+/// Battery-friendly significant-change monitoring and one-shot fixes for the `locate` command.
 final class LocationService: NSObject, CLLocationManagerDelegate {
     /// Errors reported back in the command acknowledgement.
     enum LocationError: LocalizedError {
@@ -21,19 +21,25 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     private let manager = CLLocationManager()
     private let settings: AppSettings
+    private let autoTrackingAllowed: () -> Bool
     private let log = CoreLog(category: "Location")
     private var continuation: CheckedContinuation<CLLocation, Error>?
     /// Callers waiting for the answer to the "when in use" prompt (repeated taps share one prompt).
     private var authorizationContinuations: [CheckedContinuation<CLAuthorizationStatus, Never>] = []
     private var timeoutTask: Task<Void, Never>?
+    private var monitoringSignificantChanges = false
+    var onAutomaticLocation: ((CLLocation) -> Void)?
 
     // MARK: - Init
 
-    init(settings: AppSettings) {
+    init(settings: AppSettings, autoTrackingAllowed: @escaping () -> Bool) {
         self.settings = settings
+        self.autoTrackingAllowed = autoTrackingAllowed
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.distanceFilter = 100
+        manager.pausesLocationUpdatesAutomatically = true
     }
 
     // MARK: - Permissions
@@ -46,6 +52,26 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// True when at least "when in use" was granted.
     var isAuthorized: Bool {
         return authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse
+    }
+
+    /// Starts low-power significant-change monitoring only for paired devices with privacy mode disabled.
+    func reconcileAutomaticTracking() {
+        let shouldMonitor = autoTrackingAllowed() && authorizationStatus == .authorizedAlways
+        if shouldMonitor && !monitoringSignificantChanges {
+            manager.startMonitoringSignificantLocationChanges()
+            monitoringSignificantChanges = true
+            log.info("Started significant-change location monitoring")
+        } else if !shouldMonitor && monitoringSignificantChanges {
+            manager.stopMonitoringSignificantLocationChanges()
+            monitoringSignificantChanges = false
+            log.info("Stopped automatic location monitoring")
+        }
+    }
+
+    /// Reconnects the manager after iOS relaunches the process for significant location changes.
+    func handleLocationLaunch() {
+        manager.delegate = self
+        reconcileAutomaticTracking()
     }
 
     /// Requests "when in use" and then "always" (the second prompt is shown by iOS later, at its discretion).
@@ -79,6 +105,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         if continuation != nil { throw LocationError.unavailable("Another request is in progress") }
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
+            manager.desiredAccuracy = kCLLocationAccuracyBest
             self.timeoutTask = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64((self?.settings.locationTimeout ?? 20) * 1_000_000_000))
                 self?.finish(.failure(LocationError.timeout))
@@ -88,8 +115,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     /// Builds the API payload from a fix.
-    static func request(from location: CLLocation) -> LocationRequest {
-        return LocationRequest(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, accuracyMeters: max(0, location.horizontalAccuracy), at: location.timestamp)
+    static func request(from location: CLLocation, trigger: String = "manual") -> LocationRequest {
+        return LocationRequest(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, accuracyMeters: max(0, location.horizontalAccuracy), at: location.timestamp, trigger: trigger)
     }
 
     /// Completes the pending request exactly once.
@@ -99,6 +126,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         timeoutTask = nil
         guard let continuation = continuation else { return }
         self.continuation = nil
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         continuation.resume(with: result)
     }
 
@@ -106,7 +134,11 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
-        Task { @MainActor in finish(.success(location)) }
+        if continuation != nil {
+            Task { @MainActor in finish(.success(location)) }
+        } else {
+            onAutomaticLocation?(location)
+        }
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
@@ -117,6 +149,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         log.info("Location authorization changed: \(manager.authorizationStatus.rawValue)")
         let status = manager.authorizationStatus
+        reconcileAutomaticTracking()
         guard status != .notDetermined else { return }
         Task { @MainActor in
             let waiting = authorizationContinuations

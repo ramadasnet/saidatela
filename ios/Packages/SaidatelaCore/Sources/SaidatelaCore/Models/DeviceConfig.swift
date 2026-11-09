@@ -2,6 +2,8 @@ import Foundation
 
 /// Full weekly configuration of the child, so the client can enforce offline across midnight.
 public struct DeviceConfig: Codable, Equatable, Sendable {
+    /// Disables automatic location collection and non-critical timeline events when enabled.
+    public var privacyMode: Bool
     /// Daily limit in minutes per weekday, a nil value means unlimited.
     public var dailyLimitMinutes: [Weekday: Int?]
     /// Allowed window per weekday, a nil value means unrestricted.
@@ -19,7 +21,8 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
 
     // MARK: - Init
 
-    public init(dailyLimitMinutes: [Weekday: Int?] = [:], windows: [Weekday: TimeWindow?] = [:], holiday: HolidayConfig? = nil, apps: [AppPolicyEntry] = [], system: SystemConfig = SystemConfig(), nextDns: NextDnsConfig? = nil, schedules: [Schedule] = [], extraTimePresets: [Int] = [], bonuses: BonusConfig? = nil) {
+    public init(privacyMode: Bool = false, dailyLimitMinutes: [Weekday: Int?] = [:], windows: [Weekday: TimeWindow?] = [:], holiday: HolidayConfig? = nil, apps: [AppPolicyEntry] = [], system: SystemConfig = SystemConfig(), nextDns: NextDnsConfig? = nil, schedules: [Schedule] = [], extraTimePresets: [Int] = [], bonuses: BonusConfig? = nil) {
+        self.privacyMode = privacyMode
         self.dailyLimitMinutes = dailyLimitMinutes
         self.windows = windows
         self.holiday = holiday
@@ -34,11 +37,12 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
     // MARK: - Codable
 
     private enum CodingKeys: String, CodingKey {
-        case dailyLimitMinutes, windows, holiday, apps, system, nextDns, schedules, extraTimePresets, bonuses
+        case privacyMode, dailyLimitMinutes, windows, holiday, apps, system, nextDns, schedules, extraTimePresets, bonuses
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        privacyMode = try c.decodeIfPresent(Bool.self, forKey: .privacyMode) ?? false
         // Weekday keyed dictionaries are decoded through String keys so unknown keys are ignored instead of failing.
         let rawLimits = try c.decodeIfPresent([String: Int?].self, forKey: .dailyLimitMinutes) ?? [:]
         var limits: [Weekday: Int?] = [:]
@@ -65,6 +69,7 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(privacyMode, forKey: .privacyMode)
         var limits: [String: Int?] = [:]
         for (day, value) in dailyLimitMinutes { limits[day.rawValue] = value }
         try c.encode(limits, forKey: .dailyLimitMinutes)

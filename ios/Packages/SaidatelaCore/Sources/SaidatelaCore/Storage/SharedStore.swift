@@ -17,6 +17,7 @@ public enum SharedStoreKey: String, CaseIterable {
     case authorizationRevoked = "saidatela.authorizationRevoked"
     case lastHeartbeatAt = "saidatela.lastHeartbeatAt"
     case lastLocationReportAt = "saidatela.lastLocationReportAt"
+    case lastAutoLocation = "saidatela.lastAutoLocation"
     case lastAppsReportAt = "saidatela.lastAppsReportAt"
     case onboardingCompleted = "saidatela.onboardingCompleted"
     case nextDnsInstalledCode = "saidatela.nextDnsInstalledCode"
@@ -227,6 +228,12 @@ public final class SharedStore: @unchecked Sendable {
     public var lastLocationReportAt: Date? {
         get { return read(Date.self, .lastLocationReportAt) }
         set { write(newValue, .lastLocationReportAt) }
+    }
+
+    /// Last automatic location accepted by the server-side contract guard.
+    public var lastAutoLocation: AutoLocationFix? {
+        get { return read(AutoLocationFix.self, .lastAutoLocation) }
+        set { write(newValue, .lastAutoLocation) }
     }
 
     public var lastAppsReportAt: Date? {

@@ -11,6 +11,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Background refresh must be registered before the launch finishes.
         AppModel.shared.services.backgroundRefresh.register()
+        if launchOptions?[.location] != nil {
+            AppModel.shared.services.location.handleLocationLaunch()
+        }
 
         UNUserNotificationCenter.current().delegate = self
         AppModel.shared.services.push.configure()
