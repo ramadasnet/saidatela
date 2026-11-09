@@ -4,161 +4,68 @@
     // or any key via environment variables using the SDT_ prefix, for example
     // SDT_database_apiToken or SDT_auth_google_clientId.
     "app": {
-        "name": "Saidatela",
-        "url": "http://localhost:3010",
-        "supportEmail": "support@saidatela.app",
-        // ChatLab chat iframe URL (https://api.chatlab.com/aichat/iframe?apiKey=...) rendered on the support page.
-        "chatlabEmbedUrl": "",
         // Public stores where the child apps are published (empty hides the badge).
         "androidStoreUrl": "",
-        "iosStoreUrl": ""
-    },
-    "logging": {
-        "json": false,
-        "timestamp": true,
-        "level": "info"
-    },
-    "database": {
-        "localPath": "data/saidatela.sqlite",
-        "accountId": "",
-        "databaseId": "",
-        "apiToken": "",
-        "purgeIntervalMinutes": 60
+        // ChatLab chat iframe URL (https://api.chatlab.com/aichat/iframe?apiKey=...) rendered on the support page.
+        "chatlabEmbedUrl": "",
+        "iosStoreUrl": "",
+        "name": "Saidatela",
+        "supportEmail": "support@saidatela.app",
+        "url": "http://localhost:3010"
     },
     "auth": {
-        "sessionCookie": "saidatela_session",
-        "sessionDays": 30,
-        "magicLinkMinutes": 15,
-        "inviteDays": 7,
+        // Sign in with Apple: clientId is the Services ID, privateKey the .p8 key contents or a path to the file.
+        "apple": {
+            "clientId": "",
+            "keyId": "",
+            "privateKey": "",
+            "teamId": ""
+        },
         "google": {
             "clientId": "",
             "clientSecret": ""
         },
+        "inviteDays": 7,
+        "magicLinkMinutes": 15,
         "microsoft": {
             "clientId": "",
             "clientSecret": ""
         },
-        // Sign in with Apple: clientId is the Services ID, privateKey the .p8 key contents or a path to the file.
-        "apple": {
-            "clientId": "",
-            "teamId": "",
-            "keyId": "",
-            "privateKey": ""
-        }
+        "sessionCookie": "saidatela_session",
+        "sessionDays": 30
     },
-    "security": {
-        // HMAC secret for session tokens, magic links and pairing codes. Required in production.
-        "sessionSecret": "",
-        // Enforce the Origin check on state mutations.
-        "checkOrigin": true
+    // Creem (merchant of record): each paid plan is a separate product whose id goes to plans.<plan>.creemProductId.
+    "creem": {
+        "apiKey": "",
+        // Timeout of each Creem product fetch for the live plan prices, so a slow Creem cannot stall the prices refresh.
+        "priceTimeoutMs": 5000,
+        // "test" hits https://test-api.creem.io, "prod" the live API.
+        "server": "test",
+        // Days the upgrade discount code stays valid, so an abandoned upgrade can resume with the same code.
+        "upgradeDiscountDays": 7,
+        // Plus to Max upgrades get a single-use discount on the Max checkout crediting the unused Plus time,
+        // minus this admin fee in percentage points of the Plus price (Creem has no partial refunds).
+        "upgradeFeePercent": 15,
+        "webhookSecret": ""
     },
-    "rateLimit": {
-        // In-memory request throttling (per process) for abuse-prone endpoints. When a bucket is
-        // exceeded the API answers 429 with a Retry-After header, as documented in docs/device-api.md.
-        "enabled": true,
-        // Only honor X-Forwarded-For for the client IP behind a proxy that sanitizes it.
-        "trustProxy": false,
-        // POST /api/device/pair, keyed per client IP and per pairing code.
-        "devicePair": {"maxAttempts": 10, "windowSeconds": 300},
-        // POST /api/auth/magic-link, keyed per client IP and per target email (prevents email bombing).
-        "magicLink": {"maxAttempts": 5, "windowSeconds": 900},
-        // Dashboard code generation (pairing and guardian codes), keyed per user and per device.
-        "codeIssue": {"maxAttempts": 10, "windowSeconds": 300},
-        // POST /api/device/time-request, keyed per client IP and per child.
-        "timeRequest": {"maxAttempts": 6, "windowSeconds": 3600}
-    },
-    "mail": {
-        // Cloudflare Email Service SMTP: set only the password (a Cloudflare API token with email sending permission).
-        "host": "smtp.mx.cloudflare.net",
-        "port": 465,
-        "secure": true,
-        "user": "api_token",
-        "password": "",
-        "from": "Saidatela <no-reply@saidatela.app>"
+    "database": {
+        "accountId": "",
+        "apiToken": "",
+        "databaseId": "",
+        "localPath": "data/saidatela.sqlite",
+        "purgeIntervalMinutes": 60
     },
     "devices": {
         "codeLength": 10,
-        "pairingCodeMinutes": 30,
+        "eventsRetentionDays": 180,
         // Guardian codes: 8 digits, a new one every minute, accepted 3 minutes before and after (clock drift).
         "guardianCode": {"digits": 8, "periodSeconds": 60, "toleranceSteps": 3},
         "heartbeatSeconds": 60,
         "idleHeartbeatMinutes": 15,
         // A device is shown as offline after this many minutes without a heartbeat.
         "offlineAfterMinutes": 20,
-        "eventsRetentionDays": 180,
+        "pairingCodeMinutes": 30,
         "usageRetentionDays": 400
-    },
-    "screenTime": {
-        "extraTimePresets": [10, 20, 30, 45, 60],
-        // Minutes after which a protection paused with a guardian code resumes by itself (mandatory).
-        "reactivatePresets": [10, 60, 1440],
-        "defaultDailyLimitMinutes": 120,
-        "defaultWindow": {"start": "08:00", "end": "21:00"},
-        // How long a child's extra-time request stays decidable via the email links.
-        "timeRequestExpiryMinutes": 180
-    },
-    "plans": {
-        "free": {
-            "name": "Free",
-            "parents": 1,
-            "children": 1,
-            "devicesPerChild": 1,
-            "customSchedules": false,
-            "autoLocation": false,
-            "mcp": false,
-            "priceEur": 0
-        },
-        "plus": {
-            "name": "Plus",
-            "parents": 2,
-            "children": 2,
-            "devicesPerChild": 2,
-            "customSchedules": true,
-            "autoLocation": true,
-            "mcp": false,
-            "priceEur": 39,
-            "creemProductId": ""
-        },
-        "max": {
-            "name": "Max",
-            "parents": 3,
-            "children": 10,
-            "devicesPerChild": 10,
-            "customSchedules": true,
-            "autoLocation": true,
-            "mcp": true,
-            "priceEur": 59,
-            "creemProductId": ""
-        }
-    },
-    "promo": {
-        // Every family without a paid subscription gets this plan for free until `endsAt` (empty disables it).
-        // Afterwards the promoExpiry job moves those families back to their paid plan, or Free.
-        "plan": "plus",
-        "endsAt": "2027-01-02T23:59:59+01:00"
-    },
-    "jobs": {
-        // Bearer token sent by the Cloudflare cron Worker (web/cron) to POST /api/jobs. Empty disables the endpoint.
-        "secret": "",
-        // Cron expression (UTC) per job. `make cron-deploy` turns the distinct expressions into the Worker's
-        // cron triggers, and each trigger runs the jobs listed with the same expression. Empty disables a job.
-        "schedules": {
-            "promoExpiry": "0 * * * *"
-        }
-    },
-    "creem": {
-        // Creem (merchant of record): each paid plan is a separate product whose id goes to plans.<plan>.creemProductId.
-        "apiKey": "",
-        "webhookSecret": "",
-        // "test" hits https://test-api.creem.io, "prod" the live API.
-        "server": "test",
-        // Plus to Max upgrades get a single-use discount on the Max checkout crediting the unused Plus time,
-        // minus this admin fee in percentage points of the Plus price (Creem has no partial refunds).
-        "upgradeFeePercent": 15,
-        // Days the upgrade discount code stays valid, so an abandoned upgrade can resume with the same code.
-        "upgradeDiscountDays": 7,
-        // Timeout of each Creem product fetch for the live plan prices, so a slow Creem cannot stall the prices refresh.
-        "priceTimeoutMs": 5000
     },
     "firebase": {
         // Firebase project used for Cloud Messaging (FCM HTTP v1).
@@ -171,8 +78,101 @@
             "apiKey": ""
         }
     },
+    "jobs": {
+        // Cron expression (UTC) per job. `make cron-deploy` turns the distinct expressions into the Worker's
+        // cron triggers, and each trigger runs the jobs listed with the same expression. Empty disables a job.
+        "schedules": {
+            "promoExpiry": "0 * * * *"
+        },
+        // Bearer token sent by the Cloudflare cron Worker (web/cron) to POST /api/jobs. Empty disables the endpoint.
+        "secret": ""
+    },
+    "logging": {
+        "json": false,
+        "level": "info",
+        "timestamp": true
+    },
+    "mail": {
+        "from": "Saidatela <no-reply@saidatela.app>",
+        // Cloudflare Email Service SMTP: set only the password (a Cloudflare API token with email sending permission).
+        "host": "smtp.mx.cloudflare.net",
+        "password": "",
+        "port": 465,
+        "secure": true,
+        "user": "api_token"
+    },
     "mapbox": {
-        "token": "",
-        "style": "mapbox://styles/mapbox/streets-v12"
+        "style": "mapbox://styles/mapbox/streets-v12",
+        "token": ""
+    },
+    "plans": {
+        "free": {
+            "autoLocation": false,
+            "children": 1,
+            "customSchedules": false,
+            "devicesPerChild": 1,
+            "mcp": false,
+            "name": "Free",
+            "parents": 1,
+            "priceEur": 0
+        },
+        "max": {
+            "autoLocation": true,
+            "children": 10,
+            "creemProductId": "",
+            "customSchedules": true,
+            "devicesPerChild": 10,
+            "mcp": true,
+            "name": "Max",
+            "parents": 3,
+            "priceEur": 59
+        },
+        "plus": {
+            "autoLocation": true,
+            "children": 2,
+            "creemProductId": "",
+            "customSchedules": true,
+            "devicesPerChild": 2,
+            "mcp": false,
+            "name": "Plus",
+            "parents": 2,
+            "priceEur": 39
+        }
+    },
+    // Every family without a paid subscription gets `plan` for free until `endsAt` (empty disables it).
+    // Afterwards the promoExpiry job moves those families back to their paid plan, or Free.
+    "promo": {
+        "endsAt": "2027-01-02T23:59:59+01:00",
+        "plan": "plus"
+    },
+    // In-memory request throttling (per process) for abuse-prone endpoints. When a bucket is
+    // exceeded the API answers 429 with a Retry-After header, as documented in docs/device-api.md.
+    "rateLimit": {
+        // Dashboard code generation (pairing and guardian codes), keyed per user and per device.
+        "codeIssue": {"maxAttempts": 10, "windowSeconds": 300},
+        // POST /api/device/pair, keyed per client IP and per pairing code.
+        "devicePair": {"maxAttempts": 10, "windowSeconds": 300},
+        "enabled": true,
+        // POST /api/auth/magic-link, keyed per client IP and per target email (prevents email bombing).
+        "magicLink": {"maxAttempts": 5, "windowSeconds": 900},
+        // POST /api/device/time-request, keyed per client IP and per child.
+        "timeRequest": {"maxAttempts": 6, "windowSeconds": 3600},
+        // Only honor X-Forwarded-For for the client IP behind a proxy that sanitizes it.
+        "trustProxy": false
+    },
+    "screenTime": {
+        "defaultDailyLimitMinutes": 120,
+        "defaultWindow": {"end": "21:00", "start": "08:00"},
+        "extraTimePresets": [10, 20, 30, 45, 60],
+        // Minutes after which a protection paused with a guardian code resumes by itself (mandatory).
+        "reactivatePresets": [10, 60, 1440],
+        // How long a child's extra-time request stays decidable via the email links.
+        "timeRequestExpiryMinutes": 180
+    },
+    "security": {
+        // Enforce the Origin check on state mutations.
+        "checkOrigin": true,
+        // HMAC secret for session tokens, magic links and pairing codes. Required in production.
+        "sessionSecret": ""
     }
 }
