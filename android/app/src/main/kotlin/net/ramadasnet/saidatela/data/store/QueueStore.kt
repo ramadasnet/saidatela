@@ -3,6 +3,7 @@ package net.ramadasnet.saidatela.data.store
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
@@ -14,7 +15,7 @@ import net.ramadasnet.saidatela.data.model.PendingCommandAck
 
 /**
  * Offline queues and sync bookkeeping: timeline events and command acknowledgements waiting to be sent, the last
- * reported wifi SSID, already handled command ids, the installed apps signature and throttling timestamps.
+ * reported wifi SSID, already handled command ids, the installed apps signature and location guard timestamps.
  */
 class QueueStore(private val dataStore: DataStore<Preferences>) {
 
@@ -103,12 +104,31 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
     /** Time of the last successful app inventory upload. */
     suspend fun appsSyncedAt(): Long = dataStore.data.first()[KEY_APPS_SYNCED_AT] ?: 0L
 
-    /** Time of the last location report (throttling of open-app reports). */
+    /** Legacy location timestamp retained for compatibility with existing cached preferences. */
     suspend fun lastLocationAt(): Long = dataStore.data.first()[KEY_LOCATION_AT] ?: 0L
 
     /** Marks a location report. */
     suspend fun setLastLocationAt(at: Long) {
         dataStore.edit { prefs -> prefs[KEY_LOCATION_AT] = at }
+    }
+
+    /** Last automatic location accepted for client-side interval and distance guarding. */
+    suspend fun lastAutoLocation(): AutoLocationFix? {
+        val prefs = dataStore.data.first()
+        val at = prefs[KEY_AUTO_LOCATION_AT] ?: return null
+        val latitude = prefs[KEY_AUTO_LOCATION_LAT] ?: return null
+        val longitude = prefs[KEY_AUTO_LOCATION_LON] ?: return null
+        return AutoLocationFix(at, latitude, longitude, prefs[KEY_AUTO_LOCATION_ACCURACY] ?: 0.0)
+    }
+
+    /** Persists the last automatic location after its request is accepted by the server. */
+    suspend fun setLastAutoLocation(fix: AutoLocationFix) {
+        dataStore.edit { prefs ->
+            prefs[KEY_AUTO_LOCATION_AT] = fix.at
+            prefs[KEY_AUTO_LOCATION_LAT] = fix.latitude
+            prefs[KEY_AUTO_LOCATION_LON] = fix.longitude
+            prefs[KEY_AUTO_LOCATION_ACCURACY] = fix.accuracyMeters
+        }
     }
 
     /** FCM token that was last accepted by the server. */
@@ -139,6 +159,10 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
             prefs.remove(KEY_APPS_SIGNATURE)
             prefs.remove(KEY_APPS_SYNCED_AT)
             prefs.remove(KEY_LOCATION_AT)
+            prefs.remove(KEY_AUTO_LOCATION_AT)
+            prefs.remove(KEY_AUTO_LOCATION_LAT)
+            prefs.remove(KEY_AUTO_LOCATION_LON)
+            prefs.remove(KEY_AUTO_LOCATION_ACCURACY)
             prefs.remove(KEY_PUSHED_TOKEN)
             prefs.remove(KEY_ACK_RETRY_AT)
         }
@@ -189,7 +213,14 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
         private val KEY_APPS_SIGNATURE = stringPreferencesKey("queue_apps_signature")
         private val KEY_APPS_SYNCED_AT = longPreferencesKey("queue_apps_synced_at")
         private val KEY_LOCATION_AT = longPreferencesKey("queue_location_at")
+        private val KEY_AUTO_LOCATION_AT = longPreferencesKey("queue_auto_location_at")
+        private val KEY_AUTO_LOCATION_LAT = doublePreferencesKey("queue_auto_location_lat")
+        private val KEY_AUTO_LOCATION_LON = doublePreferencesKey("queue_auto_location_lon")
+        private val KEY_AUTO_LOCATION_ACCURACY = doublePreferencesKey("queue_auto_location_accuracy")
         private val KEY_PUSHED_TOKEN = stringPreferencesKey("queue_pushed_token")
         private val KEY_ACK_RETRY_AT = longPreferencesKey("queue_ack_retry_at")
     }
 }
+
+/** A location fix persisted for the automatic reporting guard. */
+data class AutoLocationFix(val at: Long, val latitude: Double, val longitude: Double, val accuracyMeters: Double)

@@ -75,16 +75,17 @@ class SyncManager(
             if (!force && System.currentTimeMillis() - lastHeartbeatAt < HEARTBEAT_DEBOUNCE_MILLIS) return@withLock true
             try {
                 usage.persist()
-                val network = networkSnapshot()
                 val cached = stateStore.read()
+                val privacyMode = cached?.config?.privacyMode == true
+                val network = if (privacyMode) null else networkSnapshot()
                 val nextDns = cached?.config?.nextDns
                 val request = HeartbeatRequest(
                     date = usage.effectiveDate,
                     usedSecondsToday = usage.usedSeconds(),
                     foregroundApp = foreground.current.value,
                     batteryLevel = deviceInfo.batteryLevel(),
-                    network = NetworkInfo(type = network.type, ssid = network.ssid),
-                    vpn = VpnInfo(active = network.vpnActive, name = network.vpnName),
+                    network = network?.let { NetworkInfo(type = it.type, ssid = it.ssid) },
+                    vpn = network?.let { VpnInfo(active = it.vpnActive, name = it.vpnName) },
                     protection = cached?.protection?.let { ProtectionReport(active = it.active, reactivateAt = it.reactivateAt) },
                     appVersion = deviceInfo.appVersion,
                     osVersion = deviceInfo.osVersion,
@@ -161,6 +162,7 @@ class SyncManager(
         }
 
         syncDns(merged)
+        location.syncAutoTracking(!merged.config.privacyMode)
         enforcement.refreshActiveBlock()
         handleCommands(server.commands)
     }
@@ -300,14 +302,10 @@ class SyncManager(
         }
     }
 
-    /** Reports the location when the app is opened, throttled to once every 10 minutes. */
+    /** Reconciles automatic tracking when the app opens; location is no longer collected just because it opened. */
     suspend fun reportLocationIfDue() {
         if (!secureStore.isPaired) return
-        val now = System.currentTimeMillis()
-        if (now - queueStore.lastLocationAt() < 10 * 60_000L) return
-        if (location.report().isSuccess) {
-            queueStore.setLastLocationAt(now)
-        }
+        location.syncAutoTracking(stateStore.read()?.config?.privacyMode != true)
     }
 
     /** Unlinks on 401, logs everything else. */

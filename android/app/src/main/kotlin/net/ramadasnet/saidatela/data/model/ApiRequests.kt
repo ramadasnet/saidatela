@@ -111,7 +111,8 @@ data class LocationRequest(
     val latitude: Double,
     val longitude: Double,
     val accuracyMeters: Double? = null,
-    val at: String
+    val at: String,
+    val trigger: String = "manual"
 )
 
 /** Body of POST /api/device/push-token. */

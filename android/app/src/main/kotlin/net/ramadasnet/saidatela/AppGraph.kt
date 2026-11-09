@@ -70,7 +70,7 @@ object AppGraph {
     val unlinker: Unlinker by lazy { Unlinker(application, secureStore, stateStore, usageSession, queueStore, notifications, scheduler, enforcement) }
     val events: EventReporter by lazy { EventReporter(api, queueStore) { unlinker.unlink("401 on events") } }
     val protection: ProtectionManager by lazy { ProtectionManager(application, api, stateStore, scheduler) { unlinker.unlink("401 on protection") } }
-    val location: LocationReporter by lazy { LocationReporter(application, api, permissions) }
+    val location: LocationReporter by lazy { LocationReporter(application, api, permissions, queueStore, scope) }
     val sync: SyncManager by lazy {
         SyncManager(application, api, secureStore, stateStore, queueStore, usageSession, protection, events, notifications, inventory, location, enforcement, deviceInfo, foreground, unlinker, permissions) { networkSnapshotProvider() }
     }

@@ -109,6 +109,8 @@ data class TimeWindow(
 /** Weekly configuration used for offline enforcement. */
 @Serializable
 data class DeviceConfig(
+    /** When true, clients must not collect automatic location or Wi-Fi/VPN timeline events. */
+    val privacyMode: Boolean = false,
     val dailyLimitMinutes: Map<String, Int?> = emptyMap(),
     val windows: Map<String, TimeWindow?> = emptyMap(),
     val holiday: HolidayConfig? = null,

@@ -51,4 +51,13 @@ class DeviceStateDecodingTest {
         assertNull(absent.config.bonuses)
         assertNull(absent.bonuses)
     }
+
+    @Test
+    fun `privacy mode is decoded and defaults off for older states`() {
+        val enabled = AppJson.decodeFromString(DeviceState.serializer(), """{"config": {"privacyMode": true}}""")
+        val absent = AppJson.decodeFromString(DeviceState.serializer(), """{"config": {}}""")
+
+        assertTrue(enabled.config.privacyMode)
+        assertFalse(absent.config.privacyMode)
+    }
 }
