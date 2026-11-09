@@ -26,12 +26,13 @@ internal sealed class SyncManager(DeviceApi api, SecureStore secure, StateStore 
         var local = usage.Read();
         var network = NetworkMonitor.Snapshot();
         var protection = states.Current?.Protection;
+        var privacyMode = states.Current?.Config.PrivacyMode == true;
         var state = await api.Heartbeat(new(local.Date, local.UsedSeconds)
         {
             ForegroundApp = foreground(),
             BatteryLevel = DeviceInfoProvider.BatteryLevel(),
-            Network = network.Network,
-            Vpn = network.Vpn,
+            Network = privacyMode ? null : network.Network,
+            Vpn = privacyMode ? null : network.Vpn,
             Protection = protection is null ? null : new(protection.Active, protection.ReactivateAt),
             AppVersion = DeviceInfoProvider.AppVersion,
             OsVersion = DeviceInfoProvider.OsVersion,

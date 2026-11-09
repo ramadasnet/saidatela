@@ -20,6 +20,10 @@ internal sealed class AgentRuntime : IDisposable
     private readonly CancellationTokenSource stopping = new();
     private DispatcherTimer? permissionsTimer;
     private readonly HashSet<string> locating = [];
+    private Geolocator? autoLocator;
+    private bool autoLocationDesired;
+    private bool autoLocationStarting;
+    private long autoLocationRetryAt;
     private bool locked = Desktop.IsLocked();
     private long lastClose;
     private long lastClosedWindow;
@@ -69,6 +73,7 @@ internal sealed class AgentRuntime : IDisposable
                         View = view;
                         Connected = true;
                         Updated?.Invoke();
+                        _ = ReconcileAutomaticLocation(view.AutoLocationEnabled);
                         if (view.LocateCommandId is { } id && locating.Add(id)) _ = Locate(id);
                     });
                 }
@@ -80,6 +85,79 @@ internal sealed class AgentRuntime : IDisposable
             } while (await timer.WaitForNextTickAsync(stopping.Token));
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested) { }
+    }
+
+    private async Task ReconcileAutomaticLocation(bool enabled)
+    {
+        autoLocationDesired = enabled;
+        if (!enabled)
+        {
+            StopAutomaticLocation();
+            return;
+        }
+        if (autoLocator is not null || autoLocationStarting || Environment.TickCount64 < autoLocationRetryAt) return;
+        autoLocationStarting = true;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stopping.Token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(BuildConfig.LocationTimeoutSeconds));
+            var access = await Geolocator.RequestAccessAsync().AsTask(timeout.Token);
+            if (access != GeolocationAccessStatus.Allowed || !autoLocationDesired)
+            {
+                autoLocationRetryAt = autoLocationDesired ? Environment.TickCount64 + 30_000 : 0;
+                return;
+            }
+            var locator = new Geolocator
+            {
+                DesiredAccuracy = PositionAccuracy.Default,
+                MovementThreshold = 100,
+                ReportInterval = 5 * 60 * 1000
+            };
+            locator.PositionChanged += AutomaticPositionChanged;
+            locator.StatusChanged += AutomaticStatusChanged;
+            autoLocator = locator;
+        }
+        catch (Exception) when (!stopping.IsCancellationRequested)
+        {
+            autoLocationRetryAt = Environment.TickCount64 + 30_000;
+        }
+        finally { autoLocationStarting = false; }
+    }
+
+    private void StopAutomaticLocation()
+    {
+        if (autoLocator is { } locator)
+        {
+            locator.PositionChanged -= AutomaticPositionChanged;
+            locator.StatusChanged -= AutomaticStatusChanged;
+            autoLocator = null;
+        }
+        autoLocationRetryAt = 0;
+    }
+
+    private async void AutomaticPositionChanged(Geolocator sender, PositionChangedEventArgs args)
+    {
+        var coordinate = args.Position.Coordinate;
+        var point = coordinate.Point.Position;
+        var result = new LocationResultRequest(Latitude: point.Latitude, Longitude: point.Longitude, AccuracyMeters: coordinate.Accuracy, Trigger: "auto");
+        try { await Client.Call<object>("locationResult", result, stopping.Token); }
+        catch (Exception e) when (e is IOException or OperationCanceledException or ServiceError) { }
+    }
+
+    private void AutomaticStatusChanged(Geolocator sender, StatusChangedEventArgs args)
+    {
+        if (args.Status is PositionStatus.Disabled or PositionStatus.NotAvailable)
+        {
+            dispatcher.BeginInvoke((Action)StopAutomaticLocation);
+        }
+        else if (args.Status == PositionStatus.Ready)
+        {
+            dispatcher.BeginInvoke((Action)(() =>
+            {
+                autoLocationRetryAt = 0;
+                _ = ReconcileAutomaticLocation(autoLocationDesired);
+            }));
+        }
     }
     private async Task Locate(string id)
     {
@@ -95,7 +173,7 @@ internal sealed class AgentRuntime : IDisposable
                 var locator = new Geolocator { DesiredAccuracy = PositionAccuracy.Default };
                 var position = await locator.GetGeopositionAsync(TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(BuildConfig.LocationTimeoutSeconds)).AsTask(timeout.Token);
                 var point = position.Coordinate.Point.Position;
-                result = new(id, point.Latitude, point.Longitude, position.Coordinate.Accuracy);
+                result = new(id, point.Latitude, point.Longitude, position.Coordinate.Accuracy, Trigger: "manual");
             }
         }
         catch (Exception) { result = new(id, Error: Strings.Current.error_location_unavailable); }
@@ -112,6 +190,7 @@ internal sealed class AgentRuntime : IDisposable
     {
         SystemEvents.SessionSwitch -= SessionSwitch;
         permissionsTimer?.Stop();
+        StopAutomaticLocation();
         stopping.Cancel();
         Client.Dispose();
     }

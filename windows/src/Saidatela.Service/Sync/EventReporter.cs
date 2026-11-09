@@ -4,14 +4,21 @@ using Saidatela.Core.Data.Store;
 
 namespace Saidatela.Service.Sync;
 
-internal sealed class EventReporter(DeviceApi api, QueueStore queue)
+internal sealed class EventReporter(DeviceApi api, QueueStore queue, Func<bool> privacyMode)
 {
     internal void Record(string type, Dictionary<string, string?> data) => queue.EnqueueEvent(new(type, DateTimeOffset.UtcNow.ToString("O")) { Data = data });
     internal async Task Flush(CancellationToken ct, bool force = false)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         if (!force && now < queue.EventRetryAt()) return;
-        var batch = queue.PendingEvents().Take(100).ToList();
+        var pending = queue.PendingEvents();
+        if (privacyMode())
+        {
+            var suppressed = pending.Where(e => e.Type is DeviceEvent.WifiConnected or DeviceEvent.VpnConnected).ToList();
+            if (suppressed.Count > 0) queue.RemoveEvents(suppressed);
+            pending = pending.Where(e => e.Type is not (DeviceEvent.WifiConnected or DeviceEvent.VpnConnected)).ToList();
+        }
+        var batch = pending.Take(100).ToList();
         if (batch.Count == 0) return;
         try
         {

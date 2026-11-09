@@ -36,7 +36,7 @@ public record AppsResponse
     public int Count { get; init; }
     public List<string> Installed { get; init; } = [];
 }
-public record LocationRequest(double Latitude, double Longitude, string At, double? AccuracyMeters = null);
+public record LocationRequest(double Latitude, double Longitude, string At, double? AccuracyMeters = null, string Trigger = "manual");
 public record PushTokenRequest(string Token, string Provider = "fcm");
 public record ProtectionRequest(bool Active, string Method, int? ReactivateAfterMinutes = null);
 public record ProtectionResponse(ProtectionState Protection);

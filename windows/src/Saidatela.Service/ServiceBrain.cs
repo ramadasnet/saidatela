@@ -46,6 +46,7 @@ internal sealed class ServiceBrain : IAsyncDisposable
     private readonly CancellationTokenSource lifetime = new();
     private readonly List<AgentNotification> notifications = [];
     private readonly Dictionary<string, PendingLocate> locations = [];
+    private readonly ConcurrentQueue<LocationResultRequest> automaticLocations = new();
     private TimeRequest? timeRequest;
     private static readonly HashSet<string> AgentPermissionIds = ["location", "notifications"];
     private string language = "en";
@@ -65,7 +66,7 @@ internal sealed class ServiceBrain : IAsyncDisposable
         api = new(() => secure.BaseUrl, () => secure.Read().Token, languageProvider: () => language,
             appVersionProvider: () => DeviceInfoProvider.AppVersion, osVersionProvider: () => DeviceInfoProvider.OsVersion);
         dns = new(secure.DirectoryPath, logger);
-        events = new(api, queue); protection = new(api, states);
+        events = new(api, queue, () => states.Current?.Config.PrivacyMode == true); protection = new(api, states);
         sync = new(api, secure, states, usage, queue, enforcement, inventory,
             () => sessions.Values.Where(s => !s.Identity.IsAdmin && !s.Tick.Locked && Environment.TickCount64 - s.At < 5000).OrderByDescending(s => s.At).FirstOrDefault()?.Tick.Foreground?.AppId,
             MissingPermissions,
@@ -203,6 +204,7 @@ internal sealed class ServiceBrain : IAsyncDisposable
 
     private void RecordNetwork(NetworkSnapshot snapshot)
     {
+        if (states.Current?.Config.PrivacyMode == true) return;
         if (snapshot.Network.Ssid is { } ssid && ssid != queue.LastSsid())
         {
             queue.SetLastSsid(ssid);
@@ -277,7 +279,9 @@ internal sealed class ServiceBrain : IAsyncDisposable
             }
             if (request.Type == "locationResult")
             {
-                AcceptLocation(identity, Decode<LocationResultRequest>(request));
+                var location = Decode<LocationResultRequest>(request);
+                if (location.Trigger == "auto") AcceptAutomaticLocation(identity, location);
+                else AcceptLocation(identity, location);
                 return Success(request.Id, null);
             }
             await calls.WaitAsync(ct);
@@ -380,7 +384,14 @@ internal sealed class ServiceBrain : IAsyncDisposable
             notifications.Clear();
             var locate = locations.Values.FirstOrDefault(p => p.Agent is null && p.Deadline > Environment.TickCount64);
             if (locate is not null) locate.Agent = identity.Key;
-            return result.View with { Notifications = notes, LocateCommandId = locate?.Command.Id, TimeRequest = timeRequest, ProtectionIncomplete = result.View.ProtectionIncomplete || dns.Incomplete };
+            return result.View with
+            {
+                Notifications = notes,
+                LocateCommandId = locate?.Command.Id,
+                TimeRequest = timeRequest,
+                AutoLocationEnabled = !identity.IsAdmin && states.Current?.Config.PrivacyMode != true,
+                ProtectionIncomplete = result.View.ProtectionIncomplete || dns.Incomplete
+            };
         }
     }
 
@@ -434,6 +445,12 @@ internal sealed class ServiceBrain : IAsyncDisposable
         }
     }
 
+    private void AcceptAutomaticLocation(AgentIdentity identity, LocationResultRequest result)
+    {
+        if (!secure.Paired || identity.IsAdmin) return;
+        automaticLocations.Enqueue(result);
+    }
+
     private async Task FlushLocations(CancellationToken ct)
     {
         PendingLocate[] ready;
@@ -450,12 +467,29 @@ internal sealed class ServiceBrain : IAsyncDisposable
             {
                 if (result.Error is null && result.Latitude is >= -90 and <= 90 && result.Longitude is >= -180 and <= 180 && result.AccuracyMeters is null or >= 0)
                 {
-                    await api.SendLocation(new(result.Latitude.Value, result.Longitude.Value, DateTimeOffset.UtcNow.ToString("O"), result.AccuracyMeters), ct);
+                    await api.SendLocation(new(result.Latitude.Value, result.Longitude.Value, DateTimeOffset.UtcNow.ToString("O"), result.AccuracyMeters, "manual"), ct);
                     queue.SetLastLocationAt(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                     ack = new("ok");
                 }
             }
             finally { sync.Complete(pending.Command, ack); }
+        }
+
+        while (automaticLocations.TryDequeue(out var result))
+        {
+            if (states.Current?.Config.PrivacyMode == true || result.Error is not null || result.Latitude is not { } latitude || latitude is < -90 or > 90 || result.Longitude is not { } longitude || longitude is < -180 or > 180 || result.AccuracyMeters is < 0)
+                continue;
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var accuracy = result.AccuracyMeters ?? 0;
+            if (!AutoLocationGuard.ShouldSend(now, queue.LastAutoLocation(), latitude, longitude, accuracy)) continue;
+            try
+            {
+                await api.SendLocation(new(latitude, longitude, DateTimeOffset.UtcNow.ToString("O"), accuracy, "auto"), ct);
+                queue.SetLastAutoLocation(new(now, latitude, longitude, accuracy));
+            }
+            catch (ApiException e) when (!e.IsUnauthorized) { }
+            catch (HttpRequestException) { }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
         }
     }
 
@@ -465,7 +499,7 @@ internal sealed class ServiceBrain : IAsyncDisposable
         lock (tickGate)
         {
             secure.Clear(); states.Clear(); enforcement.Clear(); queue.Clear(); inventory.Clear(); parents.Clear();
-            notifications.Clear(); locations.Clear(); timeRequest = null;
+            notifications.Clear(); locations.Clear(); automaticLocations.Clear(); timeRequest = null;
             Interlocked.Exchange(ref networkChanged, 1);
         }
     }

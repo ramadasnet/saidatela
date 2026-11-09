@@ -131,6 +131,20 @@ public class DeviceApiTest
         Assert.DoesNotContain("missingPermissions", minimal);
     }
     [Fact]
+    public void LocationRequestDefaultsLegacyTriggerToManual()
+    {
+        var legacy = JsonSerializer.Deserialize<LocationRequest>("""{"latitude":1,"longitude":2,"at":"2026-09-16T00:00:00Z"}""", JsonConfig.Options)!;
+        Assert.Equal("manual", legacy.Trigger);
+        var automatic = JsonSerializer.Serialize(new LocationRequest(1, 2, "2026-09-16T00:00:00Z", Trigger: "auto"), JsonConfig.Options);
+        Assert.Equal("auto", JsonDocument.Parse(automatic).RootElement.GetProperty("trigger").GetString());
+    }
+    [Fact]
+    public void PrivacyModeDefaultsOffAndDecodesFromState()
+    {
+        Assert.False(JsonSerializer.Deserialize<DeviceState>("{}", JsonConfig.Options)!.Config.PrivacyMode);
+        Assert.True(JsonSerializer.Deserialize<DeviceState>("""{"config":{"privacyMode":true}}""", JsonConfig.Options)!.Config.PrivacyMode);
+    }
+    [Fact]
     public void BuildDefaultsAndOriginPolicy()
     {
         Assert.Equal("saidatela", BuildConfig.PairScheme);
