@@ -56,17 +56,18 @@ class LocationReporter(
         }
         val location = fetch() ?: return Result.failure(IllegalStateException("No location fix available"))
         return try {
-            api.sendLocation(
-                LocationRequest(
-                    latitude = location.latitude,
-                    longitude = location.longitude,
-                    accuracyMeters = if (location.hasAccuracy()) location.accuracy.toDouble() else null,
-                    at = Instant.ofEpochMilli(location.time).toString(),
-                    trigger = "manual"
-                )
-            )
-            // The server compares automatic fixes against its latest position, so the movement baseline follows it.
+            // Same lock as automatic reports, so the saved baseline always matches the order the server saw.
             autoMutex.withLock {
+                api.sendLocation(
+                    LocationRequest(
+                        latitude = location.latitude,
+                        longitude = location.longitude,
+                        accuracyMeters = if (location.hasAccuracy()) location.accuracy.toDouble() else null,
+                        at = Instant.ofEpochMilli(location.time).toString(),
+                        trigger = "manual"
+                    )
+                )
+                // The server compares automatic fixes against its latest position, so the movement baseline follows it.
                 val accuracy = if (location.hasAccuracy()) location.accuracy.toDouble() else 0.0
                 val previous = queueStore.lastAutoLocation()
                 queueStore.setLastAutoLocation(AutoLocationFix(previous?.at ?: 0L, location.latitude, location.longitude, accuracy))
