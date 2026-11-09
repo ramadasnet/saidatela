@@ -113,6 +113,10 @@ class EnforcementController(
     @Volatile
     var homeAction: (() -> Boolean)? = null
 
+    /** Callback that dismisses the picture-in-picture window of a package (set by the accessibility service). */
+    @Volatile
+    var dismissPictureInPictureAction: ((String) -> Boolean)? = null
+
     @Volatile
     private var launcherPackages: Set<String> = emptySet()
 
@@ -197,6 +201,11 @@ class EnforcementController(
         mutableActiveBlock.value = ActiveBlock(packageName, reason, now)
 
         val recentlyShown = previous != null && previous.packageName == packageName && previous.reason == reason && now - previous.at < RELAUNCH_DEBOUNCE_MILLIS
+        try {
+            dismissPictureInPictureAction?.invoke(packageName)
+        } catch (error: Exception) {
+            Log.d(TAG, "Picture-in-picture dismiss failed: ${error.message}")
+        }
         val wentHome = try {
             homeAction?.invoke() ?: false
         } catch (error: Exception) {
