@@ -65,7 +65,7 @@ final class AppModel: ObservableObject {
         api = APIClient(userAgent: "Saidatela-macOS", baseURL: { store.apiBaseURL ?? fallback }, token: { keychain.deviceToken })
         location = LocationService(timeout: settings.locationTimeout, autoTrackingAllowed: { [weak store, weak keychain] in
             guard keychain?.deviceToken != nil else { return false }
-            return !(store?.deviceState?.config.privacyMode ?? false)
+            return store?.deviceState?.config.autoLocation == true
         })
         network = NetworkMonitor(store: store)
         nextDns = NextDnsService(store: store)

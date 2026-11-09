@@ -28,6 +28,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     private var authorizationContinuations: [CheckedContinuation<CLAuthorizationStatus, Never>] = []
     private var timeoutTask: Task<Void, Never>?
     private var monitoringSignificantChanges = false
+    private(set) var automaticTrackingBlocked = false
     var onAutomaticLocation: ((CLLocation) -> Void)?
 
     // MARK: - Init
@@ -54,9 +55,10 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         return authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse
     }
 
-    /// Starts low-power significant-change monitoring only for paired devices with privacy mode disabled.
-    func reconcileAutomaticTracking() {
-        let shouldMonitor = autoTrackingAllowed() && authorizationStatus == .authorizedAlways
+    /// Starts low-power significant-change monitoring only when the server allows automatic tracking.
+    func reconcileAutomaticTracking(fromState: Bool = false) {
+        if fromState { automaticTrackingBlocked = false }
+        let shouldMonitor = !automaticTrackingBlocked && autoTrackingAllowed() && authorizationStatus == .authorizedAlways
         if shouldMonitor && !monitoringSignificantChanges {
             manager.startMonitoringSignificantLocationChanges()
             monitoringSignificantChanges = true
@@ -114,9 +116,36 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    /// Builds the API payload from a fix.
-    static func request(from location: CLLocation, trigger: String = "manual") -> LocationRequest {
-        return LocationRequest(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, accuracyMeters: max(0, location.horizontalAccuracy), at: location.timestamp, trigger: trigger)
+    func blockAutomaticTracking() {
+        automaticTrackingBlocked = true
+        reconcileAutomaticTracking()
+    }
+
+    /// Adds a free platform-geocoded address to an accepted fix, with a bounded wait.
+    @MainActor
+    static func request(from location: CLLocation, trigger: String = "manual") async -> LocationRequest {
+        let geocoder = CLGeocoder()
+        let placemark: CLPlacemark? = await withCheckedContinuation { continuation in
+            var completed = false
+            let timeout = Task { @MainActor in
+                do { try await Task.sleep(nanoseconds: 4_000_000_000) } catch { return }
+                guard !completed else { return }
+                completed = true
+                geocoder.cancelGeocode()
+                continuation.resume(returning: nil)
+            }
+            geocoder.reverseGeocodeLocation(location) { placemarks, _ in
+                Task { @MainActor in
+                    guard !completed else { return }
+                    completed = true
+                    timeout.cancel()
+                    continuation.resume(returning: placemarks?.first)
+                }
+            }
+        }
+        let street = [placemark?.thoroughfare, placemark?.subThoroughfare].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+        let address = [street, placemark?.locality ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+        return LocationRequest(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, accuracyMeters: max(0, location.horizontalAccuracy), at: location.timestamp, trigger: trigger, address: address.isEmpty ? nil : String(address.prefix(200)))
     }
 
     /// Completes the pending request exactly once.

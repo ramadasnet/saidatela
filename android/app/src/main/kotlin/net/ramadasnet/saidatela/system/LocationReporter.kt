@@ -2,7 +2,10 @@ package net.ramadasnet.saidatela.system
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.location.Address
+import android.location.Geocoder
 import android.location.Location
+import android.os.Build
 import android.os.Looper
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationCallback
@@ -12,7 +15,10 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import java.time.Instant
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -35,6 +41,8 @@ class LocationReporter(
     private val client by lazy { LocationServices.getFusedLocationProviderClient(context) }
     @Volatile
     private var autoEnabled = false
+    @Volatile
+    private var autoBlocked = false
     private val autoMutex = Mutex()
 
     private val autoCallback = object : LocationCallback() {
@@ -64,7 +72,8 @@ class LocationReporter(
                         longitude = location.longitude,
                         accuracyMeters = if (location.hasAccuracy()) location.accuracy.toDouble() else null,
                         at = Instant.ofEpochMilli(location.time).toString(),
-                        trigger = "manual"
+                        trigger = "manual",
+                        address = address(location)
                     )
                 )
                 // The server compares automatic fixes against its latest position, so the movement baseline follows it.
@@ -78,10 +87,15 @@ class LocationReporter(
         }
     }
 
+    fun applyAutoTrackingState(enabled: Boolean) {
+        autoBlocked = false
+        syncAutoTracking(enabled)
+    }
+
     /** Starts or stops passive balanced-power updates; the monitor foreground service keeps this callback alive. */
     @SuppressLint("MissingPermission")
     fun syncAutoTracking(enabled: Boolean) {
-        if (!enabled || !permissions.hasFineLocation() || !permissions.hasBackgroundLocation()) {
+        if (!enabled || autoBlocked || !permissions.hasFineLocation() || !permissions.hasBackgroundLocation()) {
             autoEnabled = false
             client.removeLocationUpdates(autoCallback)
             return
@@ -106,21 +120,61 @@ class LocationReporter(
             val previous = queueStore.lastAutoLocation()
             if (!AutoLocationGuard.shouldSend(now, previous, location.latitude, location.longitude, accuracy)) return
             try {
+                val address = address(location)
+                if (!autoEnabled) return
                 val response = api.sendLocation(
                     LocationRequest(
                         latitude = location.latitude,
                         longitude = location.longitude,
                         accuracyMeters = if (location.hasAccuracy()) accuracy else null,
                         at = Instant.ofEpochMilli(location.time.takeIf { it > 0 } ?: now).toString(),
-                        trigger = "auto"
+                        trigger = "auto",
+                        address = address
                     )
                 )
+                if (response.ignored && response.reason in listOf("plan", "privacy_mode")) {
+                    autoBlocked = true
+                    syncAutoTracking(false)
+                }
                 // Only an accepted fix becomes the baseline: the server may have ignored it.
                 if (!response.ignored) {
                     queueStore.setLastAutoLocation(AutoLocationFix(now, location.latitude, location.longitude, accuracy))
                 }
             } catch (error: Exception) {
                 // Do not advance the guard when the report was not accepted by the API.
+            }
+        }
+    }
+
+    /** Free platform reverse geocoding; a slow or unavailable provider leaves the server to resolve it. */
+    @Suppress("DEPRECATION")
+    private suspend fun address(location: Location): String? {
+        if (!Geocoder.isPresent()) return null
+        return withTimeoutOrNull(4_000L) {
+            suspendCancellableCoroutine { continuation ->
+                fun finish(addresses: List<Address>) {
+                    val first = addresses.firstOrNull()
+                    val street = listOfNotNull(first?.thoroughfare, first?.subThoroughfare).filter { it.isNotBlank() }.joinToString(" ")
+                    val short = listOfNotNull(street.takeIf { it.isNotBlank() }, first?.locality).filter { it.isNotBlank() }.joinToString(", ")
+                    val result = short.takeIf { it.isNotBlank() } ?: first?.getAddressLine(0)
+                    if (continuation.isActive) continuation.resume(result?.take(200))
+                }
+                try {
+                    val geocoder = Geocoder(context)
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        geocoder.getFromLocation(location.latitude, location.longitude, 1, object : Geocoder.GeocodeListener {
+                            override fun onGeocode(addresses: MutableList<Address>) = finish(addresses)
+                            override fun onError(errorMessage: String?) = finish(emptyList())
+                        })
+                    } else {
+                        scope.launch(Dispatchers.IO) {
+                            val addresses = try { geocoder.getFromLocation(location.latitude, location.longitude, 1).orEmpty() } catch (_: Exception) { emptyList() }
+                            finish(addresses)
+                        }
+                    }
+                } catch (_: Exception) {
+                    finish(emptyList())
+                }
             }
         }
     }

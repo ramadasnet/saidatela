@@ -231,16 +231,18 @@ public struct LocationRequest: Codable, Equatable, Sendable {
     public var at: Date
     /// `manual` for a guardian locate command, `auto` for background movement updates.
     public var trigger: String
+    public var address: String?
 
-    public init(latitude: Double, longitude: Double, accuracyMeters: Double, at: Date, trigger: String = "manual") {
+    public init(latitude: Double, longitude: Double, accuracyMeters: Double, at: Date, trigger: String = "manual", address: String? = nil) {
         self.latitude = latitude
         self.longitude = longitude
         self.accuracyMeters = accuracyMeters
         self.at = at
         self.trigger = trigger
+        self.address = address
     }
 
-    private enum CodingKeys: String, CodingKey { case latitude, longitude, accuracyMeters, at, trigger }
+    private enum CodingKeys: String, CodingKey { case latitude, longitude, accuracyMeters, at, trigger, address }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -249,6 +251,7 @@ public struct LocationRequest: Codable, Equatable, Sendable {
         accuracyMeters = try c.decode(Double.self, forKey: .accuracyMeters)
         at = try c.decode(Date.self, forKey: .at)
         trigger = try c.decodeIfPresent(String.self, forKey: .trigger) ?? "manual"
+        address = try c.decodeIfPresent(String.self, forKey: .address)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -258,6 +261,7 @@ public struct LocationRequest: Codable, Equatable, Sendable {
         try c.encode(accuracyMeters, forKey: .accuracyMeters)
         try c.encode(at, forKey: .at)
         try c.encode(trigger, forKey: .trigger)
+        try c.encodeIfPresent(address, forKey: .address)
     }
 }
 
@@ -321,6 +325,7 @@ public struct OkResponse: Codable, Equatable, Sendable {
     public var ok: Bool
     /// Set by `POST /api/device/location` when an automatic fix was dropped by the server policy.
     public var ignored: Bool?
+    public var reason: String?
 }
 
 /// `POST /api/device/time-request` body (extra-time request from the block screen).

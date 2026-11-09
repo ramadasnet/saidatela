@@ -149,7 +149,7 @@ final class SyncService {
         let now = Date()
         let clock = FamilyClock(identifier: state.timezone)
         store.deviceState = state
-        model.location.reconcileAutomaticTracking()
+        model.location.reconcileAutomaticTracking(fromState: true)
         let ledger = (store.usageLedger ?? UsageLedger(date: clock.localDate(now))).rolled(to: clock.localDate(now))
         store.usageLedger = ledger.synced(with: state.allowance, reportedUsage: reportedUsage)
         model.refresh()
@@ -202,7 +202,7 @@ final class SyncService {
     private func locate() async -> AckRequest {
         do {
             let fix = try await model.location.requestOneShot()
-            _ = try await model.api.sendLocation(LocationService.request(from: fix, trigger: "manual"))
+            _ = try await model.api.sendLocation(await LocationService.request(from: fix, trigger: "manual"))
             // The server compares automatic fixes against its latest position, so the movement baseline follows it.
             let previous = model.store.lastAutoLocation
             model.store.lastAutoLocation = AutoLocationFix(at: previous?.at ?? Date(timeIntervalSince1970: 0), latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude, accuracyMeters: max(0, fix.horizontalAccuracy))
@@ -214,7 +214,7 @@ final class SyncService {
 
     /// Applies the shared interval and movement guard before sending an automatic fix.
     func sendAutomaticLocation(_ fix: CLLocation) async {
-        guard model.isPaired, model.store.deviceState?.config.privacyMode != true, model.location.isAuthorized, !automaticLocationSending else { return }
+        guard model.isPaired, model.store.deviceState?.config.autoLocation == true, !model.location.automaticTrackingBlocked, model.location.isAuthorized, !automaticLocationSending else { return }
         let now = Date()
         let accuracy = max(0, fix.horizontalAccuracy)
         guard AutoLocationGuard.shouldSend(now: now, previous: model.store.lastAutoLocation, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude, accuracyMeters: accuracy) else { return }
@@ -222,7 +222,13 @@ final class SyncService {
         defer { automaticLocationSending = false }
         do {
             // Only an accepted fix becomes the baseline: the server may have ignored it.
-            if try await model.api.sendLocation(LocationService.request(from: fix, trigger: "auto")) {
+            let request = await LocationService.request(from: fix, trigger: "auto")
+            guard model.store.deviceState?.config.autoLocation == true, !model.location.automaticTrackingBlocked else { return }
+            let response = try await model.api.sendLocation(request)
+            if response.ignored == true && (response.reason == "plan" || response.reason == "privacy_mode") {
+                model.location.blockAutomaticTracking()
+            }
+            if response.ignored != true {
                 model.store.lastAutoLocation = AutoLocationFix(at: now, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude, accuracyMeters: accuracy)
             }
         } catch APIError.unauthorized {

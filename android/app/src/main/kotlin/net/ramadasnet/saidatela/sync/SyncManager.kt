@@ -162,7 +162,7 @@ class SyncManager(
         }
 
         syncDns(merged)
-        location.syncAutoTracking(!merged.config.privacyMode)
+        location.applyAutoTrackingState(merged.config.autoLocation)
         enforcement.refreshActiveBlock()
         handleCommands(server.commands)
     }
@@ -305,7 +305,7 @@ class SyncManager(
     /** Reconciles automatic tracking when the app opens; location is no longer collected just because it opened. */
     suspend fun reportLocationIfDue() {
         if (!secureStore.isPaired) return
-        location.syncAutoTracking(stateStore.read()?.config?.privacyMode != true)
+        location.syncAutoTracking(stateStore.read()?.config?.autoLocation == true)
     }
 
     /** Unlinks on 401, logs everything else. */

@@ -34,7 +34,7 @@ final class AppServices {
         network = NetworkMonitor(container: container)
         location = LocationService(settings: container.settings, autoTrackingAllowed: { [weak container] in
             guard let container = container, container.isPaired else { return false }
-            return !(container.store.deviceState?.config.privacyMode ?? false)
+            return container.store.deviceState?.config.autoLocation == true
         })
         nextDns = NextDnsService(container: container)
         push = PushService(container: container)

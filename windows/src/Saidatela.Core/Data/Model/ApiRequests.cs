@@ -36,7 +36,7 @@ public record AppsResponse
     public int Count { get; init; }
     public List<string> Installed { get; init; } = [];
 }
-public record LocationRequest(double Latitude, double Longitude, string At, double? AccuracyMeters = null, string Trigger = "manual");
+public record LocationRequest(double Latitude, double Longitude, string At, double? AccuracyMeters = null, string Trigger = "manual", string? Address = null);
 public record PushTokenRequest(string Token, string Provider = "fcm");
 public record ProtectionRequest(bool Active, string Method, int? ReactivateAfterMinutes = null);
 public record ProtectionResponse(ProtectionState Protection);
@@ -46,5 +46,5 @@ public record TimeRequestBody(int Minutes);
 public record TimeRequest(string Id = "", string ChildId = "", string DeviceId = "", string Date = "", int Minutes = 0, string Status = "pending", string? CreatedAt = null, string? DecidedAt = null);
 public record CurrentTimeRequestResponse(TimeRequest? Request = null);
 /// <summary><c>Ignored</c> is set by POST /api/device/location when an automatic fix was dropped by the server policy.</summary>
-public record OkResponse(bool Ok = true, bool Ignored = false);
+public record OkResponse(bool Ok = true, bool Ignored = false, string? Reason = null);
 public record ApiErrorBody(int StatusCode = 0, string StatusMessage = "", string? Message = null);

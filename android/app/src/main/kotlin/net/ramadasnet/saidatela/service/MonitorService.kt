@@ -94,7 +94,7 @@ class MonitorService : LifecycleService() {
                 if (state != null) {
                     startAsForeground(state.protection.active)
                     graph.sync.syncDns(state)
-                    graph.location.syncAutoTracking(!state.config.privacyMode)
+                    graph.location.syncAutoTracking(state.config.autoLocation)
                     checkNotifications()
                 }
             }

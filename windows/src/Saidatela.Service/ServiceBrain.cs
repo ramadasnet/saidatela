@@ -54,6 +54,7 @@ internal sealed class ServiceBrain : IAsyncDisposable
     private string? networkSignature;
     private int networkChanged = 1, forceHeartbeat = 1;
     private bool activeProtectedSession;
+    private bool automaticLocationBlocked;
     private long lastHeartbeatAttempt, lastAppsAttempt, lastUsageMinute = -1;
 
     internal ServiceBrain(SecureStore secure, ILogger logger)
@@ -226,6 +227,7 @@ internal sealed class ServiceBrain : IAsyncDisposable
         lock (tickGate)
         {
             states.SaveServerState(server with { Commands = [] });
+            automaticLocationBlocked = false;
             enforcement.MarkSynced(server, sentSeconds, sentDate);
             protection.ReactivateIfDue();
         }
@@ -389,7 +391,7 @@ internal sealed class ServiceBrain : IAsyncDisposable
                 Notifications = notes,
                 LocateCommandId = locate?.Command.Id,
                 TimeRequest = timeRequest,
-                AutoLocationEnabled = !identity.IsAdmin && states.Current?.Config.PrivacyMode != true,
+                AutoLocationEnabled = !identity.IsAdmin && states.Current?.Config.AutoLocation == true && !automaticLocationBlocked,
                 ProtectionIncomplete = result.View.ProtectionIncomplete || dns.Incomplete
             };
         }
@@ -479,7 +481,7 @@ internal sealed class ServiceBrain : IAsyncDisposable
 
         while (automaticLocations.TryDequeue(out var result))
         {
-            if (states.Current?.Config.PrivacyMode == true || result.Error is not null || result.Latitude is not { } latitude || latitude is < -90 or > 90 || result.Longitude is not { } longitude || longitude is < -180 or > 180 || result.AccuracyMeters is < 0)
+            if (states.Current?.Config.AutoLocation != true || automaticLocationBlocked || result.Error is not null || result.Latitude is not { } latitude || latitude is < -90 or > 90 || result.Longitude is not { } longitude || longitude is < -180 or > 180 || result.AccuracyMeters is < 0)
                 continue;
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var accuracy = result.AccuracyMeters ?? 0;
@@ -488,6 +490,7 @@ internal sealed class ServiceBrain : IAsyncDisposable
             {
                 var response = await api.SendLocation(new(latitude, longitude, DateTimeOffset.UtcNow.ToString("O"), accuracy, "auto"), ct);
                 // Only an accepted fix becomes the baseline: the server may have ignored it.
+                if (response.Ignored && response.Reason is "plan" or "privacy_mode") automaticLocationBlocked = true;
                 if (!response.Ignored) queue.SetLastAutoLocation(new(now, latitude, longitude, accuracy));
             }
             catch (ApiException e) when (!e.IsUnauthorized) { }

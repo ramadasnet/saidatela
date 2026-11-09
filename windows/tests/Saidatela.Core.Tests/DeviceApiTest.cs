@@ -135,6 +135,12 @@ public class DeviceApiTest
     {
         var legacy = JsonSerializer.Deserialize<LocationRequest>("""{"latitude":1,"longitude":2,"at":"2026-09-16T00:00:00Z"}""", JsonConfig.Options)!;
         Assert.Equal("manual", legacy.Trigger);
+        Assert.Null(legacy.Address);
+        var addressed = legacy with { Address = "Main Street 12, Berlin" };
+        Assert.Equal(addressed, JsonSerializer.Deserialize<LocationRequest>(JsonSerializer.Serialize(addressed, JsonConfig.Options), JsonConfig.Options));
+        var ignored = JsonSerializer.Deserialize<OkResponse>("""{"ok":true,"ignored":true,"reason":"plan"}""", JsonConfig.Options)!;
+        Assert.True(ignored.Ignored);
+        Assert.Equal("plan", ignored.Reason);
         var automatic = JsonSerializer.Serialize(new LocationRequest(1, 2, "2026-09-16T00:00:00Z", Trigger: "auto"), JsonConfig.Options);
         Assert.Equal("auto", JsonDocument.Parse(automatic).RootElement.GetProperty("trigger").GetString());
     }
@@ -142,6 +148,8 @@ public class DeviceApiTest
     public void PrivacyModeDefaultsOffAndDecodesFromState()
     {
         Assert.False(JsonSerializer.Deserialize<DeviceState>("{}", JsonConfig.Options)!.Config.PrivacyMode);
+        Assert.False(JsonSerializer.Deserialize<DeviceState>("{}", JsonConfig.Options)!.Config.AutoLocation);
+        Assert.True(JsonSerializer.Deserialize<DeviceState>("""{"config":{"autoLocation":true}}""", JsonConfig.Options)!.Config.AutoLocation);
         Assert.True(JsonSerializer.Deserialize<DeviceState>("""{"config":{"privacyMode":true}}""", JsonConfig.Options)!.Config.PrivacyMode);
     }
     [Fact]

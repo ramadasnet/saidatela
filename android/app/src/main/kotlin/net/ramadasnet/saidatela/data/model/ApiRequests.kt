@@ -112,7 +112,8 @@ data class LocationRequest(
     val longitude: Double,
     val accuracyMeters: Double? = null,
     val at: String,
-    val trigger: String = "manual"
+    val trigger: String = "manual",
+    val address: String? = null
 )
 
 /** Body of POST /api/device/push-token. */
@@ -181,7 +182,8 @@ data class CurrentTimeRequestResponse(
 data class OkResponse(
     val ok: Boolean = true,
     /** Set by POST /api/device/location when an automatic fix was dropped by the server policy. */
-    val ignored: Boolean = false
+    val ignored: Boolean = false,
+    val reason: String? = null
 )
 
 /** Error body returned by the server. `message` is localized per Accept-Language, `statusMessage` is English. */
