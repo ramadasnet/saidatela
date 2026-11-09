@@ -35,8 +35,28 @@
     <!-- QR code scanning during pairing -->
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- Laptop-class devices (Googlebooks): none of these are guaranteed to exist, and the location
+         permissions otherwise make Google Play imply a GPS requirement that hides the app there. -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location.network"
+        android:required="false" />
     <uses-feature
         android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
         android:required="false" />
 
     <!-- Lets the VPN name resolver look up third party VPN apps (package visibility filtering on Android 11+). -->
