@@ -469,10 +469,13 @@ internal sealed class ServiceBrain : IAsyncDisposable
             {
                 if (result.Error is null && result.Latitude is >= -90 and <= 90 && result.Longitude is >= -180 and <= 180 && result.AccuracyMeters is null or >= 0)
                 {
-                    await api.SendLocation(new(result.Latitude.Value, result.Longitude.Value, DateTimeOffset.UtcNow.ToString("O"), result.AccuracyMeters, "manual"), ct);
-                    queue.SetLastLocationAt(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                    var response = await api.SendLocation(new(result.Latitude.Value, result.Longitude.Value, DateTimeOffset.UtcNow.ToString("O"), result.AccuracyMeters, "manual"), ct);
                     // The server compares automatic fixes against its latest position, so the movement baseline follows it.
-                    queue.SetLastAutoLocation(new(queue.LastAutoLocation()?.At ?? 0, result.Latitude.Value, result.Longitude.Value, result.AccuracyMeters ?? 0));
+                    if (!response.Ignored)
+                    {
+                        queue.SetLastLocationAt(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                        queue.SetLastAutoLocation(new(queue.LastAutoLocation()?.At ?? 0, result.Latitude.Value, result.Longitude.Value, result.AccuracyMeters ?? 0));
+                    }
                     ack = new("ok");
                 }
             }
