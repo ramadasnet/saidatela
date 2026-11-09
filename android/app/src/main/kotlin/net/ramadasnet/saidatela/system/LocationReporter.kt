@@ -40,9 +40,9 @@ class LocationReporter(
     private val autoCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             if (!autoEnabled) return
-            result.locations.forEach { location ->
-                scope.launch { reportAuto(location) }
-            }
+            // A batch can hold several fixes; only the newest one is worth reporting.
+            val location = result.lastLocation ?: return
+            scope.launch { reportAuto(location) }
         }
     }
 
@@ -65,6 +65,12 @@ class LocationReporter(
                     trigger = "manual"
                 )
             )
+            // The server compares automatic fixes against its latest position, so the movement baseline follows it.
+            autoMutex.withLock {
+                val accuracy = if (location.hasAccuracy()) location.accuracy.toDouble() else 0.0
+                val previous = queueStore.lastAutoLocation()
+                queueStore.setLastAutoLocation(AutoLocationFix(previous?.at ?: 0L, location.latitude, location.longitude, accuracy))
+            }
             Result.success(Unit)
         } catch (error: Exception) {
             Result.failure(error)
@@ -99,7 +105,7 @@ class LocationReporter(
             val previous = queueStore.lastAutoLocation()
             if (!AutoLocationGuard.shouldSend(now, previous, location.latitude, location.longitude, accuracy)) return
             try {
-                api.sendLocation(
+                val response = api.sendLocation(
                     LocationRequest(
                         latitude = location.latitude,
                         longitude = location.longitude,
@@ -108,7 +114,10 @@ class LocationReporter(
                         trigger = "auto"
                     )
                 )
-                queueStore.setLastAutoLocation(AutoLocationFix(now, location.latitude, location.longitude, accuracy))
+                // Only an accepted fix becomes the baseline: the server may have ignored it.
+                if (!response.ignored) {
+                    queueStore.setLastAutoLocation(AutoLocationFix(now, location.latitude, location.longitude, accuracy))
+                }
             } catch (error: Exception) {
                 // Do not advance the guard when the report was not accepted by the API.
             }

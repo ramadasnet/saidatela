@@ -45,5 +45,6 @@ public record PendingCommandAck(string CommandId, string Result, string? Error =
 public record TimeRequestBody(int Minutes);
 public record TimeRequest(string Id = "", string ChildId = "", string DeviceId = "", string Date = "", int Minutes = 0, string Status = "pending", string? CreatedAt = null, string? DecidedAt = null);
 public record CurrentTimeRequestResponse(TimeRequest? Request = null);
-public record OkResponse(bool Ok = true);
+/// <summary><c>Ignored</c> is set by POST /api/device/location when an automatic fix was dropped by the server policy.</summary>
+public record OkResponse(bool Ok = true, bool Ignored = false);
 public record ApiErrorBody(int StatusCode = 0, string StatusMessage = "", string? Message = null);

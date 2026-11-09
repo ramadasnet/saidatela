@@ -1,6 +1,7 @@
 import Foundation
 
-/// Last automatic fix retained for the client-side location upload guard.
+/// Movement baseline for the client-side upload guard: the last accepted position (automatic or manual).
+/// `at` is only the time of the last accepted automatic report, and the epoch when there was none.
 public struct AutoLocationFix: Codable, Equatable, Sendable {
     public var at: Date
     public var latitude: Double

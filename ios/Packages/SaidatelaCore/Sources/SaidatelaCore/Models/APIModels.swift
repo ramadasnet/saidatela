@@ -319,6 +319,8 @@ public struct EmptyBody: Codable, Equatable, Sendable {
 /// Generic `{"ok": true}` response.
 public struct OkResponse: Codable, Equatable, Sendable {
     public var ok: Bool
+    /// Set by `POST /api/device/location` when an automatic fix was dropped by the server policy.
+    public var ignored: Bool?
 }
 
 /// `POST /api/device/time-request` body (extra-time request from the block screen).

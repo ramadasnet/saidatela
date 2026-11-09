@@ -1,5 +1,6 @@
 namespace Saidatela.Core.Domain;
 
+/// <summary>Movement baseline: the last accepted position (automatic or manual). <c>At</c> is only the time of the last accepted automatic report, 0 when none.</summary>
 public record AutoLocationFix(long At, double Latitude, double Longitude, double AccuracyMeters);
 
 /// <summary>Client-side copy of the automatic location upload guard.</summary>

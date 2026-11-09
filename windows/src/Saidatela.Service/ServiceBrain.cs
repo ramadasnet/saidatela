@@ -469,6 +469,8 @@ internal sealed class ServiceBrain : IAsyncDisposable
                 {
                     await api.SendLocation(new(result.Latitude.Value, result.Longitude.Value, DateTimeOffset.UtcNow.ToString("O"), result.AccuracyMeters, "manual"), ct);
                     queue.SetLastLocationAt(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                    // The server compares automatic fixes against its latest position, so the movement baseline follows it.
+                    queue.SetLastAutoLocation(new(queue.LastAutoLocation()?.At ?? 0, result.Latitude.Value, result.Longitude.Value, result.AccuracyMeters ?? 0));
                     ack = new("ok");
                 }
             }
@@ -484,8 +486,9 @@ internal sealed class ServiceBrain : IAsyncDisposable
             if (!AutoLocationGuard.ShouldSend(now, queue.LastAutoLocation(), latitude, longitude, accuracy)) continue;
             try
             {
-                await api.SendLocation(new(latitude, longitude, DateTimeOffset.UtcNow.ToString("O"), accuracy, "auto"), ct);
-                queue.SetLastAutoLocation(new(now, latitude, longitude, accuracy));
+                var response = await api.SendLocation(new(latitude, longitude, DateTimeOffset.UtcNow.ToString("O"), accuracy, "auto"), ct);
+                // Only an accepted fix becomes the baseline: the server may have ignored it.
+                if (!response.Ignored) queue.SetLastAutoLocation(new(now, latitude, longitude, accuracy));
             }
             catch (ApiException e) when (!e.IsUnauthorized) { }
             catch (HttpRequestException) { }

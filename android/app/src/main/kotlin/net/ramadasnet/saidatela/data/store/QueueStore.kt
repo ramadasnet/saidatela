@@ -112,7 +112,10 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { prefs -> prefs[KEY_LOCATION_AT] = at }
     }
 
-    /** Last automatic location accepted for client-side interval and distance guarding. */
+    /**
+     * Movement baseline for client-side guarding: the last accepted position (automatic or manual). `at` is only
+     * the time of the last accepted automatic report, and is 0 when there was none.
+     */
     suspend fun lastAutoLocation(): AutoLocationFix? {
         val prefs = dataStore.data.first()
         val at = prefs[KEY_AUTO_LOCATION_AT] ?: return null
@@ -121,7 +124,7 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
         return AutoLocationFix(at, latitude, longitude, prefs[KEY_AUTO_LOCATION_ACCURACY] ?: 0.0)
     }
 
-    /** Persists the last automatic location after its request is accepted by the server. */
+    /** Persists the baseline after the server accepted the report. */
     suspend fun setLastAutoLocation(fix: AutoLocationFix) {
         dataStore.edit { prefs ->
             prefs[KEY_AUTO_LOCATION_AT] = fix.at

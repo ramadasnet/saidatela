@@ -7,7 +7,8 @@ public protocol DeviceAPI: Sendable {
     func heartbeat(_ request: HeartbeatRequest) async throws -> DeviceState
     func sendEvents(_ events: [DeviceEvent]) async throws -> EventsResponse
     func replaceApps(_ apps: [InstalledApp]) async throws -> AppsResponse
-    func sendLocation(_ request: LocationRequest) async throws
+    /// Returns `false` when the server accepted the request but ignored an automatic fix.
+    func sendLocation(_ request: LocationRequest) async throws -> Bool
     func registerPushToken(_ request: PushTokenRequest) async throws
     func setProtection(_ request: ProtectionRequest) async throws -> ProtectionResponse
     func acknowledge(commandId: String, _ request: AckRequest) async throws
@@ -77,8 +78,9 @@ public final class APIClient: DeviceAPI, @unchecked Sendable {
         return try await send(method: "PUT", path: "/api/device/apps", body: AppsRequest(apps: apps), authenticated: true, expecting: AppsResponse.self)
     }
 
-    public func sendLocation(_ request: LocationRequest) async throws {
-        _ = try await send(method: "POST", path: "/api/device/location", body: request, authenticated: true, expecting: OkResponse.self)
+    public func sendLocation(_ request: LocationRequest) async throws -> Bool {
+        let response = try await send(method: "POST", path: "/api/device/location", body: request, authenticated: true, expecting: OkResponse.self)
+        return response.ignored != true
     }
 
     public func registerPushToken(_ request: PushTokenRequest) async throws {

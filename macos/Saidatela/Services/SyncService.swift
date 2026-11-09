@@ -202,7 +202,10 @@ final class SyncService {
     private func locate() async -> AckRequest {
         do {
             let fix = try await model.location.requestOneShot()
-            try await model.api.sendLocation(LocationService.request(from: fix, trigger: "manual"))
+            _ = try await model.api.sendLocation(LocationService.request(from: fix, trigger: "manual"))
+            // The server compares automatic fixes against its latest position, so the movement baseline follows it.
+            let previous = model.store.lastAutoLocation
+            model.store.lastAutoLocation = AutoLocationFix(at: previous?.at ?? Date(timeIntervalSince1970: 0), latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude, accuracyMeters: max(0, fix.horizontalAccuracy))
             return .ok
         } catch {
             return .failed(error.localizedDescription)
@@ -218,8 +221,10 @@ final class SyncService {
         automaticLocationSending = true
         defer { automaticLocationSending = false }
         do {
-            try await model.api.sendLocation(LocationService.request(from: fix, trigger: "auto"))
-            model.store.lastAutoLocation = AutoLocationFix(at: now, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude, accuracyMeters: accuracy)
+            // Only an accepted fix becomes the baseline: the server may have ignored it.
+            if try await model.api.sendLocation(LocationService.request(from: fix, trigger: "auto")) {
+                model.store.lastAutoLocation = AutoLocationFix(at: now, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude, accuracyMeters: accuracy)
+            }
         } catch APIError.unauthorized {
             await unlink()
         } catch {
