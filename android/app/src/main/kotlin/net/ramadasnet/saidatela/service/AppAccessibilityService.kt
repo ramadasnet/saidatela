@@ -2,8 +2,12 @@ package net.ramadasnet.saidatela.service
 
 import android.accessibilityservice.AccessibilityService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.data.model.DeviceEvent
@@ -18,16 +22,22 @@ class AppAccessibilityService : AccessibilityService() {
 
     private val graph = AppGraph
     private var lastGuardCheckAt = 0L
+    private var lastWindowScanAt = 0L
+    private val handler = Handler(Looper.getMainLooper())
+    private val trailingWindowScan = Runnable { refreshVisibleWindows(force = true) }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         graph.foreground.accessibilityConnected = true
         graph.enforcement.homeAction = { performGlobalAction(GLOBAL_ACTION_HOME) }
+        graph.enforcement.dismissPictureInPictureAction = { packageName -> dismissPictureInPicture(packageName) }
+        refreshVisibleWindows(force = true)
         Log.i(TAG, "Accessibility service connected")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        refreshVisibleWindows(force = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
         val packageName = event.packageName?.toString() ?: return
 
         when (event.eventType) {
@@ -54,7 +64,10 @@ class AppAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         graph.foreground.accessibilityConnected = false
+        graph.foreground.updateVisible(emptySet())
+        handler.removeCallbacks(trailingWindowScan)
         graph.enforcement.homeAction = null
+        graph.enforcement.dismissPictureInPictureAction = null
         if (graph.isInitialized && graph.secureStore.isPaired && !graph.permissions.isAccessibilityEnabled()) {
             graph.scope.launch {
                 try {
@@ -66,6 +79,52 @@ class AppAccessibilityService : AccessibilityService() {
             }
         }
         super.onDestroy()
+    }
+
+    /**
+     * Publishes the packages of every visible application window (requires flagRetrieveInteractiveWindows,
+     * already set). On phones this is usually just the foreground app; on multi-window devices (split screen,
+     * picture-in-picture, Googlebook desktop windowing) it also covers apps that stay visible without focus, so
+     * enforcement and usage counting cannot be bypassed by leaving a window open next to another app.
+     * Throttled on frequent events (content and window list changes); a throttled call schedules a trailing scan
+     * so the final change is never dropped, e.g. an unfocused window closed while nothing else changes.
+     */
+    private fun refreshVisibleWindows(force: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastWindowScanAt < WINDOW_SCAN_THROTTLE_MILLIS) {
+            handler.removeCallbacks(trailingWindowScan)
+            handler.postDelayed(trailingWindowScan, WINDOW_SCAN_THROTTLE_MILLIS - (now - lastWindowScanAt))
+            return
+        }
+        handler.removeCallbacks(trailingWindowScan)
+        lastWindowScanAt = now
+        val packages = try {
+            windows
+                ?.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                ?.mapNotNull { it.root?.packageName?.toString() }
+                ?.toSet()
+        } catch (error: Exception) {
+            null
+        }
+        if (packages != null) graph.foreground.updateVisible(packages)
+    }
+
+    /**
+     * Asks the picture-in-picture window of a blocked package to dismiss itself: PiP floats above every activity, so
+     * the Home action and the blocked screen alone cannot stop its video. Best effort, the app must honor the action.
+     */
+    private fun dismissPictureInPicture(packageName: String): Boolean {
+        var dismissed = false
+        try {
+            for (window in windows.orEmpty()) {
+                if (!window.isInPictureInPictureMode) continue
+                val root = window.root ?: continue
+                if (root.packageName?.toString() == packageName && root.performAction(AccessibilityNodeInfo.ACTION_DISMISS)) dismissed = true
+            }
+        } catch (error: Exception) {
+            Log.d(TAG, "Could not dismiss picture-in-picture: ${error.message}")
+        }
+        return dismissed
     }
 
     /** Bounces protected Settings screens (device admin, app info, accessibility toggle) while protection is active. */
@@ -98,5 +157,6 @@ class AppAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "AppAccessibility"
         private const val GUARD_THROTTLE_MILLIS = 400L
+        private const val WINDOW_SCAN_THROTTLE_MILLIS = 400L
     }
 }

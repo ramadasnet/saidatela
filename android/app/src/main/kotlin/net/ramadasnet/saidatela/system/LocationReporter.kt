@@ -2,6 +2,7 @@ package net.ramadasnet.saidatela.system
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.location.Address
 import android.location.Geocoder
 import android.location.Location
@@ -39,6 +40,9 @@ class LocationReporter(
     private val scope: CoroutineScope
 ) {
     private val client by lazy { LocationServices.getFusedLocationProviderClient(context) }
+
+    /** Devices without GPS hardware (laptops, many tablets) can only produce network based fixes. */
+    private val hasGps: Boolean by lazy { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS) }
     @Volatile
     private var autoEnabled = false
     @Volatile
@@ -187,8 +191,10 @@ class LocationReporter(
         val timeoutMillis = BuildConfig.LOCATION_TIMEOUT_SECONDS * 1000L
         val fresh = withTimeoutOrNull(timeoutMillis) {
             try {
+                // HIGH_ACCURACY waits on a GPS fix that GPS-less devices can never produce; balanced returns a
+                // network fix quickly there and behaves the same as before on phones.
                 val request = CurrentLocationRequest.Builder()
-                    .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+                    .setPriority(if (hasGps) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY)
                     .setDurationMillis(timeoutMillis)
                     .setMaxUpdateAgeMillis(60_000L)
                     .build()

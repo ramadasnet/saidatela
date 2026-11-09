@@ -203,10 +203,25 @@ class MonitorService : LifecycleService() {
 
         val locked = isKeyguardLocked()
         val decision = if (foregroundPackage != null && !locked) graph.enforcement.onForeground(foregroundPackage) else null
-        // Count whenever the app in front is allowed and consumes allowance. The active block must not gate this:
+
+        // Other visible app windows (split screen, picture-in-picture, desktop windowing on Googlebooks):
+        // a blocked app staying visible without focus is bounced too, and a visible app still consumes the
+        // allowance while unfocused. On a single-window phone this set holds only the foreground app.
+        var visibleCounts = false
+        if (graph.foreground.accessibilityConnected && !locked) {
+            for (pkg in graph.foreground.visible.value) {
+                if (pkg == foregroundPackage) continue
+                when (val visibleDecision = graph.enforcement.evaluate(pkg)) {
+                    is Decision.Block -> graph.enforcement.block(pkg, visibleDecision.reason)
+                    is Decision.Allow -> if (visibleDecision.countsUsage) visibleCounts = true
+                }
+            }
+        }
+
+        // Count whenever an app in front is allowed and consumes allowance. The active block must not gate this:
         // after any block event the block stays up while exempt packages (launcher, block screen) are in front, and
         // the child could otherwise use allowed apps for free until the next screen off.
-        val counts = decision is Decision.Allow && decision.countsUsage
+        val counts = (decision is Decision.Allow && decision.countsUsage) || visibleCounts
         usage.setCounting(counts)
 
         val now = System.currentTimeMillis()
