@@ -427,9 +427,9 @@ export function deviceInsert(device: Doc<DeviceDocument>): {columns: string; par
     }
 }
 
-export function locationSaveCondition(location: GeoLocation, autoAfter?: Date): {sql: string; params: (string | number | null)[]} {
-    const sql = " AND (last_location IS NULL OR json_extract(last_location, '$.at') <= ?)"
-    const params = [location.at.toISOString()]
+export function locationSaveCondition(location: GeoLocation, now: Date, autoAfter?: Date): {sql: string; params: (string | number | null)[]} {
+    const sql = " AND (last_location IS NULL OR json_extract(last_location, '$.at') <= ? OR json_extract(last_location, '$.at') > MAX(?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))"
+    const params = [location.at.toISOString(), now.toISOString()]
     return autoAfter ? {sql: sql + " AND (last_auto_location_at IS NULL OR last_auto_location_at <= ?)", params: [...params, autoAfter.toISOString()]} : {sql, params}
 }
 

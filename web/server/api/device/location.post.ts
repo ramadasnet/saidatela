@@ -4,7 +4,7 @@ import {getDevice, updateDevice} from "../../data/records"
 import {locationAddressCondition, locationSaveCondition} from "../../data/rows"
 import {requireDevice} from "../../domain/devices/auth"
 import {recordEvent} from "../../domain/events/record"
-import {ignoreAutoLocation, locationTrigger} from "../../domain/devices/location"
+import {ignoreAutoLocation, locationFixTime, locationTrigger, staleLocation} from "../../domain/devices/location"
 
 import {planLimits} from "../../domain/family/entitlement"
 import {geocodedAddress} from "../../domain/devices/geocode"
@@ -21,19 +21,19 @@ const bodySchema = z.object({
 export default defineEventHandler(async (event) => {
     const {device, child, family} = await requireDevice(event)
     const body = await readValidatedBody(event, bodySchema.parse)
-    const location = {latitude: body.latitude, longitude: body.longitude, accuracyMeters: body.accuracyMeters, at: body.at ?? new Date()}
     const now = new Date()
+    const location = {latitude: body.latitude, longitude: body.longitude, accuracyMeters: body.accuracyMeters, at: locationFixTime(body.at, now)}
     const trigger = locationTrigger(body.trigger, device.locationRequestedAt, now)
-    if (device.lastLocation && device.lastLocation.at > location.at) return {ok: true, ignored: true, reason: "stale"}
+    if (staleLocation(device.lastLocation, location, now)) return {ok: true, ignored: true, reason: "stale"}
     if (trigger === "auto") {
         const reason = ignoreAutoLocation(child.config.privacyMode, device, location, now, planLimits(family).autoLocation)
         if (reason) return {ok: true, ignored: true, reason}
     }
-    const condition = locationSaveCondition(location, trigger === "auto" ? new Date(now.getTime() - 5 * 60_000) : undefined)
+    const condition = locationSaveCondition(location, now, trigger === "auto" ? new Date(now.getTime() - 5 * 60_000) : undefined)
     const saved = await updateDevice(device._id, {lastLocation: location, lastSeenAt: now, ...(trigger === "manual" ? {locationRequestedAt: null} : {lastAutoLocationAt: now})}, condition.sql, condition.params)
     if (!saved.changes) {
         const current = await getDevice(device._id)
-        return {ok: true, ignored: true, reason: current?.lastLocation && current.lastLocation.at > location.at ? "stale" : "throttled"}
+        return {ok: true, ignored: true, reason: staleLocation(current?.lastLocation, location, now) ? "stale" : "throttled"}
     }
     const address = await geocodedAddress(location.latitude, location.longitude, body.address)
     if (address) {
