@@ -166,8 +166,10 @@
         // Service account JSON (stringified) or a path to the JSON file.
         "serviceAccount": ""
     },
-    "geocoding": {
-        "googleApiKey": ""
+    "google": {
+        "geocoding": {
+            "apiKey": ""
+        }
     },
     "mapbox": {
         "token": "",

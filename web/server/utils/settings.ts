@@ -145,7 +145,7 @@ export const settingsSchema = z.object({
         projectId: str,
         serviceAccount: str
     }),
-    geocoding: z.object({googleApiKey: str}).default({googleApiKey: ""}),
+    google: z.object({geocoding: z.object({apiKey: str})}),
     mapbox: z.object({
         token: str,
         style: str

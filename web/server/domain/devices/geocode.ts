@@ -18,9 +18,9 @@ export async function geocodedAddress(latitude: number, longitude: number, addre
             logger.warn("Location.geocode", "Mapbox reverse geocoding failed")
         }
     }
-    if (settings.geocoding.googleApiKey) {
+    if (settings.google.geocoding.apiKey) {
         try {
-            const params = new URLSearchParams({latlng: `${latitude},${longitude}`, key: settings.geocoding.googleApiKey, result_type: "street_address|route"})
+            const params = new URLSearchParams({latlng: `${latitude},${longitude}`, key: settings.google.geocoding.apiKey, result_type: "street_address|route"})
             const response = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?${params}`, {signal: AbortSignal.timeout(4000)})
             if (!response.ok) throw new Error(`HTTP ${response.status}`)
             const body = (await response.json()) as {results?: {formatted_address?: string}[]}

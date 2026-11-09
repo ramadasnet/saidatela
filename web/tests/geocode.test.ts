@@ -5,17 +5,17 @@ import {getSettings} from "../server/utils/settings"
 const settings = getSettings()
 const originalFetch = globalThis.fetch
 const originalMapbox = settings.mapbox.token
-const originalGoogle = settings.geocoding.googleApiKey
+const originalGoogle = settings.google.geocoding.apiKey
 
 afterEach(() => {
     globalThis.fetch = originalFetch
     settings.mapbox.token = originalMapbox
-    settings.geocoding.googleApiKey = originalGoogle
+    settings.google.geocoding.apiKey = originalGoogle
 })
 
 function providers(responses: Response[]) {
     settings.mapbox.token = "mapbox-test"
-    settings.geocoding.googleApiKey = "google-test"
+    settings.google.geocoding.apiKey = "google-test"
     const calls: string[] = []
     globalThis.fetch = (async (input: string | URL | Request) => {
         calls.push(String(input))
@@ -54,7 +54,7 @@ test("empty results and failed providers never reject the report", async () => {
 test("unconfigured providers are skipped", async () => {
     const calls = providers([])
     settings.mapbox.token = ""
-    settings.geocoding.googleApiKey = ""
+    settings.google.geocoding.apiKey = ""
     expect(await geocodedAddress(1, 2)).toBeUndefined()
     expect(calls).toHaveLength(0)
 })
