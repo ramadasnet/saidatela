@@ -2,6 +2,11 @@
 import type {Messages} from "../en"
 
 const dashboard: Messages["dashboard"] = {
+    privacy: {
+        autoLocationPlan: "A localização automática requer Plus ou Max.",
+        title: "Modo de privacidade",
+        note: "Desativa a localização automática e mantém apenas eventos de pareamento, proteção e tempo extra na linha do tempo. Você ainda pode solicitar a localização manualmente."
+    },
     actions: {
         save: "Salvar",
         cancel: "Cancelar",
@@ -366,7 +371,10 @@ const dashboard: Messages["dashboard"] = {
             devicePairedModel: "Dispositivo pareado ({model})",
             deviceRemoved: "Dispositivo removido",
             deviceRemovedBy: "Dispositivo removido por {by}",
+            automatic: "Automática",
+            requested: "Solicitada",
             locationUpdated: "Localização informada",
+            locationUpdatedAuto: "Localização informada automaticamente",
             anApp: "um app",
             appBlocked: "{app} bloqueado via MCP",
             appBlockedBy: "{app} bloqueado via MCP, por {by}",

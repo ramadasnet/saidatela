@@ -1,5 +1,10 @@
 // English texts of the parents dashboard.
 export default {
+    privacy: {
+        autoLocationPlan: "Automatic location tracking requires Plus or Max.",
+        title: "Privacy mode",
+        note: "Disables automatic location tracking and keeps only pairing, protection and extra-time events in the timeline. You can still request a location manually."
+    },
     actions: {
         save: "Save",
         cancel: "Cancel",
@@ -364,7 +369,10 @@ export default {
             devicePairedModel: "Device paired ({model})",
             deviceRemoved: "Device removed",
             deviceRemovedBy: "Device removed by {by}",
+            automatic: "Automatic",
+            requested: "Requested",
             locationUpdated: "Location reported",
+            locationUpdatedAuto: "Location reported automatically",
             anApp: "an app",
             appBlocked: "Blocked {app} via MCP",
             appBlockedBy: "Blocked {app} via MCP, by {by}",

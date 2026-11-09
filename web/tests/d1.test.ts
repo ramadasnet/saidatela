@@ -36,11 +36,13 @@ import {closeDatabase, execute, isUniqueViolation, pingDatabase} from "../server
 import {countUnprotectedDevices} from "../server/domain/family/entitlement"
 import {resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
+import {recordEvents, recordEventOnce, childTimeline} from "../server/domain/events/record"
 
 const dir = mkdtempSync(path.join(tmpdir(), "saidatela-d1-"))
 const previousAppEnv = process.env.APP_ENV
 
 const config: ChildConfig = {
+    privacyMode: false,
     dailyLimitMinutes: {mon: 60, tue: 60, wed: 60, thu: 60, fri: 60, sat: 60, sun: 60},
     windows: {mon: null, tue: null, wed: null, thu: null, fri: null, sat: null, sun: null},
     holiday: null,
@@ -73,6 +75,21 @@ afterAll(async () => {
 })
 
 describe("D1 constraints", () => {
+    test("privacy filters batch and deduplicated timeline writes centrally", async () => {
+        const now = new Date()
+        const childId = createId()
+        const familyId = createId()
+        await insertChild({_id: childId, familyId, name: "Private", color: "#2f5bea", config: {...config, privacyMode: true}, createdAt: now, updatedAt: now})
+        expect(await recordEvents(familyId, childId, [])).toBe(0)
+        expect(await recordEvents(familyId, childId, [{type: "location_updated"}, {type: "extra_time"}])).toBe(1)
+        expect(await recordEventOnce(familyId, childId, {type: "wifi_connected"}, createId())).toBe(false)
+        const key = createId()
+        expect(await recordEventOnce(familyId, childId, {type: "device_paired"}, key)).toBe(true)
+        expect(await recordEventOnce(familyId, childId, {type: "device_paired"}, key)).toBe(false)
+        expect((await childTimeline(childId, {}, 10)).map((entry) => entry.type).sort()).toEqual(["device_paired", "extra_time"])
+        await updateChild(childId, {config, updatedAt: now})
+        expect(await recordEvents(familyId, childId, [{type: "location_updated"}])).toBe(1)
+    })
     test("grants a time request once and keeps a single pending request per child and day", async () => {
         const now = new Date()
         const familyId = createId()

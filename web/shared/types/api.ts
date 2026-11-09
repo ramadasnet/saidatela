@@ -30,6 +30,7 @@ export interface PlanLimits {
     children: number
     devicesPerChild: number
     customSchedules: boolean
+    autoLocation: boolean
     mcp: boolean
     priceEur: number
 }
@@ -84,7 +85,7 @@ export interface DeviceSummary {
     protection: ProtectionSummary
     lastSeenAt?: string
     lastHeartbeat?: {foregroundApp?: string; batteryLevel?: number; network?: {type: string; ssid?: string | null}; vpn?: {active: boolean; name?: string | null}; missingPermissions?: DevicePermission[]; at: string}
-    lastLocation?: {latitude: number; longitude: number; accuracyMeters: number; at: string}
+    lastLocation?: {latitude: number; longitude: number; accuracyMeters: number; at: string; address?: string}
     locationRequestedAt?: string
     appsCount: number
     // ISO instant until which app restrictions are lifted on this device, when still in the future.
@@ -166,7 +167,7 @@ export interface DeviceCommand {
 }
 
 // Child configuration plus server-managed request choices, supplied on every device-state response.
-export type DeviceStateConfig = ChildConfig & {extraTimePresets: number[]}
+export type DeviceStateConfig = ChildConfig & {extraTimePresets: number[]; autoLocation: boolean}
 
 export interface DeviceState {
     revision: string

@@ -10,6 +10,24 @@ import org.junit.Test
 class DeviceStateDecodingTest {
 
     @Test
+    fun `automatic tracking defaults off and parses server flag`() {
+        assertFalse(AppJson.decodeFromString(DeviceState.serializer(), """{"config": {}}""").config.autoLocation)
+        assertTrue(AppJson.decodeFromString(DeviceState.serializer(), """{"config": {"autoLocation": true}}""").config.autoLocation)
+        assertFalse(AppJson.decodeFromString(DeviceState.serializer(), """{"config": {"autoLocation": false}}""").config.autoLocation)
+    }
+
+    @Test
+    fun `location address is optional and plan rejection is decoded`() {
+        val legacy = """{"latitude":1,"longitude":2,"at":"2026-09-16T00:00:00Z"}"""
+        assertNull(AppJson.decodeFromString(LocationRequest.serializer(), legacy).address)
+        val request = AppJson.decodeFromString(LocationRequest.serializer(), legacy.dropLast(1) + """, "address":"Main Street 12, Berlin"}""")
+        assertEquals("Main Street 12, Berlin", request.address)
+        val response = AppJson.decodeFromString(OkResponse.serializer(), """{"ok":true,"ignored":true,"reason":"plan"}""")
+        assertTrue(response.ignored)
+        assertEquals("plan", response.reason)
+    }
+
+    @Test
     fun `decodes the time bonus configuration and counters`() {
         val state = AppJson.decodeFromString(
             DeviceState.serializer(),
@@ -50,5 +68,14 @@ class DeviceStateDecodingTest {
         assertNull(explicit.bonuses)
         assertNull(absent.config.bonuses)
         assertNull(absent.bonuses)
+    }
+
+    @Test
+    fun `privacy mode is decoded and defaults off for older states`() {
+        val enabled = AppJson.decodeFromString(DeviceState.serializer(), """{"config": {"privacyMode": true}}""")
+        val absent = AppJson.decodeFromString(DeviceState.serializer(), """{"config": {}}""")
+
+        assertTrue(enabled.config.privacyMode)
+        assertFalse(absent.config.privacyMode)
     }
 }

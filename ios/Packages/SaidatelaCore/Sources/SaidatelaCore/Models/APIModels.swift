@@ -229,12 +229,39 @@ public struct LocationRequest: Codable, Equatable, Sendable {
     public var longitude: Double
     public var accuracyMeters: Double
     public var at: Date
+    /// `manual` for a guardian locate command, `auto` for background movement updates.
+    public var trigger: String
+    public var address: String?
 
-    public init(latitude: Double, longitude: Double, accuracyMeters: Double, at: Date) {
+    public init(latitude: Double, longitude: Double, accuracyMeters: Double, at: Date, trigger: String = "manual", address: String? = nil) {
         self.latitude = latitude
         self.longitude = longitude
         self.accuracyMeters = accuracyMeters
         self.at = at
+        self.trigger = trigger
+        self.address = address
+    }
+
+    private enum CodingKeys: String, CodingKey { case latitude, longitude, accuracyMeters, at, trigger, address }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        latitude = try c.decode(Double.self, forKey: .latitude)
+        longitude = try c.decode(Double.self, forKey: .longitude)
+        accuracyMeters = try c.decode(Double.self, forKey: .accuracyMeters)
+        at = try c.decode(Date.self, forKey: .at)
+        trigger = try c.decodeIfPresent(String.self, forKey: .trigger) ?? "manual"
+        address = try c.decodeIfPresent(String.self, forKey: .address)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(latitude, forKey: .latitude)
+        try c.encode(longitude, forKey: .longitude)
+        try c.encode(accuracyMeters, forKey: .accuracyMeters)
+        try c.encode(at, forKey: .at)
+        try c.encode(trigger, forKey: .trigger)
+        try c.encodeIfPresent(address, forKey: .address)
     }
 }
 
@@ -296,6 +323,9 @@ public struct EmptyBody: Codable, Equatable, Sendable {
 /// Generic `{"ok": true}` response.
 public struct OkResponse: Codable, Equatable, Sendable {
     public var ok: Bool
+    /// Set by `POST /api/device/location` when an automatic fix was dropped by the server policy.
+    public var ignored: Bool?
+    public var reason: String?
 }
 
 /// `POST /api/device/time-request` body (extra-time request from the block screen).

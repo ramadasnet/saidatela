@@ -1,5 +1,6 @@
 using Saidatela.Core.Data.Model;
 using Saidatela.Core.Data.Store;
+using Saidatela.Core.Domain;
 
 namespace Saidatela.Core.Tests;
 
@@ -150,10 +151,12 @@ public class StoreTest : IDisposable
         Queue.SetLastSsid("Home");
         Queue.SetAppsSignature("apps");
         Queue.SetLastLocationAt(42);
+        Queue.SetLastAutoLocation(new(100, 1, 2, 3));
         Assert.Equal("Home", Queue.LastSsid());
         Assert.Equal("apps", Queue.AppsSignature());
         Assert.True(Queue.AppsSyncedAt() > 0);
         Assert.Equal(42, Queue.LastLocationAt());
+        Assert.Equal(new AutoLocationFix(100, 1, 2, 3), new QueueStore(directory).LastAutoLocation());
         File.WriteAllText(Path.Combine(directory, "state.json"), "{broken");
         Assert.Null(State.Read());
         State.Clear();

@@ -32,10 +32,18 @@ final class AppServices {
         enforcer = Enforcer(container: container, scheduler: scheduler)
         screenTime = ScreenTimeAuthorization()
         network = NetworkMonitor(container: container)
-        location = LocationService(settings: container.settings)
+        location = LocationService(settings: container.settings, autoTrackingAllowed: { [weak container] in
+            guard let container = container, container.isPaired else { return false }
+            return container.store.deviceState?.config.autoLocation == true
+        })
         nextDns = NextDnsService(container: container)
         push = PushService(container: container)
         sync = SyncService(container: container, enforcer: enforcer, scheduler: scheduler, screenTime: screenTime, network: network, location: location, nextDns: nextDns)
+        location.onAutomaticLocation = { [weak sync] fix in
+            Task { @MainActor in
+                await sync?.sendAutomaticLocation(fix)
+            }
+        }
         protection = ProtectionService(container: container, enforcer: enforcer, scheduler: scheduler, sync: sync)
         backgroundRefresh = BackgroundRefreshService(settings: container.settings, sync: sync)
         usage = UsageTracker(enforcer: enforcer, sync: sync, interval: container.settings.heartbeatActiveInterval)

@@ -35,6 +35,7 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertTrue(state.config.system.storeBlocked)
         XCTAssertFalse(state.config.system.settingsBlocked)
         XCTAssertEqual(state.config.nextDns?.dohURL?.absoluteString, "https://dns.nextdns.io/abc123")
+        XCTAssertFalse(state.config.privacyMode)
 
         XCTAssertEqual(state.config.schedules.count, 2)
         XCTAssertEqual(state.config.schedules[0].action, .allowOnly)
@@ -46,6 +47,31 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(state.commands[0].id, "cmd_1")
         XCTAssertNil(state.allowAllAppsUntil)
         XCTAssertEqual(state.guardianCode, GuardianCodeSettings(secret: "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI", digits: 8, periodSeconds: 60, toleranceSteps: 3))
+    }
+
+    func testPrivacyModeDecodesAndDefaultsForLegacyState() throws {
+        let enabledJSON = Fixtures.deviceStateJSON.replacingOccurrences(of: "\"dailyLimitMinutes\"", with: "\"privacyMode\": true,\n            \"dailyLimitMinutes\"")
+        XCTAssertTrue(try JSONCoding.decoder.decode(DeviceState.self, from: Data(enabledJSON.utf8)).config.privacyMode)
+        XCTAssertFalse(try Fixtures.state().config.privacyMode)
+    }
+
+    func testLocationTriggerDefaultsForLegacyPayload() throws {
+        let json = "\"latitude\": 1, \"longitude\": 2, \"accuracyMeters\": 3, \"at\": \"2026-09-16T19:00:00.000Z\""
+        let request = try JSONCoding.decoder.decode(LocationRequest.self, from: Data("{\(json)}".utf8))
+        XCTAssertEqual(request.trigger, "manual")
+        XCTAssertNil(request.address)
+        let addressed = try JSONCoding.decoder.decode(LocationRequest.self, from: Data("{\(json), \"address\": \"Main Street 12, Berlin\"}".utf8))
+        XCTAssertEqual(addressed.address, "Main Street 12, Berlin")
+        XCTAssertEqual(try JSONCoding.decoder.decode(LocationRequest.self, from: JSONCoding.encoder.encode(addressed)), addressed)
+    }
+
+    func testAutomaticLocationDefaultsOffAndDecodes() throws {
+        XCTAssertFalse(try Fixtures.state().config.autoLocation)
+        let enabledJSON = Fixtures.deviceStateJSON.replacingOccurrences(of: "\"dailyLimitMinutes\"", with: "\"autoLocation\": true,\n            \"dailyLimitMinutes\"")
+        XCTAssertTrue(try JSONCoding.decoder.decode(DeviceState.self, from: Data(enabledJSON.utf8)).config.autoLocation)
+        let response = try JSONCoding.decoder.decode(OkResponse.self, from: Data("{\"ok\":true,\"ignored\":true,\"reason\":\"plan\"}".utf8))
+        XCTAssertEqual(response.reason, "plan")
+        XCTAssertEqual(response.ignored, true)
     }
 
     func testStateWithoutGuardianCodeDecodes() throws {

@@ -66,7 +66,13 @@ class MonitorService : LifecycleService() {
         network = NetworkMonitor(
             context = this,
             onWifiConnected = { ssid -> lifecycleScope.launch { reportWifi(ssid) } },
-            onVpnConnected = { name -> lifecycleScope.launch { graph.events.record(DeviceEvent.VPN_CONNECTED, mapOf("name" to name)) } }
+            onVpnConnected = { name ->
+                lifecycleScope.launch {
+                    if (graph.stateStore.current?.config?.privacyMode != true) {
+                        graph.events.record(DeviceEvent.VPN_CONNECTED, mapOf("name" to name))
+                    }
+                }
+            }
         )
         usageStatsForeground = UsageStatsForeground(this)
         graph.networkSnapshotProvider = { network.snapshot.value }
@@ -88,6 +94,7 @@ class MonitorService : LifecycleService() {
                 if (state != null) {
                     startAsForeground(state.protection.active)
                     graph.sync.syncDns(state)
+                    graph.location.syncAutoTracking(state.config.autoLocation)
                     checkNotifications()
                 }
             }
@@ -116,6 +123,7 @@ class MonitorService : LifecycleService() {
         tickJob?.cancel()
         runCatching { unregisterReceiver(receiver) }
         network.stop()
+        graph.location.syncAutoTracking(false)
         graph.networkSnapshotProvider = { NetworkSnapshot() }
         super.onDestroy()
     }
@@ -267,6 +275,7 @@ class MonitorService : LifecycleService() {
 
     /** Records a wifi_connected event when the SSID differs from the last reported one. */
     private suspend fun reportWifi(ssid: String) {
+        if (graph.stateStore.current?.config?.privacyMode == true) return
         if (graph.queueStore.lastSsid() == ssid) return
         graph.queueStore.setLastSsid(ssid)
         graph.events.record(DeviceEvent.WIFI_CONNECTED, mapOf("ssid" to ssid))

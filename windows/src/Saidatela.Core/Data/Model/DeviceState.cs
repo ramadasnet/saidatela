@@ -35,6 +35,9 @@ public record BonusStatus(int Count = 0, string Period = "month", int Minutes = 
 /// <summary>Weekly configuration used when the cached allowance belongs to a previous day.</summary>
 public record DeviceConfig
 {
+    /// <summary>Disables automatic location collection and non-critical timeline events.</summary>
+    public bool PrivacyMode { get; init; }
+    public bool AutoLocation { get; init; }
     public Dictionary<string, int?> DailyLimitMinutes { get; init; } = [];
     public Dictionary<string, TimeWindow?> Windows { get; init; } = [];
     public HolidayConfig? Holiday { get; init; }

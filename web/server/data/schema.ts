@@ -107,6 +107,7 @@ export const schemaStatements = [
         last_heartbeat TEXT,
         last_location TEXT,
         location_requested_at TEXT,
+        last_auto_location_at TEXT,
         last_ssid TEXT,
         apps TEXT NOT NULL,
         apps_synced_at TEXT,
@@ -226,6 +227,7 @@ export const schemaStatements = [
 
 // Columns added after a table was first created. CREATE TABLE IF NOT EXISTS skips existing tables, so these are added when missing.
 export const addedColumns = [
+    {table: "devices", column: "last_auto_location_at", definition: "TEXT"},
     {table: "families", column: "promo_expired_at", definition: "TEXT"},
     {table: "families", column: "promo_expiry_claimed_at", definition: "TEXT"},
     {table: "families", column: "creem_replaced_subscription_id", definition: "TEXT"},

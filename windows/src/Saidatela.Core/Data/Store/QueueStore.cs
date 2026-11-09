@@ -1,4 +1,5 @@
 using Saidatela.Core.Data.Model;
+using Saidatela.Core.Domain;
 
 namespace Saidatela.Core.Data.Store;
 
@@ -11,6 +12,7 @@ public record QueueData
     public string? AppsSignature { get; init; }
     public long AppsSyncedAt { get; init; }
     public long LastLocationAt { get; init; }
+    public AutoLocationFix? LastAutoLocation { get; init; }
     public long AckRetryAt { get; init; }
     public long EventRetryAt { get; init; }
     public long EventBackoffMillis { get; init; } = 30_000;
@@ -49,6 +51,8 @@ public sealed class QueueStore(string directory)
     public long AppsSyncedAt() => file.Read().AppsSyncedAt;
     public long LastLocationAt() => file.Read().LastLocationAt;
     public void SetLastLocationAt(long at) => file.Update(s => s with { LastLocationAt = at });
+    public AutoLocationFix? LastAutoLocation() => file.Read().LastAutoLocation;
+    public void SetLastAutoLocation(AutoLocationFix fix) => file.Update(s => s with { LastAutoLocation = fix });
     public long AckRetryAt() => file.Read().AckRetryAt;
     public void SetAckRetryAt(long at) => file.Update(s => s with { AckRetryAt = Math.Max(0, at) });
     public long EventRetryAt() => file.Read().EventRetryAt;

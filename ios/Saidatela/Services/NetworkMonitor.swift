@@ -60,7 +60,7 @@ final class NetworkMonitor {
         }
         let vpnActive = path.status == .satisfied && tunnel != nil
         vpnInfo = VpnInfo(active: vpnActive, name: tunnel?.name)
-        if vpnActive && !vpnWasActive {
+        if vpnActive && !vpnWasActive && container.store.deviceState?.config.privacyMode != true {
             do {
                 try container.store.enqueue(event: DeviceEvent(type: .vpnConnected, data: DeviceEventData(name: tunnel?.name ?? "VPN")))
                 log.info("VPN connected on \(tunnel?.name ?? "?")")
@@ -85,7 +85,7 @@ final class NetworkMonitor {
             let ssid = network?.ssid
             self.networkInfo = NetworkInfo(type: type, ssid: ssid)
             guard let ssid = ssid, !ssid.isEmpty else { return }
-            if ssid != self.container.store.lastReportedSSID {
+            if ssid != self.container.store.lastReportedSSID && self.container.store.deviceState?.config.privacyMode != true {
                 do {
                     try self.container.store.enqueue(event: DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: ssid)))
                     self.container.store.lastReportedSSID = ssid

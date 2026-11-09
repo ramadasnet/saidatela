@@ -26,6 +26,12 @@ describe("free promo", () => {
 })
 
 describe("effectivePlan", () => {
+    test("automatic location is included only on Plus and Max", () => {
+        expect(planLimits({plan: "free"}).autoLocation).toBe(false)
+        expect(planLimits({plan: "plus", creemSubscriptionStatus: "active"}).autoLocation).toBe(true)
+        expect(planLimits({plan: "max", creemSubscriptionStatus: "active"}).autoLocation).toBe(true)
+        expect(planLimits({plan: "plus", creemSubscriptionStatus: "canceled"}).autoLocation).toBe(false)
+    })
     test("paid plans need an active subscription", () => {
         expect(effectivePlan({plan: "plus", creemSubscriptionStatus: "active"})).toBe("plus")
         expect(effectivePlan({plan: "max", creemSubscriptionStatus: "trialing"})).toBe("max")

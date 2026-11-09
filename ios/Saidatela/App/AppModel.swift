@@ -53,6 +53,7 @@ final class AppModel: ObservableObject {
     /// Called once at launch: evaluates the cached state, starts monitors and syncs when paired.
     func start() {
         refresh()
+        services.location.reconcileAutomaticTracking()
         guard services.container.isPaired else { return }
         services.network.start()
         Task { await services.sync.sync(reason: "launch") }
@@ -64,6 +65,7 @@ final class AppModel: ObservableObject {
         switch phase {
         case .active:
             refresh()
+            services.location.reconcileAutomaticTracking()
             guard services.container.isPaired else { return }
             services.usage.becameActive()
             services.network.start()

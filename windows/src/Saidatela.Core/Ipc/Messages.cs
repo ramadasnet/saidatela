@@ -19,7 +19,7 @@ public record CurrentTimeRequest;
 public record UseBonusRequest;
 public record HeartbeatIpcRequest;
 public record SyncNowRequest(string ParentToken);
-public record LocationResultRequest(string CommandId, double? Latitude = null, double? Longitude = null, double? AccuracyMeters = null, string? Error = null);
+public record LocationResultRequest(string CommandId = "", double? Latitude = null, double? Longitude = null, double? AccuracyMeters = null, string? Error = null, string Trigger = "manual");
 public record ReactivateRequest;
 public record AgentBlock(BlockReason Reason, bool Close, string? AppName = null, string? AppId = null);
 public record AgentNotification(string Kind, string? Title = null)
@@ -35,6 +35,7 @@ public record AgentView
     public bool IsAdminAccount { get; init; }
     public string ChildName { get; init; } = "";
     public string DeviceName { get; init; } = "";
+    public bool AutoLocationEnabled { get; init; }
     public string Timezone { get; init; } = "UTC";
     public AllowanceCalculator.EffectiveAllowance? Allowance { get; init; }
     public List<string> ActiveSchedules { get; init; } = [];

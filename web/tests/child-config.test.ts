@@ -4,6 +4,13 @@ import {applyConfigPatch, childConfigPatchSchema, expireHoliday} from "../server
 import {defaultChildConfig} from "../shared/screen-time"
 
 describe("childConfigPatchSchema", () => {
+    test("privacy defaults off and accepts only boolean patches", () => {
+        const current = defaultChildConfig(120, {start: "08:00", end: "21:00"})
+        expect(current.privacyMode).toBe(false)
+        expect(applyConfigPatch(current, {}).privacyMode).toBe(false)
+        expect(applyConfigPatch(current, childConfigPatchSchema.parse({privacyMode: true})).privacyMode).toBe(true)
+        expect(childConfigPatchSchema.safeParse({privacyMode: "true"}).success).toBe(false)
+    })
     test("accepts a valid schedule and rejects bad clocks", () => {
         expect(childConfigPatchSchema.safeParse({schedules: [{name: "Homework", days: ["mon"], start: "15:00", end: "17:00", action: "allow_only", apps: ["com.school"]}]}).success).toBe(true)
         expect(childConfigPatchSchema.safeParse({schedules: [{name: "Homework", days: ["mon"], start: "25:00", end: "17:00", action: "allow_only"}]}).success).toBe(false)

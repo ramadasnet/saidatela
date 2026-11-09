@@ -76,6 +76,7 @@ export interface NextDnsConfig {
 
 // Complete configuration of a child, applied to all of the child's devices.
 export interface ChildConfig {
+    privacyMode: boolean
     dailyLimitMinutes: Record<Weekday, number | null>
     windows: Record<Weekday, ClockWindow | null>
     holiday: HolidayMode | null
@@ -111,6 +112,7 @@ export interface InstalledApp {
 }
 
 export interface GeoLocation {
+    address?: string
     latitude: number
     longitude: number
     accuracyMeters: number
@@ -244,6 +246,7 @@ export interface DeviceDocument {
     lastSeenAt?: Date
     lastHeartbeat?: DeviceHeartbeatInfo
     lastLocation?: GeoLocation
+    lastAutoLocationAt?: Date
     locationRequestedAt?: Date
     lastSsid?: string
     apps: InstalledApp[]

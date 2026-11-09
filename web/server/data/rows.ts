@@ -280,7 +280,15 @@ export interface ChildRow {
 }
 
 export function childFromRow(row: ChildRow): Doc<ChildDocument> {
-    return {_id: row.id, familyId: row.family_id, name: row.name, color: row.color, config: {bonuses: null, ...(JSON.parse(row.config) as Omit<ChildConfig, "bonuses">)}, createdAt: new Date(row.created_at), updatedAt: new Date(row.updated_at)}
+    return {
+        _id: row.id,
+        familyId: row.family_id,
+        name: row.name,
+        color: row.color,
+        config: {privacyMode: false, bonuses: null, ...(JSON.parse(row.config) as Omit<ChildConfig, "privacyMode" | "bonuses">)},
+        createdAt: new Date(row.created_at),
+        updatedAt: new Date(row.updated_at)
+    }
 }
 
 export interface DeviceRow {
@@ -302,6 +310,7 @@ export interface DeviceRow {
     last_seen_at: string | null
     last_heartbeat: string | null
     last_location: string | null
+    last_auto_location_at?: string | null
     location_requested_at: string | null
     last_ssid: string | null
     apps: string
@@ -361,6 +370,7 @@ export function deviceFromRow(row: DeviceRow): Doc<DeviceDocument> {
     if (row.last_location) {
         device.lastLocation = locationFromJson(row.last_location)
     }
+    if (row.last_auto_location_at) device.lastAutoLocationAt = new Date(row.last_auto_location_at)
     const locationRequestedAt = dateOrUndefined(row.location_requested_at)
     if (locationRequestedAt) {
         device.locationRequestedAt = locationRequestedAt
@@ -382,7 +392,7 @@ export function deviceFromRow(row: DeviceRow): Doc<DeviceDocument> {
 export function deviceInsert(device: Doc<DeviceDocument>): {columns: string; params: (string | number | null)[]} {
     return {
         columns:
-            "id, family_id, child_id, name, platform, model, os_version, app_version, status, pairing_code_hash, pairing_code_expires_at, token_hash, push_token, push_provider, protection, pin_configured, last_seen_at, last_heartbeat, last_location, location_requested_at, last_ssid, apps, apps_synced_at, paired_at, allow_all_apps_until, created_at, updated_at",
+            "id, family_id, child_id, name, platform, model, os_version, app_version, status, pairing_code_hash, pairing_code_expires_at, token_hash, push_token, push_provider, protection, pin_configured, last_seen_at, last_heartbeat, last_location, last_auto_location_at, location_requested_at, last_ssid, apps, apps_synced_at, paired_at, allow_all_apps_until, created_at, updated_at",
         params: [
             device._id,
             device.familyId,
@@ -404,6 +414,7 @@ export function deviceInsert(device: Doc<DeviceDocument>): {columns: string; par
             device.lastSeenAt ? iso(device.lastSeenAt) : null,
             device.lastHeartbeat ? heartbeatToJson(device.lastHeartbeat) : null,
             device.lastLocation ? locationToJson(device.lastLocation) : null,
+            device.lastAutoLocationAt ? iso(device.lastAutoLocationAt) : null,
             device.locationRequestedAt ? iso(device.locationRequestedAt) : null,
             device.lastSsid ?? null,
             jsonText(device.apps ?? []),
@@ -413,6 +424,19 @@ export function deviceInsert(device: Doc<DeviceDocument>): {columns: string; par
             iso(device.createdAt),
             iso(device.updatedAt)
         ]
+    }
+}
+
+export function locationSaveCondition(location: GeoLocation, now: Date, autoAfter?: Date): {sql: string; params: (string | number | null)[]} {
+    const sql = " AND (last_location IS NULL OR json_extract(last_location, '$.at') <= ? OR json_extract(last_location, '$.at') > MAX(?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))"
+    const params = [location.at.toISOString(), now.toISOString()]
+    return autoAfter ? {sql: sql + " AND (last_auto_location_at IS NULL OR last_auto_location_at <= ?)", params: [...params, autoAfter.toISOString()]} : {sql, params}
+}
+
+export function locationAddressCondition(location: GeoLocation): {sql: string; params: (string | number | null)[]} {
+    return {
+        sql: " AND json_extract(last_location, '$.at') = ? AND json_extract(last_location, '$.latitude') = ? AND json_extract(last_location, '$.longitude') = ? AND json_extract(last_location, '$.accuracyMeters') = ?",
+        params: [location.at.toISOString(), location.latitude, location.longitude, location.accuracyMeters]
     }
 }
 
@@ -432,6 +456,7 @@ export interface DevicePatch {
     lastSeenAt?: Date | null
     lastHeartbeat?: DeviceHeartbeatInfo | null
     lastLocation?: GeoLocation | null
+    lastAutoLocationAt?: Date | null
     locationRequestedAt?: Date | null
     lastSsid?: string | null
     apps?: InstalledApp[]
@@ -484,6 +509,7 @@ export function deviceSet(patch: DevicePatch): {sql: string; params: (string | n
     if (patch.lastLocation !== undefined) {
         assign("last_location", patch.lastLocation ? locationToJson(patch.lastLocation) : null, columns, params)
     }
+    assign("last_auto_location_at", dateColumn(patch.lastAutoLocationAt), columns, params)
     assign("location_requested_at", dateColumn(patch.locationRequestedAt), columns, params)
     assign("last_ssid", patch.lastSsid, columns, params)
     if (patch.apps) {
