@@ -2,7 +2,11 @@
 import type {Messages} from "../en"
 
 const dashboard: Messages["dashboard"] = {
-    privacy: {title: "Privatsphäre-Modus", note: "Deaktiviert die automatische Standorterfassung und speichert nur Kopplungs-, Schutz- und Extrazeit-Ereignisse im Verlauf. Der Standort kann weiterhin manuell angefordert werden."},
+    privacy: {
+        autoLocationPlan: "Automatische Standortverfolgung erfordert Plus oder Max.",
+        title: "Privatsphäre-Modus",
+        note: "Deaktiviert die automatische Standorterfassung und speichert nur Kopplungs-, Schutz- und Extrazeit-Ereignisse im Verlauf. Der Standort kann weiterhin manuell angefordert werden."
+    },
     actions: {
         save: "Speichern",
         cancel: "Abbrechen",
@@ -366,6 +370,8 @@ const dashboard: Messages["dashboard"] = {
             devicePairedModel: "Gerät gekoppelt ({model})",
             deviceRemoved: "Gerät entfernt",
             deviceRemovedBy: "Gerät von {by} entfernt",
+            automatic: "Automatisch",
+            requested: "Angefordert",
             locationUpdated: "Standort gemeldet",
             locationUpdatedAuto: "Standort automatisch gemeldet",
             anApp: "eine App",

@@ -180,6 +180,7 @@ const site: Messages["site"] = {
         vatNote: "Preise inkl. MwSt., sofern anfallend. Dein Abo verwaltest oder kündigst du auf der Familienseite im Dashboard."
     },
     plans: {
+        autoLocation: "Automatische Standortverfolgung (Plus und Max)",
         parents: {one: "{count} Konto für Erziehungsberechtigte", other: "{count} verknüpfte Konten für Erziehungsberechtigte"},
         children: {one: "{count} Kind", other: "{count} Kinder"},
         devices: {one: "{count} Gerät pro Kind", other: "{count} Geräte pro Kind"},

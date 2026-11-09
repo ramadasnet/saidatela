@@ -112,6 +112,7 @@ export interface InstalledApp {
 }
 
 export interface GeoLocation {
+    address?: string
     latitude: number
     longitude: number
     accuracyMeters: number

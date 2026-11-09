@@ -6,7 +6,7 @@ import {weekdays, type ChildConfig, type ChildDocument, type DeviceDocument, typ
 import type {Doc} from "~~/shared/types/domain"
 import {disableHoliday} from "../../data/records"
 import {expireHoliday} from "../children/config"
-import {isDeviceEntitled, schedulesForPlan} from "../family/entitlement"
+import {isDeviceEntitled, schedulesForPlan, planLimits} from "../family/entitlement"
 import {getUsage} from "../usage/usage"
 import {deviceConfigForState, settleAllowAllApps} from "./allow-apps"
 import {getBonusStatus} from "../children/bonuses"
@@ -94,7 +94,13 @@ export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<C
         window: day.window,
         // Enforce the plan on read: a plan without custom schedules never ships stored schedules,
         // even when a downgrade has not been pruned yet (for example when a webhook was missed).
-        config: {...config, privacyMode: child.config.privacyMode, schedules: schedulesForPlan(family, config.schedules), extraTimePresets: getSettings().screenTime.extraTimePresets},
+        config: {
+            ...config,
+            privacyMode: child.config.privacyMode,
+            autoLocation: planLimits(family).autoLocation && !child.config.privacyMode,
+            schedules: schedulesForPlan(family, config.schedules),
+            extraTimePresets: getSettings().screenTime.extraTimePresets
+        },
         commands,
         allowAllAppsUntil: allowAllAppsUntil ? allowAllAppsUntil.toISOString() : null,
         guardianCode: guardianCodeParams(device.tokenHash),

@@ -24,6 +24,11 @@ function popupFor(device: DeviceSummary): mapboxgl.Popup {
     const meta = document.createElement("small")
     meta.textContent = `${dateTime(location.at)} · ±${Math.round(location.accuracyMeters)} m`
     content.append(name, document.createElement("br"), child, document.createElement("br"), meta)
+    if (location.address) {
+        const address = document.createElement("div")
+        address.textContent = location.address
+        content.append(address)
+    }
     return new mapboxgl.Popup({offset: 20}).setDOMContent(content)
 }
 

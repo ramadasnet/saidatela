@@ -160,6 +160,7 @@ onBeforeUnmount(() => clearInterval(timer))
                     <button class="switch" :class="{on: privacy.privacyMode}" type="button" role="switch" :aria-checked="privacy.privacyMode" :aria-label="t('dashboard.privacy.title')" @click="privacy.privacyMode = !privacy.privacyMode" />
                 </div>
                 <p class="card-note">{{ t("dashboard.privacy.note") }}</p>
+                <p v-if="family && !family.limits.autoLocation" class="card-note">{{ t("dashboard.privacy.autoLocationPlan") }}</p>
                 <div class="form-actions">
                     <button class="button button-primary" type="submit" :disabled="busy || !privacyDirty">{{ t("dashboard.actions.save") }}</button>
                     <span v-if="error" class="alert alert-error">{{ error }}</span>

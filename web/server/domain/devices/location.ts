@@ -9,7 +9,8 @@ export function locationTrigger(trigger: "auto" | "manual" | undefined, requeste
 }
 
 // Ignore jitter inside 100 m or the combined uncertainty of the two fixes.
-export function ignoreAutoLocation(privacyMode: boolean, device: Pick<DeviceDocument, "lastAutoLocationAt" | "lastLocation">, location: GeoLocation, now: Date): "privacy_mode" | "throttled" | "not_moved" | null {
+export function ignoreAutoLocation(privacyMode: boolean, device: Pick<DeviceDocument, "lastAutoLocationAt" | "lastLocation">, location: GeoLocation, now: Date, autoLocation = true): "plan" | "privacy_mode" | "throttled" | "not_moved" | null {
+    if (!autoLocation) return "plan"
     if (privacyMode) return "privacy_mode"
     if (device.lastAutoLocationAt && now.getTime() - device.lastAutoLocationAt.getTime() < autoLocationIntervalMs) return "throttled"
     const previous = device.lastLocation

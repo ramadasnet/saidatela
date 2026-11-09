@@ -177,6 +177,7 @@ export default {
         vatNote: "Prices include VAT where applicable. You can manage or cancel your subscription from the family page of the dashboard."
     },
     plans: {
+        autoLocation: "Automatic location tracking (Plus and Max)",
         parents: {one: "{count} guardian account", other: "{count} linked guardian accounts"},
         children: {one: "{count} child", other: "{count} children"},
         devices: {one: "{count} device per child", other: "{count} devices per child"},

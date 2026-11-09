@@ -180,6 +180,7 @@ const site: Messages["site"] = {
         vatNote: "Os preços incluem impostos quando aplicável. Você pode gerenciar ou cancelar sua assinatura na página da família, no painel."
     },
     plans: {
+        autoLocation: "Localização automática (Plus e Max)",
         parents: {one: "{count} conta de responsável", other: "{count} contas de responsáveis vinculadas"},
         children: {one: "{count} criança", other: "{count} crianças"},
         devices: {one: "{count} dispositivo por criança", other: "{count} dispositivos por criança"},

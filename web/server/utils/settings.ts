@@ -29,6 +29,7 @@ const planSchema = z.object({
     children: int.min(1),
     devicesPerChild: int.min(1),
     customSchedules: bool,
+    autoLocation: bool.default(false),
     mcp: bool,
     priceEur: z.coerce.number().min(0),
     creemProductId: str.default("")
@@ -144,6 +145,7 @@ export const settingsSchema = z.object({
         projectId: str,
         serviceAccount: str
     }),
+    geocoding: z.object({googleApiKey: str}).default({googleApiKey: ""}),
     mapbox: z.object({
         token: str,
         style: str

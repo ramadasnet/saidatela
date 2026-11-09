@@ -6,6 +6,7 @@ const fix = {latitude: 0, longitude: 0, accuracyMeters: 10, at: now}
 const moved = {...fix, latitude: 0.002}
 
 test("automatic reports require privacy off, elapsed quota and meaningful movement", () => {
+    expect(ignoreAutoLocation(false, {}, fix, now, false)).toBe("plan")
     expect(ignoreAutoLocation(false, {}, fix, now)).toBeNull()
     expect(ignoreAutoLocation(true, {}, fix, now)).toBe("privacy_mode")
     expect(ignoreAutoLocation(false, {lastLocation: fix}, fix, now)).toBe("not_moved")

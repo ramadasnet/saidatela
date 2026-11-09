@@ -85,6 +85,7 @@ Returned by `GET /api/device/state` and by every `POST /api/device/heartbeat`. T
     "window": {"start": "08:00", "end": "21:00"},
     "config": {
         "privacyMode": false,
+        "autoLocation": true,
         "dailyLimitMinutes": {"mon": 120, "tue": 120, "wed": 120, "thu": 120, "fri": 180, "sat": 240, "sun": 240},
         "windows": {
             "mon": {"start": "08:00", "end": "21:00"},
@@ -138,6 +139,7 @@ Field semantics:
 - `config.system`: `settingsBlocked` blocks the OS Settings app, `storeBlocked` blocks Play Store / App Store.
 - `config.nextDns`: when enabled the device must route DNS through the NextDNS encrypted endpoint for the given code (`https://dns.nextdns.io/<code>` for DoH, `<code>.dns.nextdns.io` for DoT). When disabled or `null`, remove the DNS override.
 - `config.bonuses`: the [time bonuses](#time-bonuses) the guardians configured, or `null` when the child has none.
+- `config.autoLocation` is true only when the effective plan (Plus or Max) allows automatic tracking and privacy mode is off. Clients must start/stop automatic collection on every state using this flag. Free accounts retain manual requests but cannot automatically track location.
 - `config.privacyMode` defaults to false. When true, clients must stop automatic location collection (not merely uploads) and should not send Wi-Fi or VPN events. Manual locate commands still work. The server stores only device pairing/removal, protection pause/restart and extra-time/bonus events in the timeline; notifications and emails are unaffected. This setting applies even to devices not covered by the plan.
 - `config.schedules`: while a schedule is active (weekday in `days` and current time within `start`-`end`), `block_all` blocks every app, `allow_only` allows only the listed `apps` (still consuming allowance). Schedules override `allow_always` policies, but an app with the `block` policy stays blocked even when listed in an `allow_only` schedule, and schedules never override the time of day window. The numbered precedence list below is authoritative.
 - `allowAllAppsUntil`: ISO instant, or `null`. `config` is always the real child rules, including while this window is open. Until the instant, clients lift `block` app policies, schedules and `storeBlocked`, and clients that keep their own block selections (iOS Screen Time tokens) skip those selections. `settingsBlocked`, the daily limit and the time-of-day window still apply. When the instant passes, the device enforces the cached `config` again without waiting for the next refresh, including while offline.
@@ -244,12 +246,14 @@ Response `200` `{"count": 41, "installed": ["com.new.app"]}`. The dashboard uses
 ### `POST /api/device/location`
 
 ```json
-{"latitude": 52.52, "longitude": 13.405, "accuracyMeters": 12.5, "at": "2026-09-16T19:00:00.000Z", "trigger": "manual"}
+{"latitude": 52.52, "longitude": 13.405, "accuracyMeters": 12.5, "at": "2026-09-16T19:00:00.000Z", "trigger": "manual", "address": "Example Street 12, Berlin"}
 ```
 
 Response `200` `{"ok": true}`. Optional `trigger` is `"manual"` for a locate command or `"auto"` for background updates. Legacy reports without a trigger are manual only while a location request is at most 10 minutes old; otherwise they are auto. A manual report clears the outstanding request, independently of command acknowledgement, always updates the map and bypasses movement and time limits.
 
-Automatic reports are accepted at most once per 5 minutes per device (server receipt time), only when the distance from the last accepted location is greater than `max(100 metres, previous accuracyMeters + new accuracyMeters)`. The first fix needs no movement comparison. Manual fixes do not consume the automatic quota. Ignored auto reports return `200` `{"ok": true, "ignored": true, "reason": "privacy_mode"}` (or `"throttled"` / `"not_moved"`); do not retry them. They do not update the map or timeline. Accepted reports record `location_updated` with `data.trigger` (`auto` or `manual`); privacy mode suppresses both timeline entries but still permits manual map updates.
+Optional `address` is trimmed and limited to 200 characters. Clients should supply street name, number and city using free on-device reverse geocoding when supported. If absent or empty, the server tries Mapbox v6 reverse geocoding, then Google Geocoding API; unconfigured providers are skipped. Each request times out after 4 seconds. Failures never reject a location report. The address is stored in `lastLocation.address` and `location_updated.data.address` and displayed in the timeline and map. Latitude, longitude and accuracy remain stored alongside the address in both `lastLocation` and the event data; the address never replaces coordinates. Configure `mapbox.token` and optional `geocoding.googleApiKey` in server settings. Provider usage may incur costs under their respective plans.
+
+Automatic reports require Plus or Max; Free reports return `200` `{"ok": true, "ignored": true, "reason": "plan"}` before geocoding. Automatic reports are accepted at most once per 5 minutes per device (server receipt time), only when the distance from the last accepted location is greater than `max(100 metres, previous accuracyMeters + new accuracyMeters)`. The first fix needs no movement comparison. Manual fixes do not consume the automatic quota. Ignored auto reports return `200` `{"ok": true, "ignored": true, "reason": "privacy_mode"}` (or `"throttled"` / `"not_moved"`); do not retry them. They do not update the map or timeline. Accepted reports record `location_updated` with `data.trigger` (`auto` or `manual`); privacy mode suppresses both timeline entries but still permits manual map updates.
 
 Clients must apply the same five-minute and movement limits before uploading, using low-power OS significant-change/passive/fused balanced-power location APIs. Avoid continuous GPS, short polling and wake locks; suspend automatic subscriptions in privacy mode. Acquire a fresh one-shot fix for manual requests regardless of the automatic quota.
 

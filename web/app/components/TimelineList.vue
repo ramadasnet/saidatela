@@ -100,7 +100,7 @@ function describe(event: TimelineEvent): string {
         case "device_removed":
             return by ? t("dashboard.timeline.events.deviceRemovedBy", {by}) : t("dashboard.timeline.events.deviceRemoved")
         case "location_updated":
-            return t(data.trigger === "auto" ? "dashboard.timeline.events.locationUpdatedAuto" : "dashboard.timeline.events.locationUpdated")
+            return typeof data.address === "string" && data.address ? data.address : t(data.trigger === "auto" ? "dashboard.timeline.events.locationUpdatedAuto" : "dashboard.timeline.events.locationUpdated")
         case "app_blocked": {
             const app = String(data.name || data.appId || t("dashboard.timeline.events.anApp"))
             return by ? t("dashboard.timeline.events.appBlockedBy", {app, by}) : t("dashboard.timeline.events.appBlocked", {app})
@@ -134,6 +134,7 @@ const resumedKeys: Record<string, MessageKey> = {
                         <div>
                             <strong v-if="showChild && childNames?.[event.childId]">{{ childNames[event.childId] }} · </strong>
                             <span>{{ describe(event) }}</span>
+                            <small v-if="event.type === 'location_updated' && event.data?.address"> · {{ t(event.data.trigger === "auto" ? "dashboard.timeline.events.automatic" : "dashboard.timeline.events.requested") }}</small>
                         </div>
                         <time :datetime="event.at" :title="dateTime(event.at)"
                             >{{ new Date(event.at).toLocaleTimeString(locale, {hour: "2-digit", minute: "2-digit"}) }}<template v-if="event.deviceName"> · {{ event.deviceName }}</template></time

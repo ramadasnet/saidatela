@@ -6,7 +6,10 @@ export const planIds: PlanId[] = ["free", "plus", "max"]
 
 // What a plan allows, translated with `t`, used by the pricing page. `included` is false for the
 // features the plan lacks.
-export function planFeatureList(limits: {parents: number; children: number; devicesPerChild: number; customSchedules: boolean; mcp: boolean}, t: (key: MessageKey, params?: MessageParams) => string): {text: string; included: boolean}[] {
+export function planFeatureList(
+    limits: {parents: number; children: number; devicesPerChild: number; customSchedules: boolean; autoLocation: boolean; mcp: boolean},
+    t: (key: MessageKey, params?: MessageParams) => string
+): {text: string; included: boolean}[] {
     return [
         {text: t("site.plans.parents", {count: limits.parents}), included: true},
         {text: t("site.plans.children", {count: limits.children}), included: true},
@@ -15,7 +18,8 @@ export function planFeatureList(limits: {parents: number; children: number; devi
         {text: t(limits.mcp ? "site.plans.mcp" : "site.plans.noMcp"), included: limits.mcp},
         {text: t("site.plans.crossPlatform"), included: true},
         {text: t("site.plans.core"), included: true},
-        {text: t("site.plans.location"), included: true}
+        {text: t("site.plans.location"), included: true},
+        {text: t("site.plans.autoLocation"), included: limits.autoLocation}
     ]
 }
 

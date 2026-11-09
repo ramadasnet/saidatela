@@ -42,7 +42,7 @@ export function effectivePlan(family: Pick<FamilyDocument, "plan" | "creemSubscr
 // Public limits payload for one plan, with the live Creem price when it was loaded.
 function limitsForPlan(id: PlanId): PlanLimits {
     const plan = getSettings().plans[id]
-    return {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, mcp: plan.mcp, priceEur: planPriceEur(id, plan.priceEur)}
+    return {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, autoLocation: plan.autoLocation, mcp: plan.mcp, priceEur: planPriceEur(id, plan.priceEur)}
 }
 
 // Public limits payload for a family.

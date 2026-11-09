@@ -104,6 +104,7 @@
             "children": 1,
             "devicesPerChild": 1,
             "customSchedules": false,
+            "autoLocation": false,
             "mcp": false,
             "priceEur": 0
         },
@@ -113,6 +114,7 @@
             "children": 2,
             "devicesPerChild": 2,
             "customSchedules": true,
+            "autoLocation": true,
             "mcp": false,
             "priceEur": 39,
             "creemProductId": ""
@@ -123,6 +125,7 @@
             "children": 10,
             "devicesPerChild": 10,
             "customSchedules": true,
+            "autoLocation": true,
             "mcp": true,
             "priceEur": 59,
             "creemProductId": ""
@@ -162,6 +165,9 @@
         "projectId": "",
         // Service account JSON (stringified) or a path to the JSON file.
         "serviceAccount": ""
+    },
+    "geocoding": {
+        "googleApiKey": ""
     },
     "mapbox": {
         "token": "",
