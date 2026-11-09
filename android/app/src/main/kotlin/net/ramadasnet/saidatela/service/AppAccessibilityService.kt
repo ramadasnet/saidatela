@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.os.Build
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.data.model.DeviceEvent
@@ -18,16 +19,19 @@ class AppAccessibilityService : AccessibilityService() {
 
     private val graph = AppGraph
     private var lastGuardCheckAt = 0L
+    private var lastWindowScanAt = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         graph.foreground.accessibilityConnected = true
         graph.enforcement.homeAction = { performGlobalAction(GLOBAL_ACTION_HOME) }
+        refreshVisibleWindows(force = true)
         Log.i(TAG, "Accessibility service connected")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        refreshVisibleWindows(force = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
         val packageName = event.packageName?.toString() ?: return
 
         when (event.eventType) {
@@ -54,6 +58,7 @@ class AppAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         graph.foreground.accessibilityConnected = false
+        graph.foreground.updateVisible(emptySet())
         graph.enforcement.homeAction = null
         if (graph.isInitialized && graph.secureStore.isPaired && !graph.permissions.isAccessibilityEnabled()) {
             graph.scope.launch {
@@ -66,6 +71,28 @@ class AppAccessibilityService : AccessibilityService() {
             }
         }
         super.onDestroy()
+    }
+
+    /**
+     * Publishes the packages of every visible application window (requires flagRetrieveInteractiveWindows,
+     * already set). On phones this is usually just the foreground app; on multi-window devices (split screen,
+     * picture-in-picture, Googlebook desktop windowing) it also covers apps that stay visible without focus, so
+     * enforcement and usage counting cannot be bypassed by leaving a window open next to another app.
+     * Throttled on content changes: those fire constantly while a screen updates.
+     */
+    private fun refreshVisibleWindows(force: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastWindowScanAt < WINDOW_SCAN_THROTTLE_MILLIS) return
+        lastWindowScanAt = now
+        val packages = try {
+            windows
+                ?.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                ?.mapNotNull { it.root?.packageName?.toString() }
+                ?.toSet()
+        } catch (error: Exception) {
+            null
+        }
+        if (packages != null) graph.foreground.updateVisible(packages)
     }
 
     /** Bounces protected Settings screens (device admin, app info, accessibility toggle) while protection is active. */
@@ -98,5 +125,6 @@ class AppAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "AppAccessibility"
         private const val GUARD_THROTTLE_MILLIS = 400L
+        private const val WINDOW_SCAN_THROTTLE_MILLIS = 400L
     }
 }
