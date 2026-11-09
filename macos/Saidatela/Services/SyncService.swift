@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 import SaidatelaCore
 
 /// Pairing, heartbeats, queued reports, commands and unlinking. macOS has no push channel, so commands and
@@ -9,6 +10,7 @@ final class SyncService {
     private let log = CoreLog(category: "Sync")
     private var timer: Timer?
     private var isSyncing = false
+    private var automaticLocationSending = false
     private static let guardEnabledKey = "saidatela.mac.guardWasEnabled"
 
     init(model: AppModel) {
@@ -111,7 +113,8 @@ final class SyncService {
         let protection = store.deviceState.map { ProtectionResolver.resolve(server: $0.protection, local: store.localProtection, now: now).report }
         let missing = await missingPermissions()
         model.missingPermissions = missing
-        return HeartbeatRequest(date: ledger.date, usedSecondsToday: ledger.usedSeconds, foregroundApp: model.enforcer.foregroundAppId, batteryLevel: DeviceInfoProvider.batteryLevel, network: model.network.networkInfo, vpn: model.network.vpnInfo, protection: protection, appVersion: AppSettings.appVersion, osVersion: DeviceInfoProvider.osVersion, missingPermissions: missing)
+        let privacyMode = store.deviceState?.config.privacyMode == true
+        return HeartbeatRequest(date: ledger.date, usedSecondsToday: ledger.usedSeconds, foregroundApp: model.enforcer.foregroundAppId, batteryLevel: DeviceInfoProvider.batteryLevel, network: privacyMode ? nil : model.network.networkInfo, vpn: privacyMode ? nil : model.network.vpnInfo, protection: protection, appVersion: AppSettings.appVersion, osVersion: DeviceInfoProvider.osVersion, missingPermissions: missing)
     }
 
     /// Permission keys shown on the dashboard device card (`dashboard.devices.permissions.*`).
@@ -146,6 +149,7 @@ final class SyncService {
         let now = Date()
         let clock = FamilyClock(identifier: state.timezone)
         store.deviceState = state
+        model.location.reconcileAutomaticTracking()
         let ledger = (store.usageLedger ?? UsageLedger(date: clock.localDate(now))).rolled(to: clock.localDate(now))
         store.usageLedger = ledger.synced(with: state.allowance, reportedUsage: reportedUsage)
         model.refresh()
@@ -198,11 +202,28 @@ final class SyncService {
     private func locate() async -> AckRequest {
         do {
             let fix = try await model.location.requestOneShot()
-            try await model.api.sendLocation(LocationService.request(from: fix))
-            model.store.lastLocationReportAt = Date()
+            try await model.api.sendLocation(LocationService.request(from: fix, trigger: "manual"))
             return .ok
         } catch {
             return .failed(error.localizedDescription)
+        }
+    }
+
+    /// Applies the shared interval and movement guard before sending an automatic fix.
+    func sendAutomaticLocation(_ fix: CLLocation) async {
+        guard model.isPaired, model.store.deviceState?.config.privacyMode != true, model.location.isAuthorized, !automaticLocationSending else { return }
+        let now = Date()
+        let accuracy = max(0, fix.horizontalAccuracy)
+        guard AutoLocationGuard.shouldSend(now: now, previous: model.store.lastAutoLocation, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude, accuracyMeters: accuracy) else { return }
+        automaticLocationSending = true
+        defer { automaticLocationSending = false }
+        do {
+            try await model.api.sendLocation(LocationService.request(from: fix, trigger: "auto"))
+            model.store.lastAutoLocation = AutoLocationFix(at: now, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude, accuracyMeters: accuracy)
+        } catch APIError.unauthorized {
+            await unlink()
+        } catch {
+            log.warning("Automatic location report failed: \(error.localizedDescription)")
         }
     }
 
@@ -238,7 +259,15 @@ final class SyncService {
                 break
             }
         }
-        let events = store.pendingEvents
+        let pendingEvents = store.pendingEvents
+        let privacyMode = store.deviceState?.config.privacyMode == true
+        if privacyMode {
+            let suppressed = pendingEvents.filter { $0.type == .wifiConnected || $0.type == .vpnConnected }
+            if !suppressed.isEmpty {
+                try? store.removeEvents(withIds: Set(suppressed.map(\.id)))
+            }
+        }
+        let events = privacyMode ? pendingEvents.filter { $0.type != .wifiConnected && $0.type != .vpnConnected } : pendingEvents
         guard !events.isEmpty else { return }
         do {
             let response = try await model.api.sendEvents(events)

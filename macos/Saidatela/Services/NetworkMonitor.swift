@@ -51,14 +51,14 @@ final class NetworkMonitor {
         }
         let vpnActive = path.status == .satisfied && tunnel != nil
         vpnInfo = VpnInfo(active: vpnActive, name: tunnel?.name)
-        if vpnActive && !vpnWasActive {
+        if vpnActive && !vpnWasActive && store.deviceState?.config.privacyMode != true {
             queue(DeviceEvent(type: .vpnConnected, data: DeviceEventData(name: tunnel?.name ?? "VPN")))
         }
         vpnWasActive = vpnActive
         // CoreWLAN only returns the SSID while the app has location permission.
         let ssid = type == "wifi" ? CWWiFiClient.shared().interface()?.ssid() : nil
         networkInfo = NetworkInfo(type: type, ssid: ssid)
-        if let ssid = ssid, !ssid.isEmpty, ssid != store.lastReportedSSID {
+        if let ssid = ssid, !ssid.isEmpty, ssid != store.lastReportedSSID, store.deviceState?.config.privacyMode != true {
             queue(DeviceEvent(type: .wifiConnected, data: DeviceEventData(ssid: ssid)))
             store.lastReportedSSID = ssid
         }

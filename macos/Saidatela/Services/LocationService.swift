@@ -2,7 +2,7 @@ import CoreLocation
 import Foundation
 import SaidatelaCore
 
-/// Core Location wrapper: permission and one-shot fixes for the `locate` command.
+/// Core Location wrapper: low-power automatic tracking and one-shot fixes for the `locate` command.
 @MainActor
 final class LocationService: NSObject, CLLocationManagerDelegate {
     enum LocationError: LocalizedError {
@@ -19,14 +19,19 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     private let manager = CLLocationManager()
     private let timeout: TimeInterval
+    private let autoTrackingAllowed: () -> Bool
     private var continuation: CheckedContinuation<CLLocation, Error>?
     private var timeoutTask: Task<Void, Never>?
+    private var monitoringSignificantChanges = false
+    var onAutomaticLocation: ((CLLocation) -> Void)?
 
-    init(timeout: TimeInterval) {
+    init(timeout: TimeInterval, autoTrackingAllowed: @escaping () -> Bool) {
         self.timeout = timeout
+        self.autoTrackingAllowed = autoTrackingAllowed
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.distanceFilter = 100
     }
 
     var isAuthorized: Bool {
@@ -36,6 +41,23 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     var isUndetermined: Bool {
         return manager.authorizationStatus == .notDetermined
+    }
+
+    /// Starts or stops low-power significant-change monitoring for the current cached state and permission.
+    func reconcileAutomaticTracking() {
+        let shouldMonitor = autoTrackingAllowed() && isAuthorized
+        if shouldMonitor && !monitoringSignificantChanges {
+            manager.startMonitoringSignificantLocationChanges()
+            monitoringSignificantChanges = true
+        } else if !shouldMonitor && monitoringSignificantChanges {
+            stopAutomaticTracking()
+        }
+    }
+
+    func stopAutomaticTracking() {
+        guard monitoringSignificantChanges else { return }
+        manager.stopMonitoringSignificantLocationChanges()
+        monitoringSignificantChanges = false
     }
 
     func requestAuthorization() {
@@ -48,6 +70,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         continuation?.resume(throwing: CancellationError())
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
+            manager.desiredAccuracy = kCLLocationAccuracyBest
             manager.requestLocation()
             timeoutTask = Task { [weak self, timeout] in
                 try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
@@ -56,23 +79,34 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    static func request(from location: CLLocation) -> LocationRequest {
-        return LocationRequest(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, accuracyMeters: location.horizontalAccuracy, at: location.timestamp)
+    static func request(from location: CLLocation, trigger: String = "manual") -> LocationRequest {
+        return LocationRequest(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, accuracyMeters: max(0, location.horizontalAccuracy), at: location.timestamp, trigger: trigger)
     }
 
     private func finish(_ result: Result<CLLocation, Error>) {
         timeoutTask?.cancel()
         timeoutTask = nil
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         continuation?.resume(with: result)
         continuation = nil
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
-        Task { @MainActor in self.finish(.success(location)) }
+        Task { @MainActor in
+            if self.continuation != nil {
+                self.finish(.success(location))
+            } else {
+                self.onAutomaticLocation?(location)
+            }
+        }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor in self.finish(.failure(error)) }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in self.reconcileAutomaticTracking() }
     }
 }

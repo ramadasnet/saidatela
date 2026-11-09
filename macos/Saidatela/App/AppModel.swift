@@ -63,7 +63,10 @@ final class AppModel: ObservableObject {
         self.store = store
         self.keychain = keychain
         api = APIClient(userAgent: "Saidatela-macOS", baseURL: { store.apiBaseURL ?? fallback }, token: { keychain.deviceToken })
-        location = LocationService(timeout: settings.locationTimeout)
+        location = LocationService(timeout: settings.locationTimeout, autoTrackingAllowed: { [weak store, weak keychain] in
+            guard keychain?.deviceToken != nil else { return false }
+            return !(store?.deviceState?.config.privacyMode ?? false)
+        })
         network = NetworkMonitor(store: store)
         nextDns = NextDnsService(store: store)
     }
@@ -71,10 +74,17 @@ final class AppModel: ObservableObject {
     /// Launch: restores the cached state and resumes enforcement when paired.
     func start() {
         refresh()
+        location.reconcileAutomaticTracking()
         if isPaired { startServices() }
     }
 
     func startServices() {
+        location.onAutomaticLocation = { [weak self] fix in
+            Task { @MainActor in
+                await self?.sync.sendAutomaticLocation(fix)
+            }
+        }
+        location.reconcileAutomaticTracking()
         backgroundGuard.register()
         network.start()
         enforcer.start()
@@ -83,6 +93,7 @@ final class AppModel: ObservableObject {
 
     func stopServices() {
         enforcer.stop()
+        location.stopAutomaticTracking()
     }
 
     /// Republishes the persisted state for the views.
