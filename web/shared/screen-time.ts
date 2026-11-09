@@ -51,6 +51,7 @@ export function defaultChildConfig(dailyLimitMinutes: number, window: ClockWindo
     return {
         dailyLimitMinutes: Object.fromEntries(days.map((day) => [day, dailyLimitMinutes])) as Record<Weekday, number | null>,
         windows: Object.fromEntries(days.map((day) => [day, {...window}])) as Record<Weekday, ClockWindow | null>,
+        privacyMode: false,
         holiday: null,
         apps: [],
         system: {settingsBlocked: false, storeBlocked: false},

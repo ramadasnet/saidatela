@@ -23,6 +23,8 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 - App policies (always allow / always block), Settings and store blocking, NextDNS encrypted DNS.
 - Schedules (allow only specific apps, or block everything) per weekday and time range.
 - Holiday mode with its own limits between two dates, disabled automatically afterwards.
+- Per-child privacy mode disables automatic location collection and keeps only pairing, protection and extra-time timeline events. Manual location requests remain available.
+- Battery-friendly automatic location updates when the device moves, at most once every five minutes, shown on the timeline.
 - Location requests shown on a map, and a timeline of app installs, Wi-Fi networks, VPNs, protection pauses, extra time and time bonuses.
 - Guardian codes (time based, like 2FA) from the dashboard to pause protection, verified offline on the device, with mandatory auto reactivation after 10 minutes, 1 hour or 24 hours and a dashboard notification.
 - Plans: Free (1 parent, 1 child, 1 device, no custom schedules), Plus (2 parents, 2 children, 2 devices per child, 39 EUR/year), Max (3 parents, 10 children, 10 devices per child, MCP server for AI assistants, 59 EUR/year), billed through Creem (merchant of record).

@@ -3,7 +3,7 @@ import type {TimelineEvent} from "~~/shared/types/api"
 import type {EventDocument, EventType} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
-import {deviceNames, insertEvent, insertEvents, listEvents} from "../../data/records"
+import {deviceNames, getChild, insertEvent, insertEvents, listEvents} from "../../data/records"
 import {isUniqueViolation} from "../../data/sql"
 import logger from "../../utils/logger"
 
@@ -14,8 +14,17 @@ export interface EventInput {
     deviceId?: string
 }
 
+// Privacy mode keeps only protection, pairing and extra-time events.
+export function privacyAllowsEvent(privacyMode: boolean, type: EventType): boolean {
+    return !privacyMode || ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "bonus_used"].includes(type)
+}
+
 // Store one or more events for a child.
 export async function recordEvents(familyId: string, childId: string, inputs: EventInput[]): Promise<number> {
+    if (inputs.length) {
+        const child = await getChild(childId)
+        inputs = inputs.filter((input) => privacyAllowsEvent(child?.config.privacyMode ?? false, input.type))
+    }
     if (inputs.length === 0) {
         return 0
     }
@@ -35,6 +44,8 @@ export async function recordEvent(familyId: string, childId: string, input: Even
 // duplicates, so retries after a failure can repair the timeline without ever writing the event
 // twice. Returns whether this call wrote the event.
 export async function recordEventOnce(familyId: string, childId: string, input: EventInput, dedupeKey: string): Promise<boolean> {
+    const child = await getChild(childId)
+    if (!privacyAllowsEvent(child?.config.privacyMode ?? false, input.type)) return false
     const now = new Date()
     try {
         await insertEvent({_id: createId(), familyId, childId, deviceId: input.deviceId, type: input.type, data: input.data ?? {}, at: input.at ?? now, createdAt: now, dedupeKey})

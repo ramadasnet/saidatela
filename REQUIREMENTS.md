@@ -28,6 +28,8 @@ The following features must be made available:
     - Block all apps.
 - A special holiday mode can be activated. It allows setting a start and end date, and a different screen time allowance and time of the day allowances. The holiday mode is deactivated automatically once the set end date has passed.
 - Parents can trigger a location request which will show on a map where the device of a child is right now.
+- Per-child Privacy mode disables automatic location collection and limits the timeline to pairing/removal, protection pause/restart and extra time (guardian grants and weekly/monthly bonuses). Manual location requests remain available.
+- With privacy mode off, battery-friendly automatic location updates appear in the timeline, at most once every five minutes and only after movement beyond 100 metres or the combined accuracy of the fixes, whichever is larger.
 - Parents can view a timeline of actions of their child devices. The following actions should be tracked:
     - App is installed
     - Wifi is connected (shows the connection name). If the wifi disconnects and connects to the same network again, this does not trigger a new event.

@@ -38,6 +38,17 @@ const addingDevice = ref(false)
 const {busy, error, run} = useApiAction()
 // Local profile buffer: only follows the store copy while untouched, so the 60s poll cannot reset it mid-typing.
 const {form: settings, dirty: settingsDirty, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: child.value?.name ?? "", color: child.value?.color ?? ""}))
+const {form: privacy, dirty: privacyDirty, saved: privacySaved, reset: resetPrivacy} = useFormSync(() => ({privacyMode: child.value?.config.privacyMode ?? false}))
+watch(childId, () => resetPrivacy())
+
+async function savePrivacy() {
+    const sent = {...privacy.value}
+    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: {config: sent}}))
+    if (updated) {
+        children.upsert(updated)
+        privacySaved(sent)
+    }
+}
 // The page component is reused across /dashboard/children/:id. A dirty profile must not follow the route.
 watch(childId, () => resetSettings())
 
@@ -143,6 +154,17 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
 
         <div v-else-if="tab === 'settings'" class="grid grid-2">
+            <form class="card" @submit.prevent="savePrivacy">
+                <div class="card-header">
+                    <h3>{{ t("dashboard.privacy.title") }}</h3>
+                    <button class="switch" :class="{on: privacy.privacyMode}" type="button" role="switch" :aria-checked="privacy.privacyMode" :aria-label="t('dashboard.privacy.title')" @click="privacy.privacyMode = !privacy.privacyMode" />
+                </div>
+                <p class="card-note">{{ t("dashboard.privacy.note") }}</p>
+                <div class="form-actions">
+                    <button class="button button-primary" type="submit" :disabled="busy || !privacyDirty">{{ t("dashboard.actions.save") }}</button>
+                    <span v-if="error" class="alert alert-error">{{ error }}</span>
+                </div>
+            </form>
             <form class="card" @submit.prevent="saveSettings">
                 <div class="card-header">
                     <h3>{{ t("dashboard.child.profile") }}</h3>

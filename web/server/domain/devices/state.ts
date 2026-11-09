@@ -18,6 +18,7 @@ import {getSettings} from "../../utils/settings"
 
 // Configuration that restricts nothing, sent to devices the family's plan does not cover.
 const unrestrictedConfig: ChildConfig = {
+    privacyMode: false,
     dailyLimitMinutes: Object.fromEntries(weekdays.map((day) => [day, null])) as ChildConfig["dailyLimitMinutes"],
     windows: Object.fromEntries(weekdays.map((day) => [day, null])) as ChildConfig["windows"],
     holiday: null,
@@ -93,7 +94,7 @@ export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<C
         window: day.window,
         // Enforce the plan on read: a plan without custom schedules never ships stored schedules,
         // even when a downgrade has not been pruned yet (for example when a webhook was missed).
-        config: {...config, schedules: schedulesForPlan(family, config.schedules), extraTimePresets: getSettings().screenTime.extraTimePresets},
+        config: {...config, privacyMode: child.config.privacyMode, schedules: schedulesForPlan(family, config.schedules), extraTimePresets: getSettings().screenTime.extraTimePresets},
         commands,
         allowAllAppsUntil: allowAllAppsUntil ? allowAllAppsUntil.toISOString() : null,
         guardianCode: guardianCodeParams(device.tokenHash),

@@ -100,7 +100,7 @@ function describe(event: TimelineEvent): string {
         case "device_removed":
             return by ? t("dashboard.timeline.events.deviceRemovedBy", {by}) : t("dashboard.timeline.events.deviceRemoved")
         case "location_updated":
-            return t("dashboard.timeline.events.locationUpdated")
+            return t(data.trigger === "auto" ? "dashboard.timeline.events.locationUpdatedAuto" : "dashboard.timeline.events.locationUpdated")
         case "app_blocked": {
             const app = String(data.name || data.appId || t("dashboard.timeline.events.anApp"))
             return by ? t("dashboard.timeline.events.appBlockedBy", {app, by}) : t("dashboard.timeline.events.appBlocked", {app})

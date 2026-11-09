@@ -47,6 +47,7 @@ export const bonusesSchema = z
 
 // Full configuration document. Every part is optional so the dashboard can patch sections independently.
 export const childConfigPatchSchema = z.object({
+    privacyMode: z.boolean().optional(),
     dailyLimitMinutes: perWeekday(limitSchema).optional(),
     windows: perWeekday(windowSchema).optional(),
     holiday: holidaySchema.optional(),
