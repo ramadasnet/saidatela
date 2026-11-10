@@ -16,7 +16,7 @@ const iosOnly = computed(() => props.child.devices.length > 0 && props.child.dev
 const settingsAppIds = new Set(["com.android.settings", "com.samsung.android.settings", "systemsettings.exe", "control.exe", "mmc.exe", "regedit.exe", "systempropertiesadvanced.exe", "com.apple.systempreferences", "com.apple.Settings"])
 
 // Editable copy of the policy map, system blocks and NextDNS settings; follows the child only while untouched.
-// Settings apps blocked by an older policy entry turn on the switch, and the entries are dropped on save.
+// Settings apps blocked by an older policy entry turn on the switch, and those entries are dropped on save; allow_always entries are kept.
 function toForm() {
     const settingsPolicies = props.child.config.apps.filter((entry) => settingsAppIds.has(entry.appId))
     return {
@@ -52,6 +52,7 @@ async function save() {
     const entries: AppPolicyEntry[] = Object.entries(form.value.policies)
         .filter(([, policy]) => policy !== "default")
         .map(([appId, policy]) => ({appId, policy: policy as AppPolicyEntry["policy"]}))
+    entries.push(...props.child.config.apps.filter((entry) => settingsAppIds.has(entry.appId) && entry.policy === "allow_always"))
     const sent = JSON.parse(JSON.stringify(form.value))
     const updated = await run(
         () => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {apps: entries, system: form.value.system, nextDns: form.value.nextDns.enabled || form.value.nextDns.code ? form.value.nextDns : null}}}),
