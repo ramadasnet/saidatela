@@ -169,7 +169,7 @@ const site: Messages["site"] = {
         titleEmphasis: "sem surpresas.",
         intro: "Comece grátis com uma criança e um dispositivo. Faça upgrade quando a família crescer. Os planos pagos são cobrados anualmente pela Creem e podem ser cancelados a qualquer momento.",
         promo: "O {plan} é grátis para todas as famílias até {date}",
-        promoTail: "enquanto testamos o {app}. Sem pagamento, é só se cadastrar.",
+        promoTail: "Sem pagamento, é só se cadastrar.",
         mostFamilies: "O preferido das famílias",
         includesMcp: "Inclui MCP",
         perYear: "por ano",
@@ -177,6 +177,10 @@ const site: Messages["site"] = {
         perMonth: "Cerca de {price} por mês",
         startFree: "Comece grátis",
         choose: "Escolher {plan}",
+        yourPlan: "Seu plano",
+        upgradeTo: "Fazer upgrade para o {plan}",
+        switchTo: "Mudar para o {plan}",
+        downgradeTo: "Mudar para o plano {plan}",
         vatNote: "Os preços incluem impostos quando aplicável. Você pode gerenciar ou cancelar sua assinatura na página da família, no painel."
     },
     plans: {

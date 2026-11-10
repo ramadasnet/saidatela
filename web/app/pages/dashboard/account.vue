@@ -113,7 +113,7 @@ async function copyToken() {
                     <button class="switch" :class="{on: account.mcpEnabled}" type="button" role="switch" :aria-checked="account.mcpEnabled" :aria-label="t('dashboard.account.enableMcp')" :disabled="busy" @click="toggleMcp"></button>
                 </div>
                 <div class="form-actions" style="margin-top: 14px">
-                    <NuxtLink class="button button-primary" to="/pricing">{{ t("dashboard.actions.upgrade") }}</NuxtLink>
+                    <NuxtLink class="button button-primary" to="/pricing?highlight=max">{{ t("dashboard.actions.upgrade") }}</NuxtLink>
                 </div>
             </div>
         </div>

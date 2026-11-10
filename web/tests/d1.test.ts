@@ -20,10 +20,13 @@ import {
     insertChild,
     insertDevice,
     insertFamily,
+    insertNotification,
     insertTimeRequest,
     insertUser,
     listAppUsage,
     listFamiliesPendingPromoExpiry,
+    listNotifications,
+    markNotificationsRead,
     promoExpiryClaimLeaseMs,
     releasePromoExpiryClaim,
     updateChild,
@@ -32,8 +35,8 @@ import {
     updateUserProfile,
     upsertAppUsage
 } from "../server/data/records"
-import {closeDatabase, execute, isUniqueViolation, pingDatabase} from "../server/data/sql"
-import {countUnprotectedDevices} from "../server/domain/family/entitlement"
+import {closeDatabase, execute, isUniqueViolation, pingDatabase, purgeExpired} from "../server/data/sql"
+import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
 import {resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
 import {recordEvents, recordEventOnce, childTimeline} from "../server/domain/events/record"
@@ -250,8 +253,7 @@ describe("D1 constraints", () => {
         expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(1)
         expect((await getChild(childId))?.config.schedules).toEqual([])
 
-        // The promo grants the Plus plan (2 children, 2 devices per child): the third paired device on
-        // one child is outside coverage. Pending devices are not paired and do not count.
+        // Fill the effective plan's device allowance; pending devices do not count toward coverage.
         const family = (await getFamily(familyId))!
         const device = (status: "pending" | "active") =>
             insertDevice({
@@ -267,8 +269,9 @@ describe("D1 constraints", () => {
                 createdAt: now,
                 updatedAt: now
             })
-        await device("active")
-        await device("active")
+        for (let index = 0; index < planLimits(family).devicesPerChild; index++) {
+            await device("active")
+        }
         await device("pending")
         expect(await countUnprotectedDevices(family)).toBe(0)
         await device("active")
@@ -344,5 +347,43 @@ describe("heartbeat missingPermissions", () => {
             true
         )
         expect(await countBonusUses(childId, "2026-11-01", "2026-11-30", "2026-11-05")).toEqual({inPeriod: 3, onDate: 2})
+    })
+})
+
+describe("notifications", () => {
+    test("marks only the given ids read, pages with before and purges read after 60 days and unread after 180", async () => {
+        const now = new Date()
+        const familyId = createId()
+        const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000)
+        const add = (id: string, createdAt: Date) => insertNotification({_id: id, familyId, type: "device_paired", title: "Paired", message: "Paired", createdAt})
+        await add("fresh", daysAgo(1))
+        await add("read-recently", daysAgo(100))
+        await add("read-long-ago", daysAgo(101))
+        await add("unread-old", daysAgo(170))
+        await add("unread-expired", daysAgo(181))
+
+        await markNotificationsRead(familyId, daysAgo(10), ["read-recently"])
+        await markNotificationsRead(familyId, daysAgo(61), ["read-long-ago"])
+        await markNotificationsRead(familyId, now, [])
+        expect((await listNotifications(familyId, 10)).filter((notification) => notification.readAt).map((notification) => notification._id)).toEqual(["read-recently", "read-long-ago"])
+        expect((await listNotifications(familyId, 2, daysAgo(1))).map((notification) => notification._id)).toEqual(["read-recently", "read-long-ago"])
+
+        await purgeExpired(now)
+        expect((await listNotifications(familyId, 10)).map((notification) => notification._id)).toEqual(["fresh", "read-recently", "unread-old"])
+    })
+
+    test("pages notifications sharing a timestamp and lists unread ones only", async () => {
+        const familyId = createId()
+        const createdAt = new Date()
+        for (const id of ["tie-a", "tie-b", "tie-c"]) {
+            await insertNotification({_id: id, familyId, type: "device_paired", title: "Paired", message: "Paired", createdAt})
+        }
+        const first = await listNotifications(familyId, 2)
+        expect(first.map((notification) => notification._id)).toEqual(["tie-c", "tie-b"])
+        const next = await listNotifications(familyId, 2, first[1]!.createdAt, first[1]!._id)
+        expect(next.map((notification) => notification._id)).toEqual(["tie-a"])
+
+        await markNotificationsRead(familyId, new Date(), ["tie-c", "tie-b"])
+        expect((await listNotifications(familyId, 10, undefined, undefined, true)).map((notification) => notification._id)).toEqual(["tie-a"])
     })
 })

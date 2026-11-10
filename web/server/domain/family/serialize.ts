@@ -17,6 +17,7 @@ export async function serializeFamily(family: Doc<FamilyDocument>): Promise<Fami
         name: family.name,
         timezone: family.timezone,
         plan,
+        paidPlan: paidPlan(family),
         limits,
         subscriptionStatus: family.creemSubscriptionStatus,
         planPeriodEnd: family.planPeriodEnd?.toISOString(),

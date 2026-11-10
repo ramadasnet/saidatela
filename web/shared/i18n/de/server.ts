@@ -55,6 +55,8 @@ const server: Messages["server"] = {
         billingNotConfigured: "Die Abrechnung ist noch nicht eingerichtet",
         checkoutFailed: "Creem hat keinen Bezahllink zurückgegeben",
         noBillingAccount: "Diese Familie hat noch kein Abrechnungskonto",
+        noRenewingSubscription: "Diese Familie hat kein sich verlängerndes Abo, das herabgestuft werden kann",
+        noScheduledDowngrade: "Für dieses Abo ist keine Herabstufung geplant",
         reactivationPreset: "Die automatische Reaktivierung muss nach {presets} Minuten erfolgen",
         deviceAlreadyPaired: "Dieses Gerät ist bereits gekoppelt",
         deviceNotPaired: "Dieses Gerät wurde noch nicht gekoppelt",

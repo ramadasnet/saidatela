@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.R
+import net.ramadasnet.saidatela.system.PermissionId
 import net.ramadasnet.saidatela.system.PermissionKind
 import net.ramadasnet.saidatela.system.PermissionStatus
 import net.ramadasnet.saidatela.ui.components.AlertMessage
@@ -112,8 +113,14 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
      */
     fun request(item: PermissionStatus) {
         AppGraph.settingsGuard.grantGrace()
+        // Android silently ignores a background location request while foreground location is not granted.
+        val runtimePermissions = if (item.id == PermissionId.BACKGROUND_LOCATION && !checker.hasFineLocation()) {
+            items.first { it.id == PermissionId.LOCATION }.runtimePermissions
+        } else {
+            item.runtimePermissions
+        }
         when (item.kind) {
-            PermissionKind.RUNTIME -> if (item.runtimePermissions.isNotEmpty()) runtimeLauncher.launch(item.runtimePermissions.toTypedArray()) else openSettings(context, checker.settingsIntent(item.id))
+            PermissionKind.RUNTIME -> if (runtimePermissions.isNotEmpty()) runtimeLauncher.launch(runtimePermissions.toTypedArray()) else openSettings(context, checker.settingsIntent(item.id))
             PermissionKind.VPN_CONSENT -> {
                 val consent = checker.vpnConsentIntent()
                 if (consent != null) activityLauncher.launch(consent) else refresh()

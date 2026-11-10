@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Manage one device: pairing, protection, location, codes, rename and removal.
+// Manage one device: pairing, protection, codes, rename and removal. Locate opens the map, which asks the device.
 import {KeyRound, MapPin, Pencil, QrCode, ShieldCheck, Smartphone, Tablet, Trash2} from "lucide-vue-next"
 import type {DeviceSummary} from "~~/shared/types/api"
 
@@ -17,13 +17,6 @@ const name = ref(props.device.name)
 async function showPairing() {
     const updated = await run(() => $fetch<DeviceSummary>(`/api/devices/${props.device.id}/pairing-code`, {method: "POST"}))
     pairing.value = updated?.pairing
-}
-
-async function locate() {
-    const updated = await run(() => $fetch<DeviceSummary>(`/api/devices/${props.device.id}/locate`, {method: "POST"}), t("dashboard.devices.locationRequested"))
-    if (updated) {
-        emit("changed")
-    }
 }
 
 async function showUnlockCode() {
@@ -155,7 +148,7 @@ async function remove() {
             </button>
             <template v-else>
                 <button v-if="!device.protection.active" class="button button-small button-teal" type="button" :disabled="busy" @click="reactivate"><ShieldCheck :size="15" /> {{ t("dashboard.devices.resume") }}</button>
-                <button class="button button-small" type="button" :disabled="busy" @click="locate"><MapPin :size="15" /> {{ t("dashboard.actions.locate") }}</button>
+                <NuxtLink class="button button-small" :to="{path: '/dashboard/map', query: {locate: device.id}}"><MapPin :size="15" /> {{ t("dashboard.actions.locate") }}</NuxtLink>
                 <button class="button button-small" type="button" :disabled="busy" @click="showUnlockCode"><KeyRound :size="15" /> {{ t("dashboard.devices.pauseCode") }}</button>
             </template>
             <button class="button button-small button-danger" type="button" :disabled="busy" @click="remove"><Trash2 :size="15" /> {{ t("dashboard.actions.remove") }}</button>

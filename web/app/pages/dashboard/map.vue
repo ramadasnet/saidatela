@@ -8,6 +8,8 @@ const {t, timeAgo} = useI18n()
 useSeoMeta({title: () => t("dashboard.map.title")})
 
 const children = useChildrenStore()
+const route = useRoute()
+const router = useRouter()
 const {data: devices, refresh} = await useFetch<DeviceSummary[]>("/api/devices", {default: () => []})
 const {busy, error, success, run} = useApiAction()
 
@@ -25,12 +27,35 @@ async function locateAll() {
     await refresh()
 }
 
+// The confirmation floats over the map and fades out on its own.
+let successTimer: ReturnType<typeof setTimeout> | undefined
+watch(success, (message) => {
+    clearTimeout(successTimer)
+    if (message) {
+        successTimer = setTimeout(() => (success.value = ""), 4_000)
+    }
+})
+
 // Poll for answers while the page is open.
 let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
+onMounted(async () => {
     timer = setInterval(refresh, 15_000)
+    // Locate pressed on a device card: ask that device once, then drop the query so a reload does not ask again.
+    const requested = route.query.locate
+    if (typeof requested === "string") {
+        const query = {...route.query}
+        delete query.locate
+        await router.replace({query})
+        const device = active.value.find((entry) => entry.id === requested)
+        if (device) {
+            await locate(device)
+        }
+    }
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+    clearInterval(timer)
+    clearTimeout(successTimer)
+})
 </script>
 
 <template>
@@ -42,9 +67,17 @@ onBeforeUnmount(() => clearInterval(timer))
             </div>
             <button class="button button-primary" type="button" :disabled="busy || !active.length" @click="locateAll"><MapPin :size="17" /> {{ t("dashboard.map.locateAll") }}</button>
         </div>
-        <p v-if="success" class="alert alert-success" style="margin-bottom: 14px">{{ success }}</p>
-        <p v-if="error" class="alert alert-error" style="margin-bottom: 14px">{{ error }}</p>
-        <DeviceMap :devices="active" :colors="colors" :names="names" />
+        <div class="map-stage">
+            <DeviceMap :devices="active" :colors="colors" :names="names" />
+            <div class="map-toasts" aria-live="polite">
+                <Transition name="toast">
+                    <p v-if="success" class="alert alert-success">{{ success }}</p>
+                </Transition>
+                <Transition name="toast">
+                    <p v-if="error" class="alert alert-error">{{ error }}</p>
+                </Transition>
+            </div>
+        </div>
         <div class="map-legend">
             <div v-for="device in active" :key="device.id" class="legend-item">
                 <ChildAvatar :name="names[device.childId] || device.name" :color="colors[device.childId]" :style="{width: '30px', height: '30px', fontSize: '0.7rem'}" />

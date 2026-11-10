@@ -55,6 +55,8 @@ const server: Messages["server"] = {
         billingNotConfigured: "A cobrança ainda não está configurada",
         checkoutFailed: "O Creem não retornou um link de pagamento",
         noBillingAccount: "Esta família ainda não tem uma conta de cobrança",
+        noRenewingSubscription: "Esta família não tem uma assinatura com renovação para rebaixar",
+        noScheduledDowngrade: "Esta assinatura não tem um rebaixamento agendado para desfazer",
         reactivationPreset: "A reativação automática deve ser de {presets} minutos",
         deviceAlreadyPaired: "Este dispositivo já está pareado",
         deviceNotPaired: "Este dispositivo ainda não foi pareado",
