@@ -1602,6 +1602,11 @@ main {
     background: var(--accent-strong);
     border-color: var(--accent-strong);
 }
+/* The plan button preselected by ?highlight= keeps a visible ring while focused. */
+.plan .button.preselected:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
 .plan .price {
     display: flex;
     align-items: baseline;

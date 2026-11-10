@@ -174,6 +174,10 @@ export default {
         perMonth: "About {price} a month",
         startFree: "Start for free",
         choose: "Choose {plan}",
+        yourPlan: "Your plan",
+        upgradeTo: "Upgrade to {plan}",
+        switchTo: "Switch to {plan}",
+        downgradeTo: "Downgrade to {plan}",
         vatNote: "Prices include VAT where applicable. You can manage or cancel your subscription from the family page of the dashboard."
     },
     plans: {

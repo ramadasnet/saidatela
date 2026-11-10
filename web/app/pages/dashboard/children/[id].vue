@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Child detail page with tabs for screen time, apps, schedules, holiday mode, devices, timeline and settings.
-import {Plus, Trash2} from "lucide-vue-next"
+import {Plus, Sparkles, Trash2} from "lucide-vue-next"
+import {planIds} from "~~/shared/plans"
 import type {ChildSummary, FamilySummary, TimelineEvent, UsageDaySummary} from "~~/shared/types/api"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
@@ -35,6 +36,9 @@ const timelineDevice = ref("")
 const {data: events, refresh: refreshEvents} = await useFetch<TimelineEvent[]>(() => `/api/children/${childId.value}/events${timelineDevice.value ? `?deviceId=${timelineDevice.value}` : ""}`, {default: () => [], server: false, lazy: true})
 
 const addingDevice = ref(false)
+const deviceLimitReached = computed(() => !!family.value && !!child.value && child.value.devices.length >= family.value.limits.devicesPerChild)
+// Next plan up from the current one, none on the highest plan.
+const upgradePlan = computed(() => family.value && planIds[planIds.indexOf(family.value.plan) + 1])
 const {busy, error, run} = useApiAction()
 // Local profile buffer: only follows the store copy while untouched, so the 60s poll cannot reset it mid-typing.
 const {form: settings, dirty: settingsDirty, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: child.value?.name ?? "", color: child.value?.color ?? ""}))
@@ -133,7 +137,10 @@ onBeforeUnmount(() => clearInterval(timer))
         <div v-else-if="tab === 'devices'" class="stack" style="gap: 20px">
             <div class="row spread">
                 <p class="muted" style="margin: 0">{{ family ? t("dashboard.child.devicesOfPlan", {count: child.devices.length, max: family.limits.devicesPerChild, plan: family.limits.name}) : "" }}</p>
-                <button class="button button-primary" type="button" :disabled="!family || child.devices.length >= family.limits.devicesPerChild" @click="addingDevice = true"><Plus :size="17" /> {{ t("dashboard.child.addDevice") }}</button>
+                <div class="row device-add">
+                    <NuxtLink v-if="deviceLimitReached && upgradePlan" class="upgrade-hint" :to="`/pricing?highlight=${upgradePlan}`"><Sparkles :size="14" /> {{ t("dashboard.child.upgradeForMore") }}</NuxtLink>
+                    <button class="button button-primary" type="button" :disabled="!family || deviceLimitReached" @click="addingDevice = true"><Plus :size="17" /> {{ t("dashboard.child.addDevice") }}</button>
+                </div>
             </div>
             <div v-if="!child.devices.length" class="empty">{{ t("dashboard.child.noDevices") }}</div>
             <div v-else class="grid grid-2">
@@ -214,3 +221,24 @@ onBeforeUnmount(() => clearInterval(timer))
     </div>
     <div v-else class="empty">{{ t("dashboard.child.notFound") }}</div>
 </template>
+
+<style scoped>
+.device-add {
+    gap: 14px;
+}
+.upgrade-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.86rem;
+    font-weight: 560;
+    color: var(--accent-deep);
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 3px;
+    transition: text-decoration-color 0.15s;
+}
+.upgrade-hint:hover {
+    text-decoration-color: currentColor;
+}
+</style>

@@ -177,6 +177,10 @@ const site: Messages["site"] = {
         perMonth: "Etwa {price} im Monat",
         startFree: "Kostenlos starten",
         choose: "{plan} wählen",
+        yourPlan: "Dein Tarif",
+        upgradeTo: "Upgrade auf {plan}",
+        switchTo: "Zu {plan} wechseln",
+        downgradeTo: "Auf {plan} herabstufen",
         vatNote: "Preise inkl. MwSt., sofern anfallend. Dein Abo verwaltest oder kündigst du auf der Familienseite im Dashboard."
     },
     plans: {

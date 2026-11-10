@@ -11,7 +11,8 @@ import path from "node:path"
 const {createId} = await import("../server/data/ids")
 const {getFamily, getUser, insertFamily, insertUser, updateFamily} = await import("../server/data/records")
 const {closeDatabase, one} = await import("../server/data/sql")
-const {applySubscription, createCheckoutSession, getCreem, handleWebhook, isBillingConfigured, paidPeriodEur, planForProduct, refreshPlanPrices, upgradeDiscountPercent} = await import("../server/domain/billing/creem")
+const {applySubscription, createCheckoutSession, getCreem, handleWebhook, isBillingConfigured, paidPeriodEur, planForProduct, reactivateSubscription, refreshPlanPrices, scheduleDowngrade, upgradeDiscountPercent} =
+    await import("../server/domain/billing/creem")
 const {CreemError} = await import("creem/models/errors")
 const {planPriceEur, resetPlanPrices, setPlanPriceEur} = await import("../server/domain/billing/prices")
 const {effectivePlan, planLimits, publicPlans} = await import("../server/domain/family/entitlement")
@@ -245,6 +246,34 @@ describe("applySubscription", () => {
     })
 })
 
+describe("downgrade to Free", () => {
+    test("schedules the cancellation at the period end, keeps the plan until then and can be undone", async () => {
+        const periodEnd = new Date(Date.now() + 90 * 86400000)
+        const familyId = await seedFamily({plan: "plus", creemCustomerId: "cus_down", creemSubscriptionId: "sub_down", creemSubscriptionStatus: "active"})
+        const calls: unknown[][] = []
+        const entity = (status: string) => ({id: "sub_down", customer: "cus_down", product: "prod_plus", status, currentPeriodEndDate: periodEnd, metadata: {familyId}})
+        Object.assign(getCreem().subscriptions, {
+            // Creem may answer before the status changes: the family still records the scheduled cancellation.
+            cancel: async (...args: unknown[]) => (calls.push(["cancel", ...args]), entity("active")),
+            resume: async (...args: unknown[]) => (calls.push(["resume", ...args]), entity("active"))
+        })
+
+        await scheduleDowngrade((await getFamily(familyId))!)
+        expect(calls[0]).toEqual(["cancel", "sub_down", {mode: "scheduled", onExecute: "cancel"}])
+        let family = (await getFamily(familyId))!
+        expect(family.creemSubscriptionStatus).toBe("scheduled_cancel")
+        expect(family.planPeriodEnd?.getTime()).toBe(periodEnd.getTime())
+        expect(effectivePlan(family)).toBe("plus")
+        await expect(scheduleDowngrade(family)).rejects.toMatchObject({statusCode: 409})
+
+        await reactivateSubscription(family)
+        expect(calls[1]).toEqual(["resume", "sub_down"])
+        family = (await getFamily(familyId))!
+        expect(family.creemSubscriptionStatus).toBe("active")
+        await expect(reactivateSubscription(family)).rejects.toMatchObject({statusCode: 409})
+    })
+})
+
 describe("handleWebhook", () => {
     test("rejects an invalid signature", async () => {
         await expect(handleWebhook("{}", "bad-signature")).rejects.toMatchObject({statusCode: 400, statusMessage: "Invalid webhook signature"})
@@ -432,6 +461,7 @@ describe("Plus to Max upgrade", () => {
         expect(calls.created).toHaveLength(1)
         const created = calls.created[0]!
         expect(created).toMatchObject({type: "percentage", duration: "once", maxRedemptions: 1, appliesToProducts: ["prod_max"]})
+        expect((created.code as string).length).toBeLessThanOrEqual(12)
         expect(created.percentage).toBe(upgradeDiscountPercent(periodStart, periodEnd))
         expect((created.expiryDate as Date).getTime() - Date.now()).toBeGreaterThan(6.9 * 86400000)
         expect(calls.checkouts[0]).toMatchObject({productId: "prod_max", discountCode: created.code, metadata: {familyId, plan: "max", replacesSubscriptionId: "sub_plus"}})
@@ -506,7 +536,16 @@ describe("Plus to Max upgrade", () => {
         })
         const customer = {...customerEntity, id: "cus_upgrade_retry"}
         const maxSubscription = {...webhookSubscription(familyId), id: "sub_retry_max", customer, product: {...productEntity, id: "prod_max"}}
-        const checkout = {id: "ch_retry", mode: "test", object: "checkout", status: "completed", product: "prod_max", customer: "cus_upgrade_retry", subscription: maxSubscription, metadata: {familyId, plan: "max", replacesSubscriptionId: "sub_retry_plus"}}
+        const checkout = {
+            id: "ch_retry",
+            mode: "test",
+            object: "checkout",
+            status: "completed",
+            product: "prod_max",
+            customer: "cus_upgrade_retry",
+            subscription: maxSubscription,
+            metadata: {familyId, plan: "max", replacesSubscriptionId: "sub_retry_plus"}
+        }
         const body = webhookBody("evt_upgrade_retry", "checkout.completed", checkout)
         await expect(handleWebhook(body, sign(body))).rejects.toThrow("Creem is down")
         expect(calls.cancelled).toEqual([])
@@ -531,7 +570,16 @@ describe("Plus to Max upgrade", () => {
         })
         const customer = {...customerEntity, id: "cus_upgrade_redeliver"}
         const maxSubscription = {...webhookSubscription(familyId), id: "sub_redeliver_max", customer, product: {...productEntity, id: "prod_max"}}
-        const checkout = {id: "ch_redeliver", mode: "test", object: "checkout", status: "completed", product: "prod_max", customer: "cus_upgrade_redeliver", subscription: maxSubscription, metadata: {familyId, plan: "max", replacesSubscriptionId: "sub_redeliver_plus"}}
+        const checkout = {
+            id: "ch_redeliver",
+            mode: "test",
+            object: "checkout",
+            status: "completed",
+            product: "prod_max",
+            customer: "cus_upgrade_redeliver",
+            subscription: maxSubscription,
+            metadata: {familyId, plan: "max", replacesSubscriptionId: "sub_redeliver_plus"}
+        }
         const body = webhookBody("evt_upgrade_redeliver", "checkout.completed", checkout)
         await expect(handleWebhook(body, sign(body))).rejects.toThrow("Creem is down")
 
@@ -554,7 +602,16 @@ describe("Plus to Max upgrade", () => {
         stubCreem(new Map())
         const customer = {...customerEntity, id: "cus_cleanup"}
         const plusSubscription = {...webhookSubscription(familyId), id: "sub_cleanup_plus", customer}
-        const checkout = {id: "ch_cleanup", mode: "test", object: "checkout", status: "completed", product: "prod_plus", customer: "cus_cleanup", subscription: plusSubscription, metadata: {familyId, plan: "plus", replacesSubscriptionId: "sub_cleanup_max"}}
+        const checkout = {
+            id: "ch_cleanup",
+            mode: "test",
+            object: "checkout",
+            status: "completed",
+            product: "prod_plus",
+            customer: "cus_cleanup",
+            subscription: plusSubscription,
+            metadata: {familyId, plan: "plus", replacesSubscriptionId: "sub_cleanup_max"}
+        }
         const body = webhookBody("evt_cleanup", "checkout.completed", checkout)
         await handleWebhook(body, sign(body))
         expect((await getUser(userId))!.preferences?.mcpEnabled).toBe(false)

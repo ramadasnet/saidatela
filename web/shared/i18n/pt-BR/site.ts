@@ -177,6 +177,10 @@ const site: Messages["site"] = {
         perMonth: "Cerca de {price} por mês",
         startFree: "Comece grátis",
         choose: "Escolher {plan}",
+        yourPlan: "Seu plano",
+        upgradeTo: "Fazer upgrade para o {plan}",
+        switchTo: "Mudar para o {plan}",
+        downgradeTo: "Mudar para o plano {plan}",
         vatNote: "Os preços incluem impostos quando aplicável. Você pode gerenciar ou cancelar sua assinatura na página da família, no painel."
     },
     plans: {

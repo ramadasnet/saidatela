@@ -54,6 +54,8 @@ export interface FamilySummary {
     name: string
     timezone: string
     plan: PlanId
+    // Plan the family pays for, lower than `plan` while the promo lifts it.
+    paidPlan: PlanId
     limits: PlanLimits
     subscriptionStatus?: string
     planPeriodEnd?: string
