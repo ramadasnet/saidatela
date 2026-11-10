@@ -5,6 +5,12 @@ AVD ?= Pixel_API36
 APP_ID := net.ramadasnet.saidatela
 APK := app/build/outputs/apk/debug/app-debug.apk
 
+# The Android Gradle Plugin needs JDK 17; use the Homebrew one when installed
+JDK17 := /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+ifneq ($(wildcard $(JDK17)),)
+export JAVA_HOME := $(JDK17)
+endif
+
 export ANDROID_HOME
 
 # Remove build outputs
@@ -38,8 +44,13 @@ start: build emulator
 	$(ADB) install -r $(APK)
 	$(ADB) shell am start -n $(APP_ID)/.ui.MainActivity
 
+# Build, install and launch the app on a connected physical device (ANDROID_SERIAL=id when several are attached)
+device: build
+	$(ADB) install -r $(APK)
+	$(ADB) shell am start -n $(APP_ID)/.ui.MainActivity
+
 # Stop the running emulator
 stop:
 	$(ADB) emu kill
 
-.PHONY: clean build test avds emulator start stop
+.PHONY: clean build test avds emulator start device stop
