@@ -32,6 +32,8 @@ const dayMs = 24 * 60 * 60 * 1000
 const maxUpgradeCodeAttempts = 60
 // Re-evaluations of one event when the family is changed by a concurrent webhook.
 const maxApplyAttempts = 3
+// Subscription statuses that renew at the end of the period, so the owner can still downgrade.
+const renewingStatuses = new Set(["active", "trialing", "past_due"])
 
 let client: Creem | undefined
 
@@ -159,9 +161,10 @@ async function upgradeDiscountCode(owner: UserDocument, subscription: Subscripti
     const seed = `upgrade:${owner.email.trim().toLowerCase()}:${subscription.id}:${subscription.currentPeriodStartDate?.toISOString()}`
     const now = new Date()
     for (let attempt = 0; attempt < maxUpgradeCodeAttempts; attempt++) {
-        const code = `UPGRADE${Buffer.from(hashSecret(`${seed}:${attempt}`), "base64url")
+        // 12 characters at most: "UP" and 10 hex digits (40 bits) of the seed hash.
+        const code = `UP${Buffer.from(hashSecret(`${seed}:${attempt}`), "base64url")
             .toString("hex")
-            .slice(0, 12)
+            .slice(0, 10)
             .toUpperCase()}`
         const existing = await findDiscount(code)
         if (existing && isDiscountUsable(existing, maxProductId, now)) {
@@ -240,7 +243,9 @@ async function cancelReplacedSubscription(replacedId: unknown, newId: string): P
         await getCreem().subscriptions.cancel(replacedId, {mode: "immediate"})
     } catch (error) {
         // A retry finds it already cancelled when the first attempt succeeded but its response was lost.
-        const replaced = await getCreem().subscriptions.get(replacedId).catch(() => null)
+        const replaced = await getCreem()
+            .subscriptions.get(replacedId)
+            .catch(() => null)
         if (!replaced || !["canceled", "expired"].includes(replaced.status)) {
             logger.error("Billing.upgrade", `Subscription ${replacedId}`, `Could not cancel after the upgrade to ${newId}, it will be retried`, error)
             throw error
@@ -256,6 +261,31 @@ export async function createPortalSession(family: Doc<FamilyDocument>): Promise<
     }
     const links = await getCreem().customers.generateBillingLinks({customerId: family.creemCustomerId})
     return links.customerPortalLink
+}
+
+/**
+ * Downgrade to Free: cancel the subscription at the end of the paid period, so the family keeps its
+ * plan until then. The family is updated right away, the Creem webhooks confirm it afterwards.
+ */
+export async function scheduleDowngrade(family: Doc<FamilyDocument>): Promise<void> {
+    if (!family.creemSubscriptionId || !renewingStatuses.has(family.creemSubscriptionStatus ?? "")) {
+        throw localizedError(409, "server.errors.noRenewingSubscription")
+    }
+    const subscription = await getCreem().subscriptions.cancel(family.creemSubscriptionId, {mode: "scheduled", onExecute: "cancel"})
+    // Creem may still report the subscription as active right after scheduling the cancellation.
+    const status = ["canceled", "expired"].includes(subscription.status) ? subscription.status : "scheduled_cancel"
+    await applySubscription(subscription, status, {familyId: family._id})
+    logger.info("Billing.downgrade", `Family ${family._id}`, `Subscription ${subscription.id}`, "Cancels at the end of the period")
+}
+
+// Undo a scheduled downgrade: the subscription renews again at the end of the period.
+export async function reactivateSubscription(family: Doc<FamilyDocument>): Promise<void> {
+    if (!family.creemSubscriptionId || family.creemSubscriptionStatus !== "scheduled_cancel") {
+        throw localizedError(409, "server.errors.noScheduledDowngrade")
+    }
+    const subscription = await getCreem().subscriptions.resume(family.creemSubscriptionId)
+    await applySubscription(subscription, subscription.status === "scheduled_cancel" ? "active" : subscription.status, {familyId: family._id})
+    logger.info("Billing.reactivate", `Family ${family._id}`, `Subscription ${subscription.id}`, "Renews again")
 }
 
 // Persist the plan and subscription status from a Creem subscription object. `replacesSubscriptionId`

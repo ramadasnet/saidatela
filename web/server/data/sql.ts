@@ -297,7 +297,9 @@ export async function purgeExpired(now = new Date()): Promise<void> {
     await execute(`DELETE FROM events WHERE at <= ?`, [ago(retention.eventsRetentionDays)])
     await execute(`DELETE FROM usage_days WHERE updated_at <= ?`, [ago(retention.usageRetentionDays)])
     await execute(`DELETE FROM app_usage WHERE updated_at <= ?`, [ago(retention.usageRetentionDays)])
-    await execute(`DELETE FROM notifications WHERE created_at <= ?`, [ago(90)])
+    // Read notifications go 60 days after being read; unread ones get 180 days from creation to be seen.
+    await execute(`DELETE FROM notifications WHERE read_at <= ?`, [ago(60)])
+    await execute(`DELETE FROM notifications WHERE read_at IS NULL AND created_at <= ?`, [ago(180)])
     await execute(`DELETE FROM webhook_events WHERE processed_at <= ?`, [ago(90)])
 }
 

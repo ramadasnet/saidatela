@@ -166,7 +166,7 @@ export default {
         titleEmphasis: "no surprises.",
         intro: "Start free with one child and one device. Upgrade when the family grows. Paid plans are billed yearly through Creem and can be cancelled at any time.",
         promo: "{plan} is free for every family until {date}",
-        promoTail: "while we test {app}. No payment needed, just sign up.",
+        promoTail: "No payment needed, just sign up.",
         mostFamilies: "Most families",
         includesMcp: "Includes MCP",
         perYear: "per year",
@@ -174,6 +174,10 @@ export default {
         perMonth: "About {price} a month",
         startFree: "Start for free",
         choose: "Choose {plan}",
+        yourPlan: "Your plan",
+        upgradeTo: "Upgrade to {plan}",
+        switchTo: "Switch to {plan}",
+        downgradeTo: "Downgrade to {plan}",
         vatNote: "Prices include VAT where applicable. You can manage or cancel your subscription from the family page of the dashboard."
     },
     plans: {

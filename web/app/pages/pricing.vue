@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Subscription page: plan comparison and Creem checkout.
 import {Check, Minus} from "lucide-vue-next"
-import {planFeatureList} from "~~/shared/plans"
-import type {PlanLimits} from "~~/shared/types/api"
+import {isPlanAtLeast, planFeatureList, planIds} from "~~/shared/plans"
+import type {FamilySummary, PlanLimits} from "~~/shared/types/api"
 import type {PlanId} from "~~/shared/types/domain"
 
 const {t, dateTime, price} = useI18n()
@@ -18,11 +18,32 @@ const {data: plans} = await useFetch<Record<PlanId, PlanLimits>>("/api/plans", {
 const promo = config.public.promo as {plan: Exclude<PlanId, "free">; endsAt: string}
 const promoActive = !!promo.endsAt && Date.parse(promo.endsAt) > Date.now()
 const {busy, error, run} = useApiAction()
+// The plan a signed-in family pays for, so the buttons can tell upgrades, downgrades and the current plan apart.
+const {data: family} = await useFetch<FamilySummary>("/api/family", {server: false, lazy: true, immediate: !!auth.user})
+const currentPlan = computed(() => (auth.user ? family.value?.paidPlan : undefined))
+// ?highlight=<plan> features that plan and preselects its button, for example from the dashboard upgrade links.
+const highlighted = computed<PlanId>(() => (planIds.includes(route.query.highlight as PlanId) ? (route.query.highlight as PlanId) : "plus"))
+const plansGrid = ref<HTMLElement | null>(null)
 
-// Start checkout for a paid plan, sending guests to the login page first.
+// Button label of a plan, relative to the current plan of a signed-in family.
+function actionLabel(id: PlanId, plan: PlanLimits): string {
+    const current = currentPlan.value
+    if (!current) {
+        return id === "free" ? t("site.pricing.startFree") : t("site.pricing.choose", {plan: plan.name})
+    }
+    if (id === current) {
+        return t("site.pricing.yourPlan")
+    }
+    if (isPlanAtLeast(id, current)) {
+        return t("site.pricing.upgradeTo", {plan: plan.name})
+    }
+    return t(id === "free" ? "site.pricing.downgradeTo" : "site.pricing.switchTo", {plan: plan.name})
+}
+
+// Start checkout for a paid plan, sending guests to the login page first. Downgrading to Free is done on the family page.
 async function subscribe(plan: PlanId) {
     if (plan === "free") {
-        return navigateTo(auth.user ? "/dashboard" : "/login")
+        return navigateTo(!auth.user ? "/login" : currentPlan.value && currentPlan.value !== "free" ? "/dashboard/family" : "/dashboard")
     }
     if (!auth.user) {
         return navigateTo(`/login?redirect=${encodeURIComponent(`/pricing?plan=${plan}`)}`)
@@ -36,6 +57,11 @@ async function subscribe(plan: PlanId) {
 // Continue a checkout the parent started before logging in. The query parameter is consumed and
 // cleared once, so navigating back to /pricing?plan=... can never launch a second checkout.
 onMounted(async () => {
+    if (route.query.highlight) {
+        const button = plansGrid.value?.querySelector<HTMLButtonElement>(`[data-plan="${highlighted.value}"]`)
+        button?.focus({preventScroll: true})
+        button?.scrollIntoView({block: "center", behavior: "smooth"})
+    }
     const plan = route.query.plan
     if (!auth.user || (plan !== "plus" && plan !== "max")) {
         return
@@ -64,8 +90,8 @@ onMounted(async () => {
             </ClientOnly>
             <p v-if="error" class="alert alert-error">{{ error }}</p>
         </div>
-        <div class="plans">
-            <article v-for="(plan, id) in plans" :key="id" class="plan" :class="{featured: id === 'plus'}">
+        <div ref="plansGrid" class="plans">
+            <article v-for="(plan, id) in plans" :key="id" class="plan" :class="{featured: id === highlighted}">
                 <div class="plan-head">
                     <h3>{{ plan.name }}</h3>
                     <span v-if="id === 'plus'" class="badge badge-accent">{{ t("site.pricing.mostFamilies") }}</span>
@@ -82,8 +108,15 @@ onMounted(async () => {
                         {{ line.text }}
                     </li>
                 </ul>
-                <button class="button button-large" :class="id === 'free' ? '' : 'button-primary'" type="button" :disabled="busy" @click="subscribe(id as PlanId)">
-                    {{ id === "free" ? t("site.pricing.startFree") : t("site.pricing.choose", {plan: plan.name}) }}
+                <button
+                    class="button button-large"
+                    :class="[id === 'free' || id === currentPlan ? '' : 'button-primary', {preselected: route.query.highlight && id === highlighted}]"
+                    type="button"
+                    :data-plan="id"
+                    :disabled="busy || id === currentPlan"
+                    @click="subscribe(id as PlanId)"
+                >
+                    {{ actionLabel(id as PlanId, plan) }}
                 </button>
             </article>
         </div>

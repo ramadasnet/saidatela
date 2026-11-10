@@ -14,7 +14,7 @@ const {handleMcpBody, handleMcpMessage, isJsonContentType} = await import("../se
 const {normalizeLabel, resolveApps, resolveFamilyDevice, resolveNamed, resolveUsageRange} = await import("../server/domain/mcp/resolve")
 const {toolCalls} = await import("../server/domain/mcp/handlers")
 const {callMcpTool, mcpTools} = await import("../server/domain/mcp/tools")
-const {planLimits} = await import("../server/domain/family/entitlement")
+const {publicPlans} = await import("../server/domain/family/entitlement")
 const {sumAppUsage} = await import("../server/domain/usage/app-usage")
 const {defaultChildConfig} = await import("../shared/screen-time")
 
@@ -70,9 +70,10 @@ describe("session token", () => {
     })
 
     test("only the Max plan limits include MCP", () => {
-        expect(planLimits({plan: "free"}).mcp).toBe(false)
-        expect(planLimits({plan: "plus", creemSubscriptionStatus: "active"}).mcp).toBe(false)
-        expect(planLimits({plan: "max", creemSubscriptionStatus: "active"}).mcp).toBe(true)
+        const plans = publicPlans()
+        expect(plans.free.mcp).toBe(false)
+        expect(plans.plus.mcp).toBe(false)
+        expect(plans.max.mcp).toBe(true)
     })
 
     test("only the family owner passes assertFamilyOwner", () => {

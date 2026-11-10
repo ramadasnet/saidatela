@@ -53,6 +53,8 @@ export default {
         billingNotConfigured: "Billing is not configured yet",
         checkoutFailed: "Creem did not return a checkout URL",
         noBillingAccount: "This family has no billing account yet",
+        noRenewingSubscription: "This family has no renewing subscription to downgrade",
+        noScheduledDowngrade: "This subscription has no scheduled downgrade to undo",
         reactivationPreset: "Auto reactivation must be one of {presets} minutes",
         deviceAlreadyPaired: "This device is already paired",
         deviceNotPaired: "This device has not been paired yet",

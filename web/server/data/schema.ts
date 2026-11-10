@@ -218,6 +218,7 @@ export const schemaStatements = [
     )`,
     `CREATE INDEX IF NOT EXISTS notifications_family ON notifications (family_id, created_at)`,
     `CREATE INDEX IF NOT EXISTS notifications_created ON notifications (created_at)`,
+    `CREATE INDEX IF NOT EXISTS notifications_read ON notifications (read_at)`,
     `CREATE TABLE IF NOT EXISTS webhook_events (
         id TEXT PRIMARY KEY,
         event_id TEXT NOT NULL UNIQUE,
