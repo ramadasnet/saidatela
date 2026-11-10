@@ -12,11 +12,16 @@ const {busy, error, success, run} = useApiAction()
 const search = ref("")
 const iosOnly = computed(() => props.child.devices.length > 0 && props.child.devices.every((device) => device.platform === "ios"))
 
+// Settings apps of Android, Windows and macOS (as listed by the child apps): the "Block settings" switch above controls them.
+const settingsAppIds = new Set(["com.android.settings", "com.samsung.android.settings", "systemsettings.exe", "control.exe", "mmc.exe", "regedit.exe", "systempropertiesadvanced.exe", "com.apple.systempreferences", "com.apple.Settings"])
+
 // Editable copy of the policy map, system blocks and NextDNS settings; follows the child only while untouched.
+// Settings apps blocked by an older policy entry turn on the switch, and the entries are dropped on save.
 function toForm() {
+    const settingsPolicies = props.child.config.apps.filter((entry) => settingsAppIds.has(entry.appId))
     return {
-        policies: Object.fromEntries(props.child.config.apps.map((entry) => [entry.appId, entry.policy])) as Record<string, AppPolicyOption>,
-        system: {...props.child.config.system},
+        policies: Object.fromEntries(props.child.config.apps.filter((entry) => !settingsAppIds.has(entry.appId)).map((entry) => [entry.appId, entry.policy])) as Record<string, AppPolicyOption>,
+        system: {...props.child.config.system, settingsBlocked: props.child.config.system.settingsBlocked || settingsPolicies.some((entry) => entry.policy === "block")},
         nextDns: {enabled: props.child.config.nextDns?.enabled ?? false, code: props.child.config.nextDns?.code ?? ""}
     }
 }
@@ -30,9 +35,6 @@ function policyOf(appId: string): AppPolicyOption {
 function setPolicy(appId: string, event: Event) {
     form.value.policies[appId] = (event.target as HTMLSelectElement).value as AppPolicyOption
 }
-
-// Settings apps of Android, Windows and macOS (as listed by the child apps): the "Block settings" switch above controls them.
-const settingsAppIds = new Set(["com.android.settings", "com.samsung.android.settings", "systemsettings.exe", "control.exe", "mmc.exe", "regedit.exe", "systempropertiesadvanced.exe", "com.apple.systempreferences", "com.apple.Settings"])
 
 // Apps known from the devices plus any app that has a policy but is no longer installed, except Settings.
 const apps = computed(() => {

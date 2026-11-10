@@ -13,8 +13,8 @@ const loaded = ref(false)
 const {busy, error, run} = useApiAction()
 
 async function load(reset = false) {
-    const before = reset ? undefined : items.value.at(-1)?.createdAt
-    const page = await run(() => api<DashboardNotification[]>("/api/notifications", {query: {limit: pageSize, before}}))
+    const last = reset ? undefined : items.value.at(-1)
+    const page = await run(() => api<DashboardNotification[]>("/api/notifications", {query: {limit: pageSize, before: last?.createdAt, beforeId: last?.id}}))
     if (!page) {
         return
     }

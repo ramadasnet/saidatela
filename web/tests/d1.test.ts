@@ -371,4 +371,19 @@ describe("notifications", () => {
         await purgeExpired(now)
         expect((await listNotifications(familyId, 10)).map((notification) => notification._id)).toEqual(["fresh", "read-recently", "unread-old"])
     })
+
+    test("pages notifications sharing a timestamp and lists unread ones only", async () => {
+        const familyId = createId()
+        const createdAt = new Date()
+        for (const id of ["tie-a", "tie-b", "tie-c"]) {
+            await insertNotification({_id: id, familyId, type: "device_paired", title: "Paired", message: "Paired", createdAt})
+        }
+        const first = await listNotifications(familyId, 2)
+        expect(first.map((notification) => notification._id)).toEqual(["tie-c", "tie-b"])
+        const next = await listNotifications(familyId, 2, first[1]!.createdAt, first[1]!._id)
+        expect(next.map((notification) => notification._id)).toEqual(["tie-a"])
+
+        await markNotificationsRead(familyId, new Date(), ["tie-c", "tie-b"])
+        expect((await listNotifications(familyId, 10, undefined, undefined, true)).map((notification) => notification._id)).toEqual(["tie-a"])
+    })
 })

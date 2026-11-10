@@ -897,9 +897,24 @@ export async function insertNotification(notification: Doc<NotificationDocument>
     ])
 }
 
-export async function listNotifications(familyId: string, limit: number, before?: Date): Promise<Doc<NotificationDocument>[]> {
-    const params: SqlValue[] = before ? [familyId, iso(before), limit] : [familyId, limit]
-    const result = await query<NotificationRow>(`SELECT * FROM notifications WHERE family_id = ? ${before ? "AND created_at < ? " : ""}ORDER BY created_at DESC LIMIT ?`, params)
+// Newest first, ordered by created_at and id so notifications sharing a timestamp page stably: `beforeId` is the id of the last item of the previous page.
+export async function listNotifications(familyId: string, limit: number, before?: Date, beforeId?: string, unreadOnly = false): Promise<Doc<NotificationDocument>[]> {
+    const clauses = ["family_id = ?"]
+    const params: SqlValue[] = [familyId]
+    if (before) {
+        if (beforeId) {
+            clauses.push("(created_at < ? OR (created_at = ? AND id < ?))")
+            params.push(iso(before), iso(before), beforeId)
+        } else {
+            clauses.push("created_at < ?")
+            params.push(iso(before))
+        }
+    }
+    if (unreadOnly) {
+        clauses.push("read_at IS NULL")
+    }
+    params.push(limit)
+    const result = await query<NotificationRow>(`SELECT * FROM notifications WHERE ${clauses.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT ?`, params)
     return result.rows.map(notificationFromRow)
 }
 

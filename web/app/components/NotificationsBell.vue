@@ -6,8 +6,9 @@ import type {DashboardNotification} from "~~/shared/types/api"
 const {t, timeAgo, locale} = useI18n()
 const route = useRoute()
 const open = ref(false)
-// The notifications page refreshes this key after marking everything as read.
-const {data, refresh} = await useFetch<DashboardNotification[]>("/api/notifications", {key: "notifications", default: () => [], server: false, lazy: true})
+// Only unread ones are fetched, so read notifications never push older unread ones out of the list.
+// The notifications page refreshes this key after marking its notifications as read.
+const {data, refresh} = await useFetch<DashboardNotification[]>("/api/notifications", {query: {unread: "true", limit: 100}, key: "notifications", default: () => [], server: false, lazy: true})
 watch(locale, () => refresh())
 const unreadList = computed(() => (data.value ?? []).filter((notification) => !notification.readAt))
 const unread = computed(() => unreadList.value.length)
@@ -56,7 +57,7 @@ async function toggle() {
     <div ref="root" style="position: relative">
         <button class="icon-button" type="button" :title="t('dashboard.notifications.title')" :aria-label="t('dashboard.notifications.title')" @click="toggle" :aria-expanded="open">
             <Bell :size="18" />
-            <span v-if="unread" class="bell-count">{{ unread }}</span>
+            <span v-if="unread" class="bell-count">{{ unread >= 100 ? "99+" : unread }}</span>
         </button>
         <div v-if="open" class="notification-menu">
             <header>{{ t("dashboard.notifications.title") }}</header>
