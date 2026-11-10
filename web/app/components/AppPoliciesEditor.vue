@@ -31,11 +31,14 @@ function setPolicy(appId: string, event: Event) {
     form.value.policies[appId] = (event.target as HTMLSelectElement).value as AppPolicyOption
 }
 
-// Apps known from the devices plus any app that has a policy but is no longer installed.
+// Settings apps of Android, Windows and macOS (as listed by the child apps): the "Block settings" switch above controls them.
+const settingsAppIds = new Set(["com.android.settings", "com.samsung.android.settings", "systemsettings.exe", "control.exe", "mmc.exe", "regedit.exe", "systempropertiesadvanced.exe", "com.apple.systempreferences", "com.apple.Settings"])
+
+// Apps known from the devices plus any app that has a policy but is no longer installed, except Settings.
 const apps = computed(() => {
-    const known = new Map(props.child.apps.map((app) => [app.appId, app]))
+    const known = new Map(props.child.apps.filter((app) => !settingsAppIds.has(app.appId)).map((app) => [app.appId, app]))
     for (const entry of props.child.config.apps) {
-        if (!known.has(entry.appId)) {
+        if (!known.has(entry.appId) && !settingsAppIds.has(entry.appId)) {
             known.set(entry.appId, {appId: entry.appId, name: entry.appId, platforms: []})
         }
     }
