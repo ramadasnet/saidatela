@@ -2357,6 +2357,7 @@ main {
     display: grid;
     gap: 16px;
     align-content: start;
+    container-type: inline-size;
 }
 .device-card .device-head {
     display: flex;
@@ -2436,6 +2437,16 @@ main {
 }
 .device-actions .button-danger {
     margin-left: auto;
+}
+@container (max-width: 320px) {
+    .device-actions {
+        gap: 4px;
+    }
+    .device-actions .button {
+        flex: 1 1 auto;
+        gap: 4px;
+        padding-inline: 2px;
+    }
 }
 .device-permissions ul {
     margin: 6px 0 4px;
@@ -2655,6 +2666,38 @@ main {
 .map-frame .map-inner {
     width: 100%;
     height: 100%;
+}
+/* Map with alerts floating over its top edge, clear of the zoom controls, so the map never shifts. */
+.map-stage {
+    position: relative;
+}
+.map-toasts {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 56px;
+    z-index: 2;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    pointer-events: none;
+}
+.map-toasts .alert {
+    max-width: 480px;
+    margin: 0;
+    box-shadow: var(--shadow-2);
+    pointer-events: auto;
+}
+.toast-enter-active,
+.toast-leave-active {
+    transition:
+        opacity 0.3s var(--ease),
+        transform 0.3s var(--ease);
+}
+.toast-enter-from,
+.toast-leave-to {
+    opacity: 0;
+    transform: translateY(-8px);
 }
 .map-legend {
     display: grid;
