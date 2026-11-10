@@ -451,6 +451,11 @@ export default {
     },
     notifications: {
         title: "Notifications",
-        empty: "Nothing yet. Guardian code pauses, pairings and plan changes show up here."
+        empty: "Nothing yet. Guardian code pauses, pairings and plan changes show up here.",
+        eyebrow: "Updates",
+        noUnread: "You're all caught up.",
+        viewMore: "View all notifications",
+        viewMoreUnread: {one: "View all ({count} more unread)", other: "View all ({count} more unread)"},
+        loadMore: "Load older notifications"
     }
 }

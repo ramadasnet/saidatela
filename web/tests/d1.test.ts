@@ -20,10 +20,13 @@ import {
     insertChild,
     insertDevice,
     insertFamily,
+    insertNotification,
     insertTimeRequest,
     insertUser,
     listAppUsage,
     listFamiliesPendingPromoExpiry,
+    listNotifications,
+    markNotificationsRead,
     promoExpiryClaimLeaseMs,
     releasePromoExpiryClaim,
     updateChild,
@@ -32,8 +35,8 @@ import {
     updateUserProfile,
     upsertAppUsage
 } from "../server/data/records"
-import {closeDatabase, execute, isUniqueViolation, pingDatabase} from "../server/data/sql"
-import {countUnprotectedDevices} from "../server/domain/family/entitlement"
+import {closeDatabase, execute, isUniqueViolation, pingDatabase, purgeExpired} from "../server/data/sql"
+import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
 import {resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
 import {recordEvents, recordEventOnce, childTimeline} from "../server/domain/events/record"
@@ -344,5 +347,28 @@ describe("heartbeat missingPermissions", () => {
             true
         )
         expect(await countBonusUses(childId, "2026-11-01", "2026-11-30", "2026-11-05")).toEqual({inPeriod: 3, onDate: 2})
+    })
+})
+
+describe("notifications", () => {
+    test("marks only the given ids read, pages with before and purges read after 60 days and unread after 180", async () => {
+        const now = new Date()
+        const familyId = createId()
+        const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000)
+        const add = (id: string, createdAt: Date) => insertNotification({_id: id, familyId, type: "device_paired", title: "Paired", message: "Paired", createdAt})
+        await add("fresh", daysAgo(1))
+        await add("read-recently", daysAgo(100))
+        await add("read-long-ago", daysAgo(101))
+        await add("unread-old", daysAgo(170))
+        await add("unread-expired", daysAgo(181))
+
+        await markNotificationsRead(familyId, daysAgo(10), ["read-recently"])
+        await markNotificationsRead(familyId, daysAgo(61), ["read-long-ago"])
+        await markNotificationsRead(familyId, now, [])
+        expect((await listNotifications(familyId, 10)).filter((notification) => notification.readAt).map((notification) => notification._id)).toEqual(["read-recently", "read-long-ago"])
+        expect((await listNotifications(familyId, 2, daysAgo(1))).map((notification) => notification._id)).toEqual(["read-recently", "read-long-ago"])
+
+        await purgeExpired(now)
+        expect((await listNotifications(familyId, 10)).map((notification) => notification._id)).toEqual(["fresh", "read-recently", "unread-old"])
     })
 })

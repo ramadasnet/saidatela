@@ -454,7 +454,12 @@ const dashboard: Messages["dashboard"] = {
     },
     notifications: {
         title: "Notificações",
-        empty: "Nada por aqui ainda. Pausas com código do responsável, pareamentos e mudanças de plano aparecem aqui."
+        empty: "Nada por aqui ainda. Pausas com código do responsável, pareamentos e mudanças de plano aparecem aqui.",
+        eyebrow: "Novidades",
+        noUnread: "Você está em dia.",
+        viewMore: "Ver todas as notificações",
+        viewMoreUnread: {one: "Ver todas (mais {count} não lida)", other: "Ver todas (mais {count} não lidas)"},
+        loadMore: "Carregar notificações anteriores"
     }
 }
 

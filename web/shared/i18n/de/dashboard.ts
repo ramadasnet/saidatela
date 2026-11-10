@@ -452,7 +452,12 @@ const dashboard: Messages["dashboard"] = {
     },
     notifications: {
         title: "Benachrichtigungen",
-        empty: "Noch nichts da. Pausen per Freigabecode, Kopplungen und Tarifänderungen erscheinen hier."
+        empty: "Noch nichts da. Pausen per Freigabecode, Kopplungen und Tarifänderungen erscheinen hier.",
+        eyebrow: "Neuigkeiten",
+        noUnread: "Du bist auf dem neuesten Stand.",
+        viewMore: "Alle Benachrichtigungen ansehen",
+        viewMoreUnread: {one: "Alle ansehen ({count} weitere ungelesen)", other: "Alle ansehen ({count} weitere ungelesen)"},
+        loadMore: "Ältere Benachrichtigungen laden"
     }
 }
 

@@ -68,10 +68,10 @@ export function localized(notification: Doc<NotificationDocument>, locale: Local
     return {title: notification.title, message: notification.message}
 }
 
-// Recent dashboard notifications of a family, serialized in the requested language (by default the
-// language of the current request). Shared by the API route and MCP.
-export async function listFamilyNotifications(family: {_id: string; timezone: string}, locale: Locale = currentLocale()): Promise<DashboardNotification[]> {
-    const notifications = await listNotifications(family._id, 50)
+// Dashboard notifications of a family, newest first and paged with `before`, serialized in the requested
+// language (by default the language of the current request). Shared by the API route and MCP.
+export async function listFamilyNotifications(family: {_id: string; timezone: string}, locale: Locale = currentLocale(), page: {limit?: number; before?: Date} = {}): Promise<DashboardNotification[]> {
+    const notifications = await listNotifications(family._id, page.limit ?? 50, page.before)
     return notifications.map((notification) => ({
         id: notification._id,
         type: notification.type,
@@ -83,7 +83,7 @@ export async function listFamilyNotifications(family: {_id: string; timezone: st
     }))
 }
 
-// Mark all notifications of a family as read.
-export async function markFamilyNotificationsRead(familyId: string): Promise<void> {
-    await markNotificationsRead(familyId, new Date())
+// Mark the notifications of a family as read: all of them, or only the given ids.
+export async function markFamilyNotificationsRead(familyId: string, ids?: string[]): Promise<void> {
+    await markNotificationsRead(familyId, new Date(), ids)
 }

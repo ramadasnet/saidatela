@@ -897,13 +897,19 @@ export async function insertNotification(notification: Doc<NotificationDocument>
     ])
 }
 
-export async function listNotifications(familyId: string, limit: number): Promise<Doc<NotificationDocument>[]> {
-    const result = await query<NotificationRow>(`SELECT * FROM notifications WHERE family_id = ? ORDER BY created_at DESC LIMIT ?`, [familyId, limit])
+export async function listNotifications(familyId: string, limit: number, before?: Date): Promise<Doc<NotificationDocument>[]> {
+    const params: SqlValue[] = before ? [familyId, iso(before), limit] : [familyId, limit]
+    const result = await query<NotificationRow>(`SELECT * FROM notifications WHERE family_id = ? ${before ? "AND created_at < ? " : ""}ORDER BY created_at DESC LIMIT ?`, params)
     return result.rows.map(notificationFromRow)
 }
 
-export async function markNotificationsRead(familyId: string, now: Date): Promise<void> {
-    await execute(`UPDATE notifications SET read_at = ? WHERE family_id = ? AND read_at IS NULL`, [iso(now), familyId])
+// Mark the unread notifications of a family as read: all of them, or only the given ids.
+export async function markNotificationsRead(familyId: string, now: Date, ids?: string[]): Promise<void> {
+    if (ids && !ids.length) {
+        return
+    }
+    const only = ids ? ` AND id IN (${ids.map(() => "?").join(", ")})` : ""
+    await execute(`UPDATE notifications SET read_at = ? WHERE family_id = ? AND read_at IS NULL${only}`, [iso(now), familyId, ...(ids ?? [])])
 }
 
 export async function deleteNotificationsByChild(childId: string): Promise<void> {
