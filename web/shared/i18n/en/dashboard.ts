@@ -392,7 +392,7 @@ export default {
         children: "Children",
         parents: "Guardians",
         devicesPerChild: "Devices per child",
-        promo: "{plan} is free until {date} while we test {app}. Subscribe before then to keep it, otherwise your family moves to the {free} plan.",
+        promo: "{plan} is free until {date}. Subscribe before then to keep it, otherwise your family moves to the {free} plan.",
         overLimit: "Your plan protects only the first {children} and {devices} per child. The other devices enforce nothing until you upgrade.",
         childrenCount: {one: "{count} child", other: "{count} children"},
         devicesCount: {one: "{count} device", other: "{count} devices"},

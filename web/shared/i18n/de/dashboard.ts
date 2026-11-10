@@ -393,7 +393,7 @@ const dashboard: Messages["dashboard"] = {
         children: "Kinder",
         parents: "Erziehungsberechtigte",
         devicesPerChild: "Geräte pro Kind",
-        promo: "{plan} ist bis {date} kostenlos, solange wir {app} testen. Schließe vorher ein Abo ab, um ihn zu behalten, sonst wechselt deine Familie in den {free}-Tarif.",
+        promo: "{plan} ist bis {date} kostenlos. Schließe vorher ein Abo ab, um ihn zu behalten, sonst wechselt deine Familie in den {free}-Tarif.",
         overLimit: "Dein Tarif schützt nur {children} und {devices} pro Kind. Die übrigen Geräte setzen nichts durch, bis du upgradest.",
         childrenCount: {one: "das erste Kind", other: "die ersten {count} Kinder"},
         devicesCount: {one: "{count} Gerät", other: "{count} Geräte"},

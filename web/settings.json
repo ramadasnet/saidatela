@@ -143,7 +143,7 @@
     // Afterwards the promoExpiry job moves those families back to their paid plan, or Free.
     "promo": {
         "endsAt": "2027-01-02T23:59:59+01:00",
-        "plan": "plus"
+        "plan": "max"
     },
     // In-memory request throttling (per process) for abuse-prone endpoints. When a bucket is
     // exceeded the API answers 429 with a Retry-After header, as documented in docs/device-api.md.

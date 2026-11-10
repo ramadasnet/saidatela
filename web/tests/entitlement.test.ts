@@ -15,8 +15,8 @@ describe("free promo", () => {
         getSettings().promo.endsAt = "2027-01-02T23:59:59+01:00"
         const during = new Date("2027-01-02T22:00:00Z")
         const after = new Date("2027-01-02T23:00:00Z")
-        expect(effectivePlan({plan: "free"}, during)).toBe("plus")
-        expect(effectivePlan({plan: "plus", creemSubscriptionStatus: "canceled"}, during)).toBe("plus")
+        expect(effectivePlan({plan: "free"}, during)).toBe("max")
+        expect(effectivePlan({plan: "plus", creemSubscriptionStatus: "canceled"}, during)).toBe("max")
         expect(effectivePlan({plan: "max", creemSubscriptionStatus: "active"}, during)).toBe("max")
         expect(effectivePlan({plan: "free"}, after)).toBe("free")
         expect(effectivePlan({plan: "plus", creemSubscriptionStatus: "canceled"}, after)).toBe("free")

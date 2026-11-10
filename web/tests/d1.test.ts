@@ -253,8 +253,7 @@ describe("D1 constraints", () => {
         expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(1)
         expect((await getChild(childId))?.config.schedules).toEqual([])
 
-        // The promo grants the Plus plan (2 children, 2 devices per child): the third paired device on
-        // one child is outside coverage. Pending devices are not paired and do not count.
+        // Fill the effective plan's device allowance; pending devices do not count toward coverage.
         const family = (await getFamily(familyId))!
         const device = (status: "pending" | "active") =>
             insertDevice({
@@ -270,8 +269,9 @@ describe("D1 constraints", () => {
                 createdAt: now,
                 updatedAt: now
             })
-        await device("active")
-        await device("active")
+        for (let index = 0; index < planLimits(family).devicesPerChild; index++) {
+            await device("active")
+        }
         await device("pending")
         expect(await countUnprotectedDevices(family)).toBe(0)
         await device("active")

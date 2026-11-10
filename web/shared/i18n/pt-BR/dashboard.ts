@@ -394,7 +394,7 @@ const dashboard: Messages["dashboard"] = {
         children: "Filhos",
         parents: "Responsáveis",
         devicesPerChild: "Dispositivos por filho",
-        promo: "O {plan} é gratuito até {date} enquanto testamos o {app}. Assine antes disso para mantê-lo; caso contrário, sua família passa para o plano {free}.",
+        promo: "O {plan} é gratuito até {date}. Assine antes disso para mantê-lo; caso contrário, sua família passa para o plano {free}.",
         overLimit: "Seu plano protege só {children} e {devices} por filho. Os outros dispositivos não aplicam nenhuma regra até você fazer upgrade.",
         childrenCount: {one: "o primeiro filho", other: "os primeiros {count} filhos"},
         devicesCount: {one: "{count} dispositivo", other: "{count} dispositivos"},

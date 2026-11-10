@@ -169,7 +169,7 @@ const site: Messages["site"] = {
         titleEmphasis: "keine Überraschungen.",
         intro: "Starte kostenlos mit einem Kind und einem Gerät. Upgrade, wenn die Familie wächst. Bezahlpläne werden jährlich über Creem abgerechnet und sind jederzeit kündbar.",
         promo: "{plan} ist für alle Familien kostenlos bis {date}",
-        promoTail: "– solange wir {app} testen. Keine Zahlung nötig, einfach registrieren.",
+        promoTail: "Keine Zahlung nötig, einfach registrieren.",
         mostFamilies: "Beliebteste Wahl",
         includesMcp: "Inklusive MCP",
         perYear: "pro Jahr",

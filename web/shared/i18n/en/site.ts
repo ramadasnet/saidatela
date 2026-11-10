@@ -166,7 +166,7 @@ export default {
         titleEmphasis: "no surprises.",
         intro: "Start free with one child and one device. Upgrade when the family grows. Paid plans are billed yearly through Creem and can be cancelled at any time.",
         promo: "{plan} is free for every family until {date}",
-        promoTail: "while we test {app}. No payment needed, just sign up.",
+        promoTail: "No payment needed, just sign up.",
         mostFamilies: "Most families",
         includesMcp: "Includes MCP",
         perYear: "per year",
