@@ -449,7 +449,7 @@ const dashboard: Messages["dashboard"] = {
         connectionsTitle: "Assistentes conectados",
         connectionsEmpty: "Nenhum assistente conectado ainda.",
         connectedAt: "Conectado em {date}",
-        lastUsed: "Último uso em {time}",
+        lastUsed: "Último uso {time}",
         revoke: "Revogar",
         revokeConfirm: "Revogar a conexão com {name}? O app perde o acesso imediatamente.",
         revoked: "Conexão revogada.",

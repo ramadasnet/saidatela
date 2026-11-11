@@ -140,6 +140,8 @@ export async function acceptInvite(user: Doc<UserDocument>, token: string): Prom
     }
     const now = new Date()
     await setUserFamily(user._id, target._id, now)
+    // MCP approvals were given for the previous family.
+    await deleteMcpConnectionsForUser(user._id)
     await deleteOwnedFamily(user.familyId, user._id)
     await deleteInvite(invite._id)
     await addNotification(target._id, {type: "member_joined", title: "server.notifications.memberJoined.title", message: "server.notifications.memberJoined.message", params: {name: user.displayName || user.email}})

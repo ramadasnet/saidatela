@@ -479,9 +479,10 @@ export async function deleteOAuthAuthorization(id: string): Promise<void> {
     await execute(`DELETE FROM oauth_authorizations WHERE id = ?`, [id])
 }
 
+// One connection per user and client: a new approval atomically replaces the previous one.
 export async function insertMcpConnection(connection: Doc<McpConnectionDocument>): Promise<void> {
     await execute(
-        `INSERT INTO mcp_connections (id, user_id, client_id, client_name, scope, resource, access_token_hash, access_expires_at, refresh_token_hash, previous_refresh_token_hash, refresh_expires_at, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO mcp_connections (id, user_id, client_id, client_name, scope, resource, access_token_hash, access_expires_at, refresh_token_hash, previous_refresh_token_hash, refresh_expires_at, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
             connection._id,
             connection.userId,
@@ -511,7 +512,7 @@ export async function getMcpConnectionByRefreshHash(refreshTokenHash: string, no
 }
 
 // Rotate the tokens of a connection. `presented` is which stored hash the client sent: the current
-// one moves to previous, the previous one stays in place so only one retry of a lost response works.
+// one moves to previous, and the previous one is cleared once retried so it works only once.
 // The update only lands while the presented hash is still stored, so a concurrent rotation with a
 // stale token cannot clobber the row; a losing call sees 0 changes.
 export async function rotateMcpConnection(id: string, presented: "current" | "previous", presentedHash: string, newAccessTokenHash: string, accessExpiresAt: Date, newRefreshTokenHash: string, refreshExpiresAt: Date): Promise<boolean> {
@@ -525,7 +526,7 @@ export async function rotateMcpConnection(id: string, presented: "current" | "pr
                   id,
                   presentedHash
               ])
-            : await execute(`UPDATE mcp_connections SET refresh_token_hash = ?, access_token_hash = ?, access_expires_at = ?, refresh_expires_at = ? WHERE id = ? AND previous_refresh_token_hash = ?`, [
+            : await execute(`UPDATE mcp_connections SET previous_refresh_token_hash = NULL, refresh_token_hash = ?, access_token_hash = ?, access_expires_at = ?, refresh_expires_at = ? WHERE id = ? AND previous_refresh_token_hash = ?`, [
                   newRefreshTokenHash,
                   newAccessTokenHash,
                   iso(accessExpiresAt),
@@ -552,11 +553,6 @@ export async function listMcpConnections(userId: string, now: Date): Promise<(Do
 
 export async function deleteMcpConnection(id: string, userId: string): Promise<number> {
     return execute(`DELETE FROM mcp_connections WHERE id = ? AND user_id = ?`, [id, userId])
-}
-
-// One connection per user and client: a new approval replaces the previous one.
-export async function deleteMcpConnectionByClient(userId: string, clientId: string): Promise<void> {
-    await execute(`DELETE FROM mcp_connections WHERE user_id = ? AND client_id = ?`, [userId, clientId])
 }
 
 export async function deleteMcpConnectionsForUser(userId: string): Promise<void> {

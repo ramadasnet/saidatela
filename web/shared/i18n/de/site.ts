@@ -260,6 +260,7 @@ const site: Messages["site"] = {
         approve: "Erlauben",
         deny: "Ablehnen",
         done: "Du kannst zu {app} zurückkehren.",
+        denied: "Zugriff abgelehnt. Du kannst zu {app} zurückkehren.",
         invalid: "Diese Autorisierungsanfrage ist ungültig oder abgelaufen.",
         loading: "Die Autorisierungsanfrage wird geprüft...",
         backToDashboard: "Zum Dashboard"

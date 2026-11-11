@@ -1,11 +1,11 @@
 // OAuth token endpoint: authorization_code exchange (PKCE) and refresh_token rotation.
-import {exchangeToken, OAuthError, type TokenParams} from "../../domain/mcp/oauth"
+import {exchangeToken, OAuthError, parseTokenParams} from "../../domain/mcp/oauth"
 
 export default defineEventHandler(async (event) => {
     setResponseHeaders(event, {"Cache-Control": "no-store", Pragma: "no-cache"})
     const body = await readRawBody(event)
-    const params = Object.fromEntries(new URLSearchParams(body ?? "")) as TokenParams
     try {
+        const params = parseTokenParams(body)
         return await exchangeToken(params, getHeader(event, "authorization"))
     } catch (error) {
         if (error instanceof OAuthError) {

@@ -5,6 +5,7 @@ import {getSettings} from "../../utils/settings"
 
 export default defineEventHandler(async (event) => {
     enforceRateLimit(event, getSettings().rateLimit.oauthClient, "oauthClient")
+    setResponseHeaders(event, {"Cache-Control": "no-store", Pragma: "no-cache"})
     const body = await readBody(event).catch(() => null)
     try {
         const registration = await registerClient(body)

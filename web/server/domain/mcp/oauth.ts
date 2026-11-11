@@ -4,13 +4,13 @@
 // MCP tool text; only the consent page errors are localized.
 import {createHash} from "node:crypto"
 import {lookup} from "node:dns/promises"
+import {request as httpsRequest} from "node:https"
 import type {Doc} from "~~/shared/types/domain"
 import type {FamilyDocument, OAuthClientDocument, UserDocument} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
 import {
     approveOAuthAuthorization,
     consumeOAuthAuthorizationCode,
-    deleteMcpConnectionByClient,
     deleteMcpConnectionByTokenHash,
     deleteMcpConnectionsForFamily,
     deleteOAuthAuthorization,
@@ -54,6 +54,8 @@ export function issuer(): string {
     return getSettings().app.url
 }
 
+// RFC 7636 section 4.1: 43 to 128 unreserved characters.
+const pkceVerifierPattern = /^[A-Za-z0-9\-._~]{43,128}$/
 const authMethods = new Set(["none", "client_secret_post", "client_secret_basic"])
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"])
 // Custom URI schemes that must never be a redirect target. Everything else non-http(s) is allowed
@@ -165,29 +167,58 @@ export function isPrivateNetworkAddress(ip: string): boolean {
     return (head & 0xffc0) === 0xfe80 || (head & 0xfe00) === 0xfc00 || (head & 0xff00) === 0xff00
 }
 
-// Read at most `limit` bytes of a response body. Returns null when the body is larger.
-async function readCapped(response: Response, limit: number): Promise<string | null> {
-    const reader = response.body?.getReader()
-    if (!reader) {
-        return null
-    }
-    const decoder = new TextDecoder()
-    let received = ""
-    while (received.length <= limit) {
-        const {done, value} = await reader.read()
-        if (done) {
-            return received
-        }
-        received += decoder.decode(value, {stream: true})
-    }
-    await reader.cancel().catch(() => undefined)
-    return null
+const metadataMaxBytes = 64 * 1024
+
+// GET an https URL connecting only to the already validated addresses, so a DNS answer that changes
+// after the check cannot redirect the request; TLS still verifies the original hostname. Redirects
+// are not followed. `body` is null for a non-2xx status or a body larger than the cap.
+function fetchPinned(url: URL, addresses: {address: string; family: number}[]): Promise<{body: string | null}> {
+    return new Promise((resolve, reject) => {
+        const req = httpsRequest(
+            url,
+            {
+                method: "GET",
+                headers: {Accept: "application/json"},
+                timeout: 5000,
+                lookup: (_hostname, options, callback) => {
+                    if (options.all) {
+                        callback(null, addresses)
+                    } else {
+                        callback(null, addresses[0]!.address, addresses[0]!.family)
+                    }
+                }
+            },
+            (res) => {
+                if (!res.statusCode || res.statusCode < 200 || res.statusCode > 299) {
+                    res.resume()
+                    resolve({body: null})
+                    return
+                }
+                const chunks: Buffer[] = []
+                let size = 0
+                res.on("data", (chunk: Buffer) => {
+                    size += chunk.length
+                    if (size > metadataMaxBytes) {
+                        resolve({body: null})
+                        req.destroy()
+                        return
+                    }
+                    chunks.push(chunk)
+                })
+                res.on("end", () => resolve({body: Buffer.concat(chunks).toString("utf8")}))
+                res.on("error", reject)
+            }
+        )
+        req.on("timeout", () => req.destroy(new Error("Request timed out")))
+        req.on("error", reject)
+        req.end()
+    })
 }
 
 // Fetch and validate a Client ID Metadata Document, refreshing the cached client row.
-// The host is resolved first and every address must be public; note a DNS-rebinding attacker could
-// still swap the answer between this check and the fetch (TOCTOU), so the response is also
-// restricted to a small JSON document. Returns null when the document cannot be used.
+// The host is resolved first and every address must be public; the request is then pinned to the
+// validated addresses so a DNS-rebinding answer cannot reach a private host. Returns null when the
+// document cannot be used.
 export async function fetchClientMetadata(clientId: string): Promise<Doc<OAuthClientDocument> | null> {
     const url = new URL(clientId)
     let addresses
@@ -201,17 +232,19 @@ export async function fetchClientMetadata(clientId: string): Promise<Doc<OAuthCl
         logger.warn("OAuth.clientMetadata", clientId, "Refused a non-public metadata host")
         return null
     }
-    let response: Response
+    let text: string | null
     try {
-        response = await fetch(clientId, {redirect: "error", signal: AbortSignal.timeout(5000), headers: {Accept: "application/json"}})
+        text = (await fetchPinned(url, addresses)).body
     } catch (error) {
         logger.warn("OAuth.clientMetadata", clientId, "Fetch failed", error)
         return null
     }
-    const text = response.ok ? await readCapped(response, 64 * 1024) : null
-    let metadata: Record<string, unknown>
+    let metadata: Record<string, unknown> = {}
     try {
-        metadata = text ? (JSON.parse(text) as Record<string, unknown>) : {}
+        const parsed: unknown = text ? JSON.parse(text) : null
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            metadata = parsed as Record<string, unknown>
+        }
     } catch {
         metadata = {}
     }
@@ -552,6 +585,18 @@ export interface TokenParams {
     token?: unknown
 }
 
+// Parse a form-encoded token or revocation body, refusing repeated parameters (RFC 6749 section 3.2).
+export function parseTokenParams(body: string | undefined): TokenParams {
+    const params: Record<string, string> = {}
+    for (const [key, value] of new URLSearchParams(body ?? "")) {
+        if (Object.hasOwn(params, key)) {
+            throw new OAuthError(400, "invalid_request", `The ${key} parameter must not be repeated`)
+        }
+        params[key] = value
+    }
+    return params as TokenParams
+}
+
 export interface TokenResponse {
     access_token: string
     token_type: "Bearer"
@@ -641,7 +686,6 @@ async function issueConnection(client: Doc<OAuthClientDocument>, userId: string)
     const now = new Date()
     const accessToken = generateOpaqueToken()
     const refreshToken = generateOpaqueToken()
-    await deleteMcpConnectionByClient(userId, client._id)
     await insertMcpConnection({
         _id: createId(),
         userId,
@@ -670,10 +714,14 @@ async function grantAuthorizationCode(client: Doc<OAuthClientDocument>, params: 
     if (!authorization || !authorization.userId) {
         throw new OAuthError(400, "invalid_grant", "The authorization code is invalid or expired")
     }
-    if (authorization.clientId !== client._id || params.redirect_uri !== authorization.redirectUri) {
+    // redirect_uri is required here only when it was part of the authorization request (RFC 6749 4.1.3).
+    if (authorization.clientId !== client._id || (params.redirect_uri !== undefined && params.redirect_uri !== authorization.redirectUri)) {
         throw new OAuthError(400, "invalid_grant", "The authorization code does not match this client")
     }
     const verifier = typeof params.code_verifier === "string" ? params.code_verifier : ""
+    if (!pkceVerifierPattern.test(verifier)) {
+        throw new OAuthError(400, "invalid_grant", "code_verifier is not a valid PKCE verifier")
+    }
     if (createHash("sha256").update(verifier).digest("base64url") !== authorization.codeChallenge) {
         throw new OAuthError(400, "invalid_grant", "code_verifier does not match")
     }

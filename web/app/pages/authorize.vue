@@ -14,6 +14,7 @@ const pageError = computed(() => (typeof route.query.error === "string" ? route.
 const request = ref<AuthorizationDescription | null>(null)
 const missing = ref(false)
 const done = ref(false)
+const approved = ref(false)
 const {busy, error, run} = useApiAction()
 
 onMounted(async () => {
@@ -21,7 +22,7 @@ onMounted(async () => {
         return
     }
     try {
-        request.value = await api<AuthorizationDescription>(`/api/oauth/requests/${requestToken.value}`)
+        request.value = await api<AuthorizationDescription>(`/api/oauth/requests/${encodeURIComponent(requestToken.value)}`)
     } catch {
         missing.value = true
     }
@@ -30,8 +31,9 @@ onMounted(async () => {
 // Approve or deny, then send the browser back to the client. Custom app schemes may leave this
 // page open, so a confirmation text replaces the card.
 async function decide(approve: boolean) {
-    const result = await run(() => api<{redirectUrl: string}>(`/api/oauth/requests/${requestToken.value}`, {method: "POST", body: {approve}}))
+    const result = await run(() => api<{redirectUrl: string}>(`/api/oauth/requests/${encodeURIComponent(requestToken.value)}`, {method: "POST", body: {approve}}))
     if (result) {
+        approved.value = approve
         done.value = true
         window.location.assign(result.redirectUrl)
     }
@@ -55,7 +57,7 @@ async function useAnotherAccount() {
                 </div>
             </template>
             <template v-else-if="done && request">
-                <p class="alert alert-success">{{ t("site.authorize.done", {app: request.clientName}) }}</p>
+                <p :class="approved ? 'alert alert-success' : 'alert alert-info'">{{ t(approved ? "site.authorize.done" : "site.authorize.denied", {app: request.clientName}) }}</p>
             </template>
             <template v-else-if="request">
                 <h2>{{ request.clientName }}</h2>
@@ -86,6 +88,7 @@ async function useAnotherAccount() {
                 </template>
                 <template v-else>
                     <p class="alert alert-warn">{{ t("site.authorize.planRequired") }}</p>
+                    <p v-if="error" class="alert alert-error">{{ error }}</p>
                     <div class="form-actions">
                         <NuxtLink class="button button-primary" to="/pricing?highlight=max">{{ t("site.authorize.upgrade") }}</NuxtLink>
                         <button class="button" type="button" :disabled="busy" @click="decide(false)">{{ t("site.authorize.deny") }}</button>

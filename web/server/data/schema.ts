@@ -269,7 +269,7 @@ export const schemaStatements = [
         created_at TEXT NOT NULL,
         last_used_at TEXT
     )`,
-    `CREATE INDEX IF NOT EXISTS mcp_connections_user ON mcp_connections (user_id)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS mcp_connections_user_client ON mcp_connections (user_id, client_id)`,
     `CREATE INDEX IF NOT EXISTS mcp_connections_refresh ON mcp_connections (previous_refresh_token_hash)`
 ]
 

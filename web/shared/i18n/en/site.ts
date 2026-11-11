@@ -183,7 +183,7 @@ export default {
         upgradeTo: "Upgrade to {plan}",
         switchTo: "Switch to {plan}",
         downgradeTo: "Downgrade to {plan}",
-        vatNote: "Prices include VAT where applicable. You can manage or cancel your subscription at anytime."
+        vatNote: "Prices include VAT where applicable. You can manage or cancel your subscription at any time."
     },
     plans: {
         autoLocation: "Automatic location tracking (Plus and Max)",
@@ -257,6 +257,7 @@ export default {
         approve: "Allow",
         deny: "Deny",
         done: "You can return to {app}.",
+        denied: "Access denied. You can return to {app}.",
         invalid: "This authorization request is invalid or has expired.",
         loading: "Checking the authorization request...",
         backToDashboard: "Back to the dashboard"

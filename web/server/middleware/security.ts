@@ -6,7 +6,8 @@ import {getSettings} from "../utils/settings"
 const mutationMethods = new Set(["POST", "PUT", "PATCH", "DELETE"])
 // Device API, webhooks and jobs are called by non-browser clients and are authenticated by other means.
 // Apple posts its login callback cross-site; the single use OAuth state authenticates it. The OAuth
-// client endpoints authenticate their callers themselves. /api/oauth/requests stays Origin checked.
+// token and revoke endpoints authenticate their callers themselves, and registration is open but
+// rate limited. /api/oauth/requests stays Origin checked.
 const externalRoutes = ["/api/device/", "/api/webhooks/", "/api/mcp", "/api/jobs", "/api/auth/apple/callback", "/api/oauth/register", "/api/oauth/token", "/api/oauth/revoke"]
 
 // Routes MCP and OAuth clients may call from any origin (browser based and native apps alike).

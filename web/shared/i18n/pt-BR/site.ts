@@ -260,6 +260,7 @@ const site: Messages["site"] = {
         approve: "Permitir",
         deny: "Negar",
         done: "Você pode voltar para {app}.",
+        denied: "Acesso negado. Você pode voltar para {app}.",
         invalid: "Esta solicitação de autorização é inválida ou expirou.",
         loading: "Verificando a solicitação de autorização...",
         backToDashboard: "Voltar ao painel"

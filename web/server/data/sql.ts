@@ -309,8 +309,9 @@ export async function purgeExpired(now = new Date()): Promise<void> {
     await execute(`DELETE FROM webhook_events WHERE processed_at <= ?`, [ago(90)])
     await execute(`DELETE FROM oauth_authorizations WHERE expires_at <= ?`, [instant])
     await execute(`DELETE FROM mcp_connections WHERE refresh_expires_at <= ?`, [instant])
-    // OAuth clients no connection or pending authorization still references are safe to drop.
-    await execute(`DELETE FROM oauth_clients WHERE created_at <= ? AND id NOT IN (SELECT client_id FROM mcp_connections) AND id NOT IN (SELECT client_id FROM oauth_authorizations)`, [ago(30)])
+    // Only cached metadata document clients are safe to drop (they are fetched again on demand);
+    // registered (DCR) clients keep their client_id so they can reconnect after a revocation.
+    await execute(`DELETE FROM oauth_clients WHERE kind = 'cimd' AND created_at <= ? AND id NOT IN (SELECT client_id FROM mcp_connections) AND id NOT IN (SELECT client_id FROM oauth_authorizations)`, [ago(30)])
 }
 
 // Close the local database and drop cached connection state.
