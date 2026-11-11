@@ -1,6 +1,6 @@
 {
     "name": "@saidatela/web",
-    "version": "26.462.11644",
+    "version": "26.463.11520",
     "type": "module",
     "private": true,
     "scripts": {
@@ -26,7 +26,7 @@
         "qrcode": "^1.5.4",
         "setmeup": "^1.9.5",
         "vue": "^3.5.45",
-        "vue-router": "^5.4.0",
+        "vue-router": "^5.5.0",
         "zod": "^4.6.7"
     },
     "devDependencies": {
