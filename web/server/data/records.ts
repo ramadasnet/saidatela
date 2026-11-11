@@ -555,7 +555,11 @@ export async function deleteMcpConnection(id: string, userId: string): Promise<n
     return execute(`DELETE FROM mcp_connections WHERE id = ? AND user_id = ?`, [id, userId])
 }
 
+// Also drops approved but not yet exchanged authorization codes, so an approval given for a previous
+// family cannot be exchanged after the user changes family. Codes go first so an exchange that races
+// with this call still ends up with a connection that is deleted below.
 export async function deleteMcpConnectionsForUser(userId: string): Promise<void> {
+    await execute(`DELETE FROM oauth_authorizations WHERE user_id = ?`, [userId])
     await execute(`DELETE FROM mcp_connections WHERE user_id = ?`, [userId])
 }
 

@@ -190,8 +190,8 @@ function fetchPinned(url: URL, addresses: {address: string; family: number}[]): 
             },
             (res) => {
                 if (!res.statusCode || res.statusCode < 200 || res.statusCode > 299) {
-                    res.resume()
                     resolve({body: null})
+                    req.destroy()
                     return
                 }
                 const chunks: Buffer[] = []
