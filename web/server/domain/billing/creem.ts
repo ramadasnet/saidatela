@@ -11,7 +11,7 @@ import {isUniqueViolation} from "../../data/sql"
 import {hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {getSettings, requireSetting} from "../../utils/settings"
-import {disableMcpForFamily} from "../account/preferences"
+import {revokeFamilyMcpConnections} from "../mcp/auth"
 import {addNotification} from "../notifications/notify"
 import {isActiveSubscriptionStatus, paidPlan, planLimits, pruneCustomSchedules} from "../family/entitlement"
 import {planPriceEur, setPlanPriceEur} from "./prices"
@@ -367,9 +367,9 @@ async function applySubscriptionOnce(subscription: CreemSubscription, status: st
 // allows (custom schedules) so nothing keeps being enforced without entitlement.
 async function enforceEntitlements(family: Doc<FamilyDocument>): Promise<void> {
     await pruneCustomSchedules(family)
-    // A plan without MCP turns the opt-in off for every parent and revokes all assistant sessions.
+    // A plan without MCP revokes every approved connection of the family.
     if (!planLimits(family).mcp) {
-        await disableMcpForFamily(family._id)
+        await revokeFamilyMcpConnections(family._id)
     }
 }
 

@@ -27,6 +27,19 @@
         },
         "inviteDays": 7,
         "magicLinkMinutes": 15,
+        // MCP OAuth 2.1 authorization server (see the /api/mcp resource server).
+        "mcp": {
+            // Access token lifetime in minutes.
+            "accessTokenMinutes": 60,
+            // How long a pending consent request lives; a sign-in or sign-up may come first.
+            "authorizationMinutes": 30,
+            // Hours a Client ID Metadata Document stays cached before it is fetched again.
+            "clientMetadataHours": 24,
+            // Authorization code lifetime after the parent approves, in seconds.
+            "codeSeconds": 120,
+            // Refresh tokens are rotating and sliding: every refresh resets this many days.
+            "refreshTokenDays": 90
+        },
         "microsoft": {
             "clientId": "",
             "clientSecret": ""
@@ -155,6 +168,8 @@
         "enabled": true,
         // POST /api/auth/magic-link, keyed per client IP and per target email (prevents email bombing).
         "magicLink": {"maxAttempts": 5, "windowSeconds": 900},
+        // POST /api/oauth/register and Client ID Metadata Document fetches, per client IP.
+        "oauthClient": {"maxAttempts": 20, "windowSeconds": 3600},
         // POST /api/device/time-request, keyed per client IP and per child.
         "timeRequest": {"maxAttempts": 6, "windowSeconds": 3600},
         // Only honor X-Forwarded-For for the client IP behind a proxy that sanitizes it.

@@ -9,7 +9,10 @@ import type {
     FamilyDocument,
     FamilyInviteDocument,
     LoginTokenDocument,
+    McpConnectionDocument,
     NotificationDocument,
+    OAuthAuthorizationDocument,
+    OAuthClientDocument,
     OAuthTransactionDocument,
     PlanId,
     SessionDocument,
@@ -30,9 +33,13 @@ import {
     familyFromRow,
     inviteFromRow,
     iso,
+    jsonParse,
     jsonText,
     loginTokenFromRow,
+    mcpConnectionFromRow,
     notificationFromRow,
+    oauthAuthorizationFromRow,
+    oauthClientFromRow,
     oauthFromRow,
     sessionFromRow,
     timeRequestFromRow,
@@ -46,7 +53,10 @@ import {
     type FamilyInviteRow,
     type FamilyRow,
     type LoginTokenRow,
+    type McpConnectionRow,
     type NotificationRow,
+    type OAuthAuthorizationRow,
+    type OAuthClientRow,
     type OAuthTransactionRow,
     type SessionRow,
     type TimeRequestRow,
@@ -121,7 +131,7 @@ export async function insertUser(user: Doc<UserDocument>): Promise<void> {
         user.avatarUrl ?? null,
         user.familyId,
         jsonText(user.providers ?? []),
-        jsonText(user.preferences ?? {mcpEnabled: false}),
+        jsonText(user.preferences ?? {}),
         iso(user.createdAt),
         iso(user.updatedAt),
         user.lastLoginAt ? iso(user.lastLoginAt) : null
@@ -151,18 +161,6 @@ export async function setLastLogin(id: string, at: Date): Promise<void> {
 // Remember the parent's language for emails and the dashboard.
 export async function setUserLocale(id: string, locale: string, now: Date): Promise<void> {
     await execute(`UPDATE users SET preferences = json_set(COALESCE(preferences, '{}'), '$.locale', ?), updated_at = ? WHERE id = ?`, [locale, iso(now), id])
-}
-
-// Turn MCP on, or turn it off and bump the generation so existing assistant sessions stop matching.
-export async function setMcpEnabled(id: string, enabled: boolean, now: Date): Promise<void> {
-    if (enabled) {
-        await execute(`UPDATE users SET preferences = json_set(COALESCE(preferences, '{}'), '$.mcpEnabled', json('true')), updated_at = ? WHERE id = ?`, [iso(now), id])
-        return
-    }
-    await execute(`UPDATE users SET preferences = json_set(json_set(COALESCE(preferences, '{}'), '$.mcpEnabled', json('false')), '$.mcpGeneration', COALESCE(json_extract(preferences, '$.mcpGeneration'), 0) + 1), updated_at = ? WHERE id = ?`, [
-        iso(now),
-        id
-    ])
 }
 
 // ---- Families ----
@@ -334,15 +332,7 @@ export async function deleteFamilyInvite(id: string, familyId: string): Promise<
 }
 
 export async function insertSession(session: Doc<SessionDocument>): Promise<void> {
-    await execute(`INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, scope, mcp_generation) VALUES (?, ?, ?, ?, ?, ?, ?)`, [
-        session._id,
-        session.userId,
-        session.tokenHash,
-        iso(session.createdAt),
-        iso(session.expiresAt),
-        session.scope ?? null,
-        session.mcpGeneration ?? null
-    ])
+    await execute(`INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)`, [session._id, session.userId, session.tokenHash, iso(session.createdAt), iso(session.expiresAt)])
 }
 
 export async function deleteSession(id: string): Promise<void> {
@@ -351,10 +341,6 @@ export async function deleteSession(id: string): Promise<void> {
 
 export async function deleteSessionsForUser(userId: string): Promise<void> {
     await execute(`DELETE FROM sessions WHERE user_id = ?`, [userId])
-}
-
-export async function deleteMcpSessions(userId: string): Promise<number> {
-    return execute(`DELETE FROM sessions WHERE user_id = ? AND scope = 'mcp'`, [userId])
 }
 
 export async function getSessionByTokenHash(tokenHash: string, now: Date): Promise<Doc<SessionDocument> | null> {
@@ -406,6 +392,185 @@ export async function insertOAuthTransaction(transaction: Doc<OAuthTransactionDo
 export async function consumeOAuthTransaction(provider: string, stateHash: string, now: Date): Promise<Doc<OAuthTransactionDocument> | null> {
     const row = await one<OAuthTransactionRow>(`DELETE FROM oauth_transactions WHERE provider = ? AND state_hash = ? AND expires_at > ? RETURNING *`, [provider, stateHash, iso(now)])
     return row ? oauthFromRow(row) : null
+}
+
+// ---- MCP OAuth clients, authorizations and connections ----
+
+export async function insertOAuthClient(client: Doc<OAuthClientDocument>): Promise<void> {
+    await execute(`INSERT INTO oauth_clients (id, kind, client_name, client_uri, redirect_uris, token_endpoint_auth_method, client_secret_hash, created_at, metadata_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+        client._id,
+        client.kind,
+        client.clientName,
+        client.clientUri ?? null,
+        jsonText(client.redirectUris),
+        client.tokenEndpointAuthMethod,
+        client.clientSecretHash ?? null,
+        iso(client.createdAt),
+        client.metadataExpiresAt ? iso(client.metadataExpiresAt) : null
+    ])
+}
+
+// Replace a cached Client ID Metadata Document (kind "cimd") after a fresh fetch.
+export async function upsertOAuthClient(client: Doc<OAuthClientDocument>): Promise<void> {
+    await execute(
+        `INSERT INTO oauth_clients (id, kind, client_name, client_uri, redirect_uris, token_endpoint_auth_method, client_secret_hash, created_at, metadata_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, client_name = excluded.client_name, client_uri = excluded.client_uri, redirect_uris = excluded.redirect_uris, token_endpoint_auth_method = excluded.token_endpoint_auth_method, client_secret_hash = excluded.client_secret_hash, metadata_expires_at = excluded.metadata_expires_at`,
+        [
+            client._id,
+            client.kind,
+            client.clientName,
+            client.clientUri ?? null,
+            jsonText(client.redirectUris),
+            client.tokenEndpointAuthMethod,
+            client.clientSecretHash ?? null,
+            iso(client.createdAt),
+            client.metadataExpiresAt ? iso(client.metadataExpiresAt) : null
+        ]
+    )
+}
+
+export async function getOAuthClient(clientId: string): Promise<Doc<OAuthClientDocument> | null> {
+    const row = await one<OAuthClientRow>(`SELECT * FROM oauth_clients WHERE id = ?`, [clientId])
+    return row ? oauthClientFromRow(row) : null
+}
+
+export async function insertOAuthAuthorization(authorization: Doc<OAuthAuthorizationDocument>): Promise<void> {
+    await execute(`INSERT INTO oauth_authorizations (id, request_hash, client_id, redirect_uri, state, code_challenge, scope, resource, user_id, code_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+        authorization._id,
+        authorization.requestHash ?? null,
+        authorization.clientId,
+        authorization.redirectUri,
+        authorization.state ?? null,
+        authorization.codeChallenge,
+        authorization.scope ?? null,
+        authorization.resource ?? null,
+        authorization.userId ?? null,
+        authorization.codeHash ?? null,
+        iso(authorization.createdAt),
+        iso(authorization.expiresAt)
+    ])
+}
+
+// A consent request that can still be decided: found by its request token, fresh and not approved yet.
+export async function getPendingOAuthAuthorization(requestHash: string, now: Date): Promise<Doc<OAuthAuthorizationDocument> | null> {
+    const row = await one<OAuthAuthorizationRow>(`SELECT * FROM oauth_authorizations WHERE request_hash = ? AND expires_at > ? AND code_hash IS NULL`, [requestHash, iso(now)])
+    return row ? oauthAuthorizationFromRow(row) : null
+}
+
+// Single-use approval: only a still-pending request can be turned into an authorization code.
+export async function approveOAuthAuthorization(requestHash: string, userId: string, codeHash: string, expiresAt: Date, now: Date): Promise<boolean> {
+    const changes = await execute(`UPDATE oauth_authorizations SET user_id = ?, code_hash = ?, expires_at = ?, request_hash = NULL WHERE request_hash = ? AND code_hash IS NULL AND expires_at > ?`, [
+        userId,
+        codeHash,
+        iso(expiresAt),
+        requestHash,
+        iso(now)
+    ])
+    return changes === 1
+}
+
+// Atomically exchange a live authorization code for its authorization row.
+export async function consumeOAuthAuthorizationCode(codeHash: string, now: Date): Promise<Doc<OAuthAuthorizationDocument> | null> {
+    const row = await one<OAuthAuthorizationRow>(`DELETE FROM oauth_authorizations WHERE code_hash = ? AND expires_at > ? RETURNING *`, [codeHash, iso(now)])
+    return row ? oauthAuthorizationFromRow(row) : null
+}
+
+export async function deleteOAuthAuthorization(id: string): Promise<void> {
+    await execute(`DELETE FROM oauth_authorizations WHERE id = ?`, [id])
+}
+
+export async function insertMcpConnection(connection: Doc<McpConnectionDocument>): Promise<void> {
+    await execute(
+        `INSERT INTO mcp_connections (id, user_id, client_id, client_name, scope, resource, access_token_hash, access_expires_at, refresh_token_hash, previous_refresh_token_hash, refresh_expires_at, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+            connection._id,
+            connection.userId,
+            connection.clientId,
+            connection.clientName,
+            connection.scope ?? null,
+            connection.resource ?? null,
+            connection.accessTokenHash,
+            iso(connection.accessExpiresAt),
+            connection.refreshTokenHash,
+            connection.previousRefreshTokenHash ?? null,
+            iso(connection.refreshExpiresAt),
+            iso(connection.createdAt),
+            connection.lastUsedAt ? iso(connection.lastUsedAt) : null
+        ]
+    )
+}
+
+export async function getMcpConnectionByAccessHash(accessTokenHash: string, now: Date): Promise<Doc<McpConnectionDocument> | null> {
+    const row = await one<McpConnectionRow>(`SELECT * FROM mcp_connections WHERE access_token_hash = ? AND access_expires_at > ?`, [accessTokenHash, iso(now)])
+    return row ? mcpConnectionFromRow(row) : null
+}
+
+export async function getMcpConnectionByRefreshHash(refreshTokenHash: string, now: Date): Promise<Doc<McpConnectionDocument> | null> {
+    const row = await one<McpConnectionRow>(`SELECT * FROM mcp_connections WHERE (refresh_token_hash = ? OR previous_refresh_token_hash = ?) AND refresh_expires_at > ?`, [refreshTokenHash, refreshTokenHash, iso(now)])
+    return row ? mcpConnectionFromRow(row) : null
+}
+
+// Rotate the tokens of a connection. `presented` is which stored hash the client sent: the current
+// one moves to previous, the previous one stays in place so only one retry of a lost response works.
+// The update only lands while the presented hash is still stored, so a concurrent rotation with a
+// stale token cannot clobber the row; a losing call sees 0 changes.
+export async function rotateMcpConnection(id: string, presented: "current" | "previous", presentedHash: string, newAccessTokenHash: string, accessExpiresAt: Date, newRefreshTokenHash: string, refreshExpiresAt: Date): Promise<boolean> {
+    const changes =
+        presented === "current"
+            ? await execute(`UPDATE mcp_connections SET previous_refresh_token_hash = refresh_token_hash, refresh_token_hash = ?, access_token_hash = ?, access_expires_at = ?, refresh_expires_at = ? WHERE id = ? AND refresh_token_hash = ?`, [
+                  newRefreshTokenHash,
+                  newAccessTokenHash,
+                  iso(accessExpiresAt),
+                  iso(refreshExpiresAt),
+                  id,
+                  presentedHash
+              ])
+            : await execute(`UPDATE mcp_connections SET refresh_token_hash = ?, access_token_hash = ?, access_expires_at = ?, refresh_expires_at = ? WHERE id = ? AND previous_refresh_token_hash = ?`, [
+                  newRefreshTokenHash,
+                  newAccessTokenHash,
+                  iso(accessExpiresAt),
+                  iso(refreshExpiresAt),
+                  id,
+                  presentedHash
+              ])
+    return changes === 1
+}
+
+// Refresh the last-used marker, at most once per `staleBefore` window to avoid a write per call.
+export async function touchMcpConnection(id: string, at: Date, staleBefore: Date): Promise<void> {
+    await execute(`UPDATE mcp_connections SET last_used_at = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at <= ?)`, [iso(at), id, iso(staleBefore)])
+}
+
+// Connections of one user still refreshable, newest first, with the client's redirect URIs joined in.
+export async function listMcpConnections(userId: string, now: Date): Promise<(Doc<McpConnectionDocument> & {redirectUris: string[]})[]> {
+    const result = await query<McpConnectionRow & {redirect_uris: string | null}>(
+        `SELECT m.*, c.redirect_uris FROM mcp_connections m LEFT JOIN oauth_clients c ON c.id = m.client_id WHERE m.user_id = ? AND m.refresh_expires_at > ? ORDER BY m.created_at DESC`,
+        [userId, iso(now)]
+    )
+    return result.rows.map((row) => ({...mcpConnectionFromRow(row), redirectUris: jsonParse<string[]>(row.redirect_uris ?? "[]", [])}))
+}
+
+export async function deleteMcpConnection(id: string, userId: string): Promise<number> {
+    return execute(`DELETE FROM mcp_connections WHERE id = ? AND user_id = ?`, [id, userId])
+}
+
+// One connection per user and client: a new approval replaces the previous one.
+export async function deleteMcpConnectionByClient(userId: string, clientId: string): Promise<void> {
+    await execute(`DELETE FROM mcp_connections WHERE user_id = ? AND client_id = ?`, [userId, clientId])
+}
+
+export async function deleteMcpConnectionsForUser(userId: string): Promise<void> {
+    await execute(`DELETE FROM mcp_connections WHERE user_id = ?`, [userId])
+}
+
+// RFC 7009 revocation: the client's token may be the access, the current or the previous refresh token.
+export async function deleteMcpConnectionByTokenHash(clientId: string, tokenHash: string): Promise<number> {
+    return execute(`DELETE FROM mcp_connections WHERE client_id = ? AND (access_token_hash = ? OR refresh_token_hash = ? OR previous_refresh_token_hash = ?)`, [clientId, tokenHash, tokenHash, tokenHash])
+}
+
+// Drop every connection of a family whose plan no longer includes MCP.
+export async function deleteMcpConnectionsForFamily(familyId: string): Promise<number> {
+    return execute(`DELETE FROM mcp_connections WHERE user_id IN (SELECT id FROM users WHERE family_id = ?)`, [familyId])
 }
 
 // ---- Children ----

@@ -123,9 +123,6 @@ export interface GeoLocation {
 
 // Parent account preferences. Missing fields are off.
 export interface UserPreferences {
-    mcpEnabled: boolean
-    // Increments each time MCP is turned off, so a session created during that change cannot survive it.
-    mcpGeneration?: number
     // Language of the emails and of the dashboard; set when the parent picks a language or signs in.
     locale?: Locale
 }
@@ -178,10 +175,6 @@ export interface SessionDocument {
     tokenHash: string
     createdAt: Date
     expiresAt: Date
-    // Assistant sessions are accepted only by the MCP endpoint. Dashboard logins omit this.
-    scope?: "mcp"
-    // Generation copied from the parent when the assistant session was issued.
-    mcpGeneration?: number
 }
 
 export interface LoginTokenDocument {
@@ -206,6 +199,56 @@ export interface OAuthTransactionDocument {
     timezone?: string
     createdAt: Date
     expiresAt: Date
+}
+
+// An MCP client: registered dynamically (kind "dcr") or described by a Client ID Metadata
+// Document fetched from its https client_id (kind "cimd").
+export interface OAuthClientDocument {
+    _id?: string
+    kind: "dcr" | "cimd"
+    clientName: string
+    clientUri?: string
+    redirectUris: string[]
+    tokenEndpointAuthMethod: "none" | "client_secret_post" | "client_secret_basic"
+    clientSecretHash?: string
+    createdAt: Date
+    // CIMD rows only: when the cached metadata must be fetched again.
+    metadataExpiresAt?: Date
+}
+
+// A pending consent request, turned into a single-use authorization code on approval.
+// requestHash is cleared on approval so the consent URL stops working.
+export interface OAuthAuthorizationDocument {
+    _id?: string
+    requestHash?: string
+    clientId: string
+    redirectUri: string
+    state?: string
+    codeChallenge: string
+    scope?: string
+    resource?: string
+    userId?: string
+    codeHash?: string
+    createdAt: Date
+    expiresAt: Date
+}
+
+// An approved MCP client connection with a rotating refresh token. The previous refresh hash is
+// kept so a client retrying after a lost token response can still complete the rotation.
+export interface McpConnectionDocument {
+    _id?: string
+    userId: string
+    clientId: string
+    clientName: string
+    scope?: string
+    resource?: string
+    accessTokenHash: string
+    accessExpiresAt: Date
+    refreshTokenHash: string
+    previousRefreshTokenHash?: string
+    refreshExpiresAt: Date
+    createdAt: Date
+    lastUsedAt?: Date
 }
 
 export interface ChildDocument {

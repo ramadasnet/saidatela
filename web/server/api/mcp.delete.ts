@@ -1,4 +1,4 @@
-// There is no MCP session to terminate. Requests carry the parent session on every call.
+// There is no MCP transport session to terminate; connections are revoked on the account page or via RFC 7009.
 import {requireMcp} from "../domain/mcp/auth"
 
 export default defineEventHandler(async (event) => {

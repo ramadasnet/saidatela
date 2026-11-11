@@ -15,9 +15,12 @@ import type {
     GeoLocation,
     InstalledApp,
     LoginTokenDocument,
+    McpConnectionDocument,
     NotificationDocument,
     NotificationI18n,
     NotificationType,
+    OAuthAuthorizationDocument,
+    OAuthClientDocument,
     OAuthTransactionDocument,
     PlanId,
     Platform,
@@ -40,7 +43,7 @@ function dateOrUndefined(value: string | null): Date | undefined {
     return value ? new Date(value) : undefined
 }
 
-function jsonParse<T>(value: string, fallback: T): T {
+export function jsonParse<T>(value: string, fallback: T): T {
     try {
         return JSON.parse(value) as T
     } catch {
@@ -108,7 +111,7 @@ export function userFromRow(row: UserRow): Doc<UserDocument> {
         email: row.email,
         familyId: row.family_id,
         providers: jsonParse(row.providers, []),
-        preferences: jsonParse(row.preferences, {mcpEnabled: false}) as UserPreferences,
+        preferences: jsonParse(row.preferences, {}) as UserPreferences,
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at)
     }
@@ -199,19 +202,10 @@ export interface SessionRow {
     token_hash: string
     created_at: string
     expires_at: string
-    scope: string | null
-    mcp_generation: number | null
 }
 
 export function sessionFromRow(row: SessionRow): Doc<SessionDocument> {
-    const session: Doc<SessionDocument> = {_id: row.id, userId: row.user_id, tokenHash: row.token_hash, createdAt: new Date(row.created_at), expiresAt: new Date(row.expires_at)}
-    if (row.scope === "mcp") {
-        session.scope = "mcp"
-    }
-    if (row.mcp_generation !== null && row.mcp_generation !== undefined) {
-        session.mcpGeneration = Number(row.mcp_generation)
-    }
-    return session
+    return {_id: row.id, userId: row.user_id, tokenHash: row.token_hash, createdAt: new Date(row.created_at), expiresAt: new Date(row.expires_at)}
 }
 
 export interface LoginTokenRow {
@@ -250,6 +244,129 @@ export interface OAuthTransactionRow {
     timezone: string | null
     created_at: string
     expires_at: string
+}
+
+export interface OAuthClientRow {
+    id: string
+    kind: "dcr" | "cimd"
+    client_name: string
+    client_uri: string | null
+    redirect_uris: string
+    token_endpoint_auth_method: OAuthClientDocument["tokenEndpointAuthMethod"]
+    client_secret_hash: string | null
+    created_at: string
+    metadata_expires_at: string | null
+}
+
+export function oauthClientFromRow(row: OAuthClientRow): Doc<OAuthClientDocument> {
+    const client: Doc<OAuthClientDocument> = {
+        _id: row.id,
+        kind: row.kind,
+        clientName: row.client_name,
+        redirectUris: jsonParse(row.redirect_uris, []),
+        tokenEndpointAuthMethod: row.token_endpoint_auth_method,
+        createdAt: new Date(row.created_at)
+    }
+    if (row.client_uri) {
+        client.clientUri = row.client_uri
+    }
+    if (row.client_secret_hash) {
+        client.clientSecretHash = row.client_secret_hash
+    }
+    const metadataExpiresAt = dateOrUndefined(row.metadata_expires_at)
+    if (metadataExpiresAt) {
+        client.metadataExpiresAt = metadataExpiresAt
+    }
+    return client
+}
+
+export interface OAuthAuthorizationRow {
+    id: string
+    request_hash: string | null
+    client_id: string
+    redirect_uri: string
+    state: string | null
+    code_challenge: string
+    scope: string | null
+    resource: string | null
+    user_id: string | null
+    code_hash: string | null
+    created_at: string
+    expires_at: string
+}
+
+export function oauthAuthorizationFromRow(row: OAuthAuthorizationRow): Doc<OAuthAuthorizationDocument> {
+    const authorization: Doc<OAuthAuthorizationDocument> = {
+        _id: row.id,
+        clientId: row.client_id,
+        redirectUri: row.redirect_uri,
+        codeChallenge: row.code_challenge,
+        createdAt: new Date(row.created_at),
+        expiresAt: new Date(row.expires_at)
+    }
+    if (row.request_hash) {
+        authorization.requestHash = row.request_hash
+    }
+    if (row.state) {
+        authorization.state = row.state
+    }
+    if (row.scope) {
+        authorization.scope = row.scope
+    }
+    if (row.resource) {
+        authorization.resource = row.resource
+    }
+    if (row.user_id) {
+        authorization.userId = row.user_id
+    }
+    if (row.code_hash) {
+        authorization.codeHash = row.code_hash
+    }
+    return authorization
+}
+
+export interface McpConnectionRow {
+    id: string
+    user_id: string
+    client_id: string
+    client_name: string
+    scope: string | null
+    resource: string | null
+    access_token_hash: string
+    access_expires_at: string
+    refresh_token_hash: string
+    previous_refresh_token_hash: string | null
+    refresh_expires_at: string
+    created_at: string
+    last_used_at: string | null
+}
+
+export function mcpConnectionFromRow(row: McpConnectionRow): Doc<McpConnectionDocument> {
+    const connection: Doc<McpConnectionDocument> = {
+        _id: row.id,
+        userId: row.user_id,
+        clientId: row.client_id,
+        clientName: row.client_name,
+        accessTokenHash: row.access_token_hash,
+        accessExpiresAt: new Date(row.access_expires_at),
+        refreshTokenHash: row.refresh_token_hash,
+        refreshExpiresAt: new Date(row.refresh_expires_at),
+        createdAt: new Date(row.created_at)
+    }
+    if (row.scope) {
+        connection.scope = row.scope
+    }
+    if (row.resource) {
+        connection.resource = row.resource
+    }
+    if (row.previous_refresh_token_hash) {
+        connection.previousRefreshTokenHash = row.previous_refresh_token_hash
+    }
+    const lastUsedAt = dateOrUndefined(row.last_used_at)
+    if (lastUsedAt) {
+        connection.lastUsedAt = lastUsedAt
+    }
+    return connection
 }
 
 export function oauthFromRow(row: OAuthTransactionRow): Doc<OAuthTransactionDocument> {

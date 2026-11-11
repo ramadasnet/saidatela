@@ -70,6 +70,14 @@ export const settingsSchema = z.object({
         sessionDays: int.min(1),
         magicLinkMinutes: int.min(1),
         inviteDays: int.min(1),
+        // MCP OAuth 2.1 authorization server lifetimes (see server/domain/mcp/oauth.ts).
+        mcp: z.object({
+            accessTokenMinutes: int.min(1),
+            refreshTokenDays: int.min(1),
+            authorizationMinutes: int.min(1),
+            codeSeconds: int.min(1),
+            clientMetadataHours: int.min(1)
+        }),
         google: z.object({clientId: str, clientSecret: str}),
         // Personal Microsoft accounts only: the app registration must allow personal accounts.
         microsoft: z.object({clientId: str, clientSecret: str}),
@@ -89,7 +97,8 @@ export const settingsSchema = z.object({
         devicePair: rateLimitBucketSchema,
         magicLink: rateLimitBucketSchema,
         codeIssue: rateLimitBucketSchema,
-        timeRequest: rateLimitBucketSchema
+        timeRequest: rateLimitBucketSchema,
+        oauthClient: rateLimitBucketSchema
     }),
     mail: z.object({
         host: str,

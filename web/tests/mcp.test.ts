@@ -1,11 +1,10 @@
-// MCP protocol, name resolution, usage summaries and the account preference gate.
+// MCP protocol, name resolution, usage summaries and plan gating.
 import {describe, expect, test} from "bun:test"
 
 // Domain code raises HTTP failures through Nitro's auto-imported createError; stub it for the unit tests.
 ;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string}) => Object.assign(new Error(options.statusMessage), options)
 
-const {isMcpEnabled} = await import("../server/domain/account/preferences")
-const {assistantSessionMatches, assertFamilyOwner, decideSessionAccess, readSessionToken} = await import("../server/domain/auth/session")
+const {assertFamilyOwner} = await import("../server/domain/auth/session")
 const {appUsageLookupColumns} = await import("../server/data/schema")
 const {deviceConfigForState, nextAllowAllDeadline} = await import("../server/domain/devices/allow-apps")
 const {asMcpToolError, McpToolError} = await import("../server/domain/mcp/errors")
@@ -20,55 +19,7 @@ const {defaultChildConfig} = await import("../shared/screen-time")
 
 const tools = mcpTools
 
-describe("account preference", () => {
-    test("MCP is off unless the parent has enabled it", () => {
-        expect(isMcpEnabled({})).toBe(false)
-        expect(isMcpEnabled({preferences: {mcpEnabled: false}})).toBe(false)
-        expect(isMcpEnabled({preferences: {mcpEnabled: true}})).toBe(true)
-    })
-})
-
-describe("session token", () => {
-    test("prefers the dashboard cookie and otherwise accepts a bearer session", () => {
-        expect(readSessionToken("cookie-token", "Bearer other")).toBe("cookie-token")
-        expect(readSessionToken(undefined, "Bearer agent-token")).toBe("agent-token")
-        expect(readSessionToken(undefined, "bearer agent-token")).toBe("agent-token")
-        expect(readSessionToken(undefined, "Basic agent-token")).toBeUndefined()
-        expect(readSessionToken(undefined, undefined)).toBeUndefined()
-    })
-
-    test("assistant sessions are refused on the dashboard and revoked when MCP is off", () => {
-        expect(decideSessionAccess({audience: "dashboard", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: true})
-        expect(decideSessionAccess({scope: "mcp", audience: "dashboard", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: false, statusCode: 401, statusMessage: "Authentication required", messageKey: "server.errors.authRequired", revoke: false})
-        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: true})
-        expect(decideSessionAccess({audience: "mcp", mcpEnabled: true, planAllowsMcp: true})).toEqual({ok: true})
-        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: false, planAllowsMcp: true})).toMatchObject({ok: false, statusCode: 403, revoke: true})
-        expect(decideSessionAccess({audience: "mcp", mcpEnabled: false, planAllowsMcp: true})).toMatchObject({ok: false, statusCode: 403, revoke: false})
-        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true, planAllowsMcp: true, sessionGeneration: 0, userGeneration: 1})).toMatchObject({ok: false, statusCode: 403, revoke: true})
-        expect(assistantSessionMatches({mcpEnabled: true, sessionGeneration: 2, userGeneration: 2})).toBe(true)
-        expect(assistantSessionMatches({mcpEnabled: true, sessionGeneration: 0, userGeneration: 1})).toBe(false)
-        expect(assistantSessionMatches({mcpEnabled: false, sessionGeneration: 1, userGeneration: 1})).toBe(false)
-    })
-
-    test("a plan without MCP is refused, and assistant sessions are revoked like the MCP off case", () => {
-        expect(decideSessionAccess({audience: "mcp", mcpEnabled: true, planAllowsMcp: false})).toEqual({
-            ok: false,
-            statusCode: 403,
-            statusMessage: "MCP is available on the Max plan. Upgrade to use it.",
-            messageKey: "server.errors.mcpPlan",
-            revoke: false
-        })
-        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: true, planAllowsMcp: false})).toEqual({
-            ok: false,
-            statusCode: 403,
-            statusMessage: "MCP is available on the Max plan. Upgrade to use it.",
-            messageKey: "server.errors.mcpPlan",
-            revoke: true
-        })
-        expect(decideSessionAccess({scope: "mcp", audience: "mcp", mcpEnabled: false, planAllowsMcp: false})).toMatchObject({ok: false, statusCode: 403, statusMessage: "MCP access is disabled. Enable it in account preferences.", revoke: true})
-        expect(decideSessionAccess({audience: "dashboard", mcpEnabled: true, planAllowsMcp: false})).toEqual({ok: true})
-    })
-
+describe("plan and ownership", () => {
     test("only the Max plan limits include MCP", () => {
         const plans = publicPlans()
         expect(plans.free.mcp).toBe(false)

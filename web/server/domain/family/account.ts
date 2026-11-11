@@ -10,6 +10,7 @@ import {
     countUsers,
     deleteInvite,
     deleteInvitesForEmail,
+    deleteMcpConnectionsForUser,
     deleteOwnedFamily,
     deleteSessionsForUser,
     findFamilyMemberByEmail,
@@ -84,7 +85,7 @@ export async function findOrCreateUser(identity: LoginIdentity, timezone: string
         avatarUrl: identity.avatarUrl,
         familyId,
         providers: identity.provider ? [identity.provider] : [],
-        preferences: {mcpEnabled: false},
+        preferences: {},
         createdAt: now,
         updatedAt: now
     }
@@ -158,5 +159,6 @@ export async function removeMember(family: Doc<FamilyDocument>, memberId: string
     const familyId = await createFamily(memberId, member.displayName ? `${member.displayName.split(" ")[0]}'s family` : "My family", family.timezone)
     await setUserFamily(memberId, familyId, new Date())
     await deleteSessionsForUser(memberId)
+    await deleteMcpConnectionsForUser(memberId)
     logger.info("Family.removeMember", `Family ${family._id}`, `Removed ${memberId}`)
 }
