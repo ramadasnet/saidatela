@@ -233,6 +233,13 @@ export async function createCheckoutSession(family: Doc<FamilyDocument>, owner: 
     return checkout.checkoutUrl
 }
 
+// End a subscription whose cancellation was already scheduled: it renews again first so the
+// immediate cancellation below really ends it now instead of keeping the scheduled date.
+async function resumeThenCancel(id: string): Promise<void> {
+    await getCreem().subscriptions.resume(id)
+    await getCreem().subscriptions.cancel(id, {mode: "immediate"})
+}
+
 // Cancel the Plus subscription an upgrade replaced: its unused time was credited on the Max checkout.
 // A failure is thrown so the webhook is delivered again: the cancellation is retried until it succeeds.
 async function cancelReplacedSubscription(replacedId: unknown, newId: string): Promise<void> {
@@ -240,13 +247,19 @@ async function cancelReplacedSubscription(replacedId: unknown, newId: string): P
         return
     }
     try {
-        await getCreem().subscriptions.cancel(replacedId, {mode: "immediate"})
+        const cancelled = await getCreem().subscriptions.cancel(replacedId, {mode: "immediate"})
+        // One already scheduled to cancel must renew again before it can be ended right away.
+        if (cancelled?.status === "scheduled_cancel") {
+            await resumeThenCancel(replacedId)
+        }
     } catch (error) {
         // A retry finds it already cancelled when the first attempt succeeded but its response was lost.
         const replaced = await getCreem()
             .subscriptions.get(replacedId)
             .catch(() => null)
-        if (!replaced || !["canceled", "expired"].includes(replaced.status)) {
+        if (replaced?.status === "scheduled_cancel") {
+            await resumeThenCancel(replacedId)
+        } else if (!replaced || !["canceled", "expired"].includes(replaced.status)) {
             logger.error("Billing.upgrade", `Subscription ${replacedId}`, `Could not cancel after the upgrade to ${newId}, it will be retried`, error)
             throw error
         }

@@ -17,8 +17,13 @@ const site: Messages["site"] = {
         logoutConfirm: "Deseja sair da sua conta?"
     },
     footer: {
-        about: "Tempo de tela, regras de apps e tranquilidade para famílias com dispositivos Android, iOS, Windows e macOS.",
+        about: "Tempo de tela, regras de apps e tranquilidade para famílias com dispositivos Android, iOS, macOS e Windows.",
         navigation: "Navegação do rodapé"
+    },
+    openSource: {
+        title: "Totalmente open source",
+        text: "O {app} é open source: usuários com conhecimento técnico podem inspecionar, personalizar e executar a própria versão do {app}.",
+        link: "open source"
     },
     home: {
         seoTitle: "Tempo de tela e controle de apps nos dispositivos dos seus filhos",
@@ -98,9 +103,9 @@ const site: Messages["site"] = {
             eyebrow: "Funcionando em minutos",
             title: "Como funciona",
             addTitle: "Adicione seu filho",
-            addText: "Entre com Google, Microsoft, Apple ou um link por e-mail, adicione a criança e escolha os limites diários e os horários.",
+            addText: "Entre com sua conta do Google, Microsoft ou Apple e adicione a criança.",
             pairTitle: "Pareie o dispositivo",
-            pairText: "Instale o app no dispositivo Android, iOS, Windows ou macOS da criança e escaneie o QR code mostrado no seu painel ou, no Windows e no macOS, digite o código.",
+            pairText: "Instale o app no(s) dispositivo(s) da criança e escaneie ou digite o QR code mostrado no seu painel.",
             relaxTitle: "Siga com o seu dia",
             relaxText: "As regras valem na hora. Ajuste tudo pelo painel, dê tempo extra ou pause a proteção com um código."
         },
@@ -120,7 +125,7 @@ const site: Messages["site"] = {
         titleLead: "O que o {app} faz",
         titleEmphasis: "em cada plataforma.",
         titleTail: "",
-        intro: "O Android oferece o controle mais completo, porque os apps podem atuar como administrador do dispositivo. No iOS, o {app} usa a API Tempo de Uso da Apple, que é poderosa, mas tem alguns limites da plataforma, listados com transparência abaixo. No Windows e no macOS, a criança precisa de uma conta padrão (sem privilégios de administrador).",
+        intro: "Android, iOS, macOS, Windows... O {app} funciona em todas! Mas alguns recursos não estão disponíveis em certas plataformas:",
         feature: "Recurso",
         yes: "Sim",
         partial: "Parcial",
@@ -158,7 +163,7 @@ const site: Messages["site"] = {
             },
             guardianCode: {name: "Códigos do responsável offline", description: "Pause a proteção com um código do painel que muda a cada minuto e é verificado no próprio dispositivo, mesmo sem internet."},
             notifications: {name: "Notificações para a criança", description: "15 e 5 minutos antes de o tempo acabar ou de o dispositivo bloquear. Aviso de tempo extra recebido."},
-            mcp: {name: "Servidor MCP", description: "Deixe clientes MCP, como assistentes de IA, gerenciarem a família: respostas sobre tempo de tela, regras, dispositivos e pedidos de tempo extra. Só no plano Max."}
+            mcp: {name: "Servidor MCP", description: "Controle os dispositivos dos seus filhos diretamente pelo ChatGPT, Claude, Grok Bot e outros assistentes de IA."}
         }
     },
     pricing: {
@@ -181,7 +186,7 @@ const site: Messages["site"] = {
         upgradeTo: "Fazer upgrade para o {plan}",
         switchTo: "Mudar para o {plan}",
         downgradeTo: "Mudar para o plano {plan}",
-        vatNote: "Os preços incluem impostos quando aplicável. Você pode gerenciar ou cancelar sua assinatura na página da família, no painel."
+        vatNote: "Os preços incluem impostos quando aplicável. Você pode gerenciar ou cancelar sua assinatura a qualquer momento."
     },
     plans: {
         autoLocation: "Localização automática (Plus e Max)",
