@@ -15,8 +15,13 @@ export default {
         logoutConfirm: "Log out of your account?"
     },
     footer: {
-        about: "Screen time, app rules and peace of mind for families with Android, iOS, Windows and macOS devices.",
+        about: "Screen time, app rules and peace of mind for families with Android, iOS, macOS and Windows devices.",
         navigation: "Footer navigation"
+    },
+    openSource: {
+        title: "Fully open source",
+        text: "{app} is open source: tech-savvy users can inspect, customize, and run their own version of {app}.",
+        link: "open source"
     },
     home: {
         seoTitle: "Screen time and app control for your kids' devices",
@@ -95,9 +100,9 @@ export default {
             eyebrow: "Up and running in minutes",
             title: "How it works",
             addTitle: "Add your child",
-            addText: "Sign in with Google, Microsoft, Apple or an email link, add a child and pick their daily limits and hours.",
+            addText: "Sign in with your Google, Microsoft or Apple account and register your child.",
             pairTitle: "Pair the device",
-            pairText: "Install the app on the child's Android, iOS, Windows or macOS device and scan the QR code shown in your dashboard, or type the code on Windows and macOS.",
+            pairText: "Install the app on the child's device(s) and scan or type the QR code shown in your Dashboard.",
             relaxTitle: "Get on with your day",
             relaxText: "Rules apply instantly. Adjust anything from the dashboard, give extra time, or pause protection with a code."
         },
@@ -117,7 +122,7 @@ export default {
         titleLead: "What {app} does",
         titleEmphasis: "on each platform.",
         titleTail: "",
-        intro: "Android offers the deepest control because apps can act as a device administrator. On iOS {app} builds on Apple's Screen Time API, which is powerful but comes with a few platform limits, listed honestly below. Windows and macOS require a standard (non-administrator) child account.",
+        intro: "Android, iOS, macOS, Windows... {app} supports all of them! But certain features are not available in some platforms:",
         feature: "Feature",
         yes: "Yes",
         partial: "Partial",
@@ -155,7 +160,7 @@ export default {
             },
             guardianCode: {name: "Offline guardian codes", description: "Pause protection with a code from the dashboard that changes every minute and is verified on the device, even without internet."},
             notifications: {name: "Child notifications", description: "15 and 5 minutes before the budget runs out or the device locks. Extra time received."},
-            mcp: {name: "MCP server", description: "Let MCP clients such as AI assistants manage the family: screen time answers, rules, devices and extra-time requests. Max plan only."}
+            mcp: {name: "MCP server", description: "Control your child devices directly from ChatGPT, Claude, Grok Bot and other AI assistants."}
         }
     },
     pricing: {
@@ -178,7 +183,7 @@ export default {
         upgradeTo: "Upgrade to {plan}",
         switchTo: "Switch to {plan}",
         downgradeTo: "Downgrade to {plan}",
-        vatNote: "Prices include VAT where applicable. You can manage or cancel your subscription from the family page of the dashboard."
+        vatNote: "Prices include VAT where applicable. You can manage or cancel your subscription at any time."
     },
     plans: {
         autoLocation: "Automatic location tracking (Plus and Max)",
@@ -232,6 +237,30 @@ export default {
         accept: "Accept invitation",
         signInText: "Sign in with the email address the invitation was sent to and it will be accepted automatically.",
         signIn: "Sign in to accept"
+    },
+    authorize: {
+        seoTitle: "Connect an app",
+        wantsAccess: "wants to access your Saidatela family",
+        signedInAs: "Signed in as {email}.",
+        useAnotherAccount: "Use another account",
+        canDoTitle: "It will be able to:",
+        canScreenTime: "check screen time and app usage",
+        canRules: "change screen time rules",
+        canManage: "manage children, devices and guardians",
+        canBilling: "send billing links",
+        from: "Identifies itself as {host}.",
+        selfNamed: "This name is provided by the app itself.",
+        redirect: "It will send you back to {host}.",
+        localWarning: "This app runs on this device. Continue only if you just started connecting it.",
+        planRequired: "MCP connections are available on the Max plan.",
+        upgrade: "Upgrade to Max",
+        approve: "Allow",
+        deny: "Deny",
+        done: "You can return to {app}.",
+        denied: "Access denied. You can return to {app}.",
+        invalid: "This authorization request is invalid or has expired.",
+        loading: "Checking the authorization request...",
+        backToDashboard: "Back to the dashboard"
     },
     error: {
         eyebrow: "Error",

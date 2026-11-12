@@ -1,4 +1,4 @@
-// Model Context Protocol endpoint. Authenticated with the parent session and refused unless MCP is enabled.
+// Model Context Protocol endpoint. Authenticated with an OAuth access token issued to an MCP client.
 import {requireMcp} from "../domain/mcp/auth"
 import {handleMcpBody, isJsonContentType} from "../domain/mcp/protocol"
 import {callMcpTool, mcpTools} from "../domain/mcp/tools"

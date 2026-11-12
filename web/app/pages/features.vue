@@ -30,6 +30,7 @@ const rows: {id: RowId; android: Support; ios: Support; windows: Support; macos:
     {id: "mcp", android: "yes", ios: "yes", windows: "yes", macos: "yes"}
 ]
 const rowText = (id: RowId, field: "name" | "description" | "note") => t(`site.features.rows.${id}.${field}` as MessageKey)
+const openSourceText = computed(() => t("site.openSource.text", {app: config.public.appName}))
 </script>
 
 <template>
@@ -70,6 +71,10 @@ const rowText = (id: RowId, field: "name" | "description" | "note") => t(`site.f
         <div class="form-actions" style="margin-top: 32px">
             <NuxtLink class="button button-primary button-large" to="/pricing">{{ t("site.features.comparePlans") }} <ArrowRight class="arrow" :size="17" /></NuxtLink>
             <NuxtLink class="button button-large" to="/login">{{ t("site.features.startFree") }}</NuxtLink>
+        </div>
+        <div class="card" style="margin-top: 32px">
+            <h3 style="margin: 0 0 6px">{{ t("site.openSource.title") }}</h3>
+            <p class="muted" style="margin: 0"><LinkedText :text="openSourceText" :link="t('site.openSource.link')" href="https://github.com/ramadasnet/saidatela" /></p>
         </div>
     </div>
 </template>

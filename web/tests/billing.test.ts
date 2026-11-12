@@ -9,7 +9,7 @@ import path from "node:path"
 ;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string}) => Object.assign(new Error(options.statusMessage), options)
 
 const {createId} = await import("../server/data/ids")
-const {getFamily, getUser, insertFamily, insertUser, updateFamily} = await import("../server/data/records")
+const {getFamily, getUser, insertFamily, insertMcpConnection, insertUser, updateFamily} = await import("../server/data/records")
 const {closeDatabase, one} = await import("../server/data/sql")
 const {applySubscription, createCheckoutSession, getCreem, handleWebhook, isBillingConfigured, paidPeriodEur, planForProduct, reactivateSubscription, refreshPlanPrices, scheduleDowngrade, upgradeDiscountPercent} =
     await import("../server/domain/billing/creem")
@@ -522,6 +522,43 @@ describe("Plus to Max upgrade", () => {
         }
     })
 
+    test("checkout.completed ends a Plus scheduled to cancel right away instead of at the period end", async () => {
+        const familyId = await seedFamily({plan: "plus", creemCustomerId: "cus_upgrade_sched", creemSubscriptionId: "sub_sched_plus", creemSubscriptionStatus: "scheduled_cancel"})
+        const calls = stubCreem(new Map(), {status: "scheduled_cancel"})
+        const sequence: string[] = []
+        let cancelAttempts = 0
+        Object.assign(getCreem().subscriptions, {
+            // Creem rejects an immediate cancel on a subscription already scheduled to cancel.
+            cancel: async (id: string) => {
+                sequence.push("cancel")
+                if (cancelAttempts++ === 0) {
+                    throw new Error("Subscription is already scheduled for cancellation")
+                }
+                calls.cancelled.push(id)
+            },
+            resume: async () => sequence.push("resume")
+        })
+        const customer = {...customerEntity, id: "cus_upgrade_sched"}
+        const maxSubscription = {...webhookSubscription(familyId), id: "sub_sched_max", customer, product: {...productEntity, id: "prod_max"}}
+        const checkout = {
+            id: "ch_upgrade_sched",
+            mode: "test",
+            object: "checkout",
+            status: "completed",
+            product: "prod_max",
+            customer: "cus_upgrade_sched",
+            subscription: maxSubscription,
+            metadata: {familyId, plan: "max", replacesSubscriptionId: "sub_sched_plus"}
+        }
+        const body = webhookBody("evt_upgrade_sched", "checkout.completed", checkout)
+        await handleWebhook(body, sign(body))
+        expect(sequence).toEqual(["cancel", "resume", "cancel"])
+        expect(calls.cancelled).toEqual(["sub_sched_plus"])
+        const family = (await getFamily(familyId))!
+        expect(family.plan).toBe("max")
+        expect(family.creemSubscriptionId).toBe("sub_sched_max")
+    })
+
     test("a failed cancellation of the replaced Plus subscription is retried on redelivery", async () => {
         const familyId = await seedFamily({plan: "plus", creemCustomerId: "cus_upgrade_retry", creemSubscriptionId: "sub_retry_plus", creemSubscriptionStatus: "active"})
         const calls = stubCreem(new Map())
@@ -598,7 +635,18 @@ describe("Plus to Max upgrade", () => {
         await updateFamily(familyId, {creemReplacedSubscriptionId: "sub_cleanup_max"})
         const userId = createId()
         const now = new Date()
-        await insertUser({_id: userId, email: `${userId}@example.com`, familyId, providers: [], preferences: {mcpEnabled: true}, createdAt: now, updatedAt: now})
+        await insertUser({_id: userId, email: `${userId}@example.com`, familyId, providers: [], createdAt: now, updatedAt: now})
+        await insertMcpConnection({
+            _id: createId(),
+            userId,
+            clientId: "client-cleanup",
+            clientName: "Assistant",
+            accessTokenHash: "hash-cleanup",
+            accessExpiresAt: new Date(now.getTime() + 3600_000),
+            refreshTokenHash: "refresh-cleanup",
+            refreshExpiresAt: new Date(now.getTime() + 90 * 24 * 3600_000),
+            createdAt: now
+        })
         stubCreem(new Map())
         const customer = {...customerEntity, id: "cus_cleanup"}
         const plusSubscription = {...webhookSubscription(familyId), id: "sub_cleanup_plus", customer}
@@ -614,7 +662,7 @@ describe("Plus to Max upgrade", () => {
         }
         const body = webhookBody("evt_cleanup", "checkout.completed", checkout)
         await handleWebhook(body, sign(body))
-        expect((await getUser(userId))!.preferences?.mcpEnabled).toBe(false)
+        expect((await one<{count: number}>(`SELECT COUNT(*) AS count FROM mcp_connections WHERE user_id = ?`, [userId]))!.count).toBe(0)
         expect((await getFamily(familyId))!.plan).toBe("plus")
     })
 

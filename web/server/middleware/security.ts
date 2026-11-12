@@ -1,10 +1,19 @@
-// Add browser security headers and reject cross-site state mutations from the dashboard.
+// Add browser security headers, answer CORS for non-browser MCP/OAuth clients, and reject
+// cross-site state mutations from the dashboard.
+import {handleCors} from "h3"
 import {getSettings} from "../utils/settings"
 
 const mutationMethods = new Set(["POST", "PUT", "PATCH", "DELETE"])
 // Device API, webhooks and jobs are called by non-browser clients and are authenticated by other means.
-// Apple posts its login callback cross-site; the single use OAuth state authenticates it.
-const externalRoutes = ["/api/device/", "/api/webhooks/", "/api/mcp", "/api/jobs", "/api/auth/apple/callback"]
+// Apple posts its login callback cross-site; the single use OAuth state authenticates it. The OAuth
+// token and revoke endpoints authenticate their callers themselves, and registration is open but
+// rate limited. /api/oauth/requests stays Origin checked.
+const externalRoutes = ["/api/device/", "/api/webhooks/", "/api/mcp", "/api/jobs", "/api/auth/apple/callback", "/api/oauth/register", "/api/oauth/token", "/api/oauth/revoke"]
+
+// Routes MCP and OAuth clients may call from any origin (browser based and native apps alike).
+const corsRoutes = ["/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server", "/api/oauth/register", "/api/oauth/token", "/api/oauth/revoke", "/api/mcp"]
+
+const onRoute = (path: string, routes: string[]) => routes.some((route) => path.startsWith(route))
 
 // Protect browser-originated mutations while allowing signed external callbacks.
 export default defineEventHandler((event) => {
@@ -17,7 +26,19 @@ export default defineEventHandler((event) => {
         "X-Frame-Options": "DENY",
         "Content-Security-Policy": `frame-ancestors 'none'; frame-src 'self' ${supportFrame}`
     })
-    if (!mutationMethods.has(event.method) || externalRoutes.some((prefix) => path.startsWith(prefix))) {
+    if (
+        onRoute(path, corsRoutes) &&
+        handleCors(event, {
+            origin: "*",
+            methods: ["GET", "POST", "DELETE", "OPTIONS"],
+            allowHeaders: ["Authorization", "Content-Type", "Mcp-Protocol-Version", "Mcp-Session-Id"],
+            exposeHeaders: ["WWW-Authenticate", "Mcp-Session-Id"],
+            preflight: {statusCode: 204}
+        })
+    ) {
+        return
+    }
+    if (!mutationMethods.has(event.method) || onRoute(path, externalRoutes)) {
         return
     }
     if (!settings.security.checkOrigin) {

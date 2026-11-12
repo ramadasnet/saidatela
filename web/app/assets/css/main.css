@@ -982,6 +982,10 @@ main {
 .page-shell {
     padding: 56px 0 96px;
 }
+.authorize-card {
+    max-width: 480px;
+    margin: 0 auto;
+}
 .page-heading {
     margin-bottom: 28px;
 }
@@ -2532,6 +2536,20 @@ main {
         letter-spacing: 0.2em;
         padding: 8px 10px 8px calc(10px + 0.2em);
     }
+}
+.copy-code-text {
+    min-width: 0;
+    max-width: 100%;
+    padding: 8px 12px;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-align: left;
+    word-break: break-all;
+    background: var(--surface);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-small);
 }
 .timeline {
     list-style: none;

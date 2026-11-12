@@ -100,7 +100,7 @@ describe("D1 constraints", () => {
         const childId = createId()
         const deviceId = createId()
         await insertFamily({_id: familyId, name: "Family", ownerUserId: userId, timezone: "UTC", plan: "free", createdAt: now, updatedAt: now})
-        await insertUser({_id: userId, email: `${userId}@example.com`, familyId, providers: [], preferences: {mcpEnabled: false}, createdAt: now, updatedAt: now})
+        await insertUser({_id: userId, email: `${userId}@example.com`, familyId, providers: [], createdAt: now, updatedAt: now})
         await insertChild({_id: childId, familyId, name: "Ada", color: "#2f5bea", config, createdAt: now, updatedAt: now})
         await insertDevice({
             _id: deviceId,
@@ -287,7 +287,7 @@ describe("heartbeat missingPermissions", () => {
         const childId = createId()
         const deviceId = createId()
         await insertFamily({_id: familyId, name: "Family", ownerUserId: userId, timezone: "UTC", plan: "free", createdAt: now, updatedAt: now})
-        await insertUser({_id: userId, email: `${userId}@example.com`, familyId, providers: [], preferences: {mcpEnabled: false}, createdAt: now, updatedAt: now})
+        await insertUser({_id: userId, email: `${userId}@example.com`, familyId, providers: [], createdAt: now, updatedAt: now})
         await insertChild({_id: childId, familyId, name: "Ada", color: "#2f5bea", config, createdAt: now, updatedAt: now})
         await insertDevice({
             _id: deviceId,

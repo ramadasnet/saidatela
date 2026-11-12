@@ -28,7 +28,7 @@ export const schemaStatements = [
         avatar_url TEXT,
         family_id TEXT NOT NULL,
         providers TEXT NOT NULL DEFAULT '[]',
-        preferences TEXT NOT NULL DEFAULT '{"mcpEnabled":false}',
+        preferences TEXT NOT NULL DEFAULT '{}',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         last_login_at TEXT
@@ -49,9 +49,7 @@ export const schemaStatements = [
         user_id TEXT NOT NULL,
         token_hash TEXT NOT NULL UNIQUE,
         created_at TEXT NOT NULL,
-        expires_at TEXT NOT NULL,
-        scope TEXT,
-        mcp_generation INTEGER
+        expires_at TEXT NOT NULL
     )`,
     `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
     `CREATE TABLE IF NOT EXISTS login_tokens (
@@ -223,7 +221,56 @@ export const schemaStatements = [
         id TEXT PRIMARY KEY,
         event_id TEXT NOT NULL UNIQUE,
         processed_at TEXT NOT NULL
-    )`
+    )`,
+    // MCP OAuth clients: "dcr" rows come from dynamic registration, "cimd" rows cache a Client ID
+    // Metadata Document fetched from the https client_id until metadata_expires_at.
+    `CREATE TABLE IF NOT EXISTS oauth_clients (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        client_name TEXT NOT NULL,
+        client_uri TEXT,
+        redirect_uris TEXT NOT NULL,
+        token_endpoint_auth_method TEXT NOT NULL,
+        client_secret_hash TEXT,
+        created_at TEXT NOT NULL,
+        metadata_expires_at TEXT
+    )`,
+    // Pending consent requests that become single-use authorization codes on approval; request_hash
+    // is cleared then so the consent URL stops working.
+    `CREATE TABLE IF NOT EXISTS oauth_authorizations (
+        id TEXT PRIMARY KEY,
+        request_hash TEXT UNIQUE,
+        client_id TEXT NOT NULL,
+        redirect_uri TEXT NOT NULL,
+        state TEXT,
+        code_challenge TEXT NOT NULL,
+        scope TEXT,
+        resource TEXT,
+        user_id TEXT,
+        code_hash TEXT UNIQUE,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS oauth_authorizations_client ON oauth_authorizations (client_id)`,
+    // Approved MCP connections with rotating refresh tokens. previous_refresh_token_hash lets a
+    // client retry a rotation once after losing the token response.
+    `CREATE TABLE IF NOT EXISTS mcp_connections (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        client_id TEXT NOT NULL,
+        client_name TEXT NOT NULL,
+        scope TEXT,
+        resource TEXT,
+        access_token_hash TEXT NOT NULL UNIQUE,
+        access_expires_at TEXT NOT NULL,
+        refresh_token_hash TEXT NOT NULL UNIQUE,
+        previous_refresh_token_hash TEXT,
+        refresh_expires_at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        last_used_at TEXT
+    )`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS mcp_connections_user_client ON mcp_connections (user_id, client_id)`,
+    `CREATE INDEX IF NOT EXISTS mcp_connections_refresh ON mcp_connections (previous_refresh_token_hash)`
 ]
 
 // Columns added after a table was first created. CREATE TABLE IF NOT EXISTS skips existing tables, so these are added when missing.

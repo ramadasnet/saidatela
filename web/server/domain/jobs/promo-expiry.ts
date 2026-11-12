@@ -5,7 +5,7 @@ import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 import {enqueueCommand} from "../devices/commands"
 import {paidPlan, planLimits, pruneSchedulesUnlessSubscribed} from "../family/entitlement"
-import {disableMcpForFamily} from "../account/preferences"
+import {revokeFamilyMcpConnections} from "../mcp/auth"
 import {addNotification} from "../notifications/notify"
 
 /**
@@ -35,10 +35,10 @@ export async function expirePromo(): Promise<number> {
             const current = await getFamily(family._id)
             let moved = false
             if (current && !isPlanAtLeast(paidPlan(current), promo.plan)) {
-                // The resolved plan may lack MCP: turn the opt-in off for every parent and revoke
-                // all assistant sessions, like a billing downgrade does.
+                // The resolved plan may lack MCP: revoke the family's approved connections, like a
+                // billing downgrade does.
                 if (!planLimits(current).mcp) {
-                    await disableMcpForFamily(family._id)
+                    await revokeFamilyMcpConnections(family._id)
                 }
                 const devices = (await listActiveDevicesByFamily(family._id)).filter((device) => !pruned.has(device.childId))
                 await Promise.all(devices.map((device) => enqueueCommand(device, "sync")))

@@ -2,7 +2,8 @@
 // A one-time code that copies itself to the clipboard when clicked or tapped.
 import {Check, Copy} from "lucide-vue-next"
 
-const props = defineProps<{code: string}>()
+// `text` switches to compact wrapping text for long values such as URLs.
+const props = defineProps<{code: string; text?: boolean}>()
 const {t} = useI18n()
 const copied = ref(false)
 let resetTimer: ReturnType<typeof setTimeout> | undefined
@@ -45,7 +46,7 @@ onBeforeUnmount(() => clearTimeout(resetTimer))
 </script>
 
 <template>
-    <button class="pair-code copy-code" :class="{copied}" type="button" :title="t('dashboard.devices.copyCode')" :aria-label="t('dashboard.devices.copyCodeLabel', {code})" @click="copy">
+    <button class="copy-code" :class="[text ? 'copy-code-text' : 'pair-code', {copied}]" type="button" :title="t('dashboard.devices.copyCode')" :aria-label="t('dashboard.devices.copyCodeLabel', {code})" @click="copy">
         <span>{{ code }}</span>
         <Check v-if="copied" :size="18" aria-hidden="true" />
         <Copy v-else :size="18" aria-hidden="true" />

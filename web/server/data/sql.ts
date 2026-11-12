@@ -110,6 +110,12 @@ async function connect(): Promise<void> {
             await run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
         }
     }
+    // Assistant sessions were replaced by MCP OAuth connections. Existing databases still carry
+    // the scope column that fresh schemas no longer create; clean those rows where it exists.
+    const sessionColumns = await run<{name: string}>(`PRAGMA table_info(sessions)`)
+    if (sessionColumns.rows.some((row) => row.name === "scope")) {
+        await run(`DELETE FROM sessions WHERE scope = 'mcp'`)
+    }
     logger.info("Database.connect", "D1 schema ready")
 }
 
@@ -301,6 +307,11 @@ export async function purgeExpired(now = new Date()): Promise<void> {
     await execute(`DELETE FROM notifications WHERE read_at <= ?`, [ago(60)])
     await execute(`DELETE FROM notifications WHERE read_at IS NULL AND created_at <= ?`, [ago(180)])
     await execute(`DELETE FROM webhook_events WHERE processed_at <= ?`, [ago(90)])
+    await execute(`DELETE FROM oauth_authorizations WHERE expires_at <= ?`, [instant])
+    await execute(`DELETE FROM mcp_connections WHERE refresh_expires_at <= ?`, [instant])
+    // Only cached metadata document clients are safe to drop (they are fetched again on demand);
+    // registered (DCR) clients keep their client_id so they can reconnect after a revocation.
+    await execute(`DELETE FROM oauth_clients WHERE kind = 'cimd' AND created_at <= ? AND id NOT IN (SELECT client_id FROM mcp_connections) AND id NOT IN (SELECT client_id FROM oauth_authorizations)`, [ago(30)])
 }
 
 // Close the local database and drop cached connection state.

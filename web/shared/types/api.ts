@@ -13,14 +13,23 @@ export interface SessionUser {
     isOwner: boolean
 }
 
+// A connected MCP client as listed on the account page.
+export interface McpConnectionSummary {
+    id: string
+    clientName: string
+    clientHost: string
+    createdAt: string
+    lastUsedAt?: string
+}
+
 // Account preferences for the signed-in parent.
 export interface AccountSummary {
     id: string
     email: string
     displayName?: string
-    mcpEnabled: boolean
     mcpAvailable: boolean
     mcpEndpoint: string
+    mcpConnections: McpConnectionSummary[]
     locale?: Locale
 }
 

@@ -17,8 +17,13 @@ const site: Messages["site"] = {
         logoutConfirm: "Möchtest du dich wirklich abmelden?"
     },
     footer: {
-        about: "Bildschirmzeit, App-Regeln und ein gutes Gefühl für Familien mit Android-, iOS-, Windows- und macOS-Geräten.",
+        about: "Bildschirmzeit, App-Regeln und ein gutes Gefühl für Familien mit Android-, iOS-, macOS- und Windows-Geräten.",
         navigation: "Footer-Navigation"
+    },
+    openSource: {
+        title: "Komplett Open Source",
+        text: "{app} ist Open Source: Technikaffine können den Code einsehen, anpassen und eine eigene {app}-Version betreiben.",
+        link: "Open Source"
     },
     home: {
         seoTitle: "Bildschirmzeit und App-Kontrolle für die Geräte deiner Kinder",
@@ -98,9 +103,9 @@ const site: Messages["site"] = {
             eyebrow: "In wenigen Minuten startklar",
             title: "So funktioniert's",
             addTitle: "Kind hinzufügen",
-            addText: "Melde dich mit Google, Microsoft, Apple oder per E-Mail-Link an, füge dein Kind hinzu und leg Tageslimits und Zeiten fest.",
+            addText: "Melde dich mit deinem Google-, Microsoft- oder Apple-Konto an und füge dein Kind hinzu.",
             pairTitle: "Gerät koppeln",
-            pairText: "Installiere die App auf dem Android-, iOS-, Windows- oder macOS-Gerät deines Kindes und scanne den QR-Code aus deinem Dashboard oder gib unter Windows und macOS den Code ein.",
+            pairText: "Installiere die App auf den Geräten deines Kindes und scanne den QR-Code aus deinem Dashboard oder gib ihn ein.",
             relaxTitle: "Entspannt durch den Tag",
             relaxText: "Die Regeln greifen sofort. Passe alles im Dashboard an, schenk Extrazeit oder pausiere den Schutz mit einem Code."
         },
@@ -120,7 +125,7 @@ const site: Messages["site"] = {
         titleLead: "Was {app}",
         titleEmphasis: "auf jeder Plattform",
         titleTail: "kann.",
-        intro: "Android bietet die umfassendste Kontrolle, weil Apps dort als Geräteadministrator arbeiten können. Unter iOS nutzt {app} Apples Bildschirmzeit-API – leistungsstark, aber mit ein paar Grenzen der Plattform, die wir unten offen auflisten. Unter Windows und macOS benötigt das Kind ein Standardkonto (ohne Administratorrechte).",
+        intro: "Android, iOS, macOS, Windows – {app} unterstützt sie alle! Manche Funktionen gibt es allerdings nicht auf allen Plattformen:",
         feature: "Funktion",
         yes: "Ja",
         partial: "Teilweise",
@@ -158,7 +163,7 @@ const site: Messages["site"] = {
             },
             guardianCode: {name: "Offline-Freigabecodes", description: "Pausiere den Schutz mit einem Code aus dem Dashboard, der sich jede Minute ändert und auf dem Gerät geprüft wird, auch ohne Internet."},
             notifications: {name: "Hinweise für Kinder", description: "15 und 5 Minuten bevor das Budget aufgebraucht ist oder das Gerät sperrt. Erhaltene Extrazeit."},
-            mcp: {name: "MCP-Server", description: "Lass MCP-Clients wie KI-Assistenten die Familie verwalten: Antworten zur Bildschirmzeit, Regeln, Geräte und Anfragen nach Extrazeit. Nur im Max-Plan."}
+            mcp: {name: "MCP-Server", description: "Steuere die Geräte deiner Kinder direkt über ChatGPT, Claude, Grok Bot und andere KI-Assistenten."}
         }
     },
     pricing: {
@@ -181,7 +186,7 @@ const site: Messages["site"] = {
         upgradeTo: "Upgrade auf {plan}",
         switchTo: "Zu {plan} wechseln",
         downgradeTo: "Auf {plan} herabstufen",
-        vatNote: "Preise inkl. MwSt., sofern anfallend. Dein Abo verwaltest oder kündigst du auf der Familienseite im Dashboard."
+        vatNote: "Preise inkl. MwSt., sofern anfallend. Du kannst dein Abo jederzeit verwalten oder kündigen."
     },
     plans: {
         autoLocation: "Automatische Standortverfolgung (Plus und Max)",
@@ -235,6 +240,30 @@ const site: Messages["site"] = {
         accept: "Einladung annehmen",
         signInText: "Melde dich mit der E-Mail-Adresse an, an die die Einladung geschickt wurde – sie wird dann automatisch angenommen.",
         signIn: "Anmelden und annehmen"
+    },
+    authorize: {
+        seoTitle: "App verbinden",
+        wantsAccess: "möchte auf deine Saidatela-Familie zugreifen",
+        signedInAs: "Angemeldet als {email}.",
+        useAnotherAccount: "Anderes Konto verwenden",
+        canDoTitle: "Sie kann:",
+        canScreenTime: "Bildschirmzeit und App-Nutzung abrufen",
+        canRules: "Bildschirmzeit-Regeln ändern",
+        canManage: "Kinder, Geräte und Erziehungsberechtigte verwalten",
+        canBilling: "Abrechnungslinks senden",
+        from: "Identifiziert sich als {host}.",
+        selfNamed: "Dieser Name stammt von der App selbst.",
+        redirect: "Sie schickt dich zurück zu {host}.",
+        localWarning: "Diese App läuft auf diesem Gerät. Fahre nur fort, wenn du gerade begonnen hast, sie zu verbinden.",
+        planRequired: "MCP-Verbindungen gibt es im Max-Tarif.",
+        upgrade: "Auf Max upgraden",
+        approve: "Erlauben",
+        deny: "Ablehnen",
+        done: "Du kannst zu {app} zurückkehren.",
+        denied: "Zugriff abgelehnt. Du kannst zu {app} zurückkehren.",
+        invalid: "Diese Autorisierungsanfrage ist ungültig oder abgelaufen.",
+        loading: "Die Autorisierungsanfrage wird geprüft...",
+        backToDashboard: "Zum Dashboard"
     },
     error: {
         eyebrow: "Fehler",

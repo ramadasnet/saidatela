@@ -10,6 +10,7 @@ import {
     countUsers,
     deleteInvite,
     deleteInvitesForEmail,
+    deleteMcpConnectionsForUser,
     deleteOwnedFamily,
     deleteSessionsForUser,
     findFamilyMemberByEmail,
@@ -84,7 +85,7 @@ export async function findOrCreateUser(identity: LoginIdentity, timezone: string
         avatarUrl: identity.avatarUrl,
         familyId,
         providers: identity.provider ? [identity.provider] : [],
-        preferences: {mcpEnabled: false},
+        preferences: {},
         createdAt: now,
         updatedAt: now
     }
@@ -139,6 +140,8 @@ export async function acceptInvite(user: Doc<UserDocument>, token: string): Prom
     }
     const now = new Date()
     await setUserFamily(user._id, target._id, now)
+    // MCP approvals were given for the previous family.
+    await deleteMcpConnectionsForUser(user._id)
     await deleteOwnedFamily(user.familyId, user._id)
     await deleteInvite(invite._id)
     await addNotification(target._id, {type: "member_joined", title: "server.notifications.memberJoined.title", message: "server.notifications.memberJoined.message", params: {name: user.displayName || user.email}})
@@ -158,5 +161,6 @@ export async function removeMember(family: Doc<FamilyDocument>, memberId: string
     const familyId = await createFamily(memberId, member.displayName ? `${member.displayName.split(" ")[0]}'s family` : "My family", family.timezone)
     await setUserFamily(memberId, familyId, new Date())
     await deleteSessionsForUser(memberId)
+    await deleteMcpConnectionsForUser(memberId)
     logger.info("Family.removeMember", `Family ${family._id}`, `Removed ${memberId}`)
 }
