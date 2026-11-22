@@ -56,7 +56,7 @@ export default {
             eyebrow: "Everything in one place",
             titleLead: "The rules you already have in your head,",
             titleEmphasis: "written down once.",
-            intro: "The controls you expect from Qustodio or Xbox Family Settings, for phones and tablets, with one screen time budget per child no matter how many devices they use."
+            intro: "All the parental controls you need, for phones, tablets and computers, with one screen time budget per child no matter how many devices they use."
         },
         budget: {
             phone: "Phone",
@@ -71,7 +71,7 @@ export default {
         },
         apps: {
             title: "App policies",
-            text: "Always allow, always block, or follow the budget. Block Settings and the app store, and route DNS through NextDNS."
+            text: "Always allow, always block, or follow the budget. Block Settings and the app store, and filter websites with a secure DNS."
         },
         location: {
             title: "Where are they?",
@@ -113,6 +113,11 @@ export default {
             titleTail: "Upgrade when the family grows.",
             create: "Create your family",
             compare: "Compare plans"
+        },
+        openSource: {
+            eyebrow: "Nothing to hide",
+            text: "The web service and the Android, iOS, macOS and Windows apps are all open source. Families can run their own version of {app} if they wish to.",
+            button: "View the source on GitHub"
         }
     },
     features: {
@@ -122,8 +127,9 @@ export default {
         titleLead: "What {app} does",
         titleEmphasis: "on each platform.",
         titleTail: "",
-        intro: "Android, iOS, macOS, Windows... {app} supports all of them! But certain features are not available in some platforms:",
+        intro: "Android, iOS, macOS, Windows... {app} supports all of them! But certain features are not available in some platforms, and a few are reserved for paid plans:",
         feature: "Feature",
+        plans: "Plans",
         yes: "Yes",
         partial: "Partial",
         no: "No",
@@ -152,6 +158,7 @@ export default {
             },
             schedules: {name: "Schedules", description: "Allow only specific apps, or block everything, on given weekdays and hours."},
             location: {name: "Location requests", description: "Ask a device for its position and see it on the map.", note: "Windows and macOS require location services to be enabled."},
+            autoLocation: {name: "Automatic location tracking", description: "Devices report their position by themselves when they move, unless privacy mode is on."},
             timeline: {name: "Activity timeline", description: "App installs, Wi-Fi networks, VPN connections, protection pauses, extra time.", note: "iOS cannot report installed apps."},
             tamper: {
                 name: "Tamper resistance",

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Landing page with the main callout.
-import {ArrowRight, BookOpen, Check, Download, KeyRound, ShieldOff, Wifi} from "lucide-vue-next"
+import {ArrowRight, BookOpen, Check, Download, Github, KeyRound, ShieldOff, Wifi} from "lucide-vue-next"
 
 const config = useRuntimeConfig()
 const auth = useAuthStore()
@@ -171,7 +171,7 @@ const hours = [
                         </div>
                     </div>
                     <h3>{{ t("site.home.apps.title") }}</h3>
-                    <p><LinkedText :text="t('site.home.apps.text')" /></p>
+                    <p>{{ t("site.home.apps.text") }}</p>
                 </article>
                 <article class="feature">
                     <div class="vignette v-map">
@@ -267,6 +267,17 @@ const hours = [
                 <NuxtLink class="button button-accent button-large" :to="auth.user ? '/dashboard' : '/login'">{{ auth.user ? t("site.home.hero.openDashboard") : t("site.home.cta.create") }} <ArrowRight class="arrow" :size="18" /></NuxtLink>
                 <NuxtLink class="button button-ghost-light button-large" to="/pricing">{{ t("site.home.cta.compare") }}</NuxtLink>
             </div>
+        </div>
+    </section>
+
+    <section class="band">
+        <div class="shell cta-band">
+            <div>
+                <p class="eyebrow">{{ t("site.home.openSource.eyebrow") }}</p>
+                <h2>{{ t("site.openSource.title") }}</h2>
+                <p class="muted">{{ t("site.home.openSource.text", {app: config.public.appName}) }}</p>
+            </div>
+            <a class="button button-large" :href="sourceUrl" target="_blank" rel="noopener"><Github :size="18" /> {{ t("site.home.openSource.button") }}</a>
         </div>
     </section>
 </template>
