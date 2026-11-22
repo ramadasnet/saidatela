@@ -18,13 +18,13 @@ export async function expirePromo(): Promise<number> {
     const settings = getSettings()
     const promo = settings.promo
     const now = new Date()
-    const endsAt = promo.endsAt ? new Date(promo.endsAt) : null
-    if (!endsAt || endsAt > now) {
-        return 0
-    }
     let count = 0
     let failed = 0
-    for (const family of await listFamiliesPendingPromoExpiry(endsAt)) {
+    for (const family of await listFamiliesPendingPromoExpiry(now)) {
+        const endsAt = family.promoEndsAt
+        if (!endsAt) {
+            continue
+        }
         const claimedAt = new Date()
         if (!(await claimPromoExpiry(family._id, endsAt, claimedAt))) {
             continue

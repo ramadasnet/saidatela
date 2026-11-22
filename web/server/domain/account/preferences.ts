@@ -4,7 +4,7 @@ import type {FamilyDocument, McpConnectionDocument, UserDocument} from "~~/share
 import type {Doc} from "~~/shared/types/domain"
 import type {Locale} from "~~/shared/i18n"
 import {setUserLocale} from "../../data/records"
-import {getSettings} from "../../utils/settings"
+import {getSettings, isBillingConfigured} from "../../utils/settings"
 import logger from "../../utils/logger"
 import {planLimits} from "../family/entitlement"
 
@@ -23,6 +23,7 @@ export function serializeAccount(user: Doc<UserDocument>, family: Doc<FamilyDocu
         email: user.email,
         displayName: user.displayName,
         mcpAvailable: planLimits(family).mcp,
+        billingConfigured: isBillingConfigured(),
         mcpEndpoint: `${getSettings().app.url}/api/mcp`,
         mcpConnections,
         locale: user.preferences?.locale

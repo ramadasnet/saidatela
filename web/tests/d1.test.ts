@@ -225,7 +225,7 @@ describe("D1 constraints", () => {
         const familyId = createId()
         const childId = createId()
         const scheduled: ChildConfig = {...config, schedules: [{id: "sch_1", name: "Night", days: ["sun"], start: "20:00", end: "21:00", action: "block_all", apps: []}]}
-        await insertFamily({_id: familyId, name: "Promo", ownerUserId: createId(), timezone: "UTC", plan: "plus", createdAt, updatedAt: createdAt})
+        await insertFamily({_id: familyId, name: "Promo", ownerUserId: createId(), timezone: "UTC", plan: "plus", promoEndsAt: endsAt, createdAt, updatedAt: createdAt})
         await insertChild({_id: childId, familyId, name: "Ada", color: "#2f5bea", config: scheduled, createdAt, updatedAt: createdAt})
         const pending = async () => (await listFamiliesPendingPromoExpiry(endsAt)).some((family) => family._id === familyId)
         expect(await pending()).toBe(true)

@@ -28,7 +28,7 @@ import {
 import {generateOpaqueToken, hashSecret, hashesMatch} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {consumeRateLimit} from "../../utils/rate-limit"
-import {getSettings} from "../../utils/settings"
+import {getSettings, isBillingConfigured} from "../../utils/settings"
 import {localizedError, tr} from "../../utils/i18n"
 import {planLimits} from "../family/entitlement"
 
@@ -526,6 +526,7 @@ export interface AuthorizationDescription {
     redirectHost: string
     localRedirect: boolean
     mcpAvailable: boolean
+    billingConfigured: boolean
     email: string
 }
 
@@ -543,6 +544,7 @@ export async function describeAuthorization(token: string, user: Doc<UserDocumen
         redirectHost: displayHost(authorization.redirectUri),
         localRedirect: isLocalRedirect(authorization.redirectUri),
         mcpAvailable: planLimits(family).mcp,
+        billingConfigured: isBillingConfigured(),
         email: user.email
     }
 }

@@ -30,7 +30,7 @@ import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 import type {OAuthProfile} from "../auth/providers"
 import {addNotification} from "../notifications/notify"
-import {planLimits} from "./entitlement"
+import {planLimits, signupPromo} from "./entitlement"
 import {localizedError} from "../../utils/i18n"
 
 export interface LoginIdentity {
@@ -58,7 +58,8 @@ export function signupTimezone(event: H3Event, browserTimezone?: string): string
 async function createFamily(ownerUserId: string, name: string, timezone: string): Promise<string> {
     const now = new Date()
     const id = createId()
-    await insertFamily({_id: id, name, ownerUserId, timezone, plan: "free", createdAt: now, updatedAt: now})
+    const promo = signupPromo(now)
+    await insertFamily({_id: id, name, ownerUserId, timezone, plan: "free", promoEndsAt: promo ? new Date(promo.endsAt) : undefined, createdAt: now, updatedAt: now})
     logger.info("Family.create", `Family ${id}`, `Owner ${ownerUserId}`)
     return id
 }

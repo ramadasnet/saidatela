@@ -3,7 +3,7 @@
 import {CalendarClock, CreditCard, Mail, RotateCcw, Trash2} from "lucide-vue-next"
 import type {MessageKey} from "~~/shared/i18n"
 import {isPlanAtLeast} from "~~/shared/plans"
-import type {FamilySummary, PlanLimits} from "~~/shared/types/api"
+import type {FamilySummary, PlanLimits, PlansResponse} from "~~/shared/types/api"
 import type {PlanId} from "~~/shared/types/domain"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
@@ -14,8 +14,16 @@ useSeoMeta({title: () => t("dashboard.family.title")})
 const auth = useAuthStore()
 const route = useRoute()
 const config = useRuntimeConfig()
-// Live plan data with the Creem prices loaded at startup; the baked public config is the fallback.
-const {data: plans} = await useFetch<Record<PlanId, PlanLimits>>("/api/plans", {default: () => config.public.plans as Record<PlanId, PlanLimits>})
+// Live plan data and billing availability resolved on the server; baked config is the fallback.
+const {data: plansData} = await useFetch<PlansResponse>("/api/plans", {
+    default: () => ({
+        plans: config.public.plans as Record<PlanId, PlanLimits>,
+        billingConfigured: Boolean(config.public.billingConfigured),
+        promo: null
+    })
+})
+const plans = computed(() => plansData.value.plans)
+const billingConfigured = computed(() => plansData.value.billingConfigured)
 const {data: family, refresh} = await useFetch<FamilySummary>("/api/family")
 const {form: settings, dirty: settingsDirty, saved: settingsSaved} = useFormSync(() => ({name: family.value?.name ?? "", timezone: family.value?.timezone ?? ""}))
 const inviteEmail = ref("")
@@ -82,10 +90,14 @@ const downgradeScheduled = computed(() => family.value?.subscriptionStatus === "
 // Checkout button label, for example "Upgrade to Plus · 39 €/year".
 function checkoutLabel(id: PlanId, plan: PlanLimits): string {
     const action = family.value?.promoEndsAt ? "subscribeTo" : isPlanAtLeast(id, family.value?.plan ?? "free") ? "upgradeTo" : "switchTo"
-    return t(`dashboard.family.${action}`, {plan: plan.name, price: t("common.time.perYear", {price: price(plan.priceEur)})})
+    const label = t(`dashboard.family.${action}`, {plan: plan.name, price: t("common.time.perYear", {price: price(plan.priceEur)})})
+    return billingConfigured.value ? label : `${label} (${t("common.soon")})`
 }
 
 async function checkout(plan: PlanId) {
+    if (!billingConfigured.value) {
+        return
+    }
     const result = await run(() => $fetch<{url: string}>("/api/billing/checkout", {method: "POST", body: {plan}}))
     if (result?.url) {
         window.location.href = result.url
@@ -256,7 +268,7 @@ async function portal() {
             </p>
             <div v-if="auth.user?.isOwner" class="form-actions">
                 <template v-for="(plan, id) in plans" :key="id">
-                    <button v-if="id !== 'free' && (id !== family.plan || family.promoEndsAt)" class="button button-primary" type="button" :disabled="busy" @click="checkout(id as PlanId)">
+                    <button v-if="id !== 'free' && (id !== family.plan || family.promoEndsAt)" class="button button-primary" type="button" :disabled="busy || !billingConfigured" @click="checkout(id as PlanId)">
                         {{ checkoutLabel(id as PlanId, plan) }}
                     </button>
                 </template>
