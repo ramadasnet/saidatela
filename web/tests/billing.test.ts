@@ -49,6 +49,8 @@ const productEntity = {
     status: "active",
     tax_mode: "exclusive",
     tax_category: "saas",
+    external_id: null,
+    metadata: null,
     created_at: nowIso,
     updated_at: nowIso
 }
