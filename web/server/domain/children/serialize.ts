@@ -35,6 +35,7 @@ export async function serializeChild(child: Doc<ChildDocument>, family: FamilyDo
     return {
         id: child._id,
         name: child.name,
+        ...(child.age !== undefined ? {age: child.age} : {}),
         color: child.color,
         config,
         devices: devices.map((device) => serializeDevice(device)),

@@ -13,17 +13,19 @@ const defaults = useRuntimeConfig().public.screenTimeDefaults as {dailyLimitMinu
 const {data: family, refresh: refreshFamily} = await useFetch<FamilySummary>("/api/family")
 const adding = ref(false)
 const colors = childColors
-const form = ref({name: "", color: colors[0]!})
+const form = ref({name: "", age: "", color: colors[0]!})
 const {busy, error, run} = useApiAction()
 
 const canAddChild = computed(() => Boolean(family.value && children.list.length < family.value.limits.children))
 
 async function addChild() {
-    const child = await run(() => $fetch<ChildSummary>("/api/children", {method: "POST", body: form.value}))
+    const ageText = form.value.age.trim()
+    const body = {name: form.value.name, ...(ageText ? {age: Number(ageText)} : {}), color: form.value.color}
+    const child = await run(() => $fetch<ChildSummary>("/api/children", {method: "POST", body}))
     if (child) {
         children.upsert(child)
         adding.value = false
-        form.value = {name: "", color: colors[children.list.length % colors.length]!}
+        form.value = {name: "", age: "", color: colors[children.list.length % colors.length]!}
         await refreshFamily()
         await navigateTo(`/dashboard/children/${child.id}`)
     }
@@ -71,6 +73,9 @@ onBeforeUnmount(() => clearInterval(timer))
         <OverlayDialog v-if="adding" :title="t('dashboard.overview.addChildTitle')" @close="adding = false">
             <form class="stack" style="gap: 18px" @submit.prevent="addChild">
                 <label class="field">{{ t("dashboard.fields.name") }} <input v-model="form.name" class="input" type="text" required maxlength="60" :placeholder="t('dashboard.overview.namePlaceholder')" /></label>
+                <label class="field"
+                    >{{ t("dashboard.fields.ageOptional") }} <input v-model="form.age" class="input compact" type="number" inputmode="numeric" min="1" max="25" step="1" :placeholder="t('dashboard.fields.agePlaceholder')" style="width: 110px"
+                /></label>
                 <div class="field">
                     {{ t("dashboard.fields.color") }}
                     <div class="swatches" role="radiogroup" :aria-label="t('dashboard.fields.color')">

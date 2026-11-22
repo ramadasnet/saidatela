@@ -16,7 +16,7 @@ const {t, locale} = useI18n()
 const {confirm} = useConfirm()
 useSeoMeta({title: () => child.value?.name ?? t("dashboard.child.fallbackTitle")})
 
-const tabs = ["time", "apps", "schedules", "holiday", "devices", "timeline", "settings"] as const
+const tabs = ["time", "apps", "schedules", "holiday", "devices", "timeline", "advice", "settings"] as const
 type TabId = (typeof tabs)[number]
 // A child without devices opens on the devices tab so the first device can be added right away.
 const initialTab = (): TabId => (route.query.tab as TabId) || (child.value && !child.value.devices.length ? "devices" : "time")
@@ -41,7 +41,7 @@ const deviceLimitReached = computed(() => !!family.value && !!child.value && chi
 const upgradePlan = computed(() => family.value && planIds[planIds.indexOf(family.value.plan) + 1])
 const {busy, error, run} = useApiAction()
 // Local profile buffer: only follows the store copy while untouched, so the 60s poll cannot reset it mid-typing.
-const {form: settings, dirty: settingsDirty, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: child.value?.name ?? "", color: child.value?.color ?? ""}))
+const {form: settings, dirty: settingsDirty, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: child.value?.name ?? "", age: child.value?.age !== undefined ? String(child.value.age) : "", color: child.value?.color ?? ""}))
 const {form: privacy, dirty: privacyDirty, saved: privacySaved, reset: resetPrivacy} = useFormSync(() => ({privacyMode: child.value?.config.privacyMode ?? false}))
 watch(childId, () => resetPrivacy())
 
@@ -65,7 +65,9 @@ async function reload() {
 async function saveSettings() {
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
     const sent = JSON.parse(JSON.stringify(settings.value))
-    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: settings.value}))
+    const ageText = settings.value.age.trim()
+    const payload = {name: settings.value.name, age: ageText ? Number(ageText) : null, color: settings.value.color}
+    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: payload}))
     if (updated) {
         children.upsert(updated)
         settingsSaved(sent)
@@ -160,6 +162,8 @@ onBeforeUnmount(() => clearInterval(timer))
             <TimelineList :events="events ?? []" />
         </div>
 
+        <AiRecommendations v-else-if="tab === 'advice'" :key="child.id" :child="child" />
+
         <div v-else-if="tab === 'settings'" class="grid grid-2">
             <form class="card" @submit.prevent="savePrivacy">
                 <div class="card-header">
@@ -179,6 +183,9 @@ onBeforeUnmount(() => clearInterval(timer))
                 </div>
                 <div class="stack">
                     <label class="field">{{ t("dashboard.fields.name") }} <input v-model="settings.name" class="input" type="text" required maxlength="60" /></label>
+                    <label class="field"
+                        >{{ t("dashboard.fields.ageOptional") }} <input v-model="settings.age" class="input compact" type="number" inputmode="numeric" min="1" max="25" step="1" :placeholder="t('dashboard.fields.agePlaceholder')" style="width: 110px"
+                    /></label>
                     <div class="field">
                         {{ t("dashboard.fields.color") }}
                         <div class="swatches" role="radiogroup" :aria-label="t('dashboard.fields.color')">

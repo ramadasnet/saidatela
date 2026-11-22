@@ -5,6 +5,7 @@ import {createChildEntry} from "../../domain/children/manage"
 
 const bodySchema = z.object({
     name: z.string().trim().min(1).max(60),
+    age: z.number().int().min(1).max(25).optional(),
     color: z
         .string()
         .regex(/^#[0-9a-fA-F]{6}$/)

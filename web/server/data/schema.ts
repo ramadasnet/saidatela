@@ -16,6 +16,7 @@ export const schemaStatements = [
         creem_product_id TEXT,
         creem_replaced_subscription_id TEXT,
         plan_period_end TEXT,
+        promo_ends_at TEXT,
         promo_expired_at TEXT,
         promo_expiry_claimed_at TEXT,
         created_at TEXT NOT NULL,
@@ -78,6 +79,7 @@ export const schemaStatements = [
         id TEXT PRIMARY KEY,
         family_id TEXT NOT NULL,
         name TEXT NOT NULL,
+        age INTEGER,
         color TEXT NOT NULL,
         config TEXT NOT NULL,
         created_at TEXT NOT NULL,
@@ -270,12 +272,29 @@ export const schemaStatements = [
         last_used_at TEXT
     )`,
     `CREATE UNIQUE INDEX IF NOT EXISTS mcp_connections_user_client ON mcp_connections (user_id, client_id)`,
-    `CREATE INDEX IF NOT EXISTS mcp_connections_refresh ON mcp_connections (previous_refresh_token_hash)`
+    `CREATE INDEX IF NOT EXISTS mcp_connections_refresh ON mcp_connections (previous_refresh_token_hash)`,
+    // Cached AI recommendations for a child (one latest row per child, enforced by child_id UNIQUE).
+    `CREATE TABLE IF NOT EXISTS ai_recommendations (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        child_id TEXT NOT NULL UNIQUE,
+        child_age INTEGER NOT NULL,
+        locale TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        model TEXT NOT NULL,
+        lookback_days INTEGER NOT NULL,
+        summary TEXT NOT NULL,
+        insights TEXT NOT NULL,
+        actions TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )`
 ]
 
 // Columns added after a table was first created. CREATE TABLE IF NOT EXISTS skips existing tables, so these are added when missing.
 export const addedColumns = [
+    {table: "children", column: "age", definition: "INTEGER"},
     {table: "devices", column: "last_auto_location_at", definition: "TEXT"},
+    {table: "families", column: "promo_ends_at", definition: "TEXT"},
     {table: "families", column: "promo_expired_at", definition: "TEXT"},
     {table: "families", column: "promo_expiry_claimed_at", definition: "TEXT"},
     {table: "families", column: "creem_replaced_subscription_id", definition: "TEXT"},

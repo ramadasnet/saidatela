@@ -1,11 +1,14 @@
 // D1 queries for every stored document. Writes that must happen once use UNIQUE constraints or a conditional UPDATE.
 import type {
+    AiRecommendationAction,
+    AiRecommendationDocument,
     ChildConfig,
     ChildDocument,
     DeviceCommandDocument,
     DeviceCommandType,
     DeviceDocument,
     EventDocument,
+    EventType,
     FamilyDocument,
     FamilyInviteDocument,
     LoginTokenDocument,
@@ -24,6 +27,7 @@ import type {
 import type {Doc} from "~~/shared/types/domain"
 import {createId, jsonPath} from "./ids"
 import {
+    aiRecommendationFromRow,
     childFromRow,
     commandFromRow,
     deviceFromRow,
@@ -45,6 +49,7 @@ import {
     timeRequestFromRow,
     usageDayFromRow,
     userFromRow,
+    type AiRecommendationRow,
     type ChildRow,
     type DeviceCommandRow,
     type DevicePatch,
@@ -177,7 +182,7 @@ export async function findFamilyByCreemCustomer(customerId: string): Promise<Doc
 
 export async function insertFamily(family: Doc<FamilyDocument>): Promise<void> {
     await execute(
-        `INSERT INTO families (id, name, owner_user_id, timezone, plan, creem_customer_id, creem_subscription_id, creem_subscription_status, creem_product_id, plan_period_end, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO families (id, name, owner_user_id, timezone, plan, creem_customer_id, creem_subscription_id, creem_subscription_status, creem_product_id, plan_period_end, promo_ends_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
             family._id,
             family.name,
@@ -189,6 +194,7 @@ export async function insertFamily(family: Doc<FamilyDocument>): Promise<void> {
             family.creemSubscriptionStatus ?? null,
             family.creemProductId ?? null,
             family.planPeriodEnd ? iso(family.planPeriodEnd) : null,
+            family.promoEndsAt ? iso(family.promoEndsAt) : null,
             iso(family.createdAt),
             iso(family.updatedAt)
         ]
@@ -251,9 +257,9 @@ export async function deleteOwnedFamily(id: string, ownerUserId: string): Promis
     await execute(`DELETE FROM families WHERE id = ? AND owner_user_id = ?`, [id, ownerUserId])
 }
 
-// Families created before the promo ended that the promoExpiry job has not processed for that end yet.
-export async function listFamiliesPendingPromoExpiry(endsAt: Date): Promise<Doc<FamilyDocument>[]> {
-    const result = await query<FamilyRow>(`SELECT * FROM families WHERE created_at < ? AND (promo_expired_at IS NULL OR promo_expired_at != ?)`, [iso(endsAt), iso(endsAt)])
+// Families whose stored free promo has ended and that the promoExpiry job has not processed yet.
+export async function listFamiliesPendingPromoExpiry(now: Date): Promise<Doc<FamilyDocument>[]> {
+    const result = await query<FamilyRow>(`SELECT * FROM families WHERE promo_ends_at IS NOT NULL AND promo_ends_at <= ? AND (promo_expired_at IS NULL OR promo_expired_at != promo_ends_at)`, [iso(now)])
     return result.rows.map(familyFromRow)
 }
 
@@ -576,10 +582,11 @@ export async function deleteMcpConnectionsForFamily(familyId: string): Promise<n
 // ---- Children ----
 
 export async function insertChild(child: Doc<ChildDocument>): Promise<void> {
-    await execute(`INSERT INTO children (id, family_id, name, color, config, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`, [
+    await execute(`INSERT INTO children (id, family_id, name, age, color, config, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [
         child._id,
         child.familyId,
         child.name,
+        child.age ?? null,
         child.color,
         jsonText(child.config),
         iso(child.createdAt),
@@ -611,12 +618,16 @@ export async function countChildren(familyId: string): Promise<number> {
     return countOf(`SELECT COUNT(*) AS count FROM children WHERE family_id = ?`, [familyId])
 }
 
-export async function updateChild(id: string, patch: {name?: string; color?: string; config?: ChildConfig; updatedAt: Date}): Promise<void> {
+export async function updateChild(id: string, patch: {name?: string; age?: number | null; color?: string; config?: ChildConfig; updatedAt: Date}): Promise<void> {
     const columns = ["updated_at = ?"]
     const params: SqlValue[] = [iso(patch.updatedAt)]
     if (patch.name) {
         columns.push("name = ?")
         params.push(patch.name)
+    }
+    if (patch.age !== undefined) {
+        columns.push("age = ?")
+        params.push(patch.age)
     }
     if (patch.color) {
         columns.push("color = ?")
@@ -847,6 +858,15 @@ export async function listAppUsage(childId: string, appIds: string[], from: stri
     return result.rows.map((row) => ({date: row.date, usedSeconds: Number(row.used_seconds)}))
 }
 
+// Top used apps for a child over a date range, aggregated across all devices.
+export async function listTopAppUsage(childId: string, from: string, to: string, limit: number): Promise<{appId: string; usedSeconds: number}[]> {
+    const result = await query<{app_id: string; used_seconds: number}>(
+        `SELECT app_id, SUM(used_seconds) AS used_seconds FROM app_usage WHERE child_id = ? AND date >= ? AND date <= ? GROUP BY app_id HAVING SUM(used_seconds) > 0 ORDER BY used_seconds DESC LIMIT ?`,
+        [childId, from, to, limit]
+    )
+    return result.rows.map((row) => ({appId: row.app_id, usedSeconds: Number(row.used_seconds)}))
+}
+
 export async function deleteUsageByChild(childId: string): Promise<void> {
     await execute(`DELETE FROM usage_days WHERE child_id = ?`, [childId])
     await execute(`DELETE FROM app_usage WHERE child_id = ?`, [childId])
@@ -1044,6 +1064,16 @@ export async function listEvents(filter: {childId: string; deviceId?: string; be
     return result.rows.map(eventFromRow)
 }
 
+// Recent events of selected types for one child since a cutoff timestamp, newest first.
+export async function listEventsSince(childId: string, since: Date, types: readonly EventType[], limit: number): Promise<Doc<EventDocument>[]> {
+    if (!types.length) {
+        return []
+    }
+    const typeList = [...types]
+    const result = await query<EventRow>(`SELECT * FROM events WHERE child_id = ? AND at >= ? AND type IN (${placeholders(typeList)}) ORDER BY at DESC LIMIT ?`, [childId, iso(since), ...typeList, limit])
+    return result.rows.map(eventFromRow)
+}
+
 export async function deleteEventsByChild(childId: string): Promise<void> {
     await execute(`DELETE FROM events WHERE child_id = ?`, [childId])
 }
@@ -1103,4 +1133,42 @@ export async function insertWebhookEvent(eventId: string, processedAt: Date): Pr
 // Forget a webhook event whose processing failed, so Creem's redelivery is processed again.
 export async function deleteWebhookEvent(eventId: string): Promise<void> {
     await execute(`DELETE FROM webhook_events WHERE event_id = ?`, [eventId])
+}
+
+// ---- AI recommendations ----
+
+export async function getAiRecommendation(childId: string): Promise<Doc<AiRecommendationDocument> | null> {
+    const row = await one<AiRecommendationRow>(`SELECT * FROM ai_recommendations WHERE child_id = ?`, [childId])
+    return row ? aiRecommendationFromRow(row) : null
+}
+
+// Store or replace the latest cached AI recommendation for a child.
+export async function upsertAiRecommendation(recommendation: Doc<AiRecommendationDocument>): Promise<void> {
+    await execute(
+        `INSERT INTO ai_recommendations (id, family_id, child_id, child_age, locale, provider, model, lookback_days, summary, insights, actions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (child_id) DO UPDATE SET id = excluded.id, child_age = excluded.child_age, locale = excluded.locale, provider = excluded.provider, model = excluded.model, lookback_days = excluded.lookback_days, summary = excluded.summary, insights = excluded.insights, actions = excluded.actions, created_at = excluded.created_at`,
+        [
+            recommendation._id,
+            recommendation.familyId,
+            recommendation.childId,
+            recommendation.childAge,
+            recommendation.locale,
+            recommendation.provider,
+            recommendation.model,
+            recommendation.lookbackDays,
+            recommendation.summary,
+            jsonText(recommendation.insights),
+            jsonText(recommendation.actions),
+            iso(recommendation.createdAt)
+        ]
+    )
+}
+
+// Update the stored actions JSON (for example after marking an action as applied).
+export async function updateAiRecommendationActions(id: string, actions: AiRecommendationAction[]): Promise<void> {
+    await execute(`UPDATE ai_recommendations SET actions = ? WHERE id = ?`, [jsonText(actions), id])
+}
+
+export async function deleteAiRecommendationByChild(childId: string): Promise<void> {
+    await execute(`DELETE FROM ai_recommendations WHERE child_id = ?`, [childId])
 }
