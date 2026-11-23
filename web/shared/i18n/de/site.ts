@@ -204,7 +204,7 @@ const site: Messages["site"] = {
     },
     downloads: {
         seoTitle: "Downloads",
-        seoDescription: "Lade die Saidatela-App für Kinder für iOS, Android und Windows herunter.",
+        seoDescription: "Lade die Saidatela-App für Kinder für iOS, Android, Windows und macOS herunter.",
         eyebrow: "Downloads",
         titleLead: "Installiere die Kinder-App",
         titleEmphasis: "auf jedem Gerät.",
@@ -224,6 +224,11 @@ const site: Messages["site"] = {
             text: "PCs und Laptops mit Windows 10 oder 11, 64 Bit.",
             action: "Installer herunterladen",
             note: "Starte den Installer mit einem Administratorkonto. Windows SmartScreen fragt eventuell nach einer Bestätigung."
+        },
+        macos: {
+            text: "Mac-Computer ab macOS 14 Sonoma. Läuft in der Menüleiste.",
+            action: "Für Mac herunterladen",
+            note: "Installiere die App mit einem Administratorkonto und bestätige dann die Berechtigungen, nach denen macOS fragt."
         },
         nextStep: "App installiert? Erstelle im Dashboard einen Kopplungscode, um das Gerät mit deinem Kind zu verbinden.",
         openDashboard: "Zum Dashboard"

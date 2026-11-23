@@ -204,7 +204,7 @@ const site: Messages["site"] = {
     },
     downloads: {
         seoTitle: "Downloads",
-        seoDescription: "Baixe o app Saidatela para crianças no iOS, Android e Windows.",
+        seoDescription: "Baixe o app Saidatela para crianças no iOS, Android, Windows e macOS.",
         eyebrow: "Downloads",
         titleLead: "Instale o app da criança",
         titleEmphasis: "em cada dispositivo.",
@@ -224,6 +224,11 @@ const site: Messages["site"] = {
             text: "PCs e notebooks com Windows 10 ou 11, 64 bits.",
             action: "Baixar o instalador",
             note: "Execute o instalador com uma conta de administrador. O Windows SmartScreen pode pedir uma confirmação."
+        },
+        macos: {
+            text: "Computadores Mac com macOS 14 Sonoma ou mais recente. Funciona pela barra de menus.",
+            action: "Baixar para Mac",
+            note: "Instale com uma conta de administrador e depois aprove as permissões que o macOS pedir."
         },
         nextStep: "Instalou o app? Crie um código de pareamento no painel para conectar o dispositivo à criança.",
         openDashboard: "Abrir o painel"

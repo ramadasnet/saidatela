@@ -201,7 +201,7 @@ export default {
     },
     downloads: {
         seoTitle: "Downloads",
-        seoDescription: "Download the Saidatela child app for iOS, Android and Windows.",
+        seoDescription: "Download the Saidatela child app for iOS, Android, Windows and macOS.",
         eyebrow: "Downloads",
         titleLead: "Install the child app",
         titleEmphasis: "on every device.",
@@ -221,6 +221,11 @@ export default {
             text: "PCs and laptops with Windows 10 or 11, 64-bit.",
             action: "Download the installer",
             note: "Run the installer with an administrator account. Windows SmartScreen may ask you to confirm."
+        },
+        macos: {
+            text: "Mac computers with macOS 14 Sonoma or newer. Runs from the menu bar.",
+            action: "Download for Mac",
+            note: "Install it with an administrator account, then approve the permissions macOS asks for."
         },
         nextStep: "Installed the app? Create a pairing code in the dashboard to connect the device to your child.",
         openDashboard: "Open the dashboard"

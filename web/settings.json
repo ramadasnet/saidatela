@@ -12,6 +12,8 @@
             "android": "",
             // iOS public TestFlight invite link.
             "ios": "",
+            // macOS app.
+            "macos": "",
             // Windows installer (.exe).
             "windows": ""
         },

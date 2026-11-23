@@ -92,7 +92,7 @@ The workflow needs these repository secrets (Settings > Secrets and variables > 
 - `CLOUDFLARE_ACCOUNT_ID`.
 - `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID`: stored as Worker secrets and passed to the container, which loads every other secret from Infisical on startup. Any other Worker secret starting with `SDT_` is passed to the container as well.
 
-The Worker sets `X-Forwarded-For` to the visitor IP, so production trusts it for rate limiting (`rateLimit.trustProxy`). Download links for the `/downloads` page are set in `app.downloads` (`ios` TestFlight invite, `android` APK, `windows` installer); they are public values, so they can go straight into `settings.production.json`.
+The Worker sets `X-Forwarded-For` to the visitor IP, so production trusts it for rate limiting (`rateLimit.trustProxy`). Download links for the `/downloads` page are set in `app.downloads` (`ios` TestFlight invite, `android` APK, `windows` installer, `macos` app); they are public values, so they can go straight into `settings.production.json`.
 
 ## Scheduled jobs
 

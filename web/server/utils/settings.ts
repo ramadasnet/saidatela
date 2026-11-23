@@ -51,6 +51,7 @@ export const settingsSchema = z.object({
         downloads: z.object({
             android: str,
             ios: str,
+            macos: str,
             windows: str
         })
     }),

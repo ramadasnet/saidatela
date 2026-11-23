@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Download links for the child apps: iOS on TestFlight, Android APK and Windows installer (settings app.downloads).
-import {ArrowRight, Download, Monitor, Smartphone, TabletSmartphone} from "lucide-vue-next"
+// Download links for the child apps: iOS on TestFlight, Android APK, Windows installer and macOS app (settings app.downloads).
+import {ArrowRight, Download, Laptop, Monitor, Smartphone, TabletSmartphone} from "lucide-vue-next"
 
 const config = useRuntimeConfig()
 const {t} = useI18n()
@@ -10,7 +10,8 @@ useSeoMeta({title: () => t("site.downloads.seoTitle"), description: () => t("sit
 const platforms = computed(() => [
     {id: "ios", name: "iOS", icon: Smartphone, url: config.public.downloads.ios, text: t("site.downloads.ios.text"), action: t("site.downloads.ios.action"), note: t("site.downloads.ios.note")},
     {id: "android", name: "Android", icon: TabletSmartphone, url: config.public.downloads.android, text: t("site.downloads.android.text"), action: t("site.downloads.android.action"), note: t("site.downloads.android.note")},
-    {id: "windows", name: "Windows", icon: Monitor, url: config.public.downloads.windows, text: t("site.downloads.windows.text"), action: t("site.downloads.windows.action"), note: t("site.downloads.windows.note")}
+    {id: "windows", name: "Windows", icon: Monitor, url: config.public.downloads.windows, text: t("site.downloads.windows.text"), action: t("site.downloads.windows.action"), note: t("site.downloads.windows.note")},
+    {id: "macos", name: "macOS", icon: Laptop, url: config.public.downloads.macos, text: t("site.downloads.macos.text"), action: t("site.downloads.macos.action"), note: t("site.downloads.macos.note")}
 ])
 </script>
 
