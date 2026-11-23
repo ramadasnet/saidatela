@@ -225,7 +225,7 @@ export default {
             note: "Allow installing apps from your browser when Android asks, then open the downloaded file."
         },
         windows: {
-            text: "PCs and laptops with Windows 10 or 11, 64-bit.",
+            text: "PCs and laptops with Windows 10 version 2004 or newer, or Windows 11, 64-bit.",
             action: "Download the installer",
             note: "Run the installer with an administrator account. Windows SmartScreen may ask you to confirm."
         },

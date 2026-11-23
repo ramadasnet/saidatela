@@ -15,14 +15,15 @@ jobs:
     deploy:
         runs-on: ubuntu-latest
         timeout-minutes: 30
-        env:
-            CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-            CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-            SDT_INFISICAL_CLIENT_ID: ${{ secrets.SDT_INFISICAL_CLIENT_ID }}
-            SDT_INFISICAL_CLIENT_SECRET: ${{ secrets.SDT_INFISICAL_CLIENT_SECRET }}
-            SDT_INFISICAL_PROJECT_ID: ${{ secrets.SDT_INFISICAL_PROJECT_ID }}
         steps:
+            # Credentials are scoped to the steps that need them, never to installs, tests or third-party actions.
             - name: Check secrets
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  SDT_INFISICAL_CLIENT_ID: ${{ secrets.SDT_INFISICAL_CLIENT_ID }}
+                  SDT_INFISICAL_CLIENT_SECRET: ${{ secrets.SDT_INFISICAL_CLIENT_SECRET }}
+                  SDT_INFISICAL_PROJECT_ID: ${{ secrets.SDT_INFISICAL_PROJECT_ID }}
               run: |
                   missing=""
                   for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SDT_INFISICAL_CLIENT_ID SDT_INFISICAL_CLIENT_SECRET SDT_INFISICAL_PROJECT_ID; do
@@ -34,6 +35,16 @@ jobs:
                   fi
 
             - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            # Only reviewed code deploys: the tagged commit must be on master, whoever pushed the tag.
+            - name: Check tag is on master
+              run: |
+                  if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+                      echo "::error::Tag ${GITHUB_REF_NAME} points to ${GITHUB_SHA}, which is not on master. Only commits on master can be deployed."
+                      exit 1
+                  fi
 
             - uses: oven-sh/setup-bun@v2
 
@@ -58,6 +69,12 @@ jobs:
             # The Infisical credentials become Worker secrets that the Worker passes to the container.
             - name: Deploy
               working-directory: cloudflare
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  SDT_INFISICAL_CLIENT_ID: ${{ secrets.SDT_INFISICAL_CLIENT_ID }}
+                  SDT_INFISICAL_CLIENT_SECRET: ${{ secrets.SDT_INFISICAL_CLIENT_SECRET }}
+                  SDT_INFISICAL_PROJECT_ID: ${{ secrets.SDT_INFISICAL_PROJECT_ID }}
               run: |
                   secrets="$RUNNER_TEMP/secrets.json"
                   jq -n '{SDT_INFISICAL_CLIENT_ID: env.SDT_INFISICAL_CLIENT_ID, SDT_INFISICAL_CLIENT_SECRET: env.SDT_INFISICAL_CLIENT_SECRET, SDT_INFISICAL_PROJECT_ID: env.SDT_INFISICAL_PROJECT_ID}' > "$secrets"

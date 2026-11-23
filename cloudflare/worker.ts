@@ -15,13 +15,15 @@ export class AppContainer extends Container<Env> {
         super(ctx, env)
         // Worker secrets prefixed with SDT_ (Infisical credentials or direct setting overrides) are passed to the app.
         const settings = Object.entries(env).filter((entry): entry is [string, string] => entry[0].startsWith("SDT_") && typeof entry[1] === "string")
-        this.envVars = {...Object.fromEntries(settings), APP_ENV: "production", NODE_ENV: "production"}
+        // Only this container trusts X-Forwarded-For, which the Worker below always overwrites with the visitor IP.
+        // Direct Bun or Docker deployments keep the default (false), so callers cannot spoof their IP there.
+        this.envVars = {...Object.fromEntries(settings), APP_ENV: "production", NODE_ENV: "production", SDT_rateLimit_trustProxy: "true"}
     }
 }
 
 export default {
     async fetch(request: Request, env: Env): Promise<Response> {
-        // The app trusts X-Forwarded-For in production (rateLimit.trustProxy), so it must only ever hold the visitor IP.
+        // The container trusts X-Forwarded-For (SDT_rateLimit_trustProxy above), so it must only ever hold the visitor IP.
         const headers = new Headers(request.headers)
         headers.set("x-forwarded-for", request.headers.get("cf-connecting-ip") || "")
         return getContainer(env.APP).fetch(new Request(request, {headers}))

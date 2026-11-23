@@ -4,14 +4,16 @@ import {ArrowRight, Download, Laptop, Monitor, Smartphone, TabletSmartphone} fro
 
 const config = useRuntimeConfig()
 const {t} = useI18n()
+// Live links resolved on the server (they can be set at runtime through SDT_app_downloads_*); baked config is the fallback.
+const {data: downloads} = await useFetch<Record<"android" | "ios" | "macos" | "windows", string>>("/api/downloads", {default: () => config.public.downloads})
 
 useSeoMeta({title: () => t("site.downloads.seoTitle"), description: () => t("site.downloads.seoDescription", {app: config.public.appName})})
 
 const platforms = computed(() => [
-    {id: "ios", name: "iOS", icon: Smartphone, url: config.public.downloads.ios, text: t("site.downloads.ios.text"), action: t("site.downloads.ios.action"), note: t("site.downloads.ios.note")},
-    {id: "android", name: "Android", icon: TabletSmartphone, url: config.public.downloads.android, text: t("site.downloads.android.text"), action: t("site.downloads.android.action"), note: t("site.downloads.android.note")},
-    {id: "windows", name: "Windows", icon: Monitor, url: config.public.downloads.windows, text: t("site.downloads.windows.text"), action: t("site.downloads.windows.action"), note: t("site.downloads.windows.note")},
-    {id: "macos", name: "macOS", icon: Laptop, url: config.public.downloads.macos, text: t("site.downloads.macos.text"), action: t("site.downloads.macos.action"), note: t("site.downloads.macos.note")}
+    {id: "ios", name: "iOS", icon: Smartphone, url: downloads.value.ios, text: t("site.downloads.ios.text"), action: t("site.downloads.ios.action"), note: t("site.downloads.ios.note")},
+    {id: "android", name: "Android", icon: TabletSmartphone, url: downloads.value.android, text: t("site.downloads.android.text"), action: t("site.downloads.android.action"), note: t("site.downloads.android.note")},
+    {id: "windows", name: "Windows", icon: Monitor, url: downloads.value.windows, text: t("site.downloads.windows.text"), action: t("site.downloads.windows.action"), note: t("site.downloads.windows.note")},
+    {id: "macos", name: "macOS", icon: Laptop, url: downloads.value.macos, text: t("site.downloads.macos.text"), action: t("site.downloads.macos.action"), note: t("site.downloads.macos.note")}
 ])
 </script>
 

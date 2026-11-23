@@ -7,10 +7,6 @@
         "json": true,
         "timestamp": false
     },
-    // The Cloudflare Worker in front of the container sets X-Forwarded-For to the visitor IP.
-    "rateLimit": {
-        "trustProxy": true
-    },
     "security": {
         "checkOrigin": true
     },

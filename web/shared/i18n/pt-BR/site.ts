@@ -228,7 +228,7 @@ const site: Messages["site"] = {
             note: "Permita a instalação de apps pelo navegador quando o Android pedir e depois abra o arquivo baixado."
         },
         windows: {
-            text: "PCs e notebooks com Windows 10 ou 11, 64 bits.",
+            text: "PCs e notebooks com Windows 10 versão 2004 ou mais recente, ou Windows 11, 64 bits.",
             action: "Baixar o instalador",
             note: "Execute o instalador com uma conta de administrador. O Windows SmartScreen pode pedir uma confirmação."
         },
