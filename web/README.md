@@ -74,11 +74,25 @@ bun run build
 NODE_ENV=production bun run start   # .output/server/index.mjs
 ```
 
-Or use the `Dockerfile`. Production requires `SDT_database_accountId`, `SDT_database_databaseId` and `SDT_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Creem webhooks point to `<app.url>/api/webhooks/creem` and must subscribe to `checkout.completed` and `subscription.active`, `subscription.trialing`, `subscription.canceled`, `subscription.scheduled_cancel`, `subscription.paid`, `subscription.expired`, `subscription.unpaid`, `subscription.update`, `subscription.past_due` and `subscription.paused`.
+Or use the `Dockerfile` (`make docker-build`, the build context is the repository root). Production requires `SDT_database_accountId`, `SDT_database_databaseId` and `SDT_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Creem webhooks point to `<app.url>/api/webhooks/creem` and must subscribe to `checkout.completed` and `subscription.active`, `subscription.trialing`, `subscription.canceled`, `subscription.scheduled_cancel`, `subscription.paid`, `subscription.expired`, `subscription.unpaid`, `subscription.update`, `subscription.past_due` and `subscription.paused`.
 
 Creem has no partial refunds, so a Plus to Max upgrade credits the unused Plus time as a discount on the Max checkout. The discount is the remaining share of the Plus period minus `creem.upgradeFeePercent` percentage points (15 by default), applied to the Plus price and converted to a percentage of the Max price (10 of 12 months left: 83% - 15% = 68% of 39 EUR, so 45% off Max). It is created on Creem when the owner starts the upgrade, single use, valid for `creem.upgradeDiscountDays` days, and its code is derived from the owner email, so an abandoned upgrade resumed later reuses the same code. The code (12 characters at most) is prefilled on the checkout, and the Plus subscription is cancelled immediately once the Max checkout completes.
 
 The owner downgrades to Free from the family page: the Creem subscription is cancelled at the end of the paid period (`scheduled_cancel`), so the family keeps its plan until then and moves to Free when Creem sends `subscription.canceled`. Until that day the family page shows the scheduled downgrade with a button to reactivate the subscription (Creem resume).
+
+## Deployment
+
+Production runs on [Cloudflare Containers](https://developers.cloudflare.com/containers/) (Workers Paid plan): the Worker in [`../cloudflare/`](../cloudflare/worker.ts) serves `app.url` (`saidatela.app`, a Worker custom domain) and forwards every request to one container built from the `Dockerfile`.
+
+A new Git tag deploys automatically. `make deploy` (on a clean `master` that is in sync with origin) sets a new version, commits it and pushes the `v{version}` tag; the [Deploy to Cloudflare](../.github/workflows/deploy.yml) workflow then typechecks, tests, builds the image and runs `wrangler deploy`. Pushes to branches never deploy. `make deploy-local` deploys from your machine instead (Docker and `wrangler login` required).
+
+The workflow needs these repository secrets (Settings > Secrets and variables > Actions):
+
+- `CLOUDFLARE_API_TOKEN`: API token that can deploy Workers and Containers and manage the `saidatela.app` zone routes (the "Edit Cloudflare Workers" template plus Containers edit).
+- `CLOUDFLARE_ACCOUNT_ID`.
+- `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID`: stored as Worker secrets and passed to the container, which loads every other secret from Infisical on startup. Any other Worker secret starting with `SDT_` is passed to the container as well.
+
+The Worker sets `X-Forwarded-For` to the visitor IP, so production trusts it for rate limiting (`rateLimit.trustProxy`). Download links for the `/downloads` page are set in `app.downloads` (`ios` TestFlight invite, `android` APK, `windows` installer); they are public values, so they can go straight into `settings.production.json`.
 
 ## Scheduled jobs
 

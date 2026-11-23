@@ -1,0 +1,29 @@
+// Cloudflare Worker in front of the Saidatela web app, which runs as a Cloudflare Container built from web/Dockerfile.
+// Every request goes to a single container instance. Deployed on each v* Git tag by .github/workflows/deploy.yml.
+import {Container, getContainer} from "@cloudflare/containers"
+
+interface Env {
+    APP: DurableObjectNamespace<AppContainer>
+    [key: string]: unknown
+}
+
+export class AppContainer extends Container<Env> {
+    defaultPort = 3000
+    sleepAfter = "2h"
+
+    constructor(ctx: DurableObjectState<{}>, env: Env) {
+        super(ctx, env)
+        // Worker secrets prefixed with SDT_ (Infisical credentials or direct setting overrides) are passed to the app.
+        const settings = Object.entries(env).filter((entry): entry is [string, string] => entry[0].startsWith("SDT_") && typeof entry[1] === "string")
+        this.envVars = {...Object.fromEntries(settings), APP_ENV: "production", NODE_ENV: "production"}
+    }
+}
+
+export default {
+    async fetch(request: Request, env: Env): Promise<Response> {
+        // The app trusts X-Forwarded-For in production (rateLimit.trustProxy), so it must only ever hold the visitor IP.
+        const headers = new Headers(request.headers)
+        headers.set("x-forwarded-for", request.headers.get("cf-connecting-ip") || "")
+        return getContainer(env.APP).fetch(new Request(request, {headers}))
+    }
+}

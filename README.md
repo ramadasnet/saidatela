@@ -1,3 +1,5 @@
+| [`cloudflare/`](cloudflare/worker.ts) | Cloudflare Worker that runs the web app as a Cloudflare Container, deployed on each `v*` Git tag |
+
 # Saidatela
 
 Protect your child devices! Saidatela is a parental control platform: native child apps for Android, iOS, Windows and macOS paired with a parents dashboard on the web.
