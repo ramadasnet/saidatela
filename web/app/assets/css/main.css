@@ -1548,6 +1548,11 @@ main {
 .cta-band h2 em {
     color: var(--accent);
 }
+.cta-band p.muted {
+    max-width: 620px;
+    margin: 16px 0 0;
+    font-size: 1.05rem;
+}
 @media (max-width: 760px) {
     .cta-band {
         grid-template-columns: 1fr;
@@ -1717,6 +1722,21 @@ main {
 .compare .platform-label {
     display: none;
 }
+.compare .feature-plans {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 0;
+}
+.compare .plan-label,
+.compare .platform-label {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-3);
+}
 @media (max-width: 640px) {
     .compare thead {
         display: none;
@@ -1751,23 +1771,16 @@ main {
     }
     .compare .platform-label {
         display: inline;
-        font-family: var(--font-mono);
-        font-size: 0.7rem;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--ink-3);
     }
 }
 .support-frame {
-    /* ChatLab insets its chat 35px inside the frame; bleed into the page gutter to compensate. */
-    --support-frame-bleed: min(35px, (100vw - 100%) / 2);
-    width: calc(100% + 2 * var(--support-frame-bleed));
-    margin-inline: calc(-1 * var(--support-frame-bleed));
-    min-height: 640px;
-    border: 0;
-}
-.app-frame:has(.support-frame) {
-    overflow-x: clip;
+    display: block;
+    width: 100%;
+    height: min(720px, 75vh);
+    min-height: 480px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
 }
 
 /* ---- Auth ---- */

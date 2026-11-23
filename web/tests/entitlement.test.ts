@@ -4,24 +4,46 @@ import {describe, expect, test} from "bun:test"
 // Entitlement errors go through Nitro's auto-imported createError; stub it for the unit tests.
 ;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string}) => Object.assign(new Error(options.statusMessage), options)
 
-const {assertCustomSchedules, effectivePlan, planLimits, schedulesForPlan} = await import("../server/domain/family/entitlement")
+const {assertCustomSchedules, effectivePlan, planLimits, schedulesForPlan, signupPromo} = await import("../server/domain/family/entitlement")
 const {getSettings} = await import("../server/utils/settings")
 
-// The free promo would lift every plan, so these tests run with it switched off unless they set it.
-getSettings().promo.endsAt = ""
-
 describe("free promo", () => {
-    test("lifts lower plans until it ends, then requires a subscription", () => {
-        getSettings().promo.endsAt = "2027-01-02T23:59:59+01:00"
-        const during = new Date("2027-01-02T22:00:00Z")
-        const after = new Date("2027-01-02T23:00:00Z")
-        expect(effectivePlan({plan: "free"}, during)).toBe("max")
-        expect(effectivePlan({plan: "plus", creemSubscriptionStatus: "canceled"}, during)).toBe("max")
-        expect(effectivePlan({plan: "max", creemSubscriptionStatus: "active"}, during)).toBe("max")
-        expect(effectivePlan({plan: "free"}, after)).toBe("free")
-        expect(effectivePlan({plan: "plus", creemSubscriptionStatus: "canceled"}, after)).toBe("free")
-        expect(effectivePlan({plan: "plus", creemSubscriptionStatus: "active"}, after)).toBe("plus")
-        getSettings().promo.endsAt = ""
+    test("lifts a family's lower plan until its stored promoEndsAt, then requires a subscription", () => {
+        const promoEndsAt = new Date("2027-01-31T23:59:59+01:00")
+        const during = new Date("2027-01-31T22:00:00Z")
+        const after = new Date("2027-01-31T23:00:00Z")
+        expect(effectivePlan({plan: "free", promoEndsAt}, during)).toBe("max")
+        expect(effectivePlan({plan: "plus", creemSubscriptionStatus: "canceled", promoEndsAt}, during)).toBe("max")
+        expect(effectivePlan({plan: "max", creemSubscriptionStatus: "active", promoEndsAt}, during)).toBe("max")
+        // Families without a stored promoEndsAt (registered after billing was configured) stay on Free.
+        expect(effectivePlan({plan: "free"}, during)).toBe("free")
+        expect(effectivePlan({plan: "free", promoEndsAt}, after)).toBe("free")
+        expect(effectivePlan({plan: "plus", creemSubscriptionStatus: "canceled", promoEndsAt}, after)).toBe("free")
+        expect(effectivePlan({plan: "plus", creemSubscriptionStatus: "active", promoEndsAt}, after)).toBe("plus")
+    })
+
+    test("signupPromo is granted only while billing is unconfigured and before promo.endsAt", () => {
+        const settings = getSettings()
+        const prevEndsAt = settings.promo.endsAt
+        const prevKey = settings.creem.apiKey
+        const prevProduct = settings.plans.max.creemProductId
+        try {
+            settings.promo.endsAt = "2027-01-31T23:59:59+01:00"
+            settings.creem.apiKey = ""
+            settings.plans.max.creemProductId = ""
+            const during = new Date("2027-01-31T22:00:00Z")
+            const after = new Date("2027-01-31T23:00:00Z")
+            expect(signupPromo(during)).toEqual({plan: "max", endsAt: "2027-01-31T23:59:59+01:00"})
+            expect(signupPromo(after)).toBeNull()
+            // Once Creem credentials are configured, new registrations no longer get the free promo.
+            settings.creem.apiKey = "creem_test_key"
+            settings.plans.max.creemProductId = "prod_max"
+            expect(signupPromo(during)).toBeNull()
+        } finally {
+            settings.promo.endsAt = prevEndsAt
+            settings.creem.apiKey = prevKey
+            settings.plans.max.creemProductId = prevProduct
+        }
     })
 })
 

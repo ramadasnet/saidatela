@@ -1,5 +1,8 @@
 // Map D1 rows to domain documents and back. Dates are ISO-8601 text; nested objects are JSON columns.
+import type {Locale} from "~~/shared/i18n"
 import type {
+    AiRecommendationAction,
+    AiRecommendationDocument,
     AppUsageDocument,
     AuthProvider,
     ChildConfig,
@@ -140,6 +143,7 @@ export interface FamilyRow {
     creem_product_id: string | null
     creem_replaced_subscription_id: string | null
     plan_period_end: string | null
+    promo_ends_at: string | null
     promo_expired_at: string | null
     promo_expiry_claimed_at: string | null
     created_at: string
@@ -174,6 +178,10 @@ export function familyFromRow(row: FamilyRow): Doc<FamilyDocument> {
     const planPeriodEnd = dateOrUndefined(row.plan_period_end)
     if (planPeriodEnd) {
         family.planPeriodEnd = planPeriodEnd
+    }
+    const promoEndsAt = dateOrUndefined(row.promo_ends_at)
+    if (promoEndsAt) {
+        family.promoEndsAt = promoEndsAt
     }
     const promoExpiredAt = dateOrUndefined(row.promo_expired_at)
     if (promoExpiredAt) {
@@ -390,6 +398,7 @@ export interface ChildRow {
     id: string
     family_id: string
     name: string
+    age: number | null
     color: string
     config: string
     created_at: string
@@ -397,7 +406,7 @@ export interface ChildRow {
 }
 
 export function childFromRow(row: ChildRow): Doc<ChildDocument> {
-    return {
+    const child: Doc<ChildDocument> = {
         _id: row.id,
         familyId: row.family_id,
         name: row.name,
@@ -406,6 +415,10 @@ export function childFromRow(row: ChildRow): Doc<ChildDocument> {
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at)
     }
+    if (row.age !== null && row.age !== undefined) {
+        child.age = Number(row.age)
+    }
+    return child
 }
 
 export interface DeviceRow {
@@ -815,4 +828,36 @@ export interface WebhookEventRow {
 
 export function webhookFromRow(row: WebhookEventRow): Doc<WebhookEventDocument> {
     return {_id: row.id, eventId: row.event_id, processedAt: new Date(row.processed_at)}
+}
+
+export interface AiRecommendationRow {
+    id: string
+    family_id: string
+    child_id: string
+    child_age: number
+    locale: Locale
+    provider: string
+    model: string
+    lookback_days: number
+    summary: string
+    insights: string
+    actions: string
+    created_at: string
+}
+
+export function aiRecommendationFromRow(row: AiRecommendationRow): Doc<AiRecommendationDocument> {
+    return {
+        _id: row.id,
+        familyId: row.family_id,
+        childId: row.child_id,
+        childAge: Number(row.child_age),
+        locale: row.locale,
+        provider: row.provider,
+        model: row.model,
+        lookbackDays: Number(row.lookback_days),
+        summary: row.summary,
+        insights: jsonParse<string[]>(row.insights, []),
+        actions: jsonParse<AiRecommendationAction[]>(row.actions, []),
+        createdAt: new Date(row.created_at)
+    }
 }

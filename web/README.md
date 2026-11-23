@@ -25,7 +25,8 @@ Key groups:
 
 | Group                         | Purpose                                                                                                                                                                                                       |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app`                         | Name, public URL, support email, ChatLab embed URL, store links                                                                                                                                               |
+| `ai`                          | OpenAI-compatible provider (`baseUrl`, defaults to OpenRouter), `apiKey`, `model`, `lookbackDays` for usage/timeline context, cache TTLs (`paidCacheHours`, `freeCacheHours`) and request `timeoutMs`         |
+| `app`                         | Name, public URL, support email, RAGPulse support chat (`ragpulseUrl`, `ragpulseProjectId`), store links                                                                                                      |
 | `database`                    | Local SQLite path (development), D1 account id, database id and API token, purge interval                                                                                                                     |
 | `auth`                        | Session cookie, magic link and invite lifetimes, Google, Microsoft and Apple OAuth clients                                                                                                                    |
 | `security.sessionSecret`      | HMAC secret for sessions, pairing codes, guardian codes and magic links (required)                                                                                                                            |

@@ -10,7 +10,7 @@ import {deleteWebhookEvent, findFamilyByCreemCustomer, getFamily, insertWebhookE
 import {isUniqueViolation} from "../../data/sql"
 import {hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
-import {getSettings, requireSetting} from "../../utils/settings"
+import {getSettings, isBillingConfigured, requireSetting} from "../../utils/settings"
 import {revokeFamilyMcpConnections} from "../mcp/auth"
 import {addNotification} from "../notifications/notify"
 import {isActiveSubscriptionStatus, paidPlan, planLimits, pruneCustomSchedules} from "../family/entitlement"
@@ -46,11 +46,8 @@ export function getCreem(): Creem {
     return client
 }
 
-// Whether billing is configured at all.
-export function isBillingConfigured(): boolean {
-    const settings = getSettings()
-    return Boolean(settings.creem.apiKey && (settings.plans.plus.creemProductId || settings.plans.max.creemProductId))
-}
+// Re-export billing configuration check so billing callers keep a single entry point.
+export {isBillingConfigured}
 
 // Fetch each paid plan's Creem product once at startup so the displayed prices track the
 // merchant of record. A product that cannot be loaded in time, or is not priced in EUR, keeps

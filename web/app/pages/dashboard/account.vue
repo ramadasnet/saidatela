@@ -71,7 +71,8 @@ async function revoke(connection: McpConnectionSummary) {
                 <strong>{{ t("dashboard.account.maxOnly") }}</strong>
                 <p class="muted" style="margin: 6px 0 0; font-size: 0.9rem">{{ t("dashboard.account.upgradeHelp") }}</p>
                 <div class="form-actions" style="margin-top: 14px">
-                    <NuxtLink class="button button-primary" to="/pricing?highlight=max">{{ t("dashboard.actions.upgrade") }}</NuxtLink>
+                    <NuxtLink v-if="account.billingConfigured" class="button button-primary" to="/pricing?highlight=max">{{ t("dashboard.actions.upgrade") }}</NuxtLink>
+                    <button v-else class="button button-primary" type="button" disabled>{{ t("dashboard.actions.upgrade") }} ({{ t("common.soon") }})</button>
                 </div>
             </div>
         </div>

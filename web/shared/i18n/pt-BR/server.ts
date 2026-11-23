@@ -67,7 +67,13 @@ const server: Messages["server"] = {
         childGone: "O filho deste dispositivo não existe mais",
         commandNotFound: "Comando não encontrado",
         deviceTokenRequired: "Token do dispositivo obrigatório",
-        deviceNotLinked: "O dispositivo não está vinculado"
+        deviceNotLinked: "O dispositivo não está vinculado",
+        aiNotConfigured: "As recomendações de IA ainda não estão configuradas",
+        aiAgeRequired: "Informe a idade do filho (1 a 25) para gerar recomendações",
+        aiRequestFailed: "Não foi possível obter recomendações de IA agora, tente novamente mais tarde",
+        aiInvalidResponse: "O provedor de IA retornou uma resposta inesperada, tente novamente",
+        aiRecommendationNotFound: "Nenhuma recomendação de IA encontrada para este filho",
+        aiActionNotFound: "Ação recomendada não encontrada"
     },
     mail: {
         linkFallback: "Se o botão não funcionar, abra este link: {url}",

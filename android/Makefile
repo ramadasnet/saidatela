@@ -49,8 +49,12 @@ device: build
 	$(ADB) install -r $(APK)
 	$(ADB) shell am start -n $(APP_ID)/.ui.MainActivity
 
+# Re-download the dependencies (versions are pinned in gradle/libs.versions.toml)
+update:
+	./gradlew --refresh-dependencies :app:dependencies -q > /dev/null
+
 # Stop the running emulator
 stop:
 	$(ADB) emu kill
 
-.PHONY: clean build test avds emulator start device stop
+.PHONY: clean build test avds emulator start device stop update

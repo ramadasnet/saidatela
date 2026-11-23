@@ -5,7 +5,7 @@ import type {FamilyDocument, PlanId} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {clearSchedulesIfUnentitled, countChildren, countDevices, listActiveDeviceChildIds, listChildIds, listChildrenWithSchedules, listDeviceIds} from "../../data/records"
 import logger from "../../utils/logger"
-import {getSettings} from "../../utils/settings"
+import {getSettings, isBillingConfigured} from "../../utils/settings"
 import {deleteChildRecords, deleteDeviceRecords} from "../children/remove"
 import {enqueueForChild} from "../devices/commands"
 import {localizedError} from "../../utils/i18n"
@@ -16,10 +16,20 @@ import {planPriceEur} from "../billing/prices"
 const activeSubscriptionStatuses = ["active", "trialing", "past_due", "scheduled_cancel"] as const
 const activeStatuses = new Set<string>(activeSubscriptionStatuses)
 
-// Plan granted to every family by the free promo while it runs, otherwise null.
-export function promoPlan(now = new Date()): PlanId | null {
+type PlanSubject = Pick<FamilyDocument, "plan" | "creemSubscriptionStatus" | "promoEndsAt">
+
+// Active signup promo offered to new families while Creem billing is not configured, otherwise null.
+export function signupPromo(now = new Date()): {plan: Exclude<PlanId, "free">; endsAt: string} | null {
     const {plan, endsAt} = getSettings().promo
-    return endsAt && now.getTime() < Date.parse(endsAt) ? plan : null
+    if (!endsAt || isBillingConfigured() || now.getTime() >= Date.parse(endsAt)) {
+        return null
+    }
+    return {plan, endsAt}
+}
+
+// Plan granted to a family by its stored free promo while it runs, otherwise null.
+export function promoPlan(family: Pick<FamilyDocument, "promoEndsAt">, now = new Date()): PlanId | null {
+    return family.promoEndsAt && now.getTime() < family.promoEndsAt.getTime() ? getSettings().promo.plan : null
 }
 
 // Whether a Creem subscription status still grants its paid plan.
@@ -32,10 +42,10 @@ export function paidPlan(family: Pick<FamilyDocument, "plan" | "creemSubscriptio
     return isActiveSubscriptionStatus(family.creemSubscriptionStatus) ? family.plan : "free"
 }
 
-// Effective plan: the paid plan, raised to the promo plan while the promo runs.
-export function effectivePlan(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">, now = new Date()): PlanId {
+// Effective plan: the paid plan, raised to the family's promo plan while it runs.
+export function effectivePlan(family: PlanSubject, now = new Date()): PlanId {
     const paid = paidPlan(family)
-    const promo = promoPlan(now)
+    const promo = promoPlan(family, now)
     return promo && !isPlanAtLeast(paid, promo) ? promo : paid
 }
 
@@ -46,7 +56,7 @@ function limitsForPlan(id: PlanId): PlanLimits {
 }
 
 // Public limits payload for a family.
-export function planLimits(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">): PlanLimits {
+export function planLimits(family: PlanSubject): PlanLimits {
     return limitsForPlan(effectivePlan(family))
 }
 
@@ -74,7 +84,7 @@ export async function assertCanAddDevice(family: Doc<FamilyDocument>, childId: s
 }
 
 // Fail when the plan does not include custom schedules.
-export function assertCustomSchedules(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">, scheduleCount: number): void {
+export function assertCustomSchedules(family: PlanSubject, scheduleCount: number): void {
     if (scheduleCount > 0 && !planLimits(family).customSchedules) {
         throw localizedError(403, "server.errors.schedulesRequirePlan")
     }
@@ -82,7 +92,7 @@ export function assertCustomSchedules(family: Pick<FamilyDocument, "plan" | "cre
 
 // Schedules a plan may keep: an effective plan without custom schedules enforces none, whatever is
 // still stored on the child. Pure, so device state building can enforce it deterministically.
-export function schedulesForPlan<T>(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">, schedules: T[]): T[] {
+export function schedulesForPlan<T>(family: PlanSubject, schedules: T[]): T[] {
     return planLimits(family).customSchedules ? schedules : []
 }
 
