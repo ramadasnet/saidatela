@@ -4,11 +4,17 @@
     // or any key via environment variables using the SDT_ prefix, for example
     // SDT_database_apiToken or SDT_auth_google_clientId.
     "app": {
-        // Public stores where the child apps are published (empty hides the badge).
-        "androidStoreUrl": "",
         // ChatLab chat iframe URL (https://api.chatlab.com/aichat/iframe?apiKey=...) rendered on the support page.
         "chatlabEmbedUrl": "",
-        "iosStoreUrl": "",
+        // Child app downloads listed on the /downloads page (empty shows "coming soon").
+        "downloads": {
+            // Android APK file.
+            "android": "",
+            // iOS public TestFlight invite link.
+            "ios": "",
+            // Windows installer (.exe).
+            "windows": ""
+        },
         "name": "Saidatela",
         "supportEmail": "support@saidatela.app",
         "url": "http://localhost:3010"

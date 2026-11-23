@@ -48,8 +48,11 @@ export const settingsSchema = z.object({
         url: z.url().transform((value) => new URL(value).origin),
         supportEmail: str,
         chatlabEmbedUrl: str,
-        androidStoreUrl: str,
-        iosStoreUrl: str
+        downloads: z.object({
+            android: str,
+            ios: str,
+            windows: str
+        })
     }),
     logging: z.object({
         json: bool,
