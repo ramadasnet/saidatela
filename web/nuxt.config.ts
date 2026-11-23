@@ -42,8 +42,7 @@ export default defineNuxtConfig({
             siteUrl: settings.app.url,
             supportEmail: settings.app.supportEmail,
             supportChatUrl: settings.app.ragpulseProjectId ? `${settings.app.ragpulseUrl}/chat/${encodeURIComponent(settings.app.ragpulseProjectId)}` : "",
-            androidStoreUrl: settings.app.androidStoreUrl,
-            iosStoreUrl: settings.app.iosStoreUrl,
+            downloads: settings.app.downloads,
             mapboxToken: settings.mapbox.token,
             mapboxStyle: settings.mapbox.style,
             // Environment specific UI defaults; overridable per deployment with NUXT_PUBLIC_MAPBOX_DEFAULT_CENTER

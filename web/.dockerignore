@@ -1,7 +1,0 @@
-node_modules
-.nuxt
-.output
-.data
-settings.secret.json
-settings.local.json
-*.log

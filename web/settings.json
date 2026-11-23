@@ -18,9 +18,17 @@
         "timeoutMs": 30000
     },
     "app": {
-        // Public stores where the child apps are published (empty hides the badge).
-        "androidStoreUrl": "",
-        "iosStoreUrl": "",
+        // Child app downloads listed on the /downloads page (empty shows "coming soon").
+        "downloads": {
+            // Android APK file.
+            "android": "",
+            // iOS public TestFlight invite link.
+            "ios": "",
+            // macOS app.
+            "macos": "",
+            // Windows installer (.exe).
+            "windows": ""
+        },
         "name": "Saidatela",
         // RAGPulse support chat rendered on the support page: chat instance URL and project ID (empty shows the support email instead).
         "ragpulseProjectId": "uBO89GSWnpQ4klcs",

@@ -6,6 +6,7 @@ const site: Messages["site"] = {
         features: "Funktionen",
         pricing: "Preise",
         support: "Support",
+        downloads: "Downloads",
         dashboard: "Dashboard",
         login: "Login für Erziehungsberechtigte"
     },
@@ -207,6 +208,37 @@ const site: Messages["site"] = {
         crossPlatform: "Android, iOS, macOS, Windows",
         core: "Bildschirmzeit, App-Regeln, Ferienmodus",
         location: "Standortabfragen und Aktivitätsverlauf"
+    },
+    downloads: {
+        seoTitle: "Downloads",
+        seoDescription: "Lade die Saidatela-App für Kinder für iOS, Android, Windows und macOS herunter.",
+        eyebrow: "Downloads",
+        titleLead: "Installiere die Kinder-App",
+        titleEmphasis: "auf jedem Gerät.",
+        intro: "Installiere {app} auf jedem Gerät, das dein Kind nutzt, und kopple es danach im Dashboard mit einem Kopplungscode.",
+        comingSoon: "Bald verfügbar",
+        ios: {
+            text: "iPhone und iPad ab iOS 16. Als Beta über Apple TestFlight verteilt.",
+            action: "Über TestFlight beitreten",
+            note: "Installiere zuerst die TestFlight-App aus dem App Store und öffne dann den Einladungslink auf dem Gerät."
+        },
+        android: {
+            text: "Smartphones und Tablets ab Android 8.",
+            action: "APK herunterladen",
+            note: "Erlaube die Installation von Apps aus deinem Browser, wenn Android fragt, und öffne dann die heruntergeladene Datei."
+        },
+        windows: {
+            text: "PCs und Laptops mit Windows 10 ab Version 2004 oder Windows 11, 64 Bit.",
+            action: "Installer herunterladen",
+            note: "Starte den Installer mit einem Administratorkonto. Windows SmartScreen fragt eventuell nach einer Bestätigung."
+        },
+        macos: {
+            text: "Mac-Computer ab macOS 14 Sonoma. Läuft in der Menüleiste.",
+            action: "Für Mac herunterladen",
+            note: "Installiere die App mit einem Administratorkonto und bestätige dann die Berechtigungen, nach denen macOS fragt."
+        },
+        nextStep: "App installiert? Erstelle im Dashboard einen Kopplungscode, um das Gerät mit deinem Kind zu verbinden.",
+        openDashboard: "Zum Dashboard"
     },
     support: {
         seoTitle: "Support",

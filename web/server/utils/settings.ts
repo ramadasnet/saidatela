@@ -59,8 +59,12 @@ export const settingsSchema = z.object({
         supportEmail: str,
         ragpulseUrl: z.url().transform((value) => new URL(value).origin),
         ragpulseProjectId: str,
-        androidStoreUrl: str,
-        iosStoreUrl: str
+        downloads: z.object({
+            android: str,
+            ios: str,
+            macos: str,
+            windows: str
+        })
     }),
     logging: z.object({
         json: bool,

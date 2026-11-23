@@ -1783,6 +1783,48 @@ main {
     box-shadow: var(--shadow-1);
 }
 
+/* ---- Downloads ---- */
+.downloads {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+}
+.download {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.download-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.download-head h3 {
+    margin: 0;
+}
+.download .muted {
+    flex: 1;
+    margin: 0;
+}
+.download .button[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: default;
+}
+.download .fine-print {
+    margin: 0;
+}
+.download-next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+}
+.download-next p {
+    margin: 0;
+}
+
 /* ---- Auth ---- */
 .auth-layout {
     display: grid;

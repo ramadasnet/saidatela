@@ -22,7 +22,7 @@
         "bun": ">=1.2.0"
     },
     "devDependencies": {
-        "prettier": "^3.9.6"
+        "prettier": "^3.10.1"
     },
     "prettier": {
         "trailingComma": "none",

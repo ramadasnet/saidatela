@@ -11,6 +11,7 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 | [`windows/`](windows/README.md)            | Native Windows child app (Windows service, desktop agent and local DNS forwarder for NextDNS)                       |
 | [`ios/`](ios/README.md)                    | Swift + SwiftUI child app built on the Screen Time API (FamilyControls, ManagedSettings, DeviceActivity)            |
 | [`macos/`](macos/README.md)                | Swift + SwiftUI menu bar child app with Liquid Glass, a root guard daemon and NextDNS through NEDNSSettingsManager  |
+| [`cloudflare/`](cloudflare/worker.ts)      | Cloudflare Worker that runs the web app as a Cloudflare Container, deployed on each `v*` Git tag                    |
 | [`docs/device-api.md`](docs/device-api.md) | The contract between the child apps and the server                                                                  |
 | `REQUIREMENTS.md`                          | Product requirements                                                                                                |
 

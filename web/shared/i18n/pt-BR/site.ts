@@ -6,6 +6,7 @@ const site: Messages["site"] = {
         features: "Recursos",
         pricing: "Preços",
         support: "Suporte",
+        downloads: "Downloads",
         dashboard: "Painel",
         login: "Área dos responsáveis"
     },
@@ -207,6 +208,37 @@ const site: Messages["site"] = {
         crossPlatform: "Android, iOS, macOS, Windows",
         core: "Tempo de tela, regras de apps, modo férias",
         location: "Pedidos de localização e linha do tempo de atividades"
+    },
+    downloads: {
+        seoTitle: "Downloads",
+        seoDescription: "Baixe o app Saidatela para crianças no iOS, Android, Windows e macOS.",
+        eyebrow: "Downloads",
+        titleLead: "Instale o app da criança",
+        titleEmphasis: "em cada dispositivo.",
+        intro: "Instale o {app} em cada dispositivo que a criança usa e depois conecte-o pelo painel com um código de pareamento.",
+        comingSoon: "Em breve",
+        ios: {
+            text: "iPhone e iPad com iOS 16 ou mais recente. Distribuído como beta pelo Apple TestFlight.",
+            action: "Entrar no TestFlight",
+            note: "Instale primeiro o app TestFlight pela App Store e depois abra o link de convite no dispositivo."
+        },
+        android: {
+            text: "Celulares e tablets com Android 8 ou mais recente.",
+            action: "Baixar o APK",
+            note: "Permita a instalação de apps pelo navegador quando o Android pedir e depois abra o arquivo baixado."
+        },
+        windows: {
+            text: "PCs e notebooks com Windows 10 versão 2004 ou mais recente, ou Windows 11, 64 bits.",
+            action: "Baixar o instalador",
+            note: "Execute o instalador com uma conta de administrador. O Windows SmartScreen pode pedir uma confirmação."
+        },
+        macos: {
+            text: "Computadores Mac com macOS 14 Sonoma ou mais recente. Funciona pela barra de menus.",
+            action: "Baixar para Mac",
+            note: "Instale com uma conta de administrador e depois aprove as permissões que o macOS pedir."
+        },
+        nextStep: "Instalou o app? Crie um código de pareamento no painel para conectar o dispositivo à criança.",
+        openDashboard: "Abrir o painel"
     },
     support: {
         seoTitle: "Suporte",

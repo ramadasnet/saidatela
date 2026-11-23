@@ -1,0 +1,82 @@
+# Deploys the web app to Cloudflare Containers when a version tag (v*) is pushed, for example by `make deploy` in web/.
+# Pushes to branches and PRs never deploy. Requires the repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
+# SDT_INFISICAL_CLIENT_ID, SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID (see web/README.md).
+name: Deploy to Cloudflare
+on:
+    push:
+        tags:
+            - "v*"
+concurrency:
+    group: deploy
+    cancel-in-progress: false
+permissions:
+    contents: read
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            # Credentials are scoped to the steps that need them, never to installs, tests or third-party actions.
+            - name: Check secrets
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  SDT_INFISICAL_CLIENT_ID: ${{ secrets.SDT_INFISICAL_CLIENT_ID }}
+                  SDT_INFISICAL_CLIENT_SECRET: ${{ secrets.SDT_INFISICAL_CLIENT_SECRET }}
+                  SDT_INFISICAL_PROJECT_ID: ${{ secrets.SDT_INFISICAL_PROJECT_ID }}
+              run: |
+                  missing=""
+                  for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SDT_INFISICAL_CLIENT_ID SDT_INFISICAL_CLIENT_SECRET SDT_INFISICAL_PROJECT_ID; do
+                      if [ -z "${!name}" ]; then missing="$missing $name"; fi
+                  done
+                  if [ -n "$missing" ]; then
+                      echo "::error::Missing repository secrets:$missing. Add them under Settings > Secrets and variables > Actions."
+                      exit 1
+                  fi
+
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            # Only reviewed code deploys: the tagged commit must be on master, whoever pushed the tag.
+            - name: Check tag is on master
+              run: |
+                  if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+                      echo "::error::Tag ${GITHUB_REF_NAME} points to ${GITHUB_SHA}, which is not on master. Only commits on master can be deployed."
+                      exit 1
+                  fi
+
+            - uses: oven-sh/setup-bun@v2
+
+            - name: Install
+              run: bun install --frozen-lockfile
+
+            - name: Typecheck
+              run: bun run typecheck
+
+            - name: Test
+              run: bun run test
+
+            - name: Install Cloudflare tooling
+              working-directory: cloudflare
+              run: bun install --frozen-lockfile
+
+            - name: Typecheck Worker
+              working-directory: cloudflare
+              run: bun run typecheck
+
+            # Wrangler builds web/Dockerfile, pushes the image to the Cloudflare registry and rolls out the new containers.
+            # The Infisical credentials become Worker secrets that the Worker passes to the container.
+            - name: Deploy
+              working-directory: cloudflare
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  SDT_INFISICAL_CLIENT_ID: ${{ secrets.SDT_INFISICAL_CLIENT_ID }}
+                  SDT_INFISICAL_CLIENT_SECRET: ${{ secrets.SDT_INFISICAL_CLIENT_SECRET }}
+                  SDT_INFISICAL_PROJECT_ID: ${{ secrets.SDT_INFISICAL_PROJECT_ID }}
+              run: |
+                  secrets="$RUNNER_TEMP/secrets.json"
+                  jq -n '{SDT_INFISICAL_CLIENT_ID: env.SDT_INFISICAL_CLIENT_ID, SDT_INFISICAL_CLIENT_SECRET: env.SDT_INFISICAL_CLIENT_SECRET, SDT_INFISICAL_PROJECT_ID: env.SDT_INFISICAL_PROJECT_ID}' > "$secrets"
+                  bunx wrangler deploy --secrets-file "$secrets" --message "Release ${GITHUB_REF_NAME}"
+                  rm -f "$secrets"

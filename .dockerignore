@@ -1,0 +1,12 @@
+# Docker build context is the repository root (web/Dockerfile); only the workspace manifests and web/ are needed.
+*
+!package.json
+!bun.lock
+!web
+web/node_modules
+web/.nuxt
+web/.output
+web/.data
+web/settings.secret.json
+web/settings.local.json
+web/**/*.log

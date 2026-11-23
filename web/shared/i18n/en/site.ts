@@ -4,6 +4,7 @@ export default {
         features: "Features",
         pricing: "Pricing",
         support: "Support",
+        downloads: "Downloads",
         dashboard: "Dashboard",
         login: "Guardian login"
     },
@@ -204,6 +205,37 @@ export default {
         crossPlatform: "Android, iOS, macOS, Windows",
         core: "Screen time, app policies, holiday mode",
         location: "Location requests and activity timeline"
+    },
+    downloads: {
+        seoTitle: "Downloads",
+        seoDescription: "Download the Saidatela child app for iOS, Android, Windows and macOS.",
+        eyebrow: "Downloads",
+        titleLead: "Install the child app",
+        titleEmphasis: "on every device.",
+        intro: "Install {app} on each device your child uses, then pair it from the guardian dashboard with a pairing code.",
+        comingSoon: "Coming soon",
+        ios: {
+            text: "iPhone and iPad, iOS 16 or newer. Distributed as a beta through Apple TestFlight.",
+            action: "Join on TestFlight",
+            note: "Install the TestFlight app from the App Store first, then open the invite link on the device."
+        },
+        android: {
+            text: "Phones and tablets with Android 8 or newer.",
+            action: "Download the APK",
+            note: "Allow installing apps from your browser when Android asks, then open the downloaded file."
+        },
+        windows: {
+            text: "PCs and laptops with Windows 10 version 2004 or newer, or Windows 11, 64-bit.",
+            action: "Download the installer",
+            note: "Run the installer with an administrator account. Windows SmartScreen may ask you to confirm."
+        },
+        macos: {
+            text: "Mac computers with macOS 14 Sonoma or newer. Runs from the menu bar.",
+            action: "Download for Mac",
+            note: "Install it with an administrator account, then approve the permissions macOS asks for."
+        },
+        nextStep: "Installed the app? Create a pairing code in the dashboard to connect the device to your child.",
+        openDashboard: "Open the dashboard"
     },
     support: {
         seoTitle: "Support",
