@@ -1,13 +1,16 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 // Public runtime configuration is derived from the SetMeUp settings so there is a single source of truth.
-import {getSettings, loginFlags} from "./server/utils/settings"
+import {getSettings, isBillingConfigured, loginFlags} from "./server/utils/settings"
 
 const settings = getSettings()
 const appHost = new URL(settings.app.url).hostname
 
 // Only expose the plan attributes the browser needs (limits and prices, never Creem identifiers).
 const publicPlans = Object.fromEntries(
-    Object.entries(settings.plans).map(([id, plan]) => [id, {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, mcp: plan.mcp, priceEur: plan.priceEur}])
+    Object.entries(settings.plans).map(([id, plan]) => [
+        id,
+        {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, autoLocation: plan.autoLocation, mcp: plan.mcp, priceEur: plan.priceEur}
+    ])
 )
 
 export default defineNuxtConfig({
@@ -38,7 +41,7 @@ export default defineNuxtConfig({
             appName: settings.app.name,
             siteUrl: settings.app.url,
             supportEmail: settings.app.supportEmail,
-            chatlabEmbedUrl: settings.app.chatlabEmbedUrl,
+            supportChatUrl: settings.app.ragpulseProjectId ? `${settings.app.ragpulseUrl}/chat/${encodeURIComponent(settings.app.ragpulseProjectId)}` : "",
             downloads: settings.app.downloads,
             mapboxToken: settings.mapbox.token,
             mapboxStyle: settings.mapbox.style,
@@ -48,6 +51,7 @@ export default defineNuxtConfig({
             mapboxDefaultCenter: [13.405, 52.52],
             timezoneFallbacks: ["UTC", "Europe/Berlin", "Europe/Lisbon", "America/New_York"],
             plans: publicPlans,
+            billingConfigured: isBillingConfigured(settings),
             promo: settings.promo,
             extraTimePresets: settings.screenTime.extraTimePresets,
             screenTimeDefaults: {dailyLimitMinutes: settings.screenTime.defaultDailyLimitMinutes, window: settings.screenTime.defaultWindow},

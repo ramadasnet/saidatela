@@ -60,7 +60,7 @@ const site: Messages["site"] = {
             eyebrow: "Alles an einem Ort",
             titleLead: "Die Regeln, die du längst im Kopf hast –",
             titleEmphasis: "einmal festgehalten.",
-            intro: "Die Kontrollen, die du von Qustodio oder den Xbox-Familieneinstellungen kennst – für Handys und Tablets, mit einem Bildschirmzeit-Budget pro Kind, egal wie viele Geräte es nutzt."
+            intro: "Alle Kindersicherungen, die du brauchst, für Handys, Tablets und Computer, mit einem Bildschirmzeit-Budget pro Kind, egal wie viele Geräte es nutzt."
         },
         budget: {
             phone: "Handy",
@@ -75,7 +75,7 @@ const site: Messages["site"] = {
         },
         apps: {
             title: "App-Regeln",
-            text: "Immer erlauben, immer sperren oder nach Zeitbudget. Sperre die Einstellungen und den App Store und leite DNS über NextDNS."
+            text: "Immer erlauben, immer sperren oder nach Zeitbudget. Sperre die Einstellungen und den App Store und filtere Webseiten über ein sicheres DNS."
         },
         location: {
             title: "Wo sind die Kinder gerade?",
@@ -117,6 +117,11 @@ const site: Messages["site"] = {
             titleTail: "Upgrade, wenn die Familie wächst.",
             create: "Familie anlegen",
             compare: "Pläne vergleichen"
+        },
+        openSource: {
+            eyebrow: "Nichts zu verbergen",
+            text: "Der Webdienst und die Apps für Android, iOS, macOS und Windows sind komplett Open Source. Familien können ihre eigene Version von {app} betreiben, wenn sie möchten.",
+            button: "Quellcode auf GitHub ansehen"
         }
     },
     features: {
@@ -126,8 +131,9 @@ const site: Messages["site"] = {
         titleLead: "Was {app}",
         titleEmphasis: "auf jeder Plattform",
         titleTail: "kann.",
-        intro: "Android, iOS, macOS, Windows – {app} unterstützt sie alle! Manche Funktionen gibt es allerdings nicht auf allen Plattformen:",
+        intro: "Android, iOS, macOS, Windows – {app} unterstützt sie alle! Manche Funktionen gibt es allerdings nicht auf allen Plattformen, und einige sind den Bezahlplänen vorbehalten:",
         feature: "Funktion",
+        plans: "Pläne",
         yes: "Ja",
         partial: "Teilweise",
         no: "Nein",
@@ -156,6 +162,7 @@ const site: Messages["site"] = {
             },
             schedules: {name: "Zeitpläne", description: "Nur bestimmte Apps erlauben oder alles sperren – an festgelegten Wochentagen und Uhrzeiten."},
             location: {name: "Standortabfragen", description: "Frag ein Gerät nach seinem Standort und sieh ihn auf der Karte.", note: "Unter Windows und macOS müssen die Standortdienste aktiviert sein."},
+            autoLocation: {name: "Automatische Standortverfolgung", description: "Geräte melden ihren Standort von selbst, wenn sie sich bewegen, außer der Privatsphäre-Modus ist aktiv."},
             timeline: {name: "Aktivitätsverlauf", description: "App-Installationen, WLAN-Netze, VPN-Verbindungen, Schutzpausen, Extrazeit.", note: "iOS kann installierte Apps nicht melden."},
             tamper: {
                 name: "Manipulationsschutz",

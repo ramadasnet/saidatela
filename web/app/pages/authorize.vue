@@ -90,7 +90,8 @@ async function useAnotherAccount() {
                     <p class="alert alert-warn">{{ t("site.authorize.planRequired") }}</p>
                     <p v-if="error" class="alert alert-error">{{ error }}</p>
                     <div class="form-actions">
-                        <NuxtLink class="button button-primary" to="/pricing?highlight=max">{{ t("site.authorize.upgrade") }}</NuxtLink>
+                        <NuxtLink v-if="request.billingConfigured" class="button button-primary" to="/pricing?highlight=max">{{ t("site.authorize.upgrade") }}</NuxtLink>
+                        <button v-else class="button button-primary" type="button" disabled>{{ t("site.authorize.upgrade") }} ({{ t("common.soon") }})</button>
                         <button class="button" type="button" :disabled="busy" @click="decide(false)">{{ t("site.authorize.deny") }}</button>
                     </div>
                 </template>

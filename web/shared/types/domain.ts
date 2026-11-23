@@ -153,6 +153,8 @@ export interface FamilyDocument {
     // Subscription replaced by a plan upgrade: its later events must not change the family plan.
     creemReplacedSubscriptionId?: string
     planPeriodEnd?: Date
+    // Instant until which this family receives the free promo plan, granted on signup while billing is unset.
+    promoEndsAt?: Date
     // End of the free promo already processed for this family by the promoExpiry job.
     promoExpiredAt?: Date
     createdAt: Date
@@ -255,10 +257,44 @@ export interface ChildDocument {
     _id?: string
     familyId: string
     name: string
+    age?: number
     color: string
     config: ChildConfig
     createdAt: Date
     updatedAt: Date
+}
+
+// Concrete configuration change proposed by the AI advisor that a guardian can apply in one click.
+export type AiActionChange =
+    | {type: "set_daily_limits"; days: Weekday[]; limitMinutes: number | null}
+    | {type: "set_allowed_hours"; days: Weekday[]; window: ClockWindow | null}
+    | {type: "set_app_policy"; appId: string; appName?: string; policy: AppPolicy | "default"}
+    | {type: "set_system_policy"; settingsBlocked?: boolean; storeBlocked?: boolean}
+    | {type: "add_schedule"; name: string; days: Weekday[]; start: string; end: string; action: ScheduleAction; apps: string[]}
+    | {type: "set_bonuses"; bonuses: BonusConfig | null}
+
+export interface AiRecommendationAction {
+    id: string
+    title: string
+    reason: string
+    change: AiActionChange
+    appliedAt?: string
+}
+
+// Cached AI advice and one-click actions generated for one child.
+export interface AiRecommendationDocument {
+    _id?: string
+    familyId: string
+    childId: string
+    childAge: number
+    locale: Locale
+    provider: string
+    model: string
+    lookbackDays: number
+    summary: string
+    insights: string[]
+    actions: AiRecommendationAction[]
+    createdAt: Date
 }
 
 export interface DeviceHeartbeatInfo {

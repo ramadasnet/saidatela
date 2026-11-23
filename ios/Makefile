@@ -36,8 +36,13 @@ start: build emulator
 	xcrun simctl install "$(SIMULATOR)" $(APP)
 	xcrun simctl launch "$(SIMULATOR)" $(BUNDLE_ID)
 
+# Re-resolve the Swift packages to the latest versions allowed by project.yml
+update: generate
+	rm -f Saidatela.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+	$(XCODEBUILD) -resolvePackageDependencies
+
 # Shut down the simulator
 stop:
 	xcrun simctl shutdown "$(SIMULATOR)"
 
-.PHONY: clean generate build test simulators emulator start stop
+.PHONY: clean generate build test simulators emulator start stop update

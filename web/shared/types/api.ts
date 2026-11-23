@@ -1,6 +1,6 @@
 // JSON payloads exchanged between the server, the dashboard and the child apps.
 import type {Locale} from "../i18n"
-import type {AppPolicy, BonusConfig, ChildConfig, ClockWindow, DeviceCommandType, DevicePermission, EventType, NotificationType, PlanId, Platform, ProtectionMethod, Weekday} from "./domain"
+import type {AiRecommendationAction, AppPolicy, BonusConfig, ChildConfig, ClockWindow, DeviceCommandType, DevicePermission, EventType, NotificationType, PlanId, Platform, ProtectionMethod, Weekday} from "./domain"
 
 // ---- Parent dashboard ----
 
@@ -28,6 +28,7 @@ export interface AccountSummary {
     email: string
     displayName?: string
     mcpAvailable: boolean
+    billingConfigured: boolean
     mcpEndpoint: string
     mcpConnections: McpConnectionSummary[]
     locale?: Locale
@@ -42,6 +43,13 @@ export interface PlanLimits {
     autoLocation: boolean
     mcp: boolean
     priceEur: number
+}
+
+// Public plans payload returned by GET /api/plans: live prices, billing availability and active signup promo.
+export interface PlansResponse {
+    plans: Record<PlanId, PlanLimits>
+    billingConfigured: boolean
+    promo: {plan: Exclude<PlanId, "free">; endsAt: string} | null
 }
 
 export interface FamilyMember {
@@ -107,6 +115,7 @@ export interface DeviceSummary {
 export interface ChildSummary {
     id: string
     name: string
+    age?: number
     color: string
     config: ChildConfig
     devices: DeviceSummary[]
@@ -115,6 +124,33 @@ export interface ChildSummary {
     bonuses: BonusStatus | null
     createdAt: string
     updatedAt: string
+}
+
+// Serialized AI recommendation returned to the guardian dashboard.
+export interface AiRecommendationSummary {
+    id: string
+    childId: string
+    childAge: number
+    locale: Locale
+    model: string
+    lookbackDays: number
+    summary: string
+    insights: string[]
+    actions: AiRecommendationAction[]
+    createdAt: string
+    nextRefreshAt: string
+    cached: boolean
+}
+
+// Current AI recommendation status for one child, including cache window and configuration state.
+export interface AiRecommendationState {
+    configured: boolean
+    lookbackDays: number
+    cacheHours: number
+    isPaid: boolean
+    canRefresh: boolean
+    nextRefreshAt: string | null
+    recommendation: AiRecommendationSummary | null
 }
 
 export interface TimelineEvent {

@@ -2,6 +2,9 @@
 // Feature matrix for Android, iOS, Windows and macOS.
 import {ArrowRight, Check, Info, Minus, TriangleAlert} from "lucide-vue-next"
 import type {MessageKey, Messages} from "~~/shared/i18n"
+import {planIds} from "~~/shared/plans"
+import type {PlanLimits} from "~~/shared/types/api"
+import type {PlanId} from "~~/shared/types/domain"
 
 const config = useRuntimeConfig()
 const {t} = useI18n()
@@ -11,8 +14,9 @@ useSeoMeta({title: () => t("site.features.seoTitle"), description: () => t("site
 type Support = "yes" | "partial" | "no"
 type RowId = keyof Messages["site"]["features"]["rows"]
 
-// Platform support per feature; `note` marks rows with a platform caveat in the dictionary.
-const rows: {id: RowId; android: Support; ios: Support; windows: Support; macos: Support; note?: boolean}[] = [
+// Platform support per feature; `note` marks rows with a platform caveat in the dictionary, `plan` the
+// plan setting that enables the feature (every plan has it otherwise).
+const rows: {id: RowId; android: Support; ios: Support; windows: Support; macos: Support; note?: boolean; plan?: "customSchedules" | "autoLocation" | "mcp"}[] = [
     {id: "budget", android: "yes", ios: "yes", windows: "yes", macos: "yes", note: true},
     {id: "extraTime", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
     {id: "hours", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
@@ -21,14 +25,17 @@ const rows: {id: RowId; android: Support; ios: Support; windows: Support; macos:
     {id: "blockSettings", android: "yes", ios: "no", windows: "yes", macos: "yes", note: true},
     {id: "blockStore", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
     {id: "nextdns", android: "yes", ios: "partial", windows: "yes", macos: "partial", note: true},
-    {id: "schedules", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
+    {id: "schedules", android: "yes", ios: "yes", windows: "yes", macos: "yes", plan: "customSchedules"},
     {id: "location", android: "yes", ios: "yes", windows: "yes", macos: "yes", note: true},
+    {id: "autoLocation", android: "yes", ios: "yes", windows: "yes", macos: "yes", plan: "autoLocation"},
     {id: "timeline", android: "yes", ios: "partial", windows: "yes", macos: "yes", note: true},
     {id: "tamper", android: "yes", ios: "partial", windows: "partial", macos: "partial", note: true},
     {id: "guardianCode", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
     {id: "notifications", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
-    {id: "mcp", android: "yes", ios: "yes", windows: "yes", macos: "yes"}
+    {id: "mcp", android: "yes", ios: "yes", windows: "yes", macos: "yes", plan: "mcp"}
 ]
+const plans = config.public.plans as Record<PlanId, PlanLimits>
+const rowPlans = (row: (typeof rows)[number]) => planIds.map((id) => ({id, name: plans[id].name, included: !row.plan || plans[id][row.plan]}))
 const rowText = (id: RowId, field: "name" | "description" | "note") => t(`site.features.rows.${id}.${field}` as MessageKey)
 const openSourceText = computed(() => t("site.openSource.text", {app: config.public.appName}))
 </script>
@@ -58,6 +65,10 @@ const openSourceText = computed(() => t("site.openSource.text", {app: config.pub
                         <strong><LinkedText :text="rowText(row.id, 'name')" /></strong>
                         <p class="muted" style="margin: 4px 0 0; font-size: 0.92rem"><LinkedText :text="rowText(row.id, 'description')" /></p>
                         <p v-if="row.note" class="feature-note"><Info :size="14" /> {{ rowText(row.id, "note") }}</p>
+                        <p class="feature-plans">
+                            <span class="plan-label">{{ t("site.features.plans") }}</span>
+                            <span v-for="plan in rowPlans(row)" :key="plan.id" class="badge" :class="plan.included ? 'badge-accent' : 'badge-gray'"><Check v-if="plan.included" :size="12" /><Minus v-else :size="12" /> {{ plan.name }}</span>
+                        </p>
                     </td>
                     <td v-for="platform in ['android', 'ios', 'windows', 'macos'] as const" :key="platform">
                         <span class="platform-label">{{ t(`dashboard.devices.${platform}`) }}</span>
@@ -74,7 +85,7 @@ const openSourceText = computed(() => t("site.openSource.text", {app: config.pub
         </div>
         <div class="card" style="margin-top: 32px">
             <h3 style="margin: 0 0 6px">{{ t("site.openSource.title") }}</h3>
-            <p class="muted" style="margin: 0"><LinkedText :text="openSourceText" :link="t('site.openSource.link')" href="https://github.com/ramadasnet/saidatela" /></p>
+            <p class="muted" style="margin: 0"><LinkedText :text="openSourceText" :link="t('site.openSource.link')" :href="sourceUrl" /></p>
         </div>
     </div>
 </template>

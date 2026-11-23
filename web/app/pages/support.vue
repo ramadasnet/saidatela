@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Support page embedding the ChatLab chat app.
+// Support page embedding the RAGPulse support chat.
 const {t} = useI18n()
 useSeoMeta({title: () => t("site.support.seoTitle"), description: () => t("site.support.seoDescription")})
 const config = useRuntimeConfig()
@@ -13,9 +13,9 @@ const config = useRuntimeConfig()
             <p>{{ t("site.support.intro") }}</p>
         </div>
         <iframe
-            v-if="config.public.chatlabEmbedUrl"
+            v-if="config.public.supportChatUrl"
             class="support-frame"
-            :src="config.public.chatlabEmbedUrl"
+            :src="config.public.supportChatUrl"
             :title="t('site.support.chatTitle', {app: config.public.appName})"
             loading="eager"
             referrerpolicy="strict-origin-when-cross-origin"

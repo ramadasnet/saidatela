@@ -60,7 +60,7 @@ const site: Messages["site"] = {
             eyebrow: "Tudo em um só lugar",
             titleLead: "As regras que já estão na sua cabeça,",
             titleEmphasis: "definidas uma vez só.",
-            intro: "Os controles que você conhece do Qustodio ou das Configurações de Família do Xbox, para celulares e tablets, com um único tempo de tela por criança, não importa quantos dispositivos ela use."
+            intro: "Todo o controle parental que você precisa, para celulares, tablets e computadores, com um único tempo de tela por criança, não importa quantos dispositivos ela use."
         },
         budget: {
             phone: "Celular",
@@ -75,7 +75,7 @@ const site: Messages["site"] = {
         },
         apps: {
             title: "Regras de apps",
-            text: "Sempre permitir, sempre bloquear ou seguir o tempo de tela. Bloqueie as configurações e a loja de apps, e direcione o DNS pelo NextDNS."
+            text: "Sempre permitir, sempre bloquear ou seguir o tempo de tela. Bloqueie as configurações e a loja de apps, e filtre sites com um DNS seguro."
         },
         location: {
             title: "Onde eles estão?",
@@ -117,6 +117,11 @@ const site: Messages["site"] = {
             titleTail: "Faça upgrade quando a família crescer.",
             create: "Crie sua família",
             compare: "Compare os planos"
+        },
+        openSource: {
+            eyebrow: "Nada a esconder",
+            text: "O serviço web e os apps para Android, iOS, macOS e Windows são todos open source. As famílias podem rodar a própria versão do {app} se quiserem.",
+            button: "Veja o código no GitHub"
         }
     },
     features: {
@@ -126,8 +131,9 @@ const site: Messages["site"] = {
         titleLead: "O que o {app} faz",
         titleEmphasis: "em cada plataforma.",
         titleTail: "",
-        intro: "Android, iOS, macOS, Windows... O {app} funciona em todas! Mas alguns recursos não estão disponíveis em certas plataformas:",
+        intro: "Android, iOS, macOS, Windows... O {app} funciona em todas! Mas alguns recursos não estão disponíveis em certas plataformas, e outros são exclusivos dos planos pagos:",
         feature: "Recurso",
+        plans: "Planos",
         yes: "Sim",
         partial: "Parcial",
         no: "Não",
@@ -156,6 +162,7 @@ const site: Messages["site"] = {
             },
             schedules: {name: "Agendas", description: "Permita só alguns apps, ou bloqueie tudo, em dias da semana e horários definidos."},
             location: {name: "Pedidos de localização", description: "Peça a localização de um dispositivo e veja no mapa.", note: "No Windows e no macOS, os serviços de localização precisam estar ativados."},
+            autoLocation: {name: "Localização automática", description: "Os dispositivos informam a localização sozinhos quando se movem, a menos que o modo privacidade esteja ativado."},
             timeline: {name: "Linha do tempo de atividades", description: "Instalações de apps, redes Wi-Fi, conexões VPN, pausas na proteção, tempo extra.", note: "O iOS não informa os apps instalados."},
             tamper: {
                 name: "Proteção contra adulteração",

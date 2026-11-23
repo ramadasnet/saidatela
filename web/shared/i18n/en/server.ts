@@ -65,7 +65,13 @@ export default {
         childGone: "The child for this device no longer exists",
         commandNotFound: "Command not found",
         deviceTokenRequired: "Device token required",
-        deviceNotLinked: "Device is not linked"
+        deviceNotLinked: "Device is not linked",
+        aiNotConfigured: "AI recommendations are not configured yet",
+        aiAgeRequired: "Enter the child's age (1 to 25) to generate recommendations",
+        aiRequestFailed: "Could not get AI recommendations right now, please try again later",
+        aiInvalidResponse: "The AI provider returned an unexpected response, please try again",
+        aiRecommendationNotFound: "No AI recommendation found for this child",
+        aiActionNotFound: "Recommended action not found"
     },
     mail: {
         linkFallback: "If the button does not work, open this link: {url}",

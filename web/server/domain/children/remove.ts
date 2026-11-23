@@ -2,6 +2,7 @@
 // rollbacks never orphan dependent records. Used by the deletion endpoints and by the
 // entitlement enforcement in domain/family/entitlement.
 import {
+    deleteAiRecommendationByChild,
     deleteBonusUsesByChild,
     deleteChild,
     deleteCommandsForChild,
@@ -26,7 +27,15 @@ export async function deleteChildRecords(childId: string): Promise<number> {
     const deviceIds = await listDeviceIdsByChild(childId)
     // Commands reference device ids, so remove them before the device rows.
     await deleteCommandsForChild(childId)
-    await Promise.all([deleteDevicesByChild(childId), deleteUsageByChild(childId), deleteEventsByChild(childId), deleteTimeRequestsByChild(childId), deleteNotificationsByChild(childId), deleteBonusUsesByChild(childId)])
+    await Promise.all([
+        deleteDevicesByChild(childId),
+        deleteUsageByChild(childId),
+        deleteEventsByChild(childId),
+        deleteTimeRequestsByChild(childId),
+        deleteNotificationsByChild(childId),
+        deleteBonusUsesByChild(childId),
+        deleteAiRecommendationByChild(childId)
+    ])
     await deleteChild(childId)
     return deviceIds.length
 }

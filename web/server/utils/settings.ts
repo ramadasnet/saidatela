@@ -43,11 +43,22 @@ const rateLimitBucketSchema = z.object({
 
 // Full settings tree. Keep in sync with settings.json.
 export const settingsSchema = z.object({
+    // AI advisor for child device recommendations (any OpenAI-compatible chat completions provider).
+    ai: z.object({
+        baseUrl: str.pipe(z.url()),
+        apiKey: str,
+        model: str.pipe(z.string().min(1)),
+        lookbackDays: int.min(1).max(365),
+        paidCacheHours: int.min(1),
+        freeCacheHours: int.min(1),
+        timeoutMs: int.min(1000).max(120000)
+    }),
     app: z.object({
         name: str,
         url: z.url().transform((value) => new URL(value).origin),
         supportEmail: str,
-        chatlabEmbedUrl: str,
+        ragpulseUrl: z.url().transform((value) => new URL(value).origin),
+        ragpulseProjectId: str,
         downloads: z.object({
             android: str,
             ios: str,
@@ -218,6 +229,11 @@ export function requireSetting<T>(value: T, name: string): NonNullable<T> {
         throw new MissingSettingError(name)
     }
     return value as NonNullable<T>
+}
+
+// Whether Creem billing credentials (API key and at least one paid plan product id) are configured.
+export function isBillingConfigured(settings: Settings = getSettings()): boolean {
+    return Boolean(settings.creem.apiKey && (settings.plans.plus.creemProductId || settings.plans.max.creemProductId))
 }
 
 // Public login flags shown on the login page. nuxt.config bakes them at build time as defaults;

@@ -22,8 +22,13 @@ test: generate
 start: build
 	open $(APP)
 
+# Re-resolve the Swift packages to the latest versions allowed by project.yml
+update: generate
+	rm -f Saidatela.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+	$(XCODEBUILD) -resolvePackageDependencies
+
 # Quit the running app
 stop:
 	pkill -x Saidatela || true
 
-.PHONY: clean generate build test start stop
+.PHONY: clean generate build test start stop update

@@ -18,6 +18,10 @@ test:
 check:
 	dotnet format Saidatela.sln --verify-no-changes
 
+# Restore the NuGet packages (versions are pinned in the .csproj files)
+update:
+	dotnet restore Saidatela.sln --force-evaluate
+
 # Build and run the per-user agent (Windows only)
 start:
 	dotnet run --project src/Saidatela.App -c $(CONFIGURATION)
@@ -28,4 +32,4 @@ installer:
 	dotnet publish src/Saidatela.App -c Release -r win-x64 -o publish/win-x64
 	iscc installer/Saidatela.iss
 
-.PHONY: clean build test check start installer
+.PHONY: clean build test check start installer update

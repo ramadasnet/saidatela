@@ -19,7 +19,7 @@ const onRoute = (path: string, routes: string[]) => routes.some((route) => path.
 export default defineEventHandler((event) => {
     const settings = getSettings()
     const path = getRequestURL(event).pathname
-    const supportFrame = settings.app.chatlabEmbedUrl ? new URL(settings.app.chatlabEmbedUrl).origin : ""
+    const supportFrame = settings.app.ragpulseProjectId ? settings.app.ragpulseUrl : ""
     setResponseHeaders(event, {
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "X-Content-Type-Options": "nosniff",
