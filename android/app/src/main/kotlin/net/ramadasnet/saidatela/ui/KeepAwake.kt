@@ -1,8 +1,7 @@
 package net.ramadasnet.saidatela.ui
 
 /**
- * Holds a "keep awake" flag for a short time after each interaction. Reusing a singleTask screen
- * (a new intent) must restart the window, or the screen turns off moments after the child reopens a blocked app.
+ * Holds a "keep awake" flag for a short time after an interaction or a fresh block.
  */
 class KeepAwake(
     private val holdMillis: Long,

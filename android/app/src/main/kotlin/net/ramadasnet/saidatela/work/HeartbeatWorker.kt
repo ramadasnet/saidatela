@@ -12,13 +12,12 @@ class HeartbeatWorker(context: Context, params: WorkerParameters) : CoroutineWor
     override suspend fun doWork(): Result {
         if (!AppGraph.isInitialized || !AppGraph.secureStore.isPaired) return Result.success()
         val reason = inputData.getString(KEY_REASON) ?: "worker"
+        val pushReceivedAt = inputData.getLong(KEY_PUSH_RECEIVED_AT, 0L)
 
         AppGraph.protection.reactivateIfDue()
-        val ok = AppGraph.sync.heartbeat(reason)
+        val ok = AppGraph.sync.heartbeat(reason, pushReceivedAt = pushReceivedAt)
         AppGraph.sync.syncApps(force = false)
-        AppGraph.sync.flushAcks()
-        AppGraph.events.flush()
-        AppGraph.protection.flushPending()
+        if (!ok) AppGraph.sync.drainQueues()
 
         // Foreground services cannot always be started from a worker (Android 12+), but try when allowed.
         MonitorService.start(applicationContext)
@@ -28,5 +27,6 @@ class HeartbeatWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
     companion object {
         const val KEY_REASON = "reason"
+        const val KEY_PUSH_RECEIVED_AT = "push-received-at"
     }
 }

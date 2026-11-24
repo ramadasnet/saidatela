@@ -42,8 +42,10 @@ class MonitorService : LifecycleService() {
     private lateinit var network: NetworkMonitor
     private lateinit var usageStatsForeground: UsageStatsForeground
     private var tickJob: Job? = null
+    private var heartbeatJob: Job? = null
     private var lastHeartbeatTick = 0L
     private var lastPermissionCheck = 0L
+    private var notifiedProtectionActive: Boolean? = null
 
     /** Screen on / off and package change broadcasts. */
     private val receiver = object : BroadcastReceiver() {
@@ -51,9 +53,10 @@ class MonitorService : LifecycleService() {
             when (intent.action) {
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> onScreenOn()
                 Intent.ACTION_SCREEN_OFF -> onScreenOff()
-                Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REMOVED, Intent.ACTION_PACKAGE_REPLACED -> {
+                Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REMOVED, Intent.ACTION_PACKAGE_REPLACED, Intent.ACTION_PACKAGE_CHANGED -> {
                     if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false) && intent.action != Intent.ACTION_PACKAGE_REPLACED) return
-                    lifecycleScope.launch { graph.sync.syncApps(force = true) }
+                    graph.sync.invalidateAppInventory()
+                    WorkScheduler.enqueueAppsSync(context)
                 }
             }
         }
@@ -122,6 +125,7 @@ class MonitorService : LifecycleService() {
 
     override fun onDestroy() {
         tickJob?.cancel()
+        graph.sync.setAppInventoryObserverActive(false)
         runCatching { unregisterReceiver(receiver) }
         network.stop()
         graph.location.syncAutoTracking(false)
@@ -132,6 +136,7 @@ class MonitorService : LifecycleService() {
 
     /** Promotes the service to foreground with the persistent notification. */
     private fun startAsForeground(protectionActive: Boolean = graph.stateStore.current?.protection?.active ?: true) {
+        if (notifiedProtectionActive == protectionActive) return
         val notification = graph.notifications.monitorNotification(protectionActive)
         try {
             if (Build.VERSION.SDK_INT >= 34) {
@@ -139,6 +144,7 @@ class MonitorService : LifecycleService() {
             } else {
                 startForeground(ChildNotifications.ID_MONITOR, notification)
             }
+            notifiedProtectionActive = protectionActive
         } catch (error: Exception) {
             Log.w(TAG, "startForeground failed: ${error.message}")
         }
@@ -157,9 +163,11 @@ class MonitorService : LifecycleService() {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
             addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
             addDataScheme("package")
         }
         ContextCompat.registerReceiver(this, receiver, packageFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        graph.sync.setAppInventoryObserverActive(true)
     }
 
     /** Screen on: start the one second tick loop. */
@@ -231,7 +239,7 @@ class MonitorService : LifecycleService() {
         val now = System.currentTimeMillis()
 
         // Reactivation fallback in case the alarm did not fire.
-        graph.protection.reactivateIfDue()
+        graph.protection.reactivateIfDue(useCachedState = true)
 
         // Permissions: every heartbeat interval.
         if (now - lastPermissionCheck >= PERMISSION_CHECK_MILLIS) {
@@ -241,11 +249,13 @@ class MonitorService : LifecycleService() {
 
         checkNotifications()
 
-        if (now - lastHeartbeatTick >= BuildConfig.HEARTBEAT_ACTIVE_SECONDS * 1000L) {
+        if (now - lastHeartbeatTick >= BuildConfig.HEARTBEAT_ACTIVE_SECONDS * 1000L && heartbeatJob?.isActive != true) {
             lastHeartbeatTick = now
-            network.refresh()
-            graph.sync.heartbeat("tick")
-            graph.sync.syncApps(force = false)
+            heartbeatJob = lifecycleScope.launch {
+                network.refresh()
+                graph.sync.heartbeat("tick")
+                graph.sync.syncApps(force = false)
+            }
         }
     }
 

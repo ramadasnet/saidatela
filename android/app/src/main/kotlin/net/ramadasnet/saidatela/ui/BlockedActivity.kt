@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.collectLatest
@@ -88,10 +89,13 @@ class BlockedActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val newReason = readReason(intent)
+        val duplicate = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+            readReason(this.intent) == newReason &&
+            this.intent.getStringExtra(EXTRA_PACKAGE) == intent.getStringExtra(EXTRA_PACKAGE)
         setIntent(intent)
-        reason = readReason(intent)
-        // singleTask reuses this activity. Restart the awake window or it expires from the previous opening.
-        keepAwake.poke()
+        reason = newReason
+        if (!duplicate) keepAwake.poke()
     }
 
     /** Shows the activity over the lock screen and turns the screen on (manifest flags plus runtime API). */
@@ -168,6 +172,7 @@ class BlockedActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_REASON = "reason"
+        const val EXTRA_PACKAGE = "package"
 
         /** How long the block screen keeps the screen on after the last interaction (battery friendly trade off). */
         private const val KEEP_SCREEN_ON_MILLIS = 60_000L

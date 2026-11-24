@@ -56,6 +56,7 @@ class UsageStore(private val dataStore: DataStore<Preferences>) {
     /** Returns true the first time a notification flag is set for the given date. */
     suspend fun markNotified(date: String, flag: String): Boolean {
         val key = "$date:$flag"
+        if (dataStore.data.first()[KEY_NOTIFIED]?.contains(key) == true) return false
         var added = false
         dataStore.edit { prefs ->
             val flags = prefs[KEY_NOTIFIED] ?: emptySet()

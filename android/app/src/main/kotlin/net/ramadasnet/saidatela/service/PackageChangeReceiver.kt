@@ -12,6 +12,7 @@ class PackageChangeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_PACKAGE_FULLY_REMOVED) return
         if (!AppGraph.isInitialized || !AppGraph.secureStore.isPaired) return
+        AppGraph.sync.invalidateAppInventory()
         WorkScheduler.enqueueAppsSync(context)
     }
 }

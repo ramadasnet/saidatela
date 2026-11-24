@@ -8,6 +8,7 @@ import android.location.Geocoder
 import android.location.Location
 import android.os.Build
 import android.os.Looper
+import android.os.SystemClock
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest as FusedLocationRequest
@@ -48,8 +49,11 @@ class LocationReporter(
     private var autoEnabled = false
     @Volatile
     private var autoBlocked = false
+    private var autoEligibility: Pair<String, Boolean>? = null
+    private var autoRegistration = 0
     private val autoMutex = Mutex()
     private var enforcementCallback: LocationCallback? = null
+    private val enforcementRetry = LocationRegistrationRetry()
     @Volatile
     private var latestEnforcementFix: LocationFix? = null
     val enforcementFix: LocationFix?
@@ -70,9 +74,10 @@ class LocationReporter(
             enforcementCallback?.let { client.removeLocationUpdates(it) }
             enforcementCallback = null
             latestEnforcementFix = null
+            enforcementRetry.reset()
             return
         }
-        if (enforcementCallback != null) return
+        if (enforcementCallback != null || !enforcementRetry.isReady(SystemClock.elapsedRealtime())) return
         val callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 if (enforcementCallback !== this) return
@@ -82,11 +87,19 @@ class LocationReporter(
         }
         enforcementCallback = callback
         val request = FusedLocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L).setMaxUpdateAgeMillis(0).build()
-        client.requestLocationUpdates(request, callback, Looper.getMainLooper()).addOnFailureListener {
+        fun registrationFailed() {
             if (enforcementCallback === callback) {
                 enforcementCallback = null
                 latestEnforcementFix = null
+                enforcementRetry.failed(SystemClock.elapsedRealtime())
             }
+        }
+        try {
+            client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+                .addOnSuccessListener { if (enforcementCallback === callback) enforcementRetry.reset() }
+                .addOnFailureListener { registrationFailed() }
+        } catch (_: SecurityException) {
+            registrationFailed()
         }
     }
 
@@ -125,28 +138,42 @@ class LocationReporter(
         }
     }
 
-    fun applyAutoTrackingState(enabled: Boolean) {
-        autoBlocked = false
+    @Synchronized
+    fun applyAutoTrackingState(deviceId: String, enabled: Boolean) {
+        val eligibility = deviceId to enabled
+        if (autoEligibility != eligibility) {
+            autoEligibility = eligibility
+            autoBlocked = false
+        }
         syncAutoTracking(enabled)
     }
 
     /** Starts or stops passive balanced-power updates; the monitor foreground service keeps this callback alive. */
     @SuppressLint("MissingPermission")
+    @Synchronized
     fun syncAutoTracking(enabled: Boolean) {
         if (!enabled || autoBlocked || !permissions.hasFineLocation() || !permissions.hasBackgroundLocation()) {
-            autoEnabled = false
-            client.removeLocationUpdates(autoCallback)
+            if (autoEnabled) {
+                autoEnabled = false
+                autoRegistration++
+                client.removeLocationUpdates(autoCallback)
+            }
             return
         }
         if (autoEnabled) return
         autoEnabled = true
+        val registration = ++autoRegistration
         val request = FusedLocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, AutoLocationGuard.MIN_INTERVAL_MILLIS)
             .setMinUpdateIntervalMillis(AutoLocationGuard.MIN_INTERVAL_MILLIS)
             .setMinUpdateDistanceMeters(AutoLocationGuard.MIN_DISTANCE_METERS.toFloat())
             .setMaxUpdateDelayMillis(15 * 60_000L)
             .build()
         client.requestLocationUpdates(request, autoCallback, Looper.getMainLooper())
-            .addOnFailureListener { autoEnabled = false }
+            .addOnFailureListener {
+                synchronized(this) {
+                    if (autoRegistration == registration) autoEnabled = false
+                }
+            }
     }
 
     /** Applies the persisted interval and movement guard before sending an automatic fix. */

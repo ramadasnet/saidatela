@@ -1,9 +1,13 @@
 package net.ramadasnet.saidatela.sync
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import net.ramadasnet.saidatela.BuildConfig
@@ -40,6 +44,7 @@ import net.ramadasnet.saidatela.system.PermissionChecker
  */
 class SyncManager(
     private val context: Context,
+    scope: CoroutineScope,
     private val api: DeviceApi,
     private val secureStore: SecureStore,
     private val stateStore: StateStore,
@@ -58,21 +63,58 @@ class SyncManager(
     private val networkSnapshot: () -> NetworkSnapshot
 ) {
     private val heartbeatMutex = Mutex()
+    private val heartbeatFlight = HeartbeatFlight(scope)
+    private var heartbeatRetryAt = 0L
+    private var heartbeatToken: String? = null
+
+    private val appsMutex = Mutex()
+    private val appsCache = AppInventoryCache()
+    private var uploadedAppsGeneration = -1
 
     @Volatile
     private var lastHeartbeatAt: Long = 0L
+    private var lastHeartbeatStartedAt = 0L
+    @Volatile
+    private var lastActiveHeartbeat: Pair<String, Long>? = null
 
     /** Time of the last successful heartbeat (epoch millis). */
     val lastSuccessfulHeartbeat: Long
         get() = lastHeartbeatAt
 
     /** Sends a heartbeat and applies the returned state. Returns true on success. Single flight. */
-    suspend fun heartbeat(reason: String, force: Boolean = false): Boolean {
-        if (!secureStore.isPaired) return false
-        val now = System.currentTimeMillis()
-        if (!force && now - lastHeartbeatAt < HEARTBEAT_DEBOUNCE_MILLIS) return true
+    suspend fun heartbeat(reason: String, force: Boolean = false, pushReceivedAt: Long = 0L): Boolean {
+        val token = secureStore.deviceToken?.takeIf { it.isNotBlank() } ?: return false
+        val activeHeartbeat = lastActiveHeartbeat
+        if (reason == "periodic" && activeHeartbeat != null && activeHeartbeat.first == token &&
+            SystemClock.elapsedRealtime() - activeHeartbeat.second < BuildConfig.HEARTBEAT_ACTIVE_SECONDS * 1000L
+        ) return true
+        val notBefore = pushReceivedAt.coerceAtMost(SystemClock.elapsedRealtimeNanos())
+        val ok = if (force) {
+            sendHeartbeat(token, reason, force = true)
+        } else {
+            heartbeatFlight.run(notBefore) { sendHeartbeat(token, reason, notBefore = notBefore) }
+        }
+        if (!ok || secureStore.deviceToken != token) return false
+        if (reason == "tick") lastActiveHeartbeat = token to SystemClock.elapsedRealtime()
+        return true
+    }
+
+    private suspend fun sendHeartbeat(token: String, reason: String, force: Boolean = false, notBefore: Long = 0L): Boolean {
         return heartbeatMutex.withLock {
-            if (!force && System.currentTimeMillis() - lastHeartbeatAt < HEARTBEAT_DEBOUNCE_MILLIS) return@withLock true
+            if (secureStore.deviceToken != token) return@withLock false
+            if (heartbeatToken != token) {
+                heartbeatToken = token
+                heartbeatRetryAt = 0L
+                lastHeartbeatAt = 0L
+                lastHeartbeatStartedAt = 0L
+            }
+            if (SystemClock.elapsedRealtime() < heartbeatRetryAt) return@withLock false
+            val recentlySynced = if (notBefore > 0L) {
+                lastHeartbeatStartedAt >= notBefore
+            } else {
+                System.currentTimeMillis() - lastHeartbeatAt < HEARTBEAT_DEBOUNCE_MILLIS
+            }
+            if (!force && recentlySynced) return@withLock true
             try {
                 usage.persist()
                 val cached = stateStore.read()
@@ -91,17 +133,22 @@ class SyncManager(
                     osVersion = deviceInfo.osVersion,
                     missingPermissions = permissions.missingPermissions(nextDns != null && nextDns.enabled && !nextDns.code.isNullOrBlank())
                 )
+                val startedAt = SystemClock.elapsedRealtimeNanos()
                 val state = api.heartbeat(request)
+                if (secureStore.deviceToken != token) return@withLock false
                 applyState(state)
+                lastHeartbeatStartedAt = startedAt
                 lastHeartbeatAt = System.currentTimeMillis()
                 Log.d(TAG, "Heartbeat ok ($reason)")
 
                 // Drain the queues while we know the network works.
-                protection.flushPending()
-                flushAcks()
-                events.flush()
+                drainQueues()
                 true
             } catch (error: ApiException) {
+                if (secureStore.deviceToken != token) return@withLock false
+                if (error.statusCode == 429) {
+                    heartbeatRetryAt = SystemClock.elapsedRealtime() + (error.retryAfterSeconds ?: ACK_RETRY_SECONDS) * 1000L
+                }
                 handleApiError(error, "heartbeat")
                 false
             } catch (error: Exception) {
@@ -109,6 +156,12 @@ class SyncManager(
                 false
             }
         }
+    }
+
+    suspend fun drainQueues() {
+        protection.flushPending()
+        flushAcks()
+        events.flush()
     }
 
     /** GET /api/device/state and apply it. */
@@ -162,7 +215,7 @@ class SyncManager(
         }
 
         syncDns(merged)
-        location.applyAutoTrackingState(merged.config.autoLocation)
+        location.applyAutoTrackingState(merged.device.id, merged.config.autoLocation)
         enforcement.refreshActiveBlock()
         handleCommands(server.commands)
     }
@@ -268,16 +321,22 @@ class SyncManager(
     }
 
     /** PUT /api/device/apps when the inventory changed, when forced or when the daily interval elapsed. */
-    suspend fun syncApps(force: Boolean): Boolean {
-        if (!secureStore.isPaired) return false
-        return try {
-            val apps = inventory.collect()
-            val signature = inventory.signature(apps)
+    suspend fun syncApps(force: Boolean, packageChange: Boolean = false): Boolean = appsMutex.withLock {
+        if (!secureStore.isPaired) return@withLock false
+        try {
+            val maxAge = BuildConfig.APPS_SYNC_HOURS * 3_600_000L
+            val cached = appsCache.get(force, SystemClock.elapsedRealtime(), maxAge) {
+                withContext(Dispatchers.IO) {
+                    val apps = inventory.collect()
+                    AppsRequest(apps) to inventory.signature(apps)
+                }
+            }
             val elapsed = System.currentTimeMillis() - queueStore.appsSyncedAt()
-            val stale = elapsed > BuildConfig.APPS_SYNC_HOURS * 3_600_000L
-            if (!force && !stale && signature == queueStore.appsSignature()) return true
-            api.putApps(AppsRequest(apps))
-            queueStore.setAppsSignature(signature)
+            val packageChangeAlreadyUploaded = !packageChange || uploadedAppsGeneration == cached.generation
+            if (!force && packageChangeAlreadyUploaded && elapsed < maxAge && cached.signature == queueStore.appsSignature()) return@withLock true
+            api.putApps(cached.request)
+            queueStore.setAppsSignature(cached.signature)
+            uploadedAppsGeneration = cached.generation
             true
         } catch (error: ApiException) {
             handleApiError(error, "apps")
@@ -286,6 +345,14 @@ class SyncManager(
             Log.d(TAG, "Apps sync failed: ${error.message}")
             false
         }
+    }
+
+    fun invalidateAppInventory() {
+        appsCache.invalidate()
+    }
+
+    fun setAppInventoryObserverActive(active: Boolean) {
+        appsCache.setObserved(active)
     }
 
     /** Registers the FCM token when it differs from the last accepted one. */

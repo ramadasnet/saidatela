@@ -40,11 +40,11 @@ object WorkScheduler {
     }
 
     /** Expedited one-off heartbeat, used after a push message. */
-    fun enqueueImmediateSync(context: Context, reason: String) {
+    fun enqueueImmediateSync(context: Context, reason: String, pushReceivedAt: Long) {
         val request = OneTimeWorkRequestBuilder<HeartbeatWorker>()
             .setConstraints(networkConstraint)
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .setInputData(workDataOf(HeartbeatWorker.KEY_REASON to reason))
+            .setInputData(workDataOf(HeartbeatWorker.KEY_REASON to reason, HeartbeatWorker.KEY_PUSH_RECEIVED_AT to pushReceivedAt))
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(IMMEDIATE_SYNC_WORK, ExistingWorkPolicy.REPLACE, request)
     }
@@ -53,6 +53,8 @@ object WorkScheduler {
     fun enqueueAppsSync(context: Context) {
         val request = OneTimeWorkRequestBuilder<AppSyncWorker>()
             .setConstraints(networkConstraint)
+            .setInitialDelay(2, TimeUnit.SECONDS)
+            .setInputData(workDataOf(AppSyncWorker.KEY_PACKAGE_CHANGE to true))
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(APPS_NOW_WORK, ExistingWorkPolicy.REPLACE, request)
     }

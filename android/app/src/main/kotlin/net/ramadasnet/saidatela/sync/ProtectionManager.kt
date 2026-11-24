@@ -75,13 +75,20 @@ class ProtectionManager(
     }
 
     /** Re-enables protection when the stored `reactivateAt` is in the past (fallback when the alarm was missed). */
-    suspend fun reactivateIfDue() {
-        val protection = stateStore.read()?.protection ?: return
-        if (protection.active) return
-        val due = TimeRules.parseInstant(protection.reactivateAt) ?: return
-        if (!due.isAfter(Instant.now())) {
-            reactivate("auto")
+    suspend fun reactivateIfDue(useCachedState: Boolean = false) {
+        if (useCachedState) {
+            stateStore.current?.protection?.let {
+                if (!isReactivationDue(it)) return
+            }
         }
+        val protection = stateStore.read()?.protection ?: return
+        if (isReactivationDue(protection)) reactivate("auto")
+    }
+
+    private fun isReactivationDue(protection: ProtectionState): Boolean {
+        if (protection.active) return false
+        val due = TimeRules.parseInstant(protection.reactivateAt) ?: return false
+        return !due.isAfter(Instant.now())
     }
 
     /** Sends the pending protection report, keeping it queued on network failures and rate limits (429). */
