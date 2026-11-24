@@ -1,9 +1,8 @@
 // Read and update the signed-in parent's account preferences.
 import type {AccountSummary, McpConnectionSummary} from "~~/shared/types/api"
-import type {FamilyDocument, McpConnectionDocument, UserDocument} from "~~/shared/types/domain"
-import type {Doc} from "~~/shared/types/domain"
-import type {Locale} from "~~/shared/i18n"
-import {setUserLocale} from "../../data/records"
+import {defaultMeasurementSystem} from "~~/shared/measurement"
+import type {Doc, FamilyDocument, McpConnectionDocument, UserDocument, UserPreferences} from "~~/shared/types/domain"
+import {updateUserPreferences} from "../../data/records"
 import {getSettings, isBillingConfigured} from "../../utils/settings"
 import logger from "../../utils/logger"
 import {planLimits} from "../family/entitlement"
@@ -26,16 +25,15 @@ export function serializeAccount(user: Doc<UserDocument>, family: Doc<FamilyDocu
         billingConfigured: isBillingConfigured(),
         mcpEndpoint: `${getSettings().app.url}/api/mcp`,
         mcpConnections,
-        locale: user.preferences?.locale
+        locale: user.preferences?.locale,
+        measurementSystem: user.preferences?.measurementSystem ?? defaultMeasurementSystem
     }
 }
 
-// Persist the parent's language and return the updated user.
-export async function setLocale(user: Doc<UserDocument>, locale: Locale): Promise<Doc<UserDocument>> {
+// Save the supplied preferences and return the updated user.
+export async function setPreferences(user: Doc<UserDocument>, preferences: UserPreferences): Promise<Doc<UserDocument>> {
     const now = new Date()
-    if (user.preferences?.locale !== locale) {
-        await setUserLocale(user._id, locale, now)
-        logger.info("Account.preferences", `User ${user._id}`, `Language ${locale}`)
-    }
-    return {...user, preferences: {...user.preferences, locale}, updatedAt: now}
+    await updateUserPreferences(user._id, preferences, now)
+    logger.info("Account.preferences", `User ${user._id}`, "Updated preferences")
+    return {...user, preferences: {...user.preferences, ...preferences}, updatedAt: now}
 }

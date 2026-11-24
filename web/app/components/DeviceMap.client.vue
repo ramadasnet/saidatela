@@ -2,13 +2,17 @@
 // Mapbox map with one marker per device that reported a location.
 import mapboxgl from "mapbox-gl"
 import "mapbox-gl/dist/mapbox-gl.css"
+import {defaultMeasurementSystem, formatLocationAccuracy} from "~~/shared/measurement"
 import type {DeviceSummary} from "~~/shared/types/api"
 
 const props = defineProps<{devices: DeviceSummary[]; colors: Record<string, string>; names: Record<string, string>}>()
 const config = useRuntimeConfig()
-const {t, dateTime} = useI18n()
+const auth = useAuthStore()
+const {t, dateTime, locale} = useI18n()
+const measurementSystem = computed(() => auth.user?.measurementSystem ?? defaultMeasurementSystem)
 const container = ref<HTMLDivElement | null>(null)
 let map: mapboxgl.Map | undefined
+let scale: mapboxgl.ScaleControl | undefined
 let markers: mapboxgl.Marker[] = []
 
 const located = computed(() => props.devices.filter((device) => device.lastLocation))
@@ -22,7 +26,7 @@ function popupFor(device: DeviceSummary): mapboxgl.Popup {
     const child = document.createElement("div")
     child.textContent = props.names[device.childId] || ""
     const meta = document.createElement("small")
-    meta.textContent = `${dateTime(location.at)} · ±${Math.round(location.accuracyMeters)} m`
+    meta.textContent = `${dateTime(location.at)} · ±${formatLocationAccuracy(location.accuracyMeters, measurementSystem.value, locale.value)}`
     content.append(name, document.createElement("br"), child, document.createElement("br"), meta)
     if (location.address) {
         const address = document.createElement("div")
@@ -70,10 +74,13 @@ onMounted(() => {
     const [longitude, latitude] = config.public.mapboxDefaultCenter as [number, number]
     map = new mapboxgl.Map({container: container.value, style: config.public.mapboxStyle, center: [longitude, latitude], zoom: 3})
     map.addControl(new mapboxgl.NavigationControl())
+    scale = new mapboxgl.ScaleControl({unit: measurementSystem.value})
+    map.addControl(scale)
     map.on("load", render)
 })
 
-watch(located, render, {deep: true})
+watch([located, measurementSystem, locale], render, {deep: true})
+watch(measurementSystem, (unit) => scale?.setUnit(unit))
 onBeforeUnmount(() => map?.remove())
 </script>
 

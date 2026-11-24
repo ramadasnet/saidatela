@@ -7,8 +7,21 @@ const {t, dateTime, timeAgo} = useI18n()
 useSeoMeta({title: () => t("dashboard.account.title")})
 
 const {data: account} = await useFetch<AccountSummary>("/api/account")
+const auth = useAuthStore()
 const {busy, error, success, run} = useApiAction()
 const {confirm} = useConfirm()
+
+// Update the account and the session copy used by other dashboard pages.
+async function toggleMeasurementSystem() {
+    const measurementSystem = account.value?.measurementSystem === "imperial" ? "metric" : "imperial"
+    const updated = await run(() => api<AccountSummary>("/api/account", {method: "PATCH", body: {measurementSystem}}), t("dashboard.account.unitsSaved"))
+    if (updated) {
+        account.value = updated
+        if (auth.user?.id === updated.id) {
+            auth.user.measurementSystem = updated.measurementSystem
+        }
+    }
+}
 
 // Revoke one MCP connection after confirmation; the API answers with the updated account.
 async function revoke(connection: McpConnectionSummary) {
@@ -28,8 +41,8 @@ async function revoke(connection: McpConnectionSummary) {
             <p class="eyebrow">{{ t("dashboard.account.title") }}</p>
             <h2>{{ account.displayName || account.email }}</h2>
         </div>
-        <p v-if="error" class="alert alert-error" style="margin-bottom: 20px">{{ error }}</p>
-        <p v-if="success" class="alert alert-success" style="margin-bottom: 20px">{{ success }}</p>
+        <p v-if="error" class="alert alert-error" role="alert" style="margin-bottom: 20px">{{ error }}</p>
+        <p v-if="success" class="alert alert-success" role="status" style="margin-bottom: 20px">{{ success }}</p>
 
         <div class="card" style="margin-bottom: 20px">
             <div class="card-header">
@@ -39,6 +52,24 @@ async function revoke(connection: McpConnectionSummary) {
                 <p class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.languageHelp") }}</p>
                 <LanguageSelect />
             </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 20px">
+            <div class="card-header">
+                <h3 id="imperial-units">{{ t("dashboard.account.imperialUnits") }}</h3>
+                <button
+                    class="switch"
+                    :class="{on: account.measurementSystem === 'imperial'}"
+                    type="button"
+                    role="switch"
+                    :aria-checked="account.measurementSystem === 'imperial'"
+                    aria-labelledby="imperial-units"
+                    aria-describedby="measurement-units-help"
+                    :disabled="busy"
+                    @click="toggleMeasurementSystem"
+                />
+            </div>
+            <p id="measurement-units-help" class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.unitsHelp") }}</p>
         </div>
 
         <div class="card">

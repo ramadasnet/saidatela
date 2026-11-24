@@ -15,6 +15,7 @@ import {
     getChild,
     getDevice,
     getFamily,
+    getUser,
     grantRequestMinutes,
     insertBonusUseWithinLimits,
     insertChild,
@@ -33,9 +34,12 @@ import {
     updateDevice,
     updateFamily,
     updateUserProfile,
+    updateUserPreferences,
     upsertAppUsage
 } from "../server/data/records"
 import {closeDatabase, execute, isUniqueViolation, pingDatabase, purgeExpired} from "../server/data/sql"
+import {serializeAccount, setPreferences} from "../server/domain/account/preferences"
+import {serializeUser} from "../server/domain/auth/session"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
 import {resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
@@ -78,6 +82,28 @@ afterAll(async () => {
 })
 
 describe("D1 constraints", () => {
+    test("saves measurement units per guardian and preserves other preferences", async () => {
+        const now = new Date()
+        const userId = createId()
+        const otherUserId = createId()
+        const family = {_id: createId(), name: "Family", ownerUserId: userId, timezone: "UTC", plan: "free" as const, createdAt: now, updatedAt: now}
+        await insertFamily(family)
+        const user = {_id: userId, email: `${userId}@example.com`, familyId: family._id, providers: [], preferences: {locale: "de" as const}, createdAt: now, updatedAt: now}
+        await insertUser(user)
+        await insertUser({...user, _id: otherUserId, email: `${otherUserId}@example.com`, preferences: undefined})
+        expect(serializeAccount(user, family, []).measurementSystem).toBe("metric")
+        expect(serializeUser({user, family}).measurementSystem).toBe("metric")
+
+        const updated = await setPreferences(user, {measurementSystem: "imperial"})
+        expect(serializeAccount(updated, family, []).measurementSystem).toBe("imperial")
+        expect((await getUser(userId))?.preferences).toEqual({locale: "de", measurementSystem: "imperial"})
+
+        await updateUserPreferences(userId, {locale: "pt-BR"}, now)
+        expect((await getUser(userId))?.preferences).toEqual({locale: "pt-BR", measurementSystem: "imperial"})
+        expect(serializeUser({user: (await getUser(userId))!, family}).measurementSystem).toBe("imperial")
+        expect(serializeUser({user: (await getUser(otherUserId))!, family}).measurementSystem).toBe("metric")
+    })
+
     test("privacy filters batch and deduplicated timeline writes centrally", async () => {
         const now = new Date()
         const childId = createId()

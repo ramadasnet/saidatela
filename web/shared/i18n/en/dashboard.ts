@@ -445,6 +445,9 @@ export default {
     account: {
         title: "Account",
         languageHelp: "Used for the dashboard and for the emails we send you.",
+        imperialUnits: "Imperial units",
+        unitsHelp: "Use feet, miles and °F instead of meters, kilometers and °C.",
+        unitsSaved: "Measurement units saved.",
         mcpTitle: "MCP access",
         mcpHelp: "Add this server URL to your AI assistant (Claude, ChatGPT, Cursor...). It opens this site so you can sign in and approve it.",
         endpointIntro: "Server URL",

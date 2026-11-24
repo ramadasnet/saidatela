@@ -1,5 +1,6 @@
 // JSON payloads exchanged between the server, the dashboard and the child apps.
 import type {Locale} from "../i18n"
+import type {MeasurementSystem} from "../measurement"
 import type {AiRecommendationAction, AppPolicy, BonusConfig, ChildConfig, ClockWindow, DeviceCommandType, DevicePermission, EventType, NotificationType, PlanId, Platform, ProtectionMethod, Weekday} from "./domain"
 
 // ---- Parent dashboard ----
@@ -11,6 +12,7 @@ export interface SessionUser {
     avatarUrl?: string
     familyId: string
     isOwner: boolean
+    measurementSystem: MeasurementSystem
 }
 
 // A connected MCP client as listed on the account page.
@@ -32,6 +34,7 @@ export interface AccountSummary {
     mcpEndpoint: string
     mcpConnections: McpConnectionSummary[]
     locale?: Locale
+    measurementSystem: MeasurementSystem
 }
 
 export interface PlanLimits {

@@ -1,5 +1,6 @@
 // Domain types shared by the server, the dashboard and the device API.
 import type {Locale, MessageKey, MessageParams} from "../i18n"
+import type {MeasurementSystem} from "../measurement"
 
 // A stored document. Identifiers are UUID strings.
 export type Doc<T> = T & {_id: string}
@@ -121,10 +122,11 @@ export interface GeoLocation {
 
 // ---- Stored documents ----
 
-// Parent account preferences. Missing fields are off.
+// Parent account preferences.
 export interface UserPreferences {
     // Language of the emails and of the dashboard; set when the parent picks a language or signs in.
     locale?: Locale
+    measurementSystem?: MeasurementSystem
 }
 
 export interface UserDocument {
