@@ -63,6 +63,7 @@ export const competitors: Competitor[] = [
     }
 ]
 
+// Look up a competitor by slug; returns undefined for an unknown slug.
 export function findCompetitor(slug: string): Competitor | undefined {
     return competitors.find((competitor) => competitor.slug === slug)
 }

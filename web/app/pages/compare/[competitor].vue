@@ -8,7 +8,7 @@ import type {PlanId} from "~~/shared/types/domain"
 
 const config = useRuntimeConfig()
 const route = useRoute()
-const {t, price} = useI18n()
+const {t, dateTime, price} = useI18n()
 const app = config.public.appName
 
 const competitor = computed(() => findCompetitor(String(route.params.competitor)))
@@ -26,6 +26,8 @@ const params = computed<MessageParams>(() => {
     const plans = plansData.value.plans
     return {app, name: current.value.name, plus: price(plans.plus.priceEur), max: price(plans.max.priceEur)}
 })
+// Active signup promo, shown above the call to action as on the pricing page.
+const promo = computed(() => plansData.value.promo)
 const text = (path: string) => t(`site.compare.competitors.${current.value.key}.${path}` as MessageKey, params.value)
 const title = computed(() => `${t("site.compare.vsLead", {app})} ${current.value.name}`)
 
@@ -91,6 +93,11 @@ useSeoMeta({title, description: () => text("summary")})
                 </tr>
             </tbody>
         </table>
+        <ClientOnly>
+            <p v-if="promo" class="alert alert-success" style="margin-top: 32px">
+                <strong>{{ t("site.pricing.promo", {plan: plansData.plans[promo.plan].name, date: dateTime(promo.endsAt)}) }}</strong> {{ t("site.pricing.promoTail", {app}) }}
+            </p>
+        </ClientOnly>
         <div class="form-actions" style="margin-top: 32px">
             <NuxtLink class="button button-primary button-large" to="/login">{{ t("site.compare.startFree") }} <ArrowRight class="arrow" :size="17" /></NuxtLink>
             <NuxtLink class="button button-large" to="/features">{{ t("site.compare.seeFeatures") }}</NuxtLink>
