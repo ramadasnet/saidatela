@@ -12,6 +12,7 @@ import net.ramadasnet.saidatela.data.model.Allowance
 import net.ramadasnet.saidatela.data.model.AppPolicy
 import net.ramadasnet.saidatela.data.model.DeviceConfig
 import net.ramadasnet.saidatela.data.model.DeviceState
+import net.ramadasnet.saidatela.data.model.LocationSchedule
 import net.ramadasnet.saidatela.data.model.ProtectionState
 import net.ramadasnet.saidatela.data.model.SystemPolicy
 import net.ramadasnet.saidatela.data.model.TimeWindow
@@ -20,6 +21,7 @@ import net.ramadasnet.saidatela.data.store.StateStore
 import net.ramadasnet.saidatela.data.store.UsageStore
 import net.ramadasnet.saidatela.domain.BlockReason
 import net.ramadasnet.saidatela.domain.Decision
+import net.ramadasnet.saidatela.domain.LocationFix
 import net.ramadasnet.saidatela.domain.PolicyEngine
 import net.ramadasnet.saidatela.domain.PolicyInput
 import net.ramadasnet.saidatela.domain.TimeRules
@@ -82,6 +84,24 @@ class EnforcementControllerTest {
         val decision = controller.onForeground("com.example.notes")
         assertEquals(Decision.Allow(countsUsage = true), decision)
         assertNull(controller.activeBlock.value)
+    }
+
+    @Test
+    fun `a usable location fix dismisses the block screen without relaunching the app`() = runBlocking {
+        val base = state()
+        val days = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+        val rule = LocationSchedule("geo", "Guitar", days, "00:00", "24:00", 52.5, 13.4, 150)
+        publish(base.copy(config = base.config.copy(locationSchedules = listOf(rule))))
+        var fix: LocationFix? = null
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, locationFix = { fix })
+
+        assertEquals(Decision.Block(BlockReason.SCHEDULE), enforcement.onForeground("com.example.notes"))
+        enforcement.onForegroundTick(OWN)
+        assertNotNull(enforcement.activeBlock.value)
+
+        fix = LocationFix(52.5, 13.4, 10.0, TimeRules.now(base.timezone).toInstant())
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForegroundTick(OWN))
+        assertNull(enforcement.activeBlock.value)
     }
 
     @Test

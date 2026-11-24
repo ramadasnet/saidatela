@@ -411,7 +411,7 @@ export function childFromRow(row: ChildRow): Doc<ChildDocument> {
         familyId: row.family_id,
         name: row.name,
         color: row.color,
-        config: {privacyMode: false, bonuses: null, ...(JSON.parse(row.config) as Omit<ChildConfig, "privacyMode" | "bonuses">)},
+        config: {privacyMode: false, bonuses: null, locationSchedules: [], ...(JSON.parse(row.config) as Omit<ChildConfig, "privacyMode" | "bonuses" | "locationSchedules">)},
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at)
     }

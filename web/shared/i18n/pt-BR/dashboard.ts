@@ -172,6 +172,21 @@ const dashboard: Messages["dashboard"] = {
         save: "Salvar tempo de tela",
         saved: "Tempo de tela salvo. Os dispositivos serão atualizados em até um minuto."
     },
+    locationSchedules: {
+        title: "Horários por localização",
+        add: "Adicionar horário por localização",
+        help: "Nesses horários, os dispositivos Android e iOS só podem ser usados dentro da área selecionada. Os apps sempre permitidos e as regras normais de tempo de tela não mudam.",
+        requiresMax: "Horários por localização exigem o plano Max.",
+        privacy: "O modo de privacidade está ativo. A localização não é coletada, então nesses horários apenas os apps sempre permitidos ficam disponíveis.",
+        empty: "Nenhum horário por localização ainda.",
+        radius: "Raio (m)",
+        choose: "Escolher localização",
+        noLocation: "Nenhuma localização selecionada",
+        mapHelp: "Clique no mapa para marcar a localização e arraste o controle azul para ajustar a área.",
+        useCenter: "Usar o centro do mapa",
+        mapUnavailable: "O mapa não está disponível neste navegador.",
+        incomplete: "Digite um nome e escolha os dias, horários, a localização e o raio."
+    },
     schedules: {
         title: "Agendamentos",
         add: "Adicionar agendamento",

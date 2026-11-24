@@ -21,6 +21,15 @@ class TimeRulesTest {
     private val berlin = ZoneId.of("Europe/Berlin")
 
     @Test
+    fun `location windows use the starting weekday when they cross midnight`() {
+        val start = ZonedDateTime.of(2026, 9, 16, 23, 50, 0, 0, berlin)
+        assertFalse(TimeRules.isScheduleActive(listOf("wed"), "23:50", "00:10", start.minusMinutes(1)))
+        assertTrue(TimeRules.isScheduleActive(listOf("wed"), "23:50", "00:10", start))
+        assertTrue(TimeRules.isScheduleActive(listOf("wed"), "23:50", "00:10", start.plusMinutes(19)))
+        assertFalse(TimeRules.isScheduleActive(listOf("wed"), "23:50", "00:10", start.plusMinutes(20)))
+    }
+
+    @Test
     fun `today is computed in the family timezone, not UTC`() {
         // 2026-09-16 23:30 UTC is already 2026-09-17 01:30 in Berlin (UTC+2).
         val instant = Instant.parse("2026-09-16T23:30:00Z")

@@ -12,7 +12,7 @@ import {getSettings} from "../../utils/settings"
 import type {AuthContext} from "../auth/session"
 import {enqueueForChild} from "../devices/commands"
 import {recordEvent} from "../events/record"
-import {assertCanAddChild, assertCustomSchedules, enforceChildLimit} from "../family/entitlement"
+import {assertCanAddChild, assertCustomSchedules, assertLocationSchedules, enforceChildLimit} from "../family/entitlement"
 import {addExtraTime} from "../usage/usage"
 import {applyConfigPatch, type ChildConfigPatch} from "./config"
 import {deleteChildRecords} from "./remove"
@@ -46,6 +46,9 @@ export async function createChildEntry(context: AuthContext, input: {name: strin
 // Apply name, age, color and configuration patches to a child, then notify the child's devices.
 export async function updateChildEntry(event: H3Event, context: AuthContext, child: Doc<ChildDocument>, input: {name?: string; age?: number | null; color?: string; config?: ChildConfigPatch}): Promise<ChildSummary> {
     const {family, user} = context
+    if (input.config?.locationSchedules) {
+        assertLocationSchedules(family)
+    }
     const config = input.config ? applyConfigPatch(child.config, input.config) : child.config
     if (input.config?.schedules) {
         assertCustomSchedules(family, config.schedules.length)

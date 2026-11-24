@@ -29,15 +29,17 @@ final class ProtectionService {
     private let enforcer: Enforcer
     private let scheduler: ActivityScheduler
     private let sync: SyncService
+    private let location: LocationService
     private let log = CoreLog(category: "Protection")
 
     // MARK: - Init
 
-    init(container: SharedContainer, enforcer: Enforcer, scheduler: ActivityScheduler, sync: SyncService) {
+    init(container: SharedContainer, enforcer: Enforcer, scheduler: ActivityScheduler, sync: SyncService, location: LocationService) {
         self.container = container
         self.enforcer = enforcer
         self.scheduler = scheduler
         self.sync = sync
+        self.location = location
     }
 
     // MARK: - Status
@@ -62,6 +64,7 @@ final class ProtectionService {
         store.guardianCodeLastCounter = counter
         let reactivateAt = now.addingTimeInterval(TimeInterval(reactivateAfterMinutes * 60))
         store.localProtection = LocalProtectionOverride(method: "code", disabledAt: now, reactivateAt: reactivateAt)
+        location.reconcileEnforcementTracking()
         enforcer.enforce()
         scheduler.scheduleReactivation(at: reactivateAt)
         try store.enqueue(protectionReport: ProtectionRequest(active: false, method: "code", reactivateAfterMinutes: reactivateAfterMinutes))
@@ -75,6 +78,7 @@ final class ProtectionService {
     /// Re-enables protection now. `method` is `manual` (parent action) or `auto` (timer).
     func reactivate(method: String = "manual") async {
         container.store.localProtection = nil
+        location.reconcileEnforcementTracking()
         scheduler.cancelReactivation()
         enforcer.enforce()
         do {

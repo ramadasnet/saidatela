@@ -57,6 +57,14 @@ export interface Schedule {
     apps: string[]
 }
 
+export interface LocationSchedule extends Pick<Schedule, "id" | "name" | "days" | "start" | "end"> {
+    latitude: number
+    longitude: number
+    radiusMeters: number
+}
+
+export const locationScheduleRadius = {min: 50, max: 5000}
+
 export interface HolidayMode {
     enabled: boolean
     startDate: string
@@ -85,6 +93,7 @@ export interface ChildConfig {
     system: SystemPolicies
     nextDns: NextDnsConfig | null
     schedules: Schedule[]
+    locationSchedules: LocationSchedule[]
     // Self-service time bonuses the child can use when the allowance is exhausted. Null when none.
     bonuses: BonusConfig | null
 }

@@ -57,6 +57,7 @@ export function defaultChildConfig(dailyLimitMinutes: number, window: ClockWindo
         system: {settingsBlocked: false, storeBlocked: false},
         nextDns: null,
         schedules: [],
+        locationSchedules: [],
         bonuses: null
     }
 }

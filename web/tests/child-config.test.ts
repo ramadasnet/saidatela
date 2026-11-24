@@ -4,6 +4,14 @@ import {applyConfigPatch, childConfigPatchSchema, expireHoliday} from "../server
 import {defaultChildConfig} from "../shared/screen-time"
 
 describe("childConfigPatchSchema", () => {
+    test("requires a valid weekly window, coordinates and radius for a location schedule", () => {
+        const rule = {name: "Guitar", days: ["mon"], start: "15:00", end: "16:00", latitude: 52.5, longitude: 13.4, radiusMeters: 150}
+        const parses = (patch: Partial<typeof rule>) => childConfigPatchSchema.safeParse({locationSchedules: [{...rule, ...patch}]}).success
+        expect(parses({})).toBe(true)
+        for (const patch of [{end: "15:00"}, {days: []}, {latitude: -91}, {longitude: 181}, {radiusMeters: 49}, {radiusMeters: 5001}]) {
+            expect(parses(patch)).toBe(false)
+        }
+    })
     test("privacy defaults off and accepts only boolean patches", () => {
         const current = defaultChildConfig(120, {start: "08:00", end: "21:00"})
         expect(current.privacyMode).toBe(false)

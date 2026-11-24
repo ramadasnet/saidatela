@@ -20,27 +20,42 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     private let manager = CLLocationManager()
+    private let enforcementManager = CLLocationManager()
     private let settings: AppSettings
     private let autoTrackingAllowed: () -> Bool
+    typealias EnforcementTrackingPlan = (wakeOnMovement: Bool, precise: Bool, nextCheck: Date?)
+    private let enforcementTrackingPlan: (Date) -> EnforcementTrackingPlan?
+    private let locationSchedules: () -> [LocationSchedule]
     private let log = CoreLog(category: "Location")
     private var continuation: CheckedContinuation<CLLocation, Error>?
     /// Callers waiting for the answer to the "when in use" prompt (repeated taps share one prompt).
     private var authorizationContinuations: [CheckedContinuation<CLAuthorizationStatus, Never>] = []
     private var timeoutTask: Task<Void, Never>?
     private var monitoringSignificantChanges = false
+    private var monitoringEnforcement = false
+    private var monitoringEnforcementWakeups = false
+    private var enforcementTimer: Timer?
     private(set) var automaticTrackingBlocked = false
     var onAutomaticLocation: ((CLLocation) -> Void)?
+    var onEnforcementLocation: ((LocationFix?) -> Void)?
 
     // MARK: - Init
 
-    init(settings: AppSettings, autoTrackingAllowed: @escaping () -> Bool) {
+    init(settings: AppSettings, autoTrackingAllowed: @escaping () -> Bool, enforcementTrackingPlan: @escaping (Date) -> EnforcementTrackingPlan?, locationSchedules: @escaping () -> [LocationSchedule]) {
         self.settings = settings
         self.autoTrackingAllowed = autoTrackingAllowed
+        self.enforcementTrackingPlan = enforcementTrackingPlan
+        self.locationSchedules = locationSchedules
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         manager.distanceFilter = 100
         manager.pausesLocationUpdatesAutomatically = true
+        enforcementManager.delegate = self
+        enforcementManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        enforcementManager.distanceFilter = kCLDistanceFilterNone
+        enforcementManager.pausesLocationUpdatesAutomatically = false
+        enforcementManager.allowsBackgroundLocationUpdates = true
     }
 
     // MARK: - Permissions
@@ -67,6 +82,81 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             manager.stopMonitoringSignificantLocationChanges()
             monitoringSignificantChanges = false
             log.info("Stopped automatic location monitoring")
+        }
+        reconcileEnforcementTracking()
+    }
+
+    func reconcileEnforcementTracking() {
+        applyEnforcementTrackingPlan(enforcementTrackingPlan(Date()))
+    }
+
+    private func applyEnforcementTrackingPlan(_ plan: EnforcementTrackingPlan?) {
+        let authorized = authorizationStatus == .authorizedAlways && enforcementManager.accuracyAuthorization == .fullAccuracy
+        let shouldMonitor = authorized && plan?.precise == true
+        let wakeOnMovement = authorized && !shouldMonitor && plan?.wakeOnMovement == true && CLLocationManager.significantLocationChangeMonitoringAvailable()
+        syncScheduleRegions(enabled: authorized && plan?.wakeOnMovement == true)
+        if monitoringEnforcementWakeups && !wakeOnMovement {
+            enforcementManager.stopMonitoringSignificantLocationChanges()
+            monitoringEnforcementWakeups = false
+        }
+        if shouldMonitor && !monitoringEnforcement {
+            monitoringEnforcement = true
+            enforcementManager.startUpdatingLocation()
+        } else if !shouldMonitor {
+            if monitoringEnforcement {
+                monitoringEnforcement = false
+                enforcementManager.stopUpdatingLocation()
+            }
+            onEnforcementLocation?(nil)
+        }
+        if wakeOnMovement && !monitoringEnforcementWakeups {
+            monitoringEnforcementWakeups = true
+            enforcementManager.startMonitoringSignificantLocationChanges()
+        }
+
+        let nextCheck = authorized ? plan?.nextCheck : nil
+        if enforcementTimer?.fireDate != nextCheck {
+            enforcementTimer?.invalidate()
+            enforcementTimer = nil
+            if let nextCheck {
+                let timer = Timer(fire: nextCheck, interval: 0, repeats: false) { [weak self] _ in
+                    self?.reconcileEnforcementTracking()
+                }
+                enforcementTimer = timer
+                RunLoop.main.add(timer, forMode: .common)
+            }
+        }
+    }
+
+    /// Registers the location schedule areas with iOS: standard updates stop when the process ends and significant
+    /// changes do not fire for small moves, while a region entry or exit relaunches the app (see `handleLocationLaunch`)
+    /// so a fresh fix can lift or restore the block.
+    private func syncScheduleRegions(enabled: Bool) {
+        let monitored = enforcementManager.monitoredRegions.filter { $0.identifier.hasPrefix(Self.scheduleRegionPrefix) }
+        var desired: [String: CLCircularRegion] = [:]
+        if enabled && CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) {
+            // iOS allows 20 monitored regions per app.
+            for rule in locationSchedules().prefix(Self.maxScheduleRegions) {
+                let identifier = Self.scheduleRegionPrefix + rule.id
+                let center = CLLocationCoordinate2D(latitude: rule.latitude, longitude: rule.longitude)
+                let radius = min(Double(rule.radiusMeters), enforcementManager.maximumRegionMonitoringDistance)
+                let region = CLCircularRegion(center: center, radius: radius, identifier: identifier)
+                region.notifyOnEntry = true
+                region.notifyOnExit = true
+                desired[identifier] = region
+            }
+        }
+        for region in monitored {
+            guard let wanted = desired[region.identifier], let current = region as? CLCircularRegion,
+                  current.center.latitude == wanted.center.latitude, current.center.longitude == wanted.center.longitude,
+                  current.radius == wanted.radius else {
+                enforcementManager.stopMonitoring(for: region)
+                continue
+            }
+            desired.removeValue(forKey: region.identifier)
+        }
+        for region in desired.values {
+            enforcementManager.startMonitoring(for: region)
         }
     }
 
@@ -163,6 +253,13 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
+        if manager === enforcementManager {
+            let wasMonitoring = monitoringEnforcement
+            reconcileEnforcementTracking()
+            guard wasMonitoring && monitoringEnforcement else { return }
+            onEnforcementLocation?(LocationFix(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, accuracyMeters: location.horizontalAccuracy, at: location.timestamp))
+            return
+        }
         if continuation != nil {
             Task { @MainActor in finish(.success(location)) }
         } else {
@@ -170,7 +267,26 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         }
     }
 
+    func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
+        guard region.identifier.hasPrefix(Self.scheduleRegionPrefix) else { return }
+        // The app may just have been relaunched for this event: restart precise updates for a fresh fix.
+        reconcileEnforcementTracking()
+    }
+
+    func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
+        guard region.identifier.hasPrefix(Self.scheduleRegionPrefix) else { return }
+        reconcileEnforcementTracking()
+    }
+
+    func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {
+        log.error("Location schedule region monitoring failed: \(error.localizedDescription)")
+    }
+
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        if manager === enforcementManager {
+            onEnforcementLocation?(nil)
+            return
+        }
         let mapped: LocationError = (error as? CLError)?.code == .denied ? .denied : .unavailable(error.localizedDescription)
         Task { @MainActor in finish(.failure(mapped)) }
     }
@@ -186,4 +302,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             waiting.forEach { $0.resume(returning: status) }
         }
     }
+
+    private static let scheduleRegionPrefix = "saidatela.schedule."
+    private static let maxScheduleRegions = 20
 }

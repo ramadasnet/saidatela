@@ -40,7 +40,8 @@ data class PolicyInput(
     val launcherPackages: Set<String> = emptySet(),
     val settingsPackages: Set<String> = DEFAULT_SETTINGS_PACKAGES,
     val storePackages: Set<String> = DEFAULT_STORE_PACKAGES,
-    val exemptPackages: Set<String> = DEFAULT_EXEMPT_PACKAGES
+    val exemptPackages: Set<String> = DEFAULT_EXEMPT_PACKAGES,
+    val locationFix: LocationFix? = null
 ) {
     companion object {
         /** OS Settings apps (stock and Samsung). */
@@ -122,6 +123,13 @@ class PolicyEngine {
         // 5. allow_only schedules: the app must be listed in at least one active allow_only schedule.
         val allowOnly = schedules.filter { it.action == Schedule.ALLOW_ONLY }
         if (allowOnly.isNotEmpty() && allowOnly.none { it.apps.contains(pkg) }) {
+            return Decision.Block(BlockReason.SCHEDULE)
+        }
+
+        if (!allowAlways && !allowAllApps && state.config.locationSchedules.any { rule ->
+                TimeRules.isScheduleActive(rule.days, rule.start, rule.end, input.now) &&
+                    (state.config.privacyMode || input.locationFix?.isInside(rule, input.now.toInstant()) != true)
+            }) {
             return Decision.Block(BlockReason.SCHEDULE)
         }
 

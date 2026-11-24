@@ -8,6 +8,7 @@ import net.ramadasnet.saidatela.data.model.Allowance
 import net.ramadasnet.saidatela.data.model.AppPolicy
 import net.ramadasnet.saidatela.data.model.DeviceConfig
 import net.ramadasnet.saidatela.data.model.DeviceState
+import net.ramadasnet.saidatela.data.model.LocationSchedule
 import net.ramadasnet.saidatela.data.model.ProtectionState
 import net.ramadasnet.saidatela.data.model.Schedule
 import net.ramadasnet.saidatela.data.model.SystemPolicy
@@ -77,6 +78,25 @@ class PolicyEngineTest {
         val night = ZonedDateTime.of(2026, 9, 16, 23, 30, 0, 0, zone)
         val decision = engine.evaluate(input(state(), "com.example.game", now = night, window = null))
         assertEquals(Decision.Allow(countsUsage = true), decision)
+    }
+
+    @Test
+    fun `location rule fails closed without usable proof but keeps always allowed apps and the daily limit`() {
+        val rule = LocationSchedule("geo", "Guitar", listOf("wed"), "15:00", "16:00", 52.5, 13.4, 150)
+        val base = state()
+        val configured = base.copy(config = base.config.copy(locationSchedules = listOf(rule)))
+        val normal = input(configured, "com.example.game")
+        val inside = LocationFix(52.5, 13.4, 10.0, wednesdayAfternoon.toInstant())
+        val blocked = Decision.Block(BlockReason.SCHEDULE)
+        assertEquals(blocked, engine.evaluate(normal))
+        assertEquals(blocked, engine.evaluate(normal.copy(locationFix = inside.copy(latitude = 52.51))))
+        assertEquals(blocked, engine.evaluate(normal.copy(locationFix = inside.copy(accuracyMeters = 80.0))))
+        assertEquals(blocked, engine.evaluate(normal.copy(locationFix = inside.copy(at = inside.at.minusSeconds(60)))))
+        assertEquals(blocked, engine.evaluate(normal.copy(state = configured.copy(config = configured.config.copy(privacyMode = true)), locationFix = inside)))
+        assertEquals(Decision.Allow(countsUsage = false), engine.evaluate(input(configured, "com.whatsapp", remaining = 0)))
+        assertEquals(Decision.Allow(countsUsage = true), engine.evaluate(normal.copy(locationFix = inside)))
+        assertEquals(Decision.Block(BlockReason.TIME_UP), engine.evaluate(normal.copy(locationFix = inside, remainingSeconds = 0)))
+        assertEquals(Decision.Allow(countsUsage = true), engine.evaluate(normal.copy(now = wednesdayAfternoon.plusMinutes(30))))
     }
 
     @Test

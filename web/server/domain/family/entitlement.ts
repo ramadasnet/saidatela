@@ -1,7 +1,7 @@
 // Resolve plan limits for a family and enforce them before creating children, devices and schedules.
 import {isPlanAtLeast, planIds} from "~~/shared/plans"
 import type {PlanLimits} from "~~/shared/types/api"
-import type {FamilyDocument, PlanId} from "~~/shared/types/domain"
+import type {FamilyDocument, LocationSchedule, PlanId, Platform} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {clearSchedulesIfUnentitled, countChildren, countDevices, listActiveDeviceChildIds, listChildIds, listChildrenWithSchedules, listDeviceIds} from "../../data/records"
 import logger from "../../utils/logger"
@@ -94,6 +94,16 @@ export function assertCustomSchedules(family: PlanSubject, scheduleCount: number
 // still stored on the child. Pure, so device state building can enforce it deterministically.
 export function schedulesForPlan<T>(family: PlanSubject, schedules: T[]): T[] {
     return planLimits(family).customSchedules ? schedules : []
+}
+
+export function assertLocationSchedules(family: PlanSubject): void {
+    if (effectivePlan(family) !== "max") {
+        throw localizedError(403, "server.errors.locationSchedulesRequirePlan")
+    }
+}
+
+export function locationSchedulesForDevice(family: PlanSubject, platform: Platform, schedules: LocationSchedule[]): LocationSchedule[] {
+    return (platform === "android" || platform === "ios") && effectivePlan(family) === "max" ? schedules : []
 }
 
 // Whether the plan covers a device: the first `devicesPerChild` paired devices of each of the first

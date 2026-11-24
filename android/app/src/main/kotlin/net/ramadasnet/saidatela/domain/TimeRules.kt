@@ -125,16 +125,18 @@ object TimeRules {
     }
 
     /** True when the schedule is active at the given moment (weekday and time, including ranges spanning midnight). */
-    fun isScheduleActive(schedule: Schedule, now: ZonedDateTime): Boolean {
-        val from = parseClock(schedule.start) ?: return false
-        val to = parseClock(schedule.end) ?: return false
+    fun isScheduleActive(schedule: Schedule, now: ZonedDateTime): Boolean = isScheduleActive(schedule.days, schedule.start, schedule.end, now)
+
+    fun isScheduleActive(days: List<String>, start: String, end: String, now: ZonedDateTime): Boolean {
+        val from = parseClock(start) ?: return false
+        val to = parseClock(end) ?: return false
         val time = now.toLocalTime()
         val today = weekdayKey(now.dayOfWeek)
         return if (from <= to) {
-            schedule.days.contains(today) && !time.isBefore(from) && time.isBefore(to)
+            days.contains(today) && !time.isBefore(from) && time.isBefore(to)
         } else {
             val yesterday = weekdayKey(now.dayOfWeek.minus(1))
-            (schedule.days.contains(today) && !time.isBefore(from)) || (schedule.days.contains(yesterday) && time.isBefore(to))
+            (days.contains(today) && !time.isBefore(from)) || (days.contains(yesterday) && time.isBefore(to))
         }
     }
 

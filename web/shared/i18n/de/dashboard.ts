@@ -172,6 +172,21 @@ const dashboard: Messages["dashboard"] = {
         save: "Bildschirmzeit speichern",
         saved: "Bildschirmzeit gespeichert. Die Geräte übernehmen sie innerhalb einer Minute."
     },
+    locationSchedules: {
+        title: "Standortbasierte Zeitpläne",
+        add: "Standortzeitplan hinzufügen",
+        help: "Android- und iOS-Geräte können zu diesen Zeiten nur im gewählten Bereich genutzt werden. Immer erlaubte Apps und die üblichen Bildschirmzeitregeln bleiben unverändert.",
+        requiresMax: "Standortbasierte Zeitpläne erfordern Max.",
+        privacy: "Der Privatmodus ist aktiv. Es wird kein Standort erfasst, daher sperren diese Zeitpläne zu den gewählten Zeiten alle Apps außer den immer erlaubten.",
+        empty: "Noch keine standortbasierten Zeitpläne.",
+        radius: "Radius (m)",
+        choose: "Standort wählen",
+        noLocation: "Kein Standort ausgewählt",
+        mapHelp: "Klicke auf die Karte, um den Standort zu setzen. Ziehe dann den blauen Griff, um den Bereich anzupassen.",
+        useCenter: "Kartenmitte verwenden",
+        mapUnavailable: "Die Karte ist in diesem Browser nicht verfügbar.",
+        incomplete: "Gib einen Namen ein und wähle Tage, Uhrzeiten, Standort und Radius."
+    },
     schedules: {
         title: "Zeitpläne",
         add: "Zeitplan hinzufügen",

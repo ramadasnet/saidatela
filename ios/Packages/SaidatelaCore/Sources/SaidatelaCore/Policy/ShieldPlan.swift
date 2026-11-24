@@ -67,6 +67,7 @@ public struct ShieldPlan: Equatable, Sendable {
         case none
         /// Every app and web category, except the apps of the listed selections.
         case all(except: [SelectionKey])
+        case allExceptIntersection([SelectionKey])
     }
 
     public var categories: Categories
@@ -94,13 +95,14 @@ public struct ShieldPlan: Equatable, Sendable {
 
     /// True when the whole device is blocked (category wide shield).
     public var blocksEverything: Bool {
-        if case .all = categories { return true }
-        return false
+        return categories != .none
     }
 
     /// Selections that are exempt from the category wide shield.
     public var exemptSelections: [SelectionKey] {
-        if case .all(let except) = categories { return except }
-        return []
+        switch categories {
+        case .all(let except), .allExceptIntersection(let except): return except
+        case .none: return []
+        }
     }
 }
