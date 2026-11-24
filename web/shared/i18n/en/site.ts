@@ -171,6 +171,108 @@ export default {
             mcp: {name: "MCP server", description: "Control your child devices directly from ChatGPT, Claude, Grok Bot and other AI assistants."}
         }
     },
+    compare: {
+        seoTitle: "Compare parental control apps",
+        seoDescription: "How Saidatela compares to Google Family Link, Microsoft Family Safety, Qustodio, Bark and Norton Family.",
+        eyebrow: "Compare",
+        titleLead: "How {app} compares",
+        titleEmphasis: "to other parental controls.",
+        intro: "Most families start with whatever came with their phone or computer, and hit its limits as soon as the kids have more than one device. Here is how {app} compares to the most popular parental control apps.",
+        footerLabel: "Compare {app} with",
+        footerNavigation: "Comparisons",
+        vsLead: "{app} vs",
+        feature: "Feature",
+        price: "Price",
+        saidatelaPrice: "Free for 1 child and 1 device. Plus {plus} or Max {max} per year.",
+        readMore: "Read the comparison",
+        whyTitle: "Why families choose {app}",
+        tableTitle: "Side by side",
+        moreTitle: "More comparisons",
+        allComparisons: "All comparisons",
+        startFree: "Start for free",
+        seeFeatures: "See all features",
+        disclaimer: "Competitor details come from their public websites and help pages as of November 2026 and may change. Product names are trademarks of their respective owners.",
+        rows: {
+            android: "Android phones and tablets",
+            ios: "iPhone and iPad",
+            windows: "Windows computers",
+            macos: "Mac computers",
+            openSource: "Open source, can be self-hosted",
+            mcp: "Manage from AI assistants (MCP)"
+        },
+        competitors: {
+            familyLink: {
+                summary: "Free, but child supervision only works on Android devices, Chromebooks and Fitbit.",
+                intro: "Google Family Link is free and built into Android, so it is the default for many families. It stops at Google's own devices, though: iPhones, iPads and computers other than Chromebooks cannot be supervised. {app} applies the same rules on Android, iOS, Windows and macOS.",
+                price: "Free",
+                notes: {
+                    ios: "iPhones and iPads cannot be supervised. Only some Google account settings apply.",
+                    windows: "Only Chromebooks can be supervised, other computers cannot.",
+                    macos: "Only Chromebooks can be supervised, other computers cannot."
+                },
+                reasons: {
+                    devices: {title: "Every device, not only Android", text: "Kids rarely stay on one platform. {app} applies the same rules to the iPad from grandma, the Windows laptop for school and the family Mac."},
+                    budget: {title: "One budget across all devices", text: "{app} counts screen time per child, not per device. Switching from the phone to the tablet does not reset the clock."},
+                    accounts: {title: "No Google account for your child", text: "Children are profiles in your family, and devices join with a pairing code. You sign in with Google, Microsoft, Apple or an email link."}
+                }
+            },
+            familySafety: {
+                summary: "Strong on Windows and Xbox, but its screen time limits do not reach iPhones, iPads or Macs.",
+                intro: "Microsoft Family Safety is free and works well on Windows PCs and Xbox consoles. Its screen time limits do not apply to iPhones, iPads or Macs, Android only gets per app limits, and web filtering only works in Microsoft Edge. {app} enforces the same rules on Android, iOS, Windows and macOS.",
+                price: "Free",
+                notes: {
+                    android: "Limits for apps and games only, no device-wide screen time limit.",
+                    ios: "The iOS app is for parents. Screen time limits do not apply to iPhones and iPads."
+                },
+                reasons: {
+                    devices: {title: "Rules that follow your child to iPhone and Mac", text: "Daily budgets, allowed hours and app policies work the same on every platform {app} supports, including iOS and macOS."},
+                    browsers: {
+                        title: "Web filtering in any browser",
+                        text: "Family Safety filters websites in Microsoft Edge and blocks other browsers to make it work. {app} filters through NextDNS at the DNS level, whatever browser your child uses."
+                    },
+                    offline: {title: "Pause protection, even offline", text: "Read the guardian code in the dashboard and type it on the device. It works without internet, can only be used once, and protection always switches back on by itself."}
+                }
+            },
+            qustodio: {
+                summary: "Supports every platform, but is closed source and costs from $59.95 a year.",
+                intro: "Qustodio supports a wide range of devices and has a long feature list, with a price to match: the Basic plan costs $59.95 and Complete costs $104.95 per year. {app} covers Android, iOS, Windows and macOS too, starts free and is fully open source.",
+                price: "From $59.95 per year",
+                notes: {},
+                reasons: {
+                    price: {title: "Pay less, or nothing at all", text: "{app} is free for one child and one device. Plus costs {plus} per year, and Max, with up to 10 children and the MCP server, costs {max} per year."},
+                    openSource: {title: "Open source, nothing hidden", text: "The web service and every child app are open source. Check exactly what is collected, or run your own {app} server."},
+                    privacy: {
+                        title: "Clear rules instead of surveillance",
+                        text: "{app} is about rules your child can understand: time budgets, allowed hours, app policies and schedules. Privacy mode turns automatic location collection off per child."
+                    }
+                }
+            },
+            bark: {
+                summary: "Built around scanning your child's texts and social media, from $14 a month.",
+                intro: "Bark is known for monitoring texts, apps and social media, and alerting parents to potential dangers. That means a service reading your child's private conversations, and plans start at $14 per month. {app} takes a different path: clear limits and rules on every device, without reading messages.",
+                price: "From $14 per month",
+                notes: {},
+                reasons: {
+                    privacy: {title: "Rules, not reading messages", text: "{app} never reads your child's messages, chats or photos. It manages time, apps and websites, which keeps trust between you and your child."},
+                    price: {title: "A yearly price, not a monthly bill", text: "{app} is free for one child and one device, and the Max plan costs {max} per year for up to 10 children."},
+                    budget: {title: "Screen time that adds up", text: "One daily budget per child, shared across all of their devices, with allowed hours, holiday mode and schedules for homework time."}
+                }
+            },
+            nortonFamily: {
+                summary: "Comes with Norton's security subscriptions, with no support for Mac computers.",
+                intro: "Norton Family supervises Windows PCs, Android devices, iPhones and iPads, and is included in some Norton 360 security plans. Macs are not supported, and you often buy a whole antivirus bundle to get it. {app} is a dedicated parental control service for Android, iOS, Windows and macOS.",
+                price: "Paid subscription, included in some Norton 360 plans",
+                notes: {
+                    macos: "Mac computers are not supported."
+                },
+                reasons: {
+                    devices: {title: "Macs included", text: "{app} has a native macOS app with the same rules as on phones, tablets and Windows PCs."},
+                    focus: {title: "Parental controls, not an antivirus bundle", text: "Get exactly what families need: time budgets, app policies, schedules, location and an activity timeline, starting free."},
+                    offline: {title: "Pause protection, even offline", text: "Read the guardian code in the dashboard and type it on the device. It works without internet, can only be used once, and protection always switches back on by itself."}
+                }
+            }
+        }
+    },
     pricing: {
         seoTitle: "Pricing",
         seoDescription: "Free, Plus and Max plans for Saidatela.",
