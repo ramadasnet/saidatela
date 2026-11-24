@@ -35,6 +35,15 @@ final class PolicyEngineTests: XCTestCase {
         XCTAssertTrue(rule.isActive(at: start.addingTimeInterval(19 * 60), clock: clock))
         XCTAssertFalse(rule.isActive(at: end, clock: clock))
         XCTAssertEqual(rule.upcomingBoundaries(after: start, clock: clock).first, end)
+        let leadIn = start.addingTimeInterval(-60)
+        let beforeLeadIn = rule.trackingState(at: leadIn.addingTimeInterval(-1), clock: clock, leadIn: 60)
+        XCTAssertFalse(beforeLeadIn.active)
+        XCTAssertEqual(beforeLeadIn.nextCheck, leadIn)
+        XCTAssertTrue(rule.trackingState(at: leadIn, clock: clock, leadIn: 60).active)
+        let afterMidnight = rule.trackingState(at: end.addingTimeInterval(-1), clock: clock, leadIn: 60)
+        XCTAssertTrue(afterMidnight.active)
+        XCTAssertEqual(afterMidnight.nextCheck, end)
+        XCTAssertFalse(rule.trackingState(at: end, clock: clock, leadIn: 60).active)
     }
     private func decide(_ state: DeviceState, at time: String, date: String = "2026-09-16", used: Int = 0, local: LocalProtectionOverride? = nil) -> PolicyDecision {
         let ledger = Fixtures.ledger(for: state, used: used)

@@ -23,7 +23,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     private let enforcementManager = CLLocationManager()
     private let settings: AppSettings
     private let autoTrackingAllowed: () -> Bool
-    private let enforcementTrackingAllowed: () -> Bool
+    typealias EnforcementTrackingPlan = (wakeOnMovement: Bool, precise: Bool, nextCheck: Date?)
+    private let enforcementTrackingPlan: (Date) -> EnforcementTrackingPlan?
     private let log = CoreLog(category: "Location")
     private var continuation: CheckedContinuation<CLLocation, Error>?
     /// Callers waiting for the answer to the "when in use" prompt (repeated taps share one prompt).
@@ -31,16 +32,18 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     private var timeoutTask: Task<Void, Never>?
     private var monitoringSignificantChanges = false
     private var monitoringEnforcement = false
+    private var monitoringEnforcementWakeups = false
+    private var enforcementTimer: Timer?
     private(set) var automaticTrackingBlocked = false
     var onAutomaticLocation: ((CLLocation) -> Void)?
     var onEnforcementLocation: ((LocationFix?) -> Void)?
 
     // MARK: - Init
 
-    init(settings: AppSettings, autoTrackingAllowed: @escaping () -> Bool, enforcementTrackingAllowed: @escaping () -> Bool) {
+    init(settings: AppSettings, autoTrackingAllowed: @escaping () -> Bool, enforcementTrackingPlan: @escaping (Date) -> EnforcementTrackingPlan?) {
         self.settings = settings
         self.autoTrackingAllowed = autoTrackingAllowed
-        self.enforcementTrackingAllowed = enforcementTrackingAllowed
+        self.enforcementTrackingPlan = enforcementTrackingPlan
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
@@ -81,17 +84,44 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         reconcileEnforcementTracking()
     }
 
-    private func reconcileEnforcementTracking() {
-        let shouldMonitor = enforcementTrackingAllowed() && authorizationStatus == .authorizedAlways && enforcementManager.accuracyAuthorization == .fullAccuracy
+    func reconcileEnforcementTracking() {
+        applyEnforcementTrackingPlan(enforcementTrackingPlan(Date()))
+    }
+
+    private func applyEnforcementTrackingPlan(_ plan: EnforcementTrackingPlan?) {
+        let authorized = authorizationStatus == .authorizedAlways && enforcementManager.accuracyAuthorization == .fullAccuracy
+        let shouldMonitor = authorized && plan?.precise == true
+        let wakeOnMovement = authorized && !shouldMonitor && plan?.wakeOnMovement == true && CLLocationManager.significantLocationChangeMonitoringAvailable()
+        if monitoringEnforcementWakeups && !wakeOnMovement {
+            enforcementManager.stopMonitoringSignificantLocationChanges()
+            monitoringEnforcementWakeups = false
+        }
         if shouldMonitor && !monitoringEnforcement {
             monitoringEnforcement = true
             enforcementManager.startUpdatingLocation()
-        } else if !shouldMonitor && monitoringEnforcement {
-            monitoringEnforcement = false
-            enforcementManager.stopUpdatingLocation()
-            onEnforcementLocation?(nil)
         } else if !shouldMonitor {
+            if monitoringEnforcement {
+                monitoringEnforcement = false
+                enforcementManager.stopUpdatingLocation()
+            }
             onEnforcementLocation?(nil)
+        }
+        if wakeOnMovement && !monitoringEnforcementWakeups {
+            monitoringEnforcementWakeups = true
+            enforcementManager.startMonitoringSignificantLocationChanges()
+        }
+
+        let nextCheck = authorized ? plan?.nextCheck : nil
+        if enforcementTimer?.fireDate != nextCheck {
+            enforcementTimer?.invalidate()
+            enforcementTimer = nil
+            if let nextCheck {
+                let timer = Timer(fire: nextCheck, interval: 0, repeats: false) { [weak self] _ in
+                    self?.reconcileEnforcementTracking()
+                }
+                enforcementTimer = timer
+                RunLoop.main.add(timer, forMode: .common)
+            }
         }
     }
 
@@ -189,7 +219,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
         if manager === enforcementManager {
-            guard monitoringEnforcement && enforcementTrackingAllowed() else { return }
+            let wasMonitoring = monitoringEnforcement
+            reconcileEnforcementTracking()
+            guard wasMonitoring && monitoringEnforcement else { return }
             onEnforcementLocation?(LocationFix(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, accuracyMeters: location.horizontalAccuracy, at: location.timestamp))
             return
         }

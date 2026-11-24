@@ -34,13 +34,25 @@ public struct LocationSchedule: Codable, Equatable, Sendable {
     }
 
     public func upcomingBoundaries(after now: Date, clock: FamilyClock) -> [Date] {
+        return occurrences(around: now, clock: clock).flatMap { [$0.start, $0.end].compactMap { $0 } }.filter { $0 > now }.sorted()
+    }
+
+    public func trackingState(at now: Date, clock: FamilyClock, leadIn: TimeInterval) -> (active: Bool, nextCheck: Date?) {
+        let occurrences = occurrences(around: now, clock: clock)
+        let starts = occurrences.compactMap { $0.start }
+        let active = isActive(at: now, clock: clock) || starts.contains { now <= $0 && $0 <= now.addingTimeInterval(leadIn) }
+        let boundaries = starts.map { $0.addingTimeInterval(-leadIn) } + occurrences.compactMap { $0.end }
+        return (active, boundaries.filter { $0 > now }.min())
+    }
+
+    private func occurrences(around now: Date, clock: FamilyClock) -> [(start: Date?, end: Date?)] {
         let today = clock.localDate(now)
-        return (-1...7).flatMap { offset -> [Date] in
+        return (-1...7).compactMap { offset -> (start: Date?, end: Date?)? in
             let day = clock.localDate(today, adding: offset)
-            guard days.contains(clock.weekday(of: day)), start != end else { return [] }
+            guard days.contains(clock.weekday(of: day)), start != end else { return nil }
             let endDay = end > start ? day : clock.localDate(day, adding: 1)
-            return [clock.date(on: day, at: start), clock.date(on: endDay, at: end)].compactMap { $0 }.filter { $0 > now }
-        }.sorted()
+            return (clock.date(on: day, at: start), clock.date(on: endDay, at: end))
+        }
     }
 }
 

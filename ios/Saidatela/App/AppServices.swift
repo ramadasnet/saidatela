@@ -38,9 +38,14 @@ final class AppServices {
                 guard let container = container, container.isPaired else { return false }
                 return container.store.deviceState?.config.autoLocation == true
             },
-            enforcementTrackingAllowed: { [weak container] in
-                guard let container = container, container.isPaired, let state = container.store.deviceState else { return false }
-                return state.restricted && !state.config.privacyMode && !state.config.locationSchedules.isEmpty
+            enforcementTrackingPlan: { [weak container] now in
+                guard let container = container, container.isPaired, let state = container.store.deviceState,
+                      state.restricted, !state.config.privacyMode, !state.config.locationSchedules.isEmpty else { return nil }
+                let protection = ProtectionResolver.resolve(server: state.protection, local: container.store.localProtection, now: now)
+                guard protection.active else { return (false, false, protection.reactivateAt) }
+                let clock = FamilyClock(identifier: state.timezone)
+                let windows = state.config.locationSchedules.map { $0.trackingState(at: now, clock: clock, leadIn: 60) }
+                return (true, windows.contains { $0.active }, windows.compactMap { $0.nextCheck }.min())
             }
         )
         nextDns = NextDnsService(container: container)
@@ -51,7 +56,7 @@ final class AppServices {
                 await sync?.sendAutomaticLocation(fix)
             }
         }
-        protection = ProtectionService(container: container, enforcer: enforcer, scheduler: scheduler, sync: sync)
+        protection = ProtectionService(container: container, enforcer: enforcer, scheduler: scheduler, sync: sync, location: location)
         backgroundRefresh = BackgroundRefreshService(settings: container.settings, sync: sync)
         usage = UsageTracker(enforcer: enforcer, sync: sync, interval: container.settings.heartbeatActiveInterval)
         location.onEnforcementLocation = { [weak container, weak enforcer] fix in
