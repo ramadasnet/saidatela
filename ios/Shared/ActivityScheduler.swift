@@ -125,7 +125,7 @@ final class ActivityScheduler {
     }
 
     /// Keep the next two boundaries armed: each uses a separate start callback, even for windows shorter
-    /// than the 15-minute minimum interval. A third slot rechecks an in-range fix before trusting it again.
+    /// than the 15-minute minimum interval. A third slot rechecks when an override or in-range fix expires.
     func updateLocationBoundaries(now: Date, protectionActive: Bool) {
         if runsInMonitorExtension && registrationInProgress { return }
         let store = container.store
@@ -147,7 +147,9 @@ final class ActivityScheduler {
         }
         let expiryName = "saidatela.location.expiry"
         let active = rules.filter { $0.isActive(at: now, clock: clock) }
-        if protectionActive, !state.config.privacyMode, state.allowAllAppsUntil.map({ $0 <= now }) ?? true,
+        if let expiry = Self.locationOverrideExpiry(state.allowAllAppsUntil, rules: rules, now: now, clock: clock) {
+            desired[expiryName] = expiry
+        } else if protectionActive, !state.config.privacyMode, state.allowAllAppsUntil.map({ $0 <= now }) ?? true,
            !active.isEmpty, let fix = store.enforcementLocation, active.allSatisfy({ fix.isInside($0, now: now) }) {
             let expiry = stored[expiryName].flatMap { now < $0 && $0 <= fix.expiresAt ? $0 : nil } ?? fix.expiresAt
             // Round up: the callback must not see a still-valid fix after fullComponents truncates seconds.
@@ -175,6 +177,11 @@ final class ActivityScheduler {
                 }
             }
         }
+    }
+
+    static func locationOverrideExpiry(_ until: Date?, rules: [LocationSchedule], now: Date, clock: FamilyClock) -> Date? {
+        guard let until, until > now, rules.contains(where: { $0.isActive(at: until, clock: clock) }) else { return nil }
+        return Date(timeIntervalSince1970: ceil(until.timeIntervalSince1970))
     }
 
     // MARK: - Re-activation
