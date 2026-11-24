@@ -22,6 +22,14 @@ class HeartbeatWorker(context: Context, params: WorkerParameters) : CoroutineWor
         // Foreground services cannot always be started from a worker (Android 12+), but try when allowed.
         MonitorService.start(applicationContext)
 
+        // A push sync rate limited past the worker's backoff would spend its attempts without sending anything, so
+        // run it again once Retry-After ends instead.
+        val retryDelay = if (ok || pushReceivedAt == 0L) 0L else AppGraph.sync.heartbeatRetryDelayMillis()
+        if (retryDelay > 0L && AppGraph.secureStore.isPaired) {
+            WorkScheduler.enqueueImmediateSync(applicationContext, reason, pushReceivedAt, delayMillis = retryDelay)
+            return Result.success()
+        }
+
         return if (ok || !AppGraph.secureStore.isPaired || runAttemptCount >= 3) Result.success() else Result.retry()
     }
 

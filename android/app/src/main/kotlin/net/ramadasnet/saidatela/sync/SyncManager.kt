@@ -64,6 +64,7 @@ class SyncManager(
 ) {
     private val heartbeatMutex = Mutex()
     private val heartbeatFlight = HeartbeatFlight(scope)
+    @Volatile
     private var heartbeatRetryAt = 0L
     private var heartbeatToken: String? = null
 
@@ -76,6 +77,9 @@ class SyncManager(
     private var lastHeartbeatStartedAt = 0L
     @Volatile
     private var lastActiveHeartbeat: Pair<String, Long>? = null
+
+    /** Milliseconds until the server's Retry-After allows another heartbeat, or 0 when not rate limited. */
+    fun heartbeatRetryDelayMillis(): Long = (heartbeatRetryAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
 
     /** Time of the last successful heartbeat (epoch millis). */
     val lastSuccessfulHeartbeat: Long

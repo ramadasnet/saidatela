@@ -39,14 +39,22 @@ object WorkScheduler {
         manager.enqueueUniquePeriodicWork(APPS_WORK, ExistingPeriodicWorkPolicy.KEEP, apps)
     }
 
-    /** Expedited one-off heartbeat, used after a push message. */
-    fun enqueueImmediateSync(context: Context, reason: String, pushReceivedAt: Long) {
-        val request = OneTimeWorkRequestBuilder<HeartbeatWorker>()
+    /**
+     * Expedited one-off heartbeat, used after a push message. With [delayMillis] (a rate-limited push sync) the run
+     * waits that long and is appended after the current one, so the worker scheduling it is not cancelled.
+     */
+    fun enqueueImmediateSync(context: Context, reason: String, pushReceivedAt: Long, delayMillis: Long = 0L) {
+        val builder = OneTimeWorkRequestBuilder<HeartbeatWorker>()
             .setConstraints(networkConstraint)
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .setInputData(workDataOf(HeartbeatWorker.KEY_REASON to reason, HeartbeatWorker.KEY_PUSH_RECEIVED_AT to pushReceivedAt))
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(IMMEDIATE_SYNC_WORK, ExistingWorkPolicy.REPLACE, request)
+        // Expedited work cannot have an initial delay.
+        if (delayMillis > 0L) {
+            builder.setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+        } else {
+            builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        }
+        val policy = if (delayMillis > 0L) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE
+        WorkManager.getInstance(context).enqueueUniqueWork(IMMEDIATE_SYNC_WORK, policy, builder.build())
     }
 
     /** One-off app inventory sync (package added / removed). */
