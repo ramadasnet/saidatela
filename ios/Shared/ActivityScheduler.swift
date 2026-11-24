@@ -39,12 +39,23 @@ final class ActivityScheduler {
 
     // MARK: - Monitoring
 
+    func refresh(with decision: PolicyDecision, now: Date) {
+        // Each registration below touches only its own activity name.
+        let activities = registeredActivities()
+        update(with: decision, force: false, activities: activities)
+        updateLocationBoundaries(now: now, protectionActive: decision.protection.active, activities: activities)
+    }
+
+    func update(with decision: PolicyDecision, force: Bool) {
+        update(with: decision, force: force, activities: registeredActivities())
+    }
+
     /// Applies the monitoring plan derived from a decision, only touching DeviceActivity when something changed
     /// (or always when `force` is set, e.g. after the app selections changed). A threshold is counted usage
     /// plus remaining allowance, so it stays put while counted usage rises and remaining falls by the same
     /// amount. Foreground time in this app is outside that counted domain and does move the thresholds,
     /// which is why a refresh after foreground usage restarts the day activity.
-    func update(with decision: PolicyDecision, force: Bool = false) {
+    private func update(with decision: PolicyDecision, force: Bool, activities: Set<DeviceActivityName>?) {
         if runsInMonitorExtension && registrationInProgress {
             log.info("Activity registration in progress in another process, monitoring left unchanged")
             return
@@ -60,15 +71,14 @@ final class ActivityScheduler {
 
         // The extension only follows plan changes (day rollover). Checking the registered activities is
         // left to the app: it is an agent call too, and would deadlock inside a callback.
-        let verifyRegistration = !runsInMonitorExtension
-        if force || store.monitoringThresholds != thresholds || (verifyRegistration && !isMonitoring(ActivityNames.day)) {
+        if force || store.monitoringThresholds != thresholds || isMissing(ActivityNames.day, from: activities) {
             registering {
                 startDayActivity(plan: plan, thresholds: thresholds, targets: targets, clock: clock)
             }
         }
 
         let storedWindow = store.read(TimeWindow.self, forKey: windowKey)
-        if storedWindow != plan.window || (verifyRegistration && plan.window != nil && !isMonitoring(ActivityNames.window)) {
+        if storedWindow != plan.window || (plan.window != nil && isMissing(ActivityNames.window, from: activities)) {
             registering {
                 startWindowActivity(plan.window, clock: clock)
             }
@@ -126,7 +136,7 @@ final class ActivityScheduler {
 
     /// Keep the next two boundaries armed: each uses a separate start callback, even for windows shorter
     /// than the 15-minute minimum interval. A third slot rechecks when an override or in-range fix expires.
-    func updateLocationBoundaries(now: Date, protectionActive: Bool) {
+    private func updateLocationBoundaries(now: Date, protectionActive: Bool, activities: Set<DeviceActivityName>?) {
         if runsInMonitorExtension && registrationInProgress { return }
         let store = container.store
         guard let state = store.deviceState else { return }
@@ -156,7 +166,7 @@ final class ActivityScheduler {
             desired[expiryName] = Date(timeIntervalSince1970: ceil(expiry.timeIntervalSince1970))
         }
         for name in boundaryNames + [expiryName] {
-            guard stored[name] != desired[name] || (!runsInMonitorExtension && desired[name] != nil && !isMonitoring(name)) else { continue }
+            guard stored[name] != desired[name] || (desired[name] != nil && isMissing(name, from: activities)) else { continue }
             registering {
                 let activity = DeviceActivityName(name)
                 var registered = store.read([String: Date].self, forKey: locationBoundariesKey) ?? [:]
@@ -252,8 +262,12 @@ final class ActivityScheduler {
         return age >= 0 && age < Self.registrationMarkerLifetime
     }
 
-    private func isMonitoring(_ name: String) -> Bool {
-        return center.activities.contains(DeviceActivityName(name))
+    private func registeredActivities() -> Set<DeviceActivityName>? {
+        return runsInMonitorExtension ? nil : Set(center.activities)
+    }
+
+    private func isMissing(_ name: String, from activities: Set<DeviceActivityName>?) -> Bool {
+        return activities?.contains(DeviceActivityName(name)) == false
     }
 
     /// Threshold as hour/minute/second components.

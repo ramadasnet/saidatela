@@ -45,6 +45,30 @@ final class PolicyEngineTests: XCTestCase {
         XCTAssertEqual(afterMidnight.nextCheck, end)
         XCTAssertFalse(rule.trackingState(at: end, clock: clock, leadIn: 60).active)
     }
+
+    func testTrackingCalendarReusesDatesAndUpdatesForChangedInputs() {
+        let clock = FamilyClock(identifier: "Europe/Berlin")
+        var calendar = LocationSchedule.TrackingCalendar()
+        let morning = LocationSchedule(id: "am", name: "Morning", days: [.wed], start: ClockTime(hour: 10, minute: 0), end: ClockTime(hour: 12, minute: 0), latitude: 52.5, longitude: 13.4, radiusMeters: 150)
+        let noon = LocationSchedule(id: "pm", name: "Noon", days: [.wed, .thu], start: ClockTime(hour: 12, minute: 30), end: ClockTime(hour: 14, minute: 0), latitude: 52.5, longitude: 13.4, radiusMeters: 150)
+
+        let initial = calendar.state(for: [morning, noon], at: Fixtures.berlin("11:00"), clock: clock, leadIn: 60)
+        XCTAssertTrue(initial.active)
+        XCTAssertEqual(initial.nextCheck, Fixtures.berlin("12:00"))
+        let gap = calendar.state(for: [morning, noon], at: Fixtures.berlin("12:00"), clock: clock, leadIn: 60)
+        XCTAssertFalse(gap.active)
+        XCTAssertEqual(gap.nextCheck, Fixtures.berlin("12:29"))
+        XCTAssertTrue(calendar.state(for: [morning, noon], at: Fixtures.berlin("12:29"), clock: clock, leadIn: 60).active)
+        XCTAssertTrue(calendar.state(for: [morning, noon], at: Fixtures.berlin("11:00"), clock: clock, leadIn: 60).active)
+        XCTAssertFalse(calendar.state(for: [noon], at: Fixtures.berlin("11:00"), clock: clock, leadIn: 60).active)
+
+        let thursday = Fixtures.berlin("2026-09-17", "13:00")
+        XCTAssertTrue(calendar.state(for: [noon], at: thursday, clock: clock, leadIn: 60).active)
+        let utc = FamilyClock(identifier: "UTC")
+        let changedZone = calendar.state(for: [noon], at: thursday, clock: utc, leadIn: 60)
+        XCTAssertFalse(changedZone.active)
+        XCTAssertEqual(changedZone.nextCheck, Fixtures.berlin("2026-09-17", "14:29"))
+    }
     private func decide(_ state: DeviceState, at time: String, date: String = "2026-09-16", used: Int = 0, local: LocalProtectionOverride? = nil) -> PolicyDecision {
         let ledger = Fixtures.ledger(for: state, used: used)
         return PolicyEngine.evaluate(PolicyInput(state: state, usage: ledger, localProtection: local, now: Fixtures.berlin(date, time)))

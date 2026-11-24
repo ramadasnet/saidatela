@@ -80,8 +80,7 @@ final class Enforcer {
     @discardableResult
     func refreshPlan(now: Date = Date()) -> PolicyDecision? {
         guard let decision = enforce(now: now) else { return nil }
-        scheduler?.update(with: decision)
-        scheduler?.updateLocationBoundaries(now: now, protectionActive: decision.protection.active)
+        scheduler?.refresh(with: decision, now: now)
         let alerts = NotificationPlanner.windowAlerts(decision: decision, clock: container.familyClock, now: now)
         if alerts != scheduledWindowAlerts {
             scheduledWindowAlerts = alerts

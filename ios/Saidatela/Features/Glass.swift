@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Liquid Glass helpers. iOS 26 renders real glass; iOS 16 to 18 fall back to translucent materials with the
@@ -99,13 +100,16 @@ struct DismissToolbarButton: View {
 }
 
 /// Soft moving color field behind the glass, tinted by context (accent for normal use, warm when blocked).
-/// Static when Reduce Motion is on.
+/// Static when motion is reduced, power is limited or the screen is covered.
 struct AuroraBackground: View {
     var tint: Color = .accentColor
+    var isCovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 15, paused: reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: 1 / 15, paused: reduceMotion || lowPowerMode || scenePhase != .active || isCovered)) { context in
             let phase = context.date.timeIntervalSinceReferenceDate / 12
             Canvas { canvas, size in
                 let blobs: [(Color, Double)] = [(tint, 0), (.teal, 2.1), (.indigo, 4.2)]
@@ -121,5 +125,9 @@ struct AuroraBackground: View {
         .background(Color(.systemBackground))
         .ignoresSafeArea()
         .accessibilityHidden(true)
+        .onAppear { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in
+            lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
     }
 }

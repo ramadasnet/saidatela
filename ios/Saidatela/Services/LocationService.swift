@@ -34,6 +34,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     private var monitoringSignificantChanges = false
     private var monitoringEnforcement = false
     private var monitoringEnforcementWakeups = false
+    private var scheduleRegionRules: [LocationSchedule]?
     private var enforcementTimer: Timer?
     private(set) var automaticTrackingBlocked = false
     var onAutomaticLocation: ((CLLocation) -> Void)?
@@ -132,19 +133,21 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// changes do not fire for small moves, while a region entry or exit relaunches the app (see `handleLocationLaunch`)
     /// so a fresh fix can lift or restore the block.
     private func syncScheduleRegions(enabled: Bool) {
+        let rules = enabled && CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self)
+            ? Array(locationSchedules().prefix(Self.maxScheduleRegions))
+            : []
+        guard scheduleRegionRules != rules else { return }
+        scheduleRegionRules = rules
         let monitored = enforcementManager.monitoredRegions.filter { $0.identifier.hasPrefix(Self.scheduleRegionPrefix) }
         var desired: [String: CLCircularRegion] = [:]
-        if enabled && CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) {
-            // iOS allows 20 monitored regions per app.
-            for rule in locationSchedules().prefix(Self.maxScheduleRegions) {
-                let identifier = Self.scheduleRegionPrefix + rule.id
-                let center = CLLocationCoordinate2D(latitude: rule.latitude, longitude: rule.longitude)
-                let radius = min(Double(rule.radiusMeters), enforcementManager.maximumRegionMonitoringDistance)
-                let region = CLCircularRegion(center: center, radius: radius, identifier: identifier)
-                region.notifyOnEntry = true
-                region.notifyOnExit = true
-                desired[identifier] = region
-            }
+        for rule in rules {
+            let identifier = Self.scheduleRegionPrefix + rule.id
+            let center = CLLocationCoordinate2D(latitude: rule.latitude, longitude: rule.longitude)
+            let radius = min(Double(rule.radiusMeters), enforcementManager.maximumRegionMonitoringDistance)
+            let region = CLCircularRegion(center: center, radius: radius, identifier: identifier)
+            region.notifyOnEntry = true
+            region.notifyOnExit = true
+            desired[identifier] = region
         }
         for region in monitored {
             guard let wanted = desired[region.identifier], let current = region as? CLCircularRegion,
@@ -279,6 +282,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {
+        scheduleRegionRules = nil
         log.error("Location schedule region monitoring failed: \(error.localizedDescription)")
     }
 
