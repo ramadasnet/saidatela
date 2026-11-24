@@ -228,7 +228,7 @@ const site: Messages["site"] = {
                     ios: "Die iOS-App ist für Eltern. Bildschirmzeitlimits gelten nicht für iPhones und iPads."
                 },
                 reasons: {
-                    devices: {title: "Regeln, die auch auf iPhone und Mac gelten", text: "Tagesbudgets, erlaubte Zeiten und App-Regeln funktionieren auf jeder Plattform, die {app} unterstützt, gleich, auch auf iOS und macOS."},
+                    devices: {title: "Regeln, die auch auf iPhone und Mac gelten", text: "Tagesbudgets, erlaubte Zeiten, Zeitpläne und Ferienmodus funktionieren auf jeder Plattform, die {app} unterstützt, gleich, auch auf iOS und macOS."},
                     browsers: {title: "Webfilter in jedem Browser", text: "Family Safety filtert Websites in Microsoft Edge und blockiert dafür andere Browser. {app} filtert über NextDNS auf DNS-Ebene, egal welchen Browser dein Kind nutzt."},
                     offline: {
                         title: "Schutz pausieren, auch offline",

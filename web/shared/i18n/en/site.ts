@@ -225,7 +225,7 @@ export default {
                     ios: "The iOS app is for parents. Screen time limits do not apply to iPhones and iPads."
                 },
                 reasons: {
-                    devices: {title: "Rules that follow your child to iPhone and Mac", text: "Daily budgets, allowed hours and app policies work the same on every platform {app} supports, including iOS and macOS."},
+                    devices: {title: "Rules that follow your child to iPhone and Mac", text: "Daily budgets, allowed hours, schedules and holiday mode work the same on every platform {app} supports, including iOS and macOS."},
                     browsers: {
                         title: "Web filtering in any browser",
                         text: "Family Safety filters websites in Microsoft Edge and blocks other browsers to make it work. {app} filters through NextDNS at the DNS level, whatever browser your child uses."
