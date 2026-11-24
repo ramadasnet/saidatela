@@ -141,8 +141,8 @@ class SyncManager(
                 lastHeartbeatAt = System.currentTimeMillis()
                 Log.d(TAG, "Heartbeat ok ($reason)")
 
-                // Drain the queues while we know the network works.
-                drainQueues()
+                // applyState already attempted the command acknowledgements.
+                drainQueues(includeAcks = false)
                 true
             } catch (error: ApiException) {
                 if (secureStore.deviceToken != token) return@withLock false
@@ -158,9 +158,9 @@ class SyncManager(
         }
     }
 
-    suspend fun drainQueues() {
+    suspend fun drainQueues(includeAcks: Boolean = true) {
         protection.flushPending()
-        flushAcks()
+        if (includeAcks) flushAcks()
         events.flush()
     }
 
