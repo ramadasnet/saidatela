@@ -125,6 +125,16 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(decoded, state)
     }
 
+    func testLocationSchedulesRoundTripThroughCachedDeviceState() throws {
+        var state = try Fixtures.state()
+        let schedule = LocationSchedule(id: "geo_1", name: "Guitar", days: [.mon], start: ClockTime(hour: 15, minute: 0), end: ClockTime(hour: 16, minute: 0), latitude: 52.5, longitude: 13.4, radiusMeters: 250)
+        state.config.locationSchedules = [schedule]
+
+        let data = try JSONCoding.encoder.encode(state)
+        let cached = try JSONCoding.decoder.decode(DeviceState.self, from: data)
+        XCTAssertEqual(cached.config.locationSchedules, [schedule])
+    }
+
     func testEventsSampleRoundTrip() throws {
         let request = try JSONCoding.decoder.decode(EventsRequest.self, from: Data(Fixtures.eventsJSON.utf8))
         XCTAssertEqual(request.events.count, 4)

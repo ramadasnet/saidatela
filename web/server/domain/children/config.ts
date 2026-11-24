@@ -2,7 +2,7 @@
 import {randomBytes} from "node:crypto"
 import {z} from "zod"
 import {isHolidayExpired} from "~~/shared/screen-time"
-import type {ChildConfig} from "~~/shared/types/domain"
+import {locationScheduleRadius, type ChildConfig} from "~~/shared/types/domain"
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM")
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD")
@@ -13,15 +13,26 @@ const limitSchema = z.number().int().min(0).max(1440).nullable()
 
 const perWeekday = <T extends z.ZodTypeAny>(schema: T) => z.object({mon: schema, tue: schema, wed: schema, thu: schema, fri: schema, sat: schema, sun: schema})
 
-export const scheduleSchema = z.object({
+const scheduleTimingSchema = z.object({
     id: z.string().trim().min(1).max(40).optional(),
     name: z.string().trim().min(1).max(60),
     days: z.array(weekday).min(1),
     start: clock,
-    end: clock,
+    end: clock
+})
+
+export const scheduleSchema = scheduleTimingSchema.extend({
     action: z.enum(["allow_only", "block_all"]),
     apps: z.array(appId).max(200).default([])
 })
+
+const locationScheduleSchema = scheduleTimingSchema
+    .extend({
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180),
+        radiusMeters: z.number().int().min(locationScheduleRadius.min).max(locationScheduleRadius.max)
+    })
+    .refine((schedule) => schedule.start !== schedule.end, {message: "Start and end times must differ"})
 
 export const holidaySchema = z
     .object({
@@ -62,6 +73,7 @@ export const childConfigPatchSchema = z.object({
         .nullable()
         .optional(),
     schedules: z.array(scheduleSchema).max(50).optional(),
+    locationSchedules: z.array(locationScheduleSchema).max(50).optional(),
     bonuses: bonusesSchema.optional()
 })
 
@@ -72,6 +84,9 @@ export function applyConfigPatch(current: ChildConfig, patch: ChildConfigPatch):
     const next: ChildConfig = {...current, ...(patch as Partial<ChildConfig>)}
     if (patch.schedules) {
         next.schedules = patch.schedules.map((schedule) => ({...schedule, id: schedule.id || `sch_${randomBytes(6).toString("hex")}`, apps: schedule.action === "allow_only" ? [...new Set(schedule.apps)] : []}))
+    }
+    if (patch.locationSchedules) {
+        next.locationSchedules = patch.locationSchedules.map((schedule) => ({...schedule, id: schedule.id || `geo_${randomBytes(6).toString("hex")}`}))
     }
     if (patch.apps) {
         const seen = new Map<string, "allow_always" | "block">()

@@ -334,6 +334,15 @@ describe("MCP protocol", () => {
         expect(toolCalls.get_screen_time!.schema.safeParse({}).success).toBe(false)
     })
 
+    test("update_child_config advertises and validates location schedules", () => {
+        const tool = tools.find((entry) => entry.name === "update_child_config")
+        expect(tool?.inputSchema).toMatchObject({properties: {config: {properties: {locationSchedules: {type: "array"}}}}})
+        const rule = {name: "Guitar", days: ["mon"], start: "15:00", end: "16:00", latitude: 52.5, longitude: 13.4, radiusMeters: 150}
+        const parse = (radiusMeters: number) => toolCalls.update_child_config!.schema.safeParse({child: "Joe", config: {locationSchedules: [{...rule, radiusMeters}]}})
+        expect(parse(150).success).toBe(true)
+        expect(parse(10).success).toBe(false)
+    })
+
     test("client errors become tool errors while server failures stay internal", () => {
         expect(asMcpToolError({statusCode: 404, statusMessage: "Child not found"})).toBeInstanceOf(McpToolError)
         expect(asMcpToolError({statusCode: 404, statusMessage: "Child not found"})?.message).toBe("Child not found")

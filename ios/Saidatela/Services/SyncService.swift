@@ -62,6 +62,7 @@ final class SyncService {
     /// Heartbeat (optionally preceded by a state fetch) and full handling of the returned state.
     func sync(reason: String, fetchStateFirst: Bool = false) async {
         guard container.isPaired else { return }
+        location.reconcileEnforcementTracking()
         if let wait = container.api.retryAfterRemaining(forPath: "/api/device/heartbeat") {
             // Honoring a previous 429 on the heartbeat: the sync is skipped, while other paths (protection
             // reports, acks) keep their own independent backoffs inside APIClient.

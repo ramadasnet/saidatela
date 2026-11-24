@@ -18,6 +18,7 @@ public enum SharedStoreKey: String, CaseIterable {
     case lastHeartbeatAt = "saidatela.lastHeartbeatAt"
     case lastLocationReportAt = "saidatela.lastLocationReportAt"
     case lastAutoLocation = "saidatela.lastAutoLocation"
+    case enforcementLocation = "saidatela.enforcementLocation"
     case lastAppsReportAt = "saidatela.lastAppsReportAt"
     case onboardingCompleted = "saidatela.onboardingCompleted"
     case nextDnsInstalledCode = "saidatela.nextDnsInstalledCode"
@@ -234,6 +235,11 @@ public final class SharedStore: @unchecked Sendable {
     public var lastAutoLocation: AutoLocationFix? {
         get { return read(AutoLocationFix.self, .lastAutoLocation) }
         set { write(newValue, .lastAutoLocation) }
+    }
+
+    public var enforcementLocation: LocationFix? {
+        get { return read(LocationFix.self, .enforcementLocation) }
+        set { write(newValue, .enforcementLocation) }
     }
 
     public var lastAppsReportAt: Date? {

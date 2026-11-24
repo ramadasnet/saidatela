@@ -90,6 +90,7 @@ class MonitorService : LifecycleService() {
         // warnings here also delivers them while the screen is off (cross device usage can cross a threshold).
         lifecycleScope.launch {
             graph.stateStore.state.collectLatest { state ->
+                syncLocationScheduleTracking()
                 graph.enforcement.refreshActiveBlock()
                 if (state != null) {
                     startAsForeground(state.protection.active)
@@ -124,6 +125,7 @@ class MonitorService : LifecycleService() {
         runCatching { unregisterReceiver(receiver) }
         network.stop()
         graph.location.syncAutoTracking(false)
+        graph.location.syncEnforcementTracking(false)
         graph.networkSnapshotProvider = { NetworkSnapshot() }
         super.onDestroy()
     }
@@ -179,6 +181,7 @@ class MonitorService : LifecycleService() {
     /** Screen off: stop counting and persist. */
     private fun onScreenOff() {
         graph.foreground.screenOn = false
+        graph.location.syncEnforcementTracking(false)
         tickJob?.cancel()
         tickJob = null
         graph.usageSession.setCounting(false)
@@ -191,6 +194,7 @@ class MonitorService : LifecycleService() {
 
     /** One second of monitoring: foreground, counting, block re-evaluation, notifications and heartbeats. */
     private suspend fun tick() {
+        syncLocationScheduleTracking()
         val usage = graph.usageSession
         usage.tick()
 
@@ -202,7 +206,7 @@ class MonitorService : LifecycleService() {
         }
 
         val locked = isKeyguardLocked()
-        val decision = if (foregroundPackage != null && !locked) graph.enforcement.onForeground(foregroundPackage) else null
+        val decision = graph.enforcement.onForegroundTick(foregroundPackage.takeUnless { locked })
 
         // Other visible app windows (split screen, picture-in-picture, desktop windowing on Googlebooks):
         // a blocked app staying visible without focus is bounced too, and a visible app still consumes the
@@ -243,6 +247,13 @@ class MonitorService : LifecycleService() {
             graph.sync.heartbeat("tick")
             graph.sync.syncApps(force = false)
         }
+    }
+
+    private fun syncLocationScheduleTracking() {
+        val state = graph.stateStore.current
+        val enabled = state != null && graph.foreground.screenOn && state.restricted && state.protection.active && !state.config.privacyMode &&
+            state.config.locationSchedules.any { rule -> TimeRules.isScheduleActive(rule.days, rule.start, rule.end, TimeRules.now(state.timezone)) }
+        graph.location.syncEnforcementTracking(enabled)
     }
 
     /** Shows / clears the "protection incomplete" alert depending on the required permissions. */

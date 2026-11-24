@@ -122,7 +122,8 @@ data class DeviceConfig(
     /** Server-configured choices displayed by the extra-time request control. */
     val extraTimePresets: List<Int> = emptyList(),
     /** Self-service time bonuses, null when the guardians configured none. */
-    val bonuses: BonusConfig? = null
+    val bonuses: BonusConfig? = null,
+    val locationSchedules: List<LocationSchedule> = emptyList()
 )
 
 /** Holiday mode: a date range with its own allowance and window. */
@@ -177,6 +178,18 @@ data class Schedule(
         const val BLOCK_ALL = "block_all"
     }
 }
+
+@Serializable
+data class LocationSchedule(
+    val id: String,
+    val name: String,
+    val days: List<String>,
+    val start: String,
+    val end: String,
+    val latitude: Double,
+    val longitude: Double,
+    val radiusMeters: Int
+)
 
 /** Pending command for this device. */
 @Serializable

@@ -6,7 +6,7 @@ import {weekdays, type ChildConfig, type ChildDocument, type DeviceDocument, typ
 import type {Doc} from "~~/shared/types/domain"
 import {disableHoliday} from "../../data/records"
 import {expireHoliday} from "../children/config"
-import {isDeviceEntitled, schedulesForPlan, planLimits} from "../family/entitlement"
+import {isDeviceEntitled, locationSchedulesForDevice, schedulesForPlan, planLimits} from "../family/entitlement"
 import {getUsage} from "../usage/usage"
 import {deviceConfigForState, settleAllowAllApps} from "./allow-apps"
 import {getBonusStatus} from "../children/bonuses"
@@ -26,6 +26,7 @@ const unrestrictedConfig: ChildConfig = {
     system: {settingsBlocked: false, storeBlocked: false},
     nextDns: null,
     schedules: [],
+    locationSchedules: [],
     bonuses: null
 }
 
@@ -99,6 +100,7 @@ export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<C
             privacyMode: child.config.privacyMode,
             autoLocation: planLimits(family).autoLocation && !child.config.privacyMode,
             schedules: schedulesForPlan(family, config.schedules),
+            locationSchedules: locationSchedulesForDevice(family, device.platform, config.locationSchedules),
             extraTimePresets: getSettings().screenTime.extraTimePresets
         },
         commands,

@@ -15,6 +15,7 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
     public var system: SystemConfig
     public var nextDns: NextDnsConfig?
     public var schedules: [Schedule]
+    public var locationSchedules: [LocationSchedule]
     /// Server-configured choices displayed by the extra-time request control.
     public var extraTimePresets: [Int]
     /// Self-service time bonuses configured by the guardians, nil when the child has none.
@@ -22,7 +23,7 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
 
     // MARK: - Init
 
-    public init(privacyMode: Bool = false, autoLocation: Bool = false, dailyLimitMinutes: [Weekday: Int?] = [:], windows: [Weekday: TimeWindow?] = [:], holiday: HolidayConfig? = nil, apps: [AppPolicyEntry] = [], system: SystemConfig = SystemConfig(), nextDns: NextDnsConfig? = nil, schedules: [Schedule] = [], extraTimePresets: [Int] = [], bonuses: BonusConfig? = nil) {
+    public init(privacyMode: Bool = false, autoLocation: Bool = false, dailyLimitMinutes: [Weekday: Int?] = [:], windows: [Weekday: TimeWindow?] = [:], holiday: HolidayConfig? = nil, apps: [AppPolicyEntry] = [], system: SystemConfig = SystemConfig(), nextDns: NextDnsConfig? = nil, schedules: [Schedule] = [], extraTimePresets: [Int] = [], bonuses: BonusConfig? = nil, locationSchedules: [LocationSchedule] = []) {
         self.privacyMode = privacyMode
         self.autoLocation = autoLocation
         self.dailyLimitMinutes = dailyLimitMinutes
@@ -32,6 +33,7 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
         self.system = system
         self.nextDns = nextDns
         self.schedules = schedules
+        self.locationSchedules = locationSchedules
         self.extraTimePresets = extraTimePresets
         self.bonuses = bonuses
     }
@@ -39,7 +41,7 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
     // MARK: - Codable
 
     private enum CodingKeys: String, CodingKey {
-        case privacyMode, autoLocation, dailyLimitMinutes, windows, holiday, apps, system, nextDns, schedules, extraTimePresets, bonuses
+        case privacyMode, autoLocation, dailyLimitMinutes, windows, holiday, apps, system, nextDns, schedules, extraTimePresets, bonuses, locationSchedules
     }
 
     public init(from decoder: Decoder) throws {
@@ -66,6 +68,7 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
         system = try c.decodeIfPresent(SystemConfig.self, forKey: .system) ?? SystemConfig()
         nextDns = try c.decodeIfPresent(NextDnsConfig.self, forKey: .nextDns)
         schedules = try c.decodeIfPresent([Schedule].self, forKey: .schedules) ?? []
+        locationSchedules = try c.decodeIfPresent([LocationSchedule].self, forKey: .locationSchedules) ?? []
         extraTimePresets = try c.decodeIfPresent([Int].self, forKey: .extraTimePresets) ?? []
         bonuses = try c.decodeIfPresent(BonusConfig.self, forKey: .bonuses)
     }
@@ -85,6 +88,7 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
         try c.encode(system, forKey: .system)
         try c.encodeIfPresent(nextDns, forKey: .nextDns)
         try c.encode(schedules, forKey: .schedules)
+        try c.encode(locationSchedules, forKey: .locationSchedules)
         try c.encode(extraTimePresets, forKey: .extraTimePresets)
         try c.encodeIfPresent(bonuses, forKey: .bonuses)
     }

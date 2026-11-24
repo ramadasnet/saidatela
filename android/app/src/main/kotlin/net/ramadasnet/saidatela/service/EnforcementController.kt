@@ -12,6 +12,7 @@ import net.ramadasnet.saidatela.data.store.StateStore
 import net.ramadasnet.saidatela.domain.AllowanceCalculator
 import net.ramadasnet.saidatela.domain.BlockReason
 import net.ramadasnet.saidatela.domain.Decision
+import net.ramadasnet.saidatela.domain.LocationFix
 import net.ramadasnet.saidatela.domain.PolicyEngine
 import net.ramadasnet.saidatela.domain.PolicyInput
 import net.ramadasnet.saidatela.domain.TimeRules
@@ -102,6 +103,7 @@ class EnforcementController(
     private val engine: PolicyEngine,
     private val stateStore: StateStore,
     private val usage: UsageSession,
+    private val locationFix: () -> LocationFix? = { null },
     private val inPermissionGrace: () -> Boolean = { false }
 ) {
     private val mutableActiveBlock = MutableStateFlow<ActiveBlock?>(null)
@@ -157,7 +159,8 @@ class EnforcementController(
             remainingSeconds = allowance?.remainingSeconds,
             window = if (allowance != null) allowance.window else state.window,
             ownPackage = host.ownPackage,
-            launcherPackages = launchers()
+            launcherPackages = launchers(),
+            locationFix = locationFix()
         )
         return engine.evaluate(input)
     }
@@ -181,6 +184,14 @@ class EnforcementController(
             }
         }
         return decision
+    }
+
+    /** Rechecks a schedule block even when the block screen obscures the app it was blocking. */
+    fun onForegroundTick(packageName: String?): Decision? {
+        if (mutableActiveBlock.value?.reason == BlockReason.SCHEDULE && (packageName == null || isExempt(packageName))) {
+            refreshActiveBlock()
+        }
+        return packageName?.let(::onForeground)
     }
 
     /** Re-evaluates the active block after a state or time change and lifts it when no longer justified. */

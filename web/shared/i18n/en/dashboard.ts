@@ -171,6 +171,21 @@ export default {
         save: "Save screen time",
         saved: "Screen time saved. Devices will update within a minute."
     },
+    locationSchedules: {
+        title: "Location schedules",
+        add: "Add location schedule",
+        help: "During these hours, Android and iOS devices are usable only inside the selected area. Always-allowed apps and normal screen time rules are unaffected.",
+        requiresMax: "Location schedules require Max.",
+        privacy: "Privacy mode is on. No location is collected, so these schedules block apps that aren't always allowed during the selected hours.",
+        empty: "No location schedules yet.",
+        radius: "Radius (m)",
+        choose: "Choose location",
+        noLocation: "No location selected",
+        mapHelp: "Click the map to set the location, then drag the blue handle to resize the area.",
+        useCenter: "Use map center",
+        mapUnavailable: "The map is unavailable in this browser.",
+        incomplete: "Enter a name, choose the days and hours, and set a location and radius."
+    },
     schedules: {
         title: "Schedules",
         add: "Add schedule",

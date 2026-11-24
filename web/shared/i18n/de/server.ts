@@ -39,6 +39,7 @@ const server: Messages["server"] = {
         childLimit: {one: "Dein {plan}-Tarif erlaubt {count} Kind. Wechsle den Tarif, um weitere hinzuzufügen.", other: "Dein {plan}-Tarif erlaubt {count} Kinder. Wechsle den Tarif, um weitere hinzuzufügen."},
         deviceLimit: {one: "Dein {plan}-Tarif erlaubt {count} Gerät pro Kind. Wechsle den Tarif, um weitere hinzuzufügen.", other: "Dein {plan}-Tarif erlaubt {count} Geräte pro Kind. Wechsle den Tarif, um weitere hinzuzufügen."},
         schedulesRequirePlan: "Eigene Zeitpläne erfordern den Plus- oder Max-Tarif",
+        locationSchedulesRequirePlan: "Standortbasierte Zeitpläne erfordern den Max-Tarif",
         extraTimePreset: "Die Extrazeit muss {presets} Minuten betragen",
         bonusesDisabled: "Dieses Kind hat keine Zeitboni",
         bonusesUsedUpWeek: "Alle Zeitboni dieser Woche sind aufgebraucht",

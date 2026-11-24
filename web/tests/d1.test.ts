@@ -36,6 +36,8 @@ import {
     upsertAppUsage
 } from "../server/data/records"
 import {closeDatabase, execute, isUniqueViolation, pingDatabase, purgeExpired} from "../server/data/sql"
+import {updateChildEntry} from "../server/domain/children/manage"
+import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
 import {resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
@@ -43,6 +45,7 @@ import {recordEvents, recordEventOnce, childTimeline} from "../server/domain/eve
 
 const dir = mkdtempSync(path.join(tmpdir(), "saidatela-d1-"))
 const previousAppEnv = process.env.APP_ENV
+;(globalThis as Record<string, unknown>).createError ??= (options: {statusCode: number; statusMessage: string}) => Object.assign(new Error(options.statusMessage), options)
 
 const config: ChildConfig = {
     privacyMode: false,
@@ -53,6 +56,7 @@ const config: ChildConfig = {
     system: {settingsBlocked: false, storeBlocked: false},
     nextDns: null,
     schedules: [],
+    locationSchedules: [],
     bonuses: null
 }
 
@@ -78,6 +82,42 @@ afterAll(async () => {
 })
 
 describe("D1 constraints", () => {
+    test("only Max can write location schedules, and only entitled mobile devices receive them", async () => {
+        const now = new Date()
+        const family = {_id: createId(), name: "Family", ownerUserId: createId(), timezone: "UTC", plan: "max" as const, creemSubscriptionStatus: "active", createdAt: now, updatedAt: now}
+        const child = {_id: createId(), familyId: family._id, name: "Ada", color: "#2f5bea", config, createdAt: now, updatedAt: now}
+        const user = {_id: family.ownerUserId, email: "guardian@example.com", familyId: family._id, providers: [], createdAt: now, updatedAt: now}
+        const device = {
+            _id: createId(),
+            familyId: family._id,
+            childId: child._id,
+            name: "Tablet",
+            platform: "android" as const,
+            status: "active" as const,
+            protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+            apps: [],
+            allowAllAppsUntil: null,
+            createdAt: now,
+            updatedAt: now
+        }
+        await insertFamily(family)
+        await insertChild(child)
+        await insertDevice(device)
+        const promises: Promise<unknown>[] = []
+        const event = {waitUntil: (promise: Promise<unknown>) => promises.push(promise)} as unknown as Parameters<typeof updateChildEntry>[0]
+        const patch = {locationSchedules: [{name: "Guitar", days: ["mon" as const], start: "15:00", end: "16:00", latitude: 52.5, longitude: 13.4, radiusMeters: 150}]}
+        const plusFamily = {...family, plan: "plus" as const}
+        await expect(updateChildEntry(event, {family: plusFamily, user}, child, {config: patch})).rejects.toMatchObject({statusCode: 403})
+        expect((await getChild(child._id))?.config.locationSchedules).toEqual([])
+        await updateChildEntry(event, {family, user}, child, {config: patch})
+        await Promise.all(promises)
+        const stored = (await getChild(child._id))!
+        expect(stored.config.locationSchedules).toEqual([{...patch.locationSchedules[0]!, id: expect.stringMatching(/^geo_/)}])
+        expect((await buildDeviceState(device, stored, family)).config.locationSchedules).toEqual(stored.config.locationSchedules)
+        expect((await buildDeviceState({...device, platform: "ios"}, stored, family)).config.locationSchedules).toEqual(stored.config.locationSchedules)
+        expect((await buildDeviceState({...device, platform: "macos"}, stored, family)).config.locationSchedules).toEqual([])
+        expect((await buildDeviceState(device, stored, plusFamily)).config.locationSchedules).toEqual([])
+    })
     test("privacy filters batch and deduplicated timeline writes centrally", async () => {
         const now = new Date()
         const childId = createId()
