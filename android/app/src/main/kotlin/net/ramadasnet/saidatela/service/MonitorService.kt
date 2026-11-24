@@ -206,7 +206,7 @@ class MonitorService : LifecycleService() {
         }
 
         val locked = isKeyguardLocked()
-        val decision = if (foregroundPackage != null && !locked) graph.enforcement.onForeground(foregroundPackage) else null
+        val decision = graph.enforcement.onForegroundTick(foregroundPackage.takeUnless { locked })
 
         // Other visible app windows (split screen, picture-in-picture, desktop windowing on Googlebooks):
         // a blocked app staying visible without focus is bounced too, and a visible app still consumes the
