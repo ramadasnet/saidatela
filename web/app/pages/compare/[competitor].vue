@@ -3,7 +3,7 @@
 import {ArrowRight, Info} from "lucide-vue-next"
 import type {MessageKey, MessageParams} from "~~/shared/i18n"
 import {comparisonRows, competitors, findCompetitor, saidatelaSupport} from "~~/shared/competitors"
-import type {PlanLimits} from "~~/shared/types/api"
+import type {PlanLimits, PlansResponse} from "~~/shared/types/api"
 import type {PlanId} from "~~/shared/types/domain"
 
 const config = useRuntimeConfig()
@@ -18,8 +18,14 @@ if (!competitor.value) {
 const current = computed(() => competitor.value!)
 const others = computed(() => competitors.filter((item) => item.slug !== current.value.slug))
 
-const plans = config.public.plans as Record<PlanId, PlanLimits>
-const params = computed<MessageParams>(() => ({app, name: current.value.name, plus: price(plans.plus.priceEur), max: price(plans.max.priceEur)}))
+// Live plan prices like the pricing page, with the baked config as the fallback.
+const {data: plansData} = await useFetch<PlansResponse>("/api/plans", {
+    default: () => ({plans: config.public.plans as Record<PlanId, PlanLimits>, billingConfigured: Boolean(config.public.billingConfigured), promo: null})
+})
+const params = computed<MessageParams>(() => {
+    const plans = plansData.value.plans
+    return {app, name: current.value.name, plus: price(plans.plus.priceEur), max: price(plans.max.priceEur)}
+})
 const text = (path: string) => t(`site.compare.competitors.${current.value.key}.${path}` as MessageKey, params.value)
 const title = computed(() => `${t("site.compare.vsLead", {app})} ${current.value.name}`)
 
