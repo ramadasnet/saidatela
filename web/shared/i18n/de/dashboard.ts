@@ -461,6 +461,11 @@ const dashboard: Messages["dashboard"] = {
     account: {
         title: "Konto",
         languageHelp: "Gilt für das Dashboard und für die E-Mails, die wir dir schicken.",
+        units: "Einheiten",
+        unitsMetric: "Metrisch",
+        unitsImperial: "Imperial",
+        unitsHelp: "Metrisch: Meter, Kilometer und °C. Imperial: Fuß, Meilen und °F.",
+        unitsSaved: "Maßeinheiten gespeichert.",
         mcpTitle: "MCP-Zugang",
         mcpHelp: "Füge diese Server-URL in deinem KI-Assistenten (Claude, ChatGPT, Cursor...) hinzu. Er öffnet diese Website, damit du dich anmelden und es freigeben kannst.",
         endpointIntro: "Server-URL",

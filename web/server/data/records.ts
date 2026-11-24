@@ -22,7 +22,8 @@ import type {
     TimeRequestDocument,
     TimeRequestStatus,
     UsageDayDocument,
-    UserDocument
+    UserDocument,
+    UserPreferences
 } from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId, jsonPath} from "./ids"
@@ -163,9 +164,9 @@ export async function setLastLogin(id: string, at: Date): Promise<void> {
     await execute(`UPDATE users SET last_login_at = ? WHERE id = ?`, [iso(at), id])
 }
 
-// Remember the parent's language for emails and the dashboard.
-export async function setUserLocale(id: string, locale: string, now: Date): Promise<void> {
-    await execute(`UPDATE users SET preferences = json_set(COALESCE(preferences, '{}'), '$.locale', ?), updated_at = ? WHERE id = ?`, [locale, iso(now), id])
+// Merge preference changes without replacing settings written by another request.
+export async function updateUserPreferences(id: string, preferences: UserPreferences, now: Date): Promise<void> {
+    await execute(`UPDATE users SET preferences = json_patch(COALESCE(preferences, '{}'), ?), updated_at = ? WHERE id = ?`, [jsonText(preferences), iso(now), id])
 }
 
 // ---- Families ----

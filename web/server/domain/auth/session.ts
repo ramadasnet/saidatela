@@ -1,11 +1,12 @@
 // Create, validate, and serialize the parents dashboard cookie-backed sessions.
 import type {H3Event} from "h3"
 import {localeCookie, matchLocale} from "~~/shared/i18n"
+import {defaultMeasurementSystem} from "~~/shared/measurement"
 import type {SessionUser} from "~~/shared/types/api"
 import type {FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
-import {deleteSessionByTokenHash, getFamily, getSessionByTokenHash, getUser, insertSession, setLastLogin, setUserLocale} from "../../data/records"
+import {deleteSessionByTokenHash, getFamily, getSessionByTokenHash, getUser, insertSession, setLastLogin, updateUserPreferences} from "../../data/records"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
@@ -59,7 +60,7 @@ async function syncLocale(event: H3Event, userId: string): Promise<void> {
     }
     const locale = chosen ?? requestLocale(event)
     if (locale !== user.preferences?.locale) {
-        await setUserLocale(userId, locale, new Date())
+        await updateUserPreferences(userId, {locale}, new Date())
     }
 }
 
@@ -131,7 +132,8 @@ export function serializeUser(context: AuthContext): SessionUser {
         displayName: context.user.displayName,
         avatarUrl: context.user.avatarUrl,
         familyId: context.family._id,
-        isOwner: context.family.ownerUserId === context.user._id
+        isOwner: context.family.ownerUserId === context.user._id,
+        measurementSystem: context.user.preferences?.measurementSystem ?? defaultMeasurementSystem
     }
 }
 

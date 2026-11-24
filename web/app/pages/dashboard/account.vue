@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Account preferences and the list of MCP clients approved on the consent page.
+import {defaultMeasurementSystem} from "~~/shared/measurement"
 import type {AccountSummary, McpConnectionSummary} from "~~/shared/types/api"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
@@ -7,8 +8,28 @@ const {t, dateTime, timeAgo} = useI18n()
 useSeoMeta({title: () => t("dashboard.account.title")})
 
 const {data: account} = await useFetch<AccountSummary>("/api/account")
+const measurementSystem = ref(account.value?.measurementSystem ?? defaultMeasurementSystem)
+const auth = useAuthStore()
 const {busy, error, success, run} = useApiAction()
 const {confirm} = useConfirm()
+
+// Keep the session copy read by the device map in step with the saved preference.
+function syncSessionUnits(summary: AccountSummary | null | undefined) {
+    if (summary && auth.user?.id === summary.id) {
+        auth.user.measurementSystem = summary.measurementSystem
+    }
+}
+syncSessionUnits(account.value)
+
+// Update the account and the session copy used by other dashboard pages.
+async function saveMeasurementSystem() {
+    const updated = await run(() => api<AccountSummary>("/api/account", {method: "PATCH", body: {measurementSystem: measurementSystem.value}}), t("dashboard.account.unitsSaved"))
+    if (updated) {
+        account.value = updated
+        syncSessionUnits(updated)
+    }
+    measurementSystem.value = account.value?.measurementSystem ?? defaultMeasurementSystem
+}
 
 // Revoke one MCP connection after confirmation; the API answers with the updated account.
 async function revoke(connection: McpConnectionSummary) {
@@ -28,8 +49,8 @@ async function revoke(connection: McpConnectionSummary) {
             <p class="eyebrow">{{ t("dashboard.account.title") }}</p>
             <h2>{{ account.displayName || account.email }}</h2>
         </div>
-        <p v-if="error" class="alert alert-error" style="margin-bottom: 20px">{{ error }}</p>
-        <p v-if="success" class="alert alert-success" style="margin-bottom: 20px">{{ success }}</p>
+        <p v-if="error" class="alert alert-error" role="alert" style="margin-bottom: 20px">{{ error }}</p>
+        <p v-if="success" class="alert alert-success" role="status" style="margin-bottom: 20px">{{ success }}</p>
 
         <div class="card" style="margin-bottom: 20px">
             <div class="card-header">
@@ -38,6 +59,21 @@ async function revoke(connection: McpConnectionSummary) {
             <div class="row spread">
                 <p class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.languageHelp") }}</p>
                 <LanguageSelect />
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 20px">
+            <div class="card-header">
+                <h3>
+                    <label for="measurement-units">{{ t("dashboard.account.units") }}</label>
+                </h3>
+            </div>
+            <div class="row spread">
+                <p id="measurement-units-help" class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.unitsHelp") }}</p>
+                <select id="measurement-units" v-model="measurementSystem" class="select compact" aria-describedby="measurement-units-help" :disabled="busy" @change="saveMeasurementSystem">
+                    <option value="metric">{{ t("dashboard.account.unitsMetric") }}</option>
+                    <option value="imperial">{{ t("dashboard.account.unitsImperial") }}</option>
+                </select>
             </div>
         </div>
 
