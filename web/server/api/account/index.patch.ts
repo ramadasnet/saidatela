@@ -11,6 +11,8 @@ const bodySchema = z.object({locale: z.enum(locales).optional(), measurementSyst
 export default defineEventHandler(async (event) => {
     const auth = await requireAuth(event)
     const body = await readValidatedBody(event, bodySchema.parse)
+    // Load connections first so a failed lookup can't report an error after the save went through.
+    const connections = await listMcpConnections(auth.user._id)
     const user = body.locale || body.measurementSystem ? await setPreferences(auth.user, body) : auth.user
-    return serializeAccount(user, auth.family, await listMcpConnections(auth.user._id))
+    return serializeAccount(user, auth.family, connections)
 })

@@ -13,14 +13,20 @@ const auth = useAuthStore()
 const {busy, error, success, run} = useApiAction()
 const {confirm} = useConfirm()
 
+// Keep the session copy read by the device map in step with the saved preference.
+function syncSessionUnits(summary: AccountSummary | null | undefined) {
+    if (summary && auth.user?.id === summary.id) {
+        auth.user.measurementSystem = summary.measurementSystem
+    }
+}
+syncSessionUnits(account.value)
+
 // Update the account and the session copy used by other dashboard pages.
 async function saveMeasurementSystem() {
     const updated = await run(() => api<AccountSummary>("/api/account", {method: "PATCH", body: {measurementSystem: measurementSystem.value}}), t("dashboard.account.unitsSaved"))
     if (updated) {
         account.value = updated
-        if (auth.user?.id === updated.id) {
-            auth.user.measurementSystem = updated.measurementSystem
-        }
+        syncSessionUnits(updated)
     }
     measurementSystem.value = account.value?.measurementSystem ?? defaultMeasurementSystem
 }
