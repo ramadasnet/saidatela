@@ -215,7 +215,7 @@ class SyncManager(
         }
 
         syncDns(merged)
-        location.applyAutoTrackingState(merged.device.id, merged.config.autoLocation)
+        location.applyAutoTrackingState(merged.config.autoLocation)
         enforcement.refreshActiveBlock()
         handleCommands(server.commands)
     }

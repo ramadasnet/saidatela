@@ -49,7 +49,6 @@ class LocationReporter(
     private var autoEnabled = false
     @Volatile
     private var autoBlocked = false
-    private var autoEligibility: Pair<String, Boolean>? = null
     private var autoRegistration = 0
     private val autoMutex = Mutex()
     private var enforcementCallback: LocationCallback? = null
@@ -139,12 +138,8 @@ class LocationReporter(
     }
 
     @Synchronized
-    fun applyAutoTrackingState(deviceId: String, enabled: Boolean) {
-        val eligibility = deviceId to enabled
-        if (autoEligibility != eligibility) {
-            autoEligibility = eligibility
-            autoBlocked = false
-        }
+    fun applyAutoTrackingState(enabled: Boolean) {
+        autoBlocked = false
         syncAutoTracking(enabled)
     }
 
