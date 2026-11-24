@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Account preferences and the list of MCP clients approved on the consent page.
+import {defaultMeasurementSystem} from "~~/shared/measurement"
 import type {AccountSummary, McpConnectionSummary} from "~~/shared/types/api"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
@@ -7,20 +8,21 @@ const {t, dateTime, timeAgo} = useI18n()
 useSeoMeta({title: () => t("dashboard.account.title")})
 
 const {data: account} = await useFetch<AccountSummary>("/api/account")
+const measurementSystem = ref(account.value?.measurementSystem ?? defaultMeasurementSystem)
 const auth = useAuthStore()
 const {busy, error, success, run} = useApiAction()
 const {confirm} = useConfirm()
 
 // Update the account and the session copy used by other dashboard pages.
-async function toggleMeasurementSystem() {
-    const measurementSystem = account.value?.measurementSystem === "imperial" ? "metric" : "imperial"
-    const updated = await run(() => api<AccountSummary>("/api/account", {method: "PATCH", body: {measurementSystem}}), t("dashboard.account.unitsSaved"))
+async function saveMeasurementSystem() {
+    const updated = await run(() => api<AccountSummary>("/api/account", {method: "PATCH", body: {measurementSystem: measurementSystem.value}}), t("dashboard.account.unitsSaved"))
     if (updated) {
         account.value = updated
         if (auth.user?.id === updated.id) {
             auth.user.measurementSystem = updated.measurementSystem
         }
     }
+    measurementSystem.value = account.value?.measurementSystem ?? defaultMeasurementSystem
 }
 
 // Revoke one MCP connection after confirmation; the API answers with the updated account.
@@ -56,20 +58,17 @@ async function revoke(connection: McpConnectionSummary) {
 
         <div class="card" style="margin-bottom: 20px">
             <div class="card-header">
-                <h3 id="imperial-units">{{ t("dashboard.account.imperialUnits") }}</h3>
-                <button
-                    class="switch"
-                    :class="{on: account.measurementSystem === 'imperial'}"
-                    type="button"
-                    role="switch"
-                    :aria-checked="account.measurementSystem === 'imperial'"
-                    aria-labelledby="imperial-units"
-                    aria-describedby="measurement-units-help"
-                    :disabled="busy"
-                    @click="toggleMeasurementSystem"
-                />
+                <h3>
+                    <label for="measurement-units">{{ t("dashboard.account.units") }}</label>
+                </h3>
             </div>
-            <p id="measurement-units-help" class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.unitsHelp") }}</p>
+            <div class="row spread">
+                <p id="measurement-units-help" class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.unitsHelp") }}</p>
+                <select id="measurement-units" v-model="measurementSystem" class="select compact" aria-describedby="measurement-units-help" :disabled="busy" @change="saveMeasurementSystem">
+                    <option value="metric">{{ t("dashboard.account.unitsMetric") }}</option>
+                    <option value="imperial">{{ t("dashboard.account.unitsImperial") }}</option>
+                </select>
+            </div>
         </div>
 
         <div class="card">
