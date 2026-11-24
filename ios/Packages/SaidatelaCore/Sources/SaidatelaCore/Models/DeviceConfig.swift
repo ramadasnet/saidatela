@@ -88,6 +88,7 @@ public struct DeviceConfig: Codable, Equatable, Sendable {
         try c.encode(system, forKey: .system)
         try c.encodeIfPresent(nextDns, forKey: .nextDns)
         try c.encode(schedules, forKey: .schedules)
+        try c.encode(locationSchedules, forKey: .locationSchedules)
         try c.encode(extraTimePresets, forKey: .extraTimePresets)
         try c.encodeIfPresent(bonuses, forKey: .bonuses)
     }
