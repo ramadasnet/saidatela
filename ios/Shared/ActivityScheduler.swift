@@ -42,12 +42,12 @@ final class ActivityScheduler {
     func refresh(with decision: PolicyDecision, now: Date) {
         // Each registration below touches only its own activity name.
         let activities = registeredActivities()
-        update(with: decision, force: false, activities: activities)
+        update(with: decision, force: false, activities: .some(activities))
         updateLocationBoundaries(now: now, protectionActive: decision.protection.active, activities: activities)
     }
 
     func update(with decision: PolicyDecision, force: Bool) {
-        update(with: decision, force: force, activities: registeredActivities())
+        update(with: decision, force: force, activities: nil)
     }
 
     /// Applies the monitoring plan derived from a decision, only touching DeviceActivity when something changed
@@ -55,7 +55,9 @@ final class ActivityScheduler {
     /// plus remaining allowance, so it stays put while counted usage rises and remaining falls by the same
     /// amount. Foreground time in this app is outside that counted domain and does move the thresholds,
     /// which is why a refresh after foreground usage restarts the day activity.
-    private func update(with decision: PolicyDecision, force: Bool, activities: Set<DeviceActivityName>?) {
+    /// `activities` is the registered set when the caller already fetched it; otherwise it is read only if a
+    /// registration actually needs checking.
+    private func update(with decision: PolicyDecision, force: Bool, activities prefetched: Set<DeviceActivityName>??) {
         if runsInMonitorExtension && registrationInProgress {
             log.info("Activity registration in progress in another process, monitoring left unchanged")
             return
@@ -68,17 +70,24 @@ final class ActivityScheduler {
         // Without "counted" apps no threshold event can be registered: compare against what is really
         // registered, otherwise every refresh would restart the day activity.
         let thresholds = targets.isEmpty ? [] : plan.thresholds
+        var fetched = prefetched
+        func activities() -> Set<DeviceActivityName>? {
+            if let fetched { return fetched }
+            let current = registeredActivities()
+            fetched = .some(current)
+            return current
+        }
 
         // The extension only follows plan changes (day rollover). Checking the registered activities is
         // left to the app: it is an agent call too, and would deadlock inside a callback.
-        if force || store.monitoringThresholds != thresholds || isMissing(ActivityNames.day, from: activities) {
+        if force || store.monitoringThresholds != thresholds || isMissing(ActivityNames.day, from: activities()) {
             registering {
                 startDayActivity(plan: plan, thresholds: thresholds, targets: targets, clock: clock)
             }
         }
 
         let storedWindow = store.read(TimeWindow.self, forKey: windowKey)
-        if storedWindow != plan.window || (plan.window != nil && isMissing(ActivityNames.window, from: activities)) {
+        if storedWindow != plan.window || (plan.window != nil && isMissing(ActivityNames.window, from: activities())) {
             registering {
                 startWindowActivity(plan.window, clock: clock)
             }

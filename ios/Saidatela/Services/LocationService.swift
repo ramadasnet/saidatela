@@ -34,7 +34,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     private var monitoringSignificantChanges = false
     private var monitoringEnforcement = false
     private var monitoringEnforcementWakeups = false
-    private var scheduleRegionRules: [LocationSchedule]?
+    /// Geometry of the last registered schedule regions: renaming a schedule or changing its hours keeps the geofences.
+    private var scheduleRegionGeometry: [ScheduleRegionGeometry]?
     private var enforcementTimer: Timer?
     private(set) var automaticTrackingBlocked = false
     var onAutomaticLocation: ((CLLocation) -> Void)?
@@ -136,8 +137,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         let rules = enabled && CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self)
             ? Array(locationSchedules().prefix(Self.maxScheduleRegions))
             : []
-        let rulesChanged = scheduleRegionRules != rules
-        scheduleRegionRules = rules
+        let geometry = rules.map { ScheduleRegionGeometry(id: $0.id, latitude: $0.latitude, longitude: $0.longitude, radiusMeters: $0.radiusMeters) }
+        let rulesChanged = scheduleRegionGeometry != geometry
+        scheduleRegionGeometry = geometry
         let monitored = enforcementManager.monitoredRegions.filter { $0.identifier.hasPrefix(Self.scheduleRegionPrefix) }
         let monitoredIDs = rulesChanged ? [] : Set(monitored.map(\.identifier))
         var desired: [String: CLCircularRegion] = [:]
@@ -284,7 +286,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {
-        scheduleRegionRules = nil
+        scheduleRegionGeometry = nil
         log.error("Location schedule region monitoring failed: \(error.localizedDescription)")
     }
 
@@ -311,4 +313,12 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     private static let scheduleRegionPrefix = "saidatela.schedule."
     private static let maxScheduleRegions = 20
+
+    /// What a schedule region depends on: its identifier, center and radius.
+    private struct ScheduleRegionGeometry: Equatable {
+        let id: String
+        let latitude: Double
+        let longitude: Double
+        let radiusMeters: Int
+    }
 }
