@@ -136,12 +136,14 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         let rules = enabled && CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self)
             ? Array(locationSchedules().prefix(Self.maxScheduleRegions))
             : []
-        guard scheduleRegionRules != rules else { return }
+        let rulesChanged = scheduleRegionRules != rules
         scheduleRegionRules = rules
         let monitored = enforcementManager.monitoredRegions.filter { $0.identifier.hasPrefix(Self.scheduleRegionPrefix) }
+        let monitoredIDs = rulesChanged ? [] : Set(monitored.map(\.identifier))
         var desired: [String: CLCircularRegion] = [:]
         for rule in rules {
             let identifier = Self.scheduleRegionPrefix + rule.id
+            guard !monitoredIDs.contains(identifier) else { continue }
             let center = CLLocationCoordinate2D(latitude: rule.latitude, longitude: rule.longitude)
             let radius = min(Double(rule.radiusMeters), enforcementManager.maximumRegionMonitoringDistance)
             let region = CLCircularRegion(center: center, radius: radius, identifier: identifier)
@@ -149,7 +151,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             region.notifyOnExit = true
             desired[identifier] = region
         }
-        for region in monitored {
+        for region in monitored where rulesChanged {
             guard let wanted = desired[region.identifier], let current = region as? CLCircularRegion,
                   current.center.latitude == wanted.center.latitude, current.center.longitude == wanted.center.longitude,
                   current.radius == wanted.radius else {
