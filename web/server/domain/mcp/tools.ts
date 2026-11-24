@@ -194,7 +194,7 @@ export const mcpTools: McpToolDefinition[] = [
     {
         name: "update_child_config",
         description:
-            "Change a child's screen time rules. config is a patch: each section you pass replaces that section, sections you omit stay unchanged. Use it to set daily limits per weekday, allowed hours, per app policies (allow_always to unblock or keep an app open, block to forbid it), Settings and store blocks, schedules, holiday mode, privacyMode (true disables automatic location and non-critical timeline events) and time bonuses (bonuses: count per week or month, minutes each and maxPerDay; null removes them). Custom schedules require a plan that includes them.",
+            "Change a child's screen time rules. config is a patch: each section you pass replaces that section, sections you omit stay unchanged. Use it to set daily limits per weekday, allowed hours, per app policies (allow_always to unblock or keep an app open, block to forbid it), Settings and store blocks, schedules, locationSchedules (Max only, Android and iOS, radius in metres), holiday mode, privacyMode (true disables automatic location and non-critical timeline events) and time bonuses (bonuses: count per week or month, minutes each and maxPerDay; null removes them). Custom schedules require a plan that includes them.",
         inputSchema: {
             ...objectSchema,
             properties: {

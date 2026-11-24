@@ -33,14 +33,21 @@ final class ShieldApplier {
             store.shield.applicationCategories = explicitCategories.isEmpty ? nil : .specific(explicitCategories)
             store.shield.webDomains = explicitWeb.isEmpty ? nil : explicitWeb
             store.shield.webDomainCategories = nil
-        case .all(let exempt):
+        case .all(let exempt), .allExceptIntersection(let exempt):
             // Exempt tokens that are also explicitly blocked stay blocked (block policy has precedence).
-            let exemptApps = selections.applicationTokens(for: exempt).subtracting(explicitApps)
-            let exemptWeb = selections.webDomainTokens(for: exempt).subtracting(explicitWeb)
+            let exemptApps: Set<ApplicationToken>
+            let exemptWeb: Set<WebDomainToken>
+            if case .allExceptIntersection = plan.categories, let first = exempt.first {
+                exemptApps = exempt.dropFirst().reduce(selections.applicationTokens(for: [first])) { $0.intersection(selections.applicationTokens(for: [$1])) }
+                exemptWeb = exempt.dropFirst().reduce(selections.webDomainTokens(for: [first])) { $0.intersection(selections.webDomainTokens(for: [$1])) }
+            } else {
+                exemptApps = selections.applicationTokens(for: exempt)
+                exemptWeb = selections.webDomainTokens(for: exempt)
+            }
             store.shield.applications = explicitApps.isEmpty ? nil : explicitApps
-            store.shield.applicationCategories = .all(except: exemptApps)
+            store.shield.applicationCategories = .all(except: exemptApps.subtracting(explicitApps))
             store.shield.webDomains = explicitWeb.isEmpty ? nil : explicitWeb
-            store.shield.webDomainCategories = .all(except: exemptWeb)
+            store.shield.webDomainCategories = .all(except: exemptWeb.subtracting(explicitWeb))
         }
 
         // App Store block: rating 0 hides every app and IAP are denied.

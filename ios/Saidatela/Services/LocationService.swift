@@ -20,27 +20,37 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     private let manager = CLLocationManager()
+    private let enforcementManager = CLLocationManager()
     private let settings: AppSettings
     private let autoTrackingAllowed: () -> Bool
+    private let enforcementTrackingAllowed: () -> Bool
     private let log = CoreLog(category: "Location")
     private var continuation: CheckedContinuation<CLLocation, Error>?
     /// Callers waiting for the answer to the "when in use" prompt (repeated taps share one prompt).
     private var authorizationContinuations: [CheckedContinuation<CLAuthorizationStatus, Never>] = []
     private var timeoutTask: Task<Void, Never>?
     private var monitoringSignificantChanges = false
+    private var monitoringEnforcement = false
     private(set) var automaticTrackingBlocked = false
     var onAutomaticLocation: ((CLLocation) -> Void)?
+    var onEnforcementLocation: ((LocationFix?) -> Void)?
 
     // MARK: - Init
 
-    init(settings: AppSettings, autoTrackingAllowed: @escaping () -> Bool) {
+    init(settings: AppSettings, autoTrackingAllowed: @escaping () -> Bool, enforcementTrackingAllowed: @escaping () -> Bool) {
         self.settings = settings
         self.autoTrackingAllowed = autoTrackingAllowed
+        self.enforcementTrackingAllowed = enforcementTrackingAllowed
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         manager.distanceFilter = 100
         manager.pausesLocationUpdatesAutomatically = true
+        enforcementManager.delegate = self
+        enforcementManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        enforcementManager.distanceFilter = kCLDistanceFilterNone
+        enforcementManager.pausesLocationUpdatesAutomatically = false
+        enforcementManager.allowsBackgroundLocationUpdates = true
     }
 
     // MARK: - Permissions
@@ -67,6 +77,21 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             manager.stopMonitoringSignificantLocationChanges()
             monitoringSignificantChanges = false
             log.info("Stopped automatic location monitoring")
+        }
+        reconcileEnforcementTracking()
+    }
+
+    private func reconcileEnforcementTracking() {
+        let shouldMonitor = enforcementTrackingAllowed() && authorizationStatus == .authorizedAlways && enforcementManager.accuracyAuthorization == .fullAccuracy
+        if shouldMonitor && !monitoringEnforcement {
+            monitoringEnforcement = true
+            enforcementManager.startUpdatingLocation()
+        } else if !shouldMonitor && monitoringEnforcement {
+            monitoringEnforcement = false
+            enforcementManager.stopUpdatingLocation()
+            onEnforcementLocation?(nil)
+        } else if !shouldMonitor {
+            onEnforcementLocation?(nil)
         }
     }
 
@@ -163,6 +188,11 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
+        if manager === enforcementManager {
+            guard monitoringEnforcement && enforcementTrackingAllowed() else { return }
+            onEnforcementLocation?(LocationFix(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, accuracyMeters: location.horizontalAccuracy, at: location.timestamp))
+            return
+        }
         if continuation != nil {
             Task { @MainActor in finish(.success(location)) }
         } else {
@@ -171,6 +201,10 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        if manager === enforcementManager {
+            onEnforcementLocation?(nil)
+            return
+        }
         let mapped: LocationError = (error as? CLError)?.code == .denied ? .denied : .unavailable(error.localizedDescription)
         Task { @MainActor in finish(.failure(mapped)) }
     }

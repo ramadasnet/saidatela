@@ -37,6 +37,7 @@ export default {
         childLimit: {one: "Your {plan} plan allows {count} child. Upgrade to add more.", other: "Your {plan} plan allows {count} children. Upgrade to add more."},
         deviceLimit: {one: "Your {plan} plan allows {count} device per child. Upgrade to add more.", other: "Your {plan} plan allows {count} devices per child. Upgrade to add more."},
         schedulesRequirePlan: "Custom schedules require the Plus or Max plan",
+        locationSchedulesRequirePlan: "Location schedules require the Max plan",
         extraTimePreset: "Extra time must be one of {presets} minutes",
         bonusesDisabled: "This child has no time bonuses",
         bonusesUsedUpWeek: "All time bonuses of this week are used",

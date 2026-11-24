@@ -6,12 +6,14 @@ public struct PolicyInput: Sendable {
     public var usage: UsageLedger
     public var localProtection: LocalProtectionOverride?
     public var now: Date
+    public var locationFix: LocationFix?
 
-    public init(state: DeviceState, usage: UsageLedger, localProtection: LocalProtectionOverride? = nil, now: Date = Date()) {
+    public init(state: DeviceState, usage: UsageLedger, localProtection: LocalProtectionOverride? = nil, now: Date = Date(), locationFix: LocationFix? = nil) {
         self.state = state
         self.usage = usage
         self.localProtection = localProtection
         self.now = now
+        self.locationFix = locationFix
     }
 }
 
@@ -84,8 +86,12 @@ public enum PolicyEngine {
         let blockAll = active.first { $0.action == .blockAll }
         let allowOnly = active.first { $0.action == .allowOnly }
         let activeSchedule = blockAll ?? allowOnly
+        let locationRules = allowAllApps ? [] : state.config.locationSchedules.filter { $0.isActive(at: now, clock: clock) }
+        let locationBlock = locationRules.first {
+            state.config.privacyMode || input.locationFix?.isInside($0, now: now) != true
+        }
 
-        let plan = makePlan(state: state, protection: protection, insideWindow: insideWindow, blockAll: blockAll, allowOnly: allowOnly, remaining: remaining, allowAllApps: allowAllApps)
+        let plan = makePlan(state: state, protection: protection, insideWindow: insideWindow, blockAll: blockAll, allowOnly: allowOnly, locationBlock: locationBlock, locationRuleActive: !locationRules.isEmpty, remaining: remaining, allowAllApps: allowAllApps)
 
         return PolicyDecision(plan: plan, protection: protection, date: date, rules: rules, usage: usage, remainingSeconds: remaining, insideWindow: insideWindow, secondsUntilWindowEnd: untilEnd, activeSchedule: activeSchedule)
     }
@@ -93,7 +99,7 @@ public enum PolicyEngine {
     // MARK: - Plan
 
     /// Applies the precedence list to produce the shield plan.
-    private static func makePlan(state: DeviceState, protection: ProtectionStatus, insideWindow: Bool, blockAll: Schedule?, allowOnly: Schedule?, remaining: Int?, allowAllApps: Bool) -> ShieldPlan {
+    private static func makePlan(state: DeviceState, protection: ProtectionStatus, insideWindow: Bool, blockAll: Schedule?, allowOnly: Schedule?, locationBlock: LocationSchedule?, locationRuleActive: Bool, remaining: Int?, allowAllApps: Bool) -> ShieldPlan {
         // The plan does not cover this device: nothing is enforced, local selections included.
         guard state.restricted else { return .clear }
 
@@ -117,13 +123,20 @@ public enum PolicyEngine {
         // 4. `block` policy apps are shielded from here on, whatever else applies.
         let blocked: [SelectionKey] = allowAllApps ? [] : [.blocked]
 
-        // 5. allow_only schedule → everything except the schedule's apps.
+        let timeUp = remaining.map { $0 <= 0 } ?? false
+        // 5. allow_only schedule → everything except the schedule's apps, further limited by a location rule.
         if let schedule = allowOnly {
-            return ShieldPlan(categories: .all(except: [.schedule(id: schedule.id)]), applications: blocked, reason: .schedule(name: schedule.name), storeBlocked: storeBlocked, tamperProtection: true)
+            let categories: ShieldPlan.Categories = locationBlock != nil || (locationRuleActive && timeUp) ? .allExceptIntersection([.schedule(id: schedule.id), .allowAlways]) : .all(except: [.schedule(id: schedule.id)])
+            let reason: BlockReason = locationRuleActive && locationBlock == nil && timeUp ? .timeUp : .schedule(name: schedule.name)
+            return ShieldPlan(categories: categories, applications: blocked, reason: reason, storeBlocked: storeBlocked, tamperProtection: true)
+        }
+
+        if let schedule = locationBlock {
+            return ShieldPlan(categories: .all(except: [.allowAlways]), applications: blocked, reason: .schedule(name: schedule.name), storeBlocked: storeBlocked, tamperProtection: true)
         }
 
         // 7. Allowance exhausted → everything except allow_always.
-        if let remaining = remaining, remaining <= 0 {
+        if timeUp {
             return ShieldPlan(categories: .all(except: [.allowAlways]), applications: blocked, reason: .timeUp, storeBlocked: storeBlocked, tamperProtection: true)
         }
 

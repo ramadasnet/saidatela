@@ -39,6 +39,7 @@ const server: Messages["server"] = {
         childLimit: {one: "Seu plano {plan} permite {count} filho. Faça upgrade para adicionar mais.", other: "Seu plano {plan} permite {count} filhos. Faça upgrade para adicionar mais."},
         deviceLimit: {one: "Seu plano {plan} permite {count} dispositivo por filho. Faça upgrade para adicionar mais.", other: "Seu plano {plan} permite {count} dispositivos por filho. Faça upgrade para adicionar mais."},
         schedulesRequirePlan: "Horários personalizados exigem o plano Plus ou Max",
+        locationSchedulesRequirePlan: "Horários por localização exigem o plano Max",
         extraTimePreset: "O tempo extra deve ser de {presets} minutos",
         bonusesDisabled: "Esta criança não tem bônus de tempo",
         bonusesUsedUpWeek: "Todos os bônus de tempo desta semana já foram usados",

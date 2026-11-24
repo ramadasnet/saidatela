@@ -133,7 +133,10 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
 
         <AppPoliciesEditor v-else-if="tab === 'apps'" :key="child.id" :child="child" />
-        <SchedulesEditor v-else-if="tab === 'schedules' && family" :key="child.id" :child="child" :limits="family.limits" />
+        <div v-else-if="tab === 'schedules' && family" class="stack">
+            <SchedulesEditor :key="child.id" :child="child" :limits="family.limits" />
+            <LocationSchedulesEditor :key="`location-${child.id}`" :child="child" :max="family.plan === 'max'" />
+        </div>
         <HolidayEditor v-else-if="tab === 'holiday'" :key="child.id" :child="child" />
 
         <div v-else-if="tab === 'devices'" class="stack" style="gap: 20px">

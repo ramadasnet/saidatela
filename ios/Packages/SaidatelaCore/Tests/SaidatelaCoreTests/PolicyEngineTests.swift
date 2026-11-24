@@ -3,6 +3,39 @@ import XCTest
 
 /// Enforcement precedence from docs/device-api.md.
 final class PolicyEngineTests: XCTestCase {
+    func testLocationWindowFailsClosedWithoutUsableFixAndPreservesAllowance() throws {
+        var state = try Fixtures.state()
+        let rule = LocationSchedule(id: "geo", name: "Guitar", days: [.wed], start: ClockTime(hour: 12, minute: 0), end: ClockTime(hour: 13, minute: 0), latitude: 52.5, longitude: 13.4, radiusMeters: 150)
+        state.config.locationSchedules = [rule]
+        let now = Fixtures.berlin("12:30")
+        let inside = LocationFix(latitude: 52.5, longitude: 13.4, accuracyMeters: 10, at: now)
+        func plan(_ fix: LocationFix?, used: Int = 0) -> ShieldPlan {
+            PolicyEngine.evaluate(PolicyInput(state: state, usage: Fixtures.ledger(for: state).adding(seconds: used), now: now, locationFix: fix)).plan
+        }
+        XCTAssertEqual(plan(nil).categories, .all(except: [.allowAlways]))
+        XCTAssertEqual(plan(LocationFix(latitude: 52.5, longitude: 13.4, accuracyMeters: 100, at: now)).reason, .schedule(name: "Guitar"))
+        XCTAssertEqual(plan(LocationFix(latitude: 52.5, longitude: 13.4, accuracyMeters: 10, at: now.addingTimeInterval(-60))).reason, .schedule(name: "Guitar"))
+        XCTAssertEqual(plan(inside).categories, .none)
+        XCTAssertEqual(plan(inside, used: 7200).reason, .timeUp)
+        state.config.privacyMode = true
+        XCTAssertEqual(plan(inside).reason, .schedule(name: "Guitar"))
+
+        state.config.privacyMode = false
+        state.config.schedules[0].start = rule.start
+        XCTAssertEqual(plan(inside).categories, .all(except: [.schedule(id: "sch_1")]))
+        XCTAssertEqual(plan(inside, used: 7200).categories, .allExceptIntersection([.schedule(id: "sch_1"), .allowAlways]))
+        XCTAssertEqual(plan(nil).categories, .allExceptIntersection([.schedule(id: "sch_1"), .allowAlways]))
+    }
+
+    func testLocationWindowUsesTheStartingWeekdayAcrossMidnight() {
+        let clock = FamilyClock(identifier: "Europe/Berlin")
+        let rule = LocationSchedule(id: "geo", name: "Overnight", days: [.wed], start: ClockTime(hour: 23, minute: 50), end: ClockTime(hour: 0, minute: 10), latitude: 52.5, longitude: 13.4, radiusMeters: 150)
+        let start = Fixtures.berlin("23:50")
+        let end = start.addingTimeInterval(20 * 60)
+        XCTAssertTrue(rule.isActive(at: start.addingTimeInterval(19 * 60), clock: clock))
+        XCTAssertFalse(rule.isActive(at: end, clock: clock))
+        XCTAssertEqual(rule.upcomingBoundaries(after: start, clock: clock).first, end)
+    }
     private func decide(_ state: DeviceState, at time: String, date: String = "2026-09-16", used: Int = 0, local: LocalProtectionOverride? = nil) -> PolicyDecision {
         let ledger = Fixtures.ledger(for: state, used: used)
         return PolicyEngine.evaluate(PolicyInput(state: state, usage: ledger, localProtection: local, now: Fixtures.berlin(date, time)))

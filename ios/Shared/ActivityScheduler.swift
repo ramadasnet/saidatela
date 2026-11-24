@@ -23,6 +23,7 @@ final class ActivityScheduler {
     private let log = CoreLog(category: "Activity")
     private let windowKey = "saidatela.monitoringWindow"
     private let registrationKey = "saidatela.activityRegistrationStartedAt"
+    private let locationBoundariesKey = "saidatela.locationBoundaries"
     /// True in the DeviceActivityMonitor extension, where DeviceActivity must not be called re-entrantly.
     private let runsInMonitorExtension: Bool
 
@@ -123,6 +124,59 @@ final class ActivityScheduler {
         }
     }
 
+    /// Keep the next two boundaries armed: each uses a separate start callback, even for windows shorter
+    /// than the 15-minute minimum interval. A third slot rechecks an in-range fix before trusting it again.
+    func updateLocationBoundaries(now: Date, protectionActive: Bool) {
+        if runsInMonitorExtension && registrationInProgress { return }
+        let store = container.store
+        guard let state = store.deviceState else { return }
+        let clock = container.familyClock
+        let rules = state.restricted ? state.config.locationSchedules : []
+        let stored = store.read([String: Date].self, forKey: locationBoundariesKey) ?? [:]
+        let boundaries = rules.flatMap { $0.upcomingBoundaries(after: now, clock: clock) }
+        var pending = Array(Set(boundaries).sorted().prefix(2))
+        var desired: [String: Date] = [:]
+        let boundaryNames = ["saidatela.location.0", "saidatela.location.1"]
+        for name in boundaryNames {
+            if let date = stored[name], let index = pending.firstIndex(of: date) {
+                desired[name] = pending.remove(at: index)
+            }
+        }
+        for name in boundaryNames where desired[name] == nil && !pending.isEmpty {
+            desired[name] = pending.removeFirst()
+        }
+        let expiryName = "saidatela.location.expiry"
+        let active = rules.filter { $0.isActive(at: now, clock: clock) }
+        if protectionActive, !state.config.privacyMode, state.allowAllAppsUntil.map({ $0 <= now }) ?? true,
+           !active.isEmpty, let fix = store.enforcementLocation, active.allSatisfy({ fix.isInside($0, now: now) }) {
+            let expiry = stored[expiryName].flatMap { now < $0 && $0 <= fix.expiresAt ? $0 : nil } ?? fix.expiresAt
+            // Round up: the callback must not see a still-valid fix after fullComponents truncates seconds.
+            desired[expiryName] = Date(timeIntervalSince1970: ceil(expiry.timeIntervalSince1970))
+        }
+        for name in boundaryNames + [expiryName] {
+            guard stored[name] != desired[name] || (!runsInMonitorExtension && desired[name] != nil && !isMonitoring(name)) else { continue }
+            registering {
+                let activity = DeviceActivityName(name)
+                var registered = store.read([String: Date].self, forKey: locationBoundariesKey) ?? [:]
+                registered[name] = desired[name]
+                store.write(registered, forKey: locationBoundariesKey)
+                guard let start = desired[name] else {
+                    center.stopMonitoring([activity])
+                    return
+                }
+                let end = start.addingTimeInterval(16 * 60)
+                let schedule = DeviceActivitySchedule(intervalStart: clock.fullComponents(start), intervalEnd: clock.fullComponents(end), repeats: false)
+                do {
+                    try center.startMonitoring(activity, during: schedule)
+                } catch {
+                    registered.removeValue(forKey: name)
+                    store.write(registered, forKey: locationBoundariesKey)
+                    log.error("Could not schedule location policy recheck: \(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
     // MARK: - Re-activation
 
     /// One-shot interval starting at `date` so the monitor extension re-applies shields when a pause ends.
@@ -153,6 +207,7 @@ final class ActivityScheduler {
         center.stopMonitoring()
         container.store.monitoringThresholds = nil
         container.store.write(Optional<TimeWindow>.none, forKey: windowKey)
+        container.store.write(Optional<[String: Date]>.none, forKey: locationBoundariesKey)
         log.info("All activities stopped")
     }
 

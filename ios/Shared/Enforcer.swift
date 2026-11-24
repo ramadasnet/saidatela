@@ -38,7 +38,7 @@ final class Enforcer {
 
         let clock = FamilyClock(identifier: state.timezone)
         let ledger = store.usageLedger ?? UsageLedger(date: clock.localDate(now))
-        let input = PolicyInput(state: state, usage: ledger, localProtection: store.localProtection, now: now)
+        let input = PolicyInput(state: state, usage: ledger, localProtection: store.localProtection, now: now, locationFix: store.enforcementLocation)
         let decision = PolicyEngine.evaluate(input)
 
         // Persist the rolled over ledger so every process shares the same day counter.
@@ -81,6 +81,7 @@ final class Enforcer {
     func refreshPlan(now: Date = Date()) -> PolicyDecision? {
         guard let decision = enforce(now: now) else { return nil }
         scheduler?.update(with: decision)
+        scheduler?.updateLocationBoundaries(now: now, protectionActive: decision.protection.active)
         let alerts = NotificationPlanner.windowAlerts(decision: decision, clock: container.familyClock, now: now)
         if alerts != scheduledWindowAlerts {
             scheduledWindowAlerts = alerts

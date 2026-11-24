@@ -30,6 +30,7 @@ import net.ramadasnet.saidatela.data.api.DeviceApi
 import net.ramadasnet.saidatela.data.model.LocationRequest
 import net.ramadasnet.saidatela.data.store.AutoLocationFix
 import net.ramadasnet.saidatela.data.store.QueueStore
+import net.ramadasnet.saidatela.domain.LocationFix
 
 /** Reports manual fixes and manages balanced-power automatic updates while the monitor service is alive. */
 class LocationReporter(
@@ -48,6 +49,11 @@ class LocationReporter(
     @Volatile
     private var autoBlocked = false
     private val autoMutex = Mutex()
+    private var enforcementCallback: LocationCallback? = null
+    @Volatile
+    private var latestEnforcementFix: LocationFix? = null
+    val enforcementFix: LocationFix?
+        get() = latestEnforcementFix?.takeIf { permissions.hasFineLocation() && permissions.hasBackgroundLocation() }
 
     private val autoCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -55,6 +61,32 @@ class LocationReporter(
             // A batch can hold several fixes; only the newest one is worth reporting.
             val location = result.lastLocation ?: return
             scope.launch { reportAuto(location) }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun syncEnforcementTracking(enabled: Boolean) {
+        if (!enabled || !permissions.hasFineLocation() || !permissions.hasBackgroundLocation()) {
+            enforcementCallback?.let { client.removeLocationUpdates(it) }
+            enforcementCallback = null
+            latestEnforcementFix = null
+            return
+        }
+        if (enforcementCallback != null) return
+        val callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                if (enforcementCallback !== this) return
+                val fix = result.lastLocation ?: return
+                latestEnforcementFix = if (fix.hasAccuracy()) LocationFix(fix.latitude, fix.longitude, fix.accuracy.toDouble(), Instant.ofEpochMilli(fix.time)) else null
+            }
+        }
+        enforcementCallback = callback
+        val request = FusedLocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L).setMaxUpdateAgeMillis(0).build()
+        client.requestLocationUpdates(request, callback, Looper.getMainLooper()).addOnFailureListener {
+            if (enforcementCallback === callback) {
+                enforcementCallback = null
+                latestEnforcementFix = null
+            }
         }
     }
 
