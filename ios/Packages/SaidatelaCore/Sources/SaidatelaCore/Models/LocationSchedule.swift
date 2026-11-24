@@ -51,8 +51,20 @@ public struct LocationSchedule: Codable, Equatable, Sendable {
             let day = clock.localDate(today, adding: offset)
             guard days.contains(clock.weekday(of: day)), start != end else { return nil }
             let endDay = end > start ? day : clock.localDate(day, adding: 1)
-            return (clock.date(on: day, at: start), clock.date(on: endDay, at: end))
+            return (Self.boundary(on: day, at: start, clock: clock), Self.boundary(on: endDay, at: end, clock: clock))
         }
+    }
+
+    /// Instant a clock time is reached on a local date. When the time falls in a skipped hour (spring clock change)
+    /// the boundary is the transition itself, the first instant whose local time is past it, which is also when
+    /// `isActive` flips; the calendar would otherwise move it forward by the length of the gap.
+    static func boundary(on day: LocalDate, at time: ClockTime, clock: FamilyClock) -> Date? {
+        guard let date = clock.date(on: day, at: time) else { return nil }
+        let overshoot = clock.secondsSinceMidnight(date) - time.secondsSinceMidnight
+        guard clock.localDate(date) == day, overshoot > 0,
+              let transition = clock.timeZone.nextDaylightSavingTimeTransition(after: date.addingTimeInterval(-Double(overshoot) - 1)),
+              transition <= date else { return date }
+        return transition
     }
 }
 

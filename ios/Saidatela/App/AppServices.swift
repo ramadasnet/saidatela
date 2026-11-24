@@ -46,6 +46,9 @@ final class AppServices {
                 let clock = FamilyClock(identifier: state.timezone)
                 let windows = state.config.locationSchedules.map { $0.trackingState(at: now, clock: clock, leadIn: 60) }
                 return (true, windows.contains { $0.active }, windows.compactMap { $0.nextCheck }.min())
+            },
+            locationSchedules: { [weak container] in
+                container?.store.deviceState?.config.locationSchedules ?? []
             }
         )
         nextDns = NextDnsService(container: container)
