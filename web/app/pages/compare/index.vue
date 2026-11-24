@@ -28,30 +28,32 @@ useSeoMeta({title: () => t("site.compare.seoTitle"), description: () => t("site.
             </NuxtLink>
         </div>
         <h2 class="compare-section-title">{{ t("site.compare.tableTitle") }}</h2>
-        <table class="compare compare-stacked">
-            <thead>
-                <tr>
-                    <th>{{ t("site.compare.feature") }}</th>
-                    <th class="compare-own">{{ app }}</th>
-                    <th v-for="competitor in competitors" :key="competitor.slug">{{ competitor.name }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="row in comparisonRows" :key="row">
-                    <td>
-                        <strong>{{ t(`site.compare.rows.${row}`) }}</strong>
-                    </td>
-                    <td class="compare-own">
-                        <span class="platform-label">{{ app }}</span>
-                        <SupportBadge :support="saidatelaSupport[row]" />
-                    </td>
-                    <td v-for="competitor in competitors" :key="competitor.slug">
-                        <span class="platform-label">{{ competitor.name }}</span>
-                        <SupportBadge :support="competitor.support[row]" />
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        <div class="compare-scroll">
+            <table class="compare compare-stacked compare-matrix">
+                <thead>
+                    <tr>
+                        <th>{{ t("site.compare.feature") }}</th>
+                        <th class="compare-own">{{ app }}</th>
+                        <th v-for="competitor in competitors" :key="competitor.slug">{{ competitor.name }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="row in comparisonRows" :key="row">
+                        <td>
+                            <strong>{{ t(`site.compare.rows.${row}`) }}</strong>
+                        </td>
+                        <td class="compare-own">
+                            <span class="platform-label">{{ app }}</span>
+                            <SupportBadge :support="saidatelaSupport[row]" />
+                        </td>
+                        <td v-for="competitor in competitors" :key="competitor.slug">
+                            <span class="platform-label">{{ competitor.name }}</span>
+                            <SupportBadge :support="competitor.support[row]" />
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
         <div class="form-actions" style="margin-top: 32px">
             <NuxtLink class="button button-primary button-large" to="/login">{{ t("site.compare.startFree") }} <ArrowRight class="arrow" :size="17" /></NuxtLink>
             <NuxtLink class="button button-large" to="/features">{{ t("site.compare.seeFeatures") }}</NuxtLink>

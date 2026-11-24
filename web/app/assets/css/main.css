@@ -1806,6 +1806,13 @@ main {
         gap: 6px;
     }
 }
+.compare-scroll {
+    overflow-x: auto;
+}
+.compare-matrix th,
+.compare-matrix td {
+    padding: 14px 10px;
+}
 .compare-section-title {
     font-size: clamp(1.4rem, 2.6vw, 1.9rem);
     margin: 48px 0 18px;
