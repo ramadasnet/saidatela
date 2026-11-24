@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.R
+import net.ramadasnet.saidatela.service.MonitorService
 import net.ramadasnet.saidatela.system.PermissionId
 import net.ramadasnet.saidatela.system.PermissionKind
 import net.ramadasnet.saidatela.system.PermissionStatus
@@ -89,6 +90,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     fun refresh() {
         items = checker.all(nextDnsEnabled)
         AppGraph.enforcement.refreshPermissions()
+        MonitorService.refreshNotification(context)
         val missing = items.filter { !it.granted }.map { it.id.wireId }
         if (missing != reportedMissing) {
             reportedMissing = missing

@@ -45,7 +45,7 @@ class MonitorService : LifecycleService() {
     private var heartbeatJob: Job? = null
     private var lastHeartbeatTick = 0L
     private var lastPermissionCheck = 0L
-    private var notifiedProtectionActive: Boolean? = null
+    private val foregroundNotification = ForegroundNotificationDeduper()
 
     /** Screen on / off and package change broadcasts. */
     private val receiver = object : BroadcastReceiver() {
@@ -117,8 +117,9 @@ class MonitorService : LifecycleService() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_HEARTBEAT) {
-            lifecycleScope.launch { graph.sync.heartbeat("request") }
+        when (intent?.action) {
+            ACTION_HEARTBEAT -> lifecycleScope.launch { graph.sync.heartbeat("request") }
+            ACTION_REFRESH_NOTIFICATION -> startAsForeground()
         }
         return START_STICKY
     }
@@ -136,15 +137,15 @@ class MonitorService : LifecycleService() {
 
     /** Promotes the service to foreground with the persistent notification. */
     private fun startAsForeground(protectionActive: Boolean = graph.stateStore.current?.protection?.active ?: true) {
-        if (notifiedProtectionActive == protectionActive) return
-        val notification = graph.notifications.monitorNotification(protectionActive)
         try {
-            if (Build.VERSION.SDK_INT >= 34) {
-                ServiceCompat.startForeground(this, ChildNotifications.ID_MONITOR, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-            } else {
-                startForeground(ChildNotifications.ID_MONITOR, notification)
+            foregroundNotification.postIfChanged(protectionActive, graph.permissions.areNotificationsEnabled()) {
+                val notification = graph.notifications.monitorNotification(protectionActive)
+                if (Build.VERSION.SDK_INT >= 34) {
+                    ServiceCompat.startForeground(this, ChildNotifications.ID_MONITOR, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                } else {
+                    startForeground(ChildNotifications.ID_MONITOR, notification)
+                }
             }
-            notifiedProtectionActive = protectionActive
         } catch (error: Exception) {
             Log.w(TAG, "startForeground failed: ${error.message}")
         }
@@ -327,12 +328,17 @@ class MonitorService : LifecycleService() {
         private const val TAG = "MonitorService"
         private const val TICK_MILLIS = 1_000L
         private const val PERMISSION_CHECK_MILLIS = 60_000L
+        private const val ACTION_REFRESH_NOTIFICATION = "net.ramadasnet.saidatela.action.REFRESH_NOTIFICATION"
         const val ACTION_HEARTBEAT = "net.ramadasnet.saidatela.action.HEARTBEAT"
 
         /** Starts the service in the foreground (no-op when not paired). */
-        fun start(context: Context) {
+        fun start(context: Context) = start(context, null)
+
+        fun refreshNotification(context: Context) = start(context, ACTION_REFRESH_NOTIFICATION)
+
+        private fun start(context: Context, action: String?) {
             if (!AppGraph.secureStore.isPaired) return
-            val intent = Intent(context, MonitorService::class.java)
+            val intent = Intent(context, MonitorService::class.java).setAction(action)
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (error: Exception) {
@@ -351,5 +357,16 @@ class MonitorService : LifecycleService() {
                 Log.d(TAG, "Heartbeat request failed: ${error.message}")
             }
         }
+    }
+}
+
+internal class ForegroundNotificationDeduper {
+    private var lastPosted: Pair<Boolean, Boolean>? = null
+
+    fun postIfChanged(protectionActive: Boolean, notificationsEnabled: Boolean, post: () -> Unit) {
+        val key = protectionActive to notificationsEnabled
+        if (key == lastPosted) return
+        post()
+        lastPosted = key
     }
 }
