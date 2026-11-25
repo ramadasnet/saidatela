@@ -19,6 +19,10 @@
                         <NuxtLink to="/login">{{ t("site.nav.login") }}</NuxtLink>
                     </nav>
                 </div>
+                <nav class="footer-compare" :aria-label="t('site.compare.footerNavigation')">
+                    <NuxtLink class="footer-compare-label" to="/compare">{{ t("site.compare.footerLabel", {app: config.public.appName}) }}</NuxtLink>
+                    <NuxtLink v-for="competitor in competitors" :key="competitor.slug" :to="`/compare/${competitor.slug}`">{{ competitor.name }}</NuxtLink>
+                </nav>
                 <div class="footer-base">
                     <span>© {{ new Date().getFullYear() }} {{ config.public.appName }}</span>
                     <a :href="`mailto:${config.public.supportEmail}`">{{ config.public.supportEmail }}</a>
@@ -30,6 +34,8 @@
 </template>
 
 <script setup lang="ts">
+import {competitors} from "~~/shared/competitors"
+
 const config = useRuntimeConfig()
 const {t} = useI18n()
 </script>

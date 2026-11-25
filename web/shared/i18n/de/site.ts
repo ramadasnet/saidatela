@@ -174,6 +174,115 @@ const site: Messages["site"] = {
             mcp: {name: "MCP-Server", description: "Steuere die Geräte deiner Kinder direkt über ChatGPT, Claude, Grok Bot und andere KI-Assistenten."}
         }
     },
+    compare: {
+        seoTitle: "Kindersicherungs-Apps im Vergleich",
+        seoDescription: "So schneidet Saidatela im Vergleich mit Google Family Link, Microsoft Family Safety, Qustodio, Bark und Norton Family ab.",
+        eyebrow: "Vergleich",
+        titleLead: "{app} im Vergleich",
+        titleEmphasis: "mit anderen Kindersicherungen.",
+        intro: "Die meisten Familien starten mit dem, was auf dem Handy oder Computer schon dabei ist, und stoßen an Grenzen, sobald die Kinder mehr als ein Gerät haben. So schneidet {app} im Vergleich mit den beliebtesten Kindersicherungs-Apps ab.",
+        footerLabel: "{app} im Vergleich mit",
+        footerNavigation: "Vergleiche",
+        vsLead: "{app} vs.",
+        feature: "Funktion",
+        price: "Preis",
+        saidatelaPrice: "Kostenlos für 1 Kind und 1 Gerät. Plus für {plus} oder Max für {max} pro Jahr.",
+        readMore: "Zum Vergleich",
+        whyTitle: "Warum sich Familien für {app} entscheiden",
+        tableTitle: "Direkt verglichen",
+        moreTitle: "Weitere Vergleiche",
+        allComparisons: "Alle Vergleiche",
+        startFree: "Kostenlos starten",
+        seeFeatures: "Alle Funktionen ansehen",
+        disclaimer: "Die Angaben zu anderen Anbietern stammen von deren öffentlichen Websites und Hilfeseiten, Stand November 2026, und können sich ändern. Produktnamen sind Marken ihrer jeweiligen Inhaber.",
+        rows: {
+            bonuses: "Zeitboni, die das Kind ohne Nachfrage nutzt",
+            locationSchedules: "Standortbasierte Zeitpläne: Nutzung nur im gewählten Bereich",
+            android: "Android-Smartphones und -Tablets",
+            ios: "iPhone und iPad",
+            windows: "Windows-Computer",
+            macos: "Mac-Computer",
+            openSource: "Open Source, selbst hostbar",
+            mcp: "Steuerung über KI-Assistenten (MCP)"
+        },
+        saidatelaNotes: {locationSchedules: "Max-Tarif, auf Android und iOS."},
+        competitors: {
+            familyLink: {
+                summary: "Kostenlos, aber die Aufsicht funktioniert nur auf Android-Geräten, Chromebooks und Fitbit.",
+                intro: "Google Family Link ist kostenlos und in Android integriert, deshalb nutzen es viele Familien. Es endet aber bei Googles eigenen Geräten: iPhones, iPads und Computer außer Chromebooks lassen sich nicht beaufsichtigen. {app} wendet dieselben Regeln auf Android, iOS, Windows und macOS an.",
+                price: "Kostenlos",
+                notes: {
+                    bonuses: "Kinder können um mehr Zeit bitten, ein Elternteil muss jede Anfrage bestätigen.",
+                    locationSchedules: "Nur Standortbenachrichtigungen, keine Regeln abhängig davon, wo dein Kind ist.",
+                    ios: "iPhones und iPads lassen sich nicht beaufsichtigen. Es gelten nur einige Einstellungen des Google-Kontos.",
+                    windows: "Nur Chromebooks lassen sich beaufsichtigen, andere Computer nicht.",
+                    macos: "Nur Chromebooks lassen sich beaufsichtigen, andere Computer nicht."
+                },
+                reasons: {
+                    devices: {title: "Jedes Gerät, nicht nur Android", text: "Kinder bleiben selten bei einer Plattform. {app} wendet dieselben Regeln auf das iPad von Oma, den Windows-Laptop für die Schule und den Familien-Mac an."},
+                    budget: {title: "Ein Zeitbudget für alle Geräte", text: "{app} zählt die Bildschirmzeit pro Kind, nicht pro Gerät. Der Wechsel vom Handy zum Tablet setzt die Uhr nicht zurück."},
+                    accounts: {title: "Kein Google-Konto für dein Kind", text: "Kinder sind Profile in deiner Familie, Geräte werden mit einem Kopplungscode verbunden. Du meldest dich mit Google, Microsoft, Apple oder einem E-Mail-Link an."}
+                }
+            },
+            familySafety: {
+                summary: "Stark auf Windows und Xbox, aber die Bildschirmzeitlimits greifen nicht auf iPhones, iPads oder Macs.",
+                intro: "Microsoft Family Safety ist kostenlos und funktioniert gut auf Windows-PCs und Xbox-Konsolen. Die Bildschirmzeitlimits gelten nicht für iPhones, iPads oder Macs, Android bekommt nur Limits pro App, und der Webfilter funktioniert nur in Microsoft Edge. {app} setzt dieselben Regeln auf Android, iOS, Windows und macOS durch.",
+                price: "Kostenlos",
+                notes: {
+                    bonuses: "Kinder können um mehr Zeit bitten, ein Elternteil muss jede Anfrage bestätigen.",
+                    android: "Nur Limits für Apps und Spiele, kein Bildschirmzeitlimit für das ganze Gerät.",
+                    ios: "Die iOS-App ist für Eltern. Bildschirmzeitlimits gelten nicht für iPhones und iPads."
+                },
+                reasons: {
+                    devices: {title: "Regeln, die auch auf iPhone und Mac gelten", text: "Tagesbudgets, erlaubte Zeiten, Zeitpläne und Ferienmodus funktionieren auf jeder Plattform, die {app} unterstützt, gleich, auch auf iOS und macOS."},
+                    browsers: {title: "Webfilter in jedem Browser", text: "Family Safety filtert Websites in Microsoft Edge und blockiert dafür andere Browser. {app} filtert über NextDNS auf DNS-Ebene, egal welchen Browser dein Kind nutzt."},
+                    offline: {
+                        title: "Schutz pausieren, auch offline",
+                        text: "Lies den aktuellen Freigabecode im Dashboard ab und gib ihn auf dem Gerät ein. Er funktioniert ohne Internet, gilt nur einmal, und der Schutz schaltet sich immer von selbst wieder ein."
+                    }
+                }
+            },
+            qustodio: {
+                summary: "Unterstützt alle Plattformen, ist aber nicht quelloffen und kostet ab 59,95 $ pro Jahr.",
+                intro: "Qustodio unterstützt viele Geräte und hat eine lange Funktionsliste, mit passendem Preis: Basic kostet 59,95 $ und Complete 104,95 $ pro Jahr. {app} deckt ebenfalls Android, iOS, Windows und macOS ab, startet kostenlos und ist komplett Open Source.",
+                price: "Ab 59,95 $ pro Jahr",
+                notes: {locationSchedules: "Nur Standortbenachrichtigungen, keine Regeln abhängig davon, wo dein Kind ist."},
+                reasons: {
+                    price: {title: "Weniger zahlen, oder gar nichts", text: "{app} ist kostenlos für ein Kind und ein Gerät. Plus kostet {plus} pro Jahr, und Max mit bis zu 10 Kindern und dem MCP-Server kostet {max} pro Jahr."},
+                    openSource: {title: "Open Source, nichts versteckt", text: "Der Webdienst und alle Kinder-Apps sind Open Source. Prüfe genau, was erfasst wird, oder betreibe deinen eigenen {app}-Server."},
+                    privacy: {
+                        title: "Klare Regeln statt Überwachung",
+                        text: "Bei {app} geht es um Regeln, die dein Kind versteht: Zeitbudgets, erlaubte Zeiten, App-Regeln und Zeitpläne. Der Privatsphäre-Modus schaltet die automatische Standorterfassung pro Kind ab."
+                    }
+                }
+            },
+            bark: {
+                summary: "Basiert auf dem Durchsuchen der Nachrichten und sozialen Medien deines Kindes, ab 14 $ pro Monat.",
+                intro: "Bark ist bekannt dafür, Nachrichten, Apps und soziale Medien zu überwachen und Eltern vor möglichen Gefahren zu warnen. Das heißt: Ein Dienst liest die privaten Unterhaltungen deines Kindes, und die Tarife beginnen bei 14 $ pro Monat. {app} geht einen anderen Weg: klare Limits und Regeln auf jedem Gerät, ohne Nachrichten zu lesen.",
+                price: "Ab 14 $ pro Monat",
+                notes: {locationSchedules: "Nur Standortbenachrichtigungen, keine Regeln abhängig davon, wo dein Kind ist."},
+                reasons: {
+                    privacy: {title: "Regeln statt mitlesen", text: "{app} liest nie die Nachrichten, Chats oder Fotos deines Kindes. Es verwaltet Zeit, Apps und Websites und bewahrt so das Vertrauen zwischen dir und deinem Kind."},
+                    price: {title: "Ein Jahrespreis statt einer Monatsrechnung", text: "{app} ist kostenlos für ein Kind und ein Gerät, und der Max-Tarif kostet {max} pro Jahr für bis zu 10 Kinder."},
+                    budget: {title: "Bildschirmzeit, die zusammenzählt", text: "Ein Tagesbudget pro Kind, geteilt über alle seine Geräte, mit erlaubten Zeiten, Ferienmodus und Zeitplänen für die Hausaufgaben."}
+                }
+            },
+            nortonFamily: {
+                summary: "Kommt mit den Sicherheits-Abos von Norton, ohne Unterstützung für Mac-Computer.",
+                intro: "Norton Family beaufsichtigt Windows-PCs, Android-Geräte, iPhones und iPads und ist in einigen Norton-360-Sicherheitspaketen enthalten. Macs werden nicht unterstützt, und oft kaufst du dafür ein ganzes Antivirus-Paket. {app} ist ein eigenständiger Kindersicherungsdienst für Android, iOS, Windows und macOS.",
+                price: "Kostenpflichtiges Abo, in einigen Norton-360-Paketen enthalten",
+                notes: {locationSchedules: "Nur Standortbenachrichtigungen, keine Regeln abhängig davon, wo dein Kind ist.", macos: "Mac-Computer werden nicht unterstützt."},
+                reasons: {
+                    devices: {title: "Macs inklusive", text: "{app} hat eine native macOS-App mit denselben Regeln wie auf Smartphones, Tablets und Windows-PCs."},
+                    focus: {title: "Kindersicherung statt Antivirus-Paket", text: "Du bekommst genau das, was Familien brauchen: Zeitbudgets, App-Regeln, Zeitpläne, Standort und einen Aktivitätsverlauf, kostenlos zum Start."},
+                    offline: {
+                        title: "Schutz pausieren, auch offline",
+                        text: "Lies den aktuellen Freigabecode im Dashboard ab und gib ihn auf dem Gerät ein. Er funktioniert ohne Internet, gilt nur einmal, und der Schutz schaltet sich immer von selbst wieder ein."
+                    }
+                }
+            }
+        }
+    },
     pricing: {
         seoTitle: "Preise",
         seoDescription: "Die Pläne Free, Plus und Max von Saidatela.",
