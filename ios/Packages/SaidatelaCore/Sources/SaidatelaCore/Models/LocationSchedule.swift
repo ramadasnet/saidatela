@@ -38,11 +38,35 @@ public struct LocationSchedule: Codable, Equatable, Sendable {
     }
 
     public func trackingState(at now: Date, clock: FamilyClock, leadIn: TimeInterval) -> (active: Bool, nextCheck: Date?) {
-        let occurrences = occurrences(around: now, clock: clock)
-        let starts = occurrences.compactMap { $0.start }
-        let active = isActive(at: now, clock: clock) || starts.contains { now <= $0 && $0 <= now.addingTimeInterval(leadIn) }
-        let boundaries = starts.map { $0.addingTimeInterval(-leadIn) } + occurrences.compactMap { $0.end }
-        return (active, boundaries.filter { $0 > now }.min())
+        var tracking = TrackingCalendar()
+        return tracking.state(for: [self], at: now, clock: clock, leadIn: leadIn)
+    }
+
+    public struct TrackingCalendar {
+        private var schedules: [LocationSchedule] = []
+        private var day: LocalDate?
+        private var timeZone: TimeZone?
+        private var starts: [Date] = []
+        private var ends: [Date] = []
+
+        public init() {}
+
+        public mutating func state(for schedules: [LocationSchedule], at now: Date, clock: FamilyClock, leadIn: TimeInterval) -> (active: Bool, nextCheck: Date?) {
+            let day = clock.localDate(now)
+            if self.schedules != schedules || self.day != day || timeZone != clock.timeZone {
+                let occurrences = schedules.flatMap { $0.occurrences(around: now, clock: clock) }
+                starts = occurrences.compactMap { $0.start }
+                ends = occurrences.compactMap { $0.end }
+                self.schedules = schedules
+                self.day = day
+                timeZone = clock.timeZone
+            }
+            let leadInEnd = now.addingTimeInterval(leadIn)
+            let nextStart = starts.lazy.map { $0.addingTimeInterval(-leadIn) }.filter { $0 > now }.min()
+            let nextEnd = ends.lazy.filter { $0 > now }.min()
+            let active = schedules.contains { $0.isActive(at: now, clock: clock) } || starts.contains { now <= $0 && $0 <= leadInEnd }
+            return (active, [nextStart, nextEnd].compactMap { $0 }.min())
+        }
     }
 
     private func occurrences(around now: Date, clock: FamilyClock) -> [(start: Date?, end: Date?)] {

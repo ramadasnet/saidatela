@@ -30,7 +30,7 @@ struct HomeView: View {
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
-            .background(AuroraBackground())
+            .background(AuroraBackground(isCovered: showParentGate))
             .navigationTitle("Saidatela")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {

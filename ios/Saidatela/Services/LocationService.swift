@@ -34,6 +34,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     private var monitoringSignificantChanges = false
     private var monitoringEnforcement = false
     private var monitoringEnforcementWakeups = false
+    /// Geometry of the last registered schedule regions: renaming a schedule or changing its hours keeps the geofences.
+    private var scheduleRegionGeometry: [ScheduleRegionGeometry]?
     private var enforcementTimer: Timer?
     private(set) var automaticTrackingBlocked = false
     var onAutomaticLocation: ((CLLocation) -> Void)?
@@ -132,21 +134,26 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// changes do not fire for small moves, while a region entry or exit relaunches the app (see `handleLocationLaunch`)
     /// so a fresh fix can lift or restore the block.
     private func syncScheduleRegions(enabled: Bool) {
+        let rules = enabled && CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self)
+            ? Array(locationSchedules().prefix(Self.maxScheduleRegions))
+            : []
+        let geometry = rules.map { ScheduleRegionGeometry(id: $0.id, latitude: $0.latitude, longitude: $0.longitude, radiusMeters: $0.radiusMeters) }
+        let rulesChanged = scheduleRegionGeometry != geometry
+        scheduleRegionGeometry = geometry
         let monitored = enforcementManager.monitoredRegions.filter { $0.identifier.hasPrefix(Self.scheduleRegionPrefix) }
+        let monitoredIDs = rulesChanged ? [] : Set(monitored.map(\.identifier))
         var desired: [String: CLCircularRegion] = [:]
-        if enabled && CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) {
-            // iOS allows 20 monitored regions per app.
-            for rule in locationSchedules().prefix(Self.maxScheduleRegions) {
-                let identifier = Self.scheduleRegionPrefix + rule.id
-                let center = CLLocationCoordinate2D(latitude: rule.latitude, longitude: rule.longitude)
-                let radius = min(Double(rule.radiusMeters), enforcementManager.maximumRegionMonitoringDistance)
-                let region = CLCircularRegion(center: center, radius: radius, identifier: identifier)
-                region.notifyOnEntry = true
-                region.notifyOnExit = true
-                desired[identifier] = region
-            }
+        for rule in rules {
+            let identifier = Self.scheduleRegionPrefix + rule.id
+            guard !monitoredIDs.contains(identifier) else { continue }
+            let center = CLLocationCoordinate2D(latitude: rule.latitude, longitude: rule.longitude)
+            let radius = min(Double(rule.radiusMeters), enforcementManager.maximumRegionMonitoringDistance)
+            let region = CLCircularRegion(center: center, radius: radius, identifier: identifier)
+            region.notifyOnEntry = true
+            region.notifyOnExit = true
+            desired[identifier] = region
         }
-        for region in monitored {
+        for region in monitored where rulesChanged {
             guard let wanted = desired[region.identifier], let current = region as? CLCircularRegion,
                   current.center.latitude == wanted.center.latitude, current.center.longitude == wanted.center.longitude,
                   current.radius == wanted.radius else {
@@ -279,6 +286,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {
+        scheduleRegionGeometry = nil
         log.error("Location schedule region monitoring failed: \(error.localizedDescription)")
     }
 
@@ -305,4 +313,12 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     private static let scheduleRegionPrefix = "saidatela.schedule."
     private static let maxScheduleRegions = 20
+
+    /// What a schedule region depends on: its identifier, center and radius.
+    private struct ScheduleRegionGeometry: Equatable {
+        let id: String
+        let latitude: Double
+        let longitude: Double
+        let radiusMeters: Int
+    }
 }

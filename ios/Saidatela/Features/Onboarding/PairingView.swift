@@ -41,7 +41,7 @@ struct PairingView: View {
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)
         }
-        .background(AuroraBackground())
+        .background(AuroraBackground(isCovered: viewModel.showScanner))
         .sheet(isPresented: $viewModel.showScanner) {
             QRScannerView { raw in
                 viewModel.handleScanned(raw)

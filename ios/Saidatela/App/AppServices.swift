@@ -32,6 +32,7 @@ final class AppServices {
         enforcer = Enforcer(container: container, scheduler: scheduler)
         screenTime = ScreenTimeAuthorization()
         network = NetworkMonitor(container: container)
+        var trackingCalendar = LocationSchedule.TrackingCalendar()
         location = LocationService(
             settings: container.settings,
             autoTrackingAllowed: { [weak container] in
@@ -44,8 +45,8 @@ final class AppServices {
                 let protection = ProtectionResolver.resolve(server: state.protection, local: container.store.localProtection, now: now)
                 guard protection.active else { return (false, false, protection.reactivateAt) }
                 let clock = FamilyClock(identifier: state.timezone)
-                let windows = state.config.locationSchedules.map { $0.trackingState(at: now, clock: clock, leadIn: 60) }
-                return (true, windows.contains { $0.active }, windows.compactMap { $0.nextCheck }.min())
+                let window = trackingCalendar.state(for: state.config.locationSchedules, at: now, clock: clock, leadIn: 60)
+                return (true, window.active, window.nextCheck)
             },
             locationSchedules: { [weak container] in
                 container?.store.deviceState?.config.locationSchedules ?? []

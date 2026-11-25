@@ -26,13 +26,15 @@ final class ShieldApplier {
         let explicitApps = selections.applicationTokens(for: plan.applications)
         let explicitCategories = selections.categoryTokens(for: plan.applications)
         let explicitWeb = selections.webDomainTokens(for: plan.applications)
+        let applications = explicitApps.isEmpty ? nil : explicitApps
+        let webDomains = explicitWeb.isEmpty ? nil : explicitWeb
+        let applicationCategories: ShieldSettings.ActivityCategoryPolicy<Application>?
+        let webDomainCategories: ShieldSettings.ActivityCategoryPolicy<WebDomain>?
 
         switch plan.categories {
         case .none:
-            store.shield.applications = explicitApps.isEmpty ? nil : explicitApps
-            store.shield.applicationCategories = explicitCategories.isEmpty ? nil : .specific(explicitCategories)
-            store.shield.webDomains = explicitWeb.isEmpty ? nil : explicitWeb
-            store.shield.webDomainCategories = nil
+            applicationCategories = explicitCategories.isEmpty ? nil : .specific(explicitCategories)
+            webDomainCategories = nil
         case .all(let exempt), .allExceptIntersection(let exempt):
             // Exempt tokens that are also explicitly blocked stay blocked (block policy has precedence).
             let exemptApps: Set<ApplicationToken>
@@ -44,31 +46,22 @@ final class ShieldApplier {
                 exemptApps = selections.applicationTokens(for: exempt)
                 exemptWeb = selections.webDomainTokens(for: exempt)
             }
-            store.shield.applications = explicitApps.isEmpty ? nil : explicitApps
-            store.shield.applicationCategories = .all(except: exemptApps.subtracting(explicitApps))
-            store.shield.webDomains = explicitWeb.isEmpty ? nil : explicitWeb
-            store.shield.webDomainCategories = .all(except: exemptWeb.subtracting(explicitWeb))
+            applicationCategories = .all(except: exemptApps.subtracting(explicitApps))
+            webDomainCategories = .all(except: exemptWeb.subtracting(explicitWeb))
         }
 
         // App Store block: rating 0 hides every app and IAP are denied.
-        if plan.storeBlocked {
-            store.appStore.maximumRating = 0
-            store.appStore.denyInAppPurchases = true
-        } else {
-            store.appStore.maximumRating = nil
-            store.appStore.denyInAppPurchases = nil
-        }
-
-        // Tamper protection while protection is active.
-        if plan.tamperProtection {
-            store.application.denyAppRemoval = true
-            store.dateAndTime.requireAutomaticDateAndTime = true
-        } else {
-            store.application.denyAppRemoval = nil
-            store.dateAndTime.requireAutomaticDateAndTime = nil
-        }
-
-        log.info("Applied plan categories=\(String(describing: plan.categories)) apps=\(explicitApps.count) store=\(plan.storeBlocked) tamper=\(plan.tamperProtection)")
+        let maximumRating: Int? = plan.storeBlocked ? 0 : nil
+        let denyInAppPurchases: Bool? = plan.storeBlocked ? true : nil
+        let tamperProtection: Bool? = plan.tamperProtection ? true : nil
+        if store.shield.applications != applications { store.shield.applications = applications }
+        if store.shield.applicationCategories != applicationCategories { store.shield.applicationCategories = applicationCategories }
+        if store.shield.webDomains != webDomains { store.shield.webDomains = webDomains }
+        if store.shield.webDomainCategories != webDomainCategories { store.shield.webDomainCategories = webDomainCategories }
+        if store.appStore.maximumRating != maximumRating { store.appStore.maximumRating = maximumRating }
+        if store.appStore.denyInAppPurchases != denyInAppPurchases { store.appStore.denyInAppPurchases = denyInAppPurchases }
+        if store.application.denyAppRemoval != tamperProtection { store.application.denyAppRemoval = tamperProtection }
+        if store.dateAndTime.requireAutomaticDateAndTime != tamperProtection { store.dateAndTime.requireAutomaticDateAndTime = tamperProtection }
     }
 
     /// Removes every managed setting (protection disabled, unlink, authorization revoked).
