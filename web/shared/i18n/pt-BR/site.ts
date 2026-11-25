@@ -196,6 +196,8 @@ const site: Messages["site"] = {
         seeFeatures: "Ver todos os recursos",
         disclaimer: "As informações dos concorrentes vêm dos seus sites públicos e páginas de ajuda em novembro de 2026 e podem mudar. Os nomes dos produtos são marcas registradas dos seus respectivos donos.",
         rows: {
+            bonuses: "Bônus de tempo que a criança usa sem pedir",
+            locationSchedules: "Horários por localização: uso só em uma área escolhida",
             android: "Celulares e tablets Android",
             ios: "iPhone e iPad",
             windows: "Computadores Windows",
@@ -203,12 +205,15 @@ const site: Messages["site"] = {
             openSource: "Código aberto, pode ser auto-hospedado",
             mcp: "Gerenciar por assistentes de IA (MCP)"
         },
+        saidatelaNotes: {locationSchedules: "Plano Max, no Android e iOS."},
         competitors: {
             familyLink: {
                 summary: "Grátis, mas a supervisão só funciona em dispositivos Android, Chromebooks e Fitbit.",
                 intro: "O Google Family Link é grátis e vem integrado ao Android, por isso é o padrão para muitas famílias. Mas ele para nos dispositivos do próprio Google: iPhones, iPads e computadores que não sejam Chromebooks não podem ser supervisionados. O {app} aplica as mesmas regras no Android, iOS, Windows e macOS.",
                 price: "Grátis",
                 notes: {
+                    bonuses: "A criança pode pedir mais tempo, mas um responsável precisa aprovar cada pedido.",
+                    locationSchedules: "Só alertas de localização, sem regras baseadas em onde a criança está.",
                     ios: "iPhones e iPads não podem ser supervisionados. Apenas algumas configurações da Conta Google se aplicam.",
                     windows: "Somente Chromebooks podem ser supervisionados, outros computadores não.",
                     macos: "Somente Chromebooks podem ser supervisionados, outros computadores não."
@@ -224,6 +229,7 @@ const site: Messages["site"] = {
                 intro: "O Microsoft Family Safety é grátis e funciona bem em PCs Windows e consoles Xbox. Os limites de tempo de tela não se aplicam a iPhones, iPads nem Macs, no Android só há limites por app, e o filtro de sites só funciona no Microsoft Edge. O {app} aplica as mesmas regras no Android, iOS, Windows e macOS.",
                 price: "Grátis",
                 notes: {
+                    bonuses: "A criança pode pedir mais tempo, mas um responsável precisa aprovar cada pedido.",
                     android: "Apenas limites para apps e jogos, sem limite de tempo de tela para o dispositivo inteiro.",
                     ios: "O app para iOS é para os responsáveis. Os limites de tempo de tela não se aplicam a iPhones e iPads."
                 },
@@ -240,7 +246,7 @@ const site: Messages["site"] = {
                 summary: "Suporta todas as plataformas, mas tem código fechado e custa a partir de US$ 59,95 por ano.",
                 intro: "O Qustodio suporta muitos dispositivos e tem uma longa lista de recursos, com um preço à altura: o plano Basic custa US$ 59,95 e o Complete custa US$ 104,95 por ano. O {app} também cobre Android, iOS, Windows e macOS, começa grátis e é totalmente de código aberto.",
                 price: "A partir de US$ 59,95 por ano",
-                notes: {},
+                notes: {locationSchedules: "Só alertas de localização, sem regras baseadas em onde a criança está."},
                 reasons: {
                     price: {title: "Pague menos, ou nada", text: "O {app} é grátis para uma criança e um dispositivo. O Plus custa {plus} por ano, e o Max, com até 10 crianças e o servidor MCP, custa {max} por ano."},
                     openSource: {title: "Código aberto, nada escondido", text: "O serviço web e todos os apps das crianças são de código aberto. Confira exatamente o que é coletado, ou rode o seu próprio servidor {app}."},
@@ -254,7 +260,7 @@ const site: Messages["site"] = {
                 summary: "Baseado em vasculhar as mensagens e redes sociais da criança, a partir de US$ 14 por mês.",
                 intro: "O Bark é conhecido por monitorar mensagens, apps e redes sociais, e alertar os pais sobre possíveis perigos. Isso significa um serviço lendo as conversas privadas da criança, e os planos começam em US$ 14 por mês. O {app} segue outro caminho: limites e regras claras em todos os dispositivos, sem ler mensagens.",
                 price: "A partir de US$ 14 por mês",
-                notes: {},
+                notes: {locationSchedules: "Só alertas de localização, sem regras baseadas em onde a criança está."},
                 reasons: {
                     privacy: {title: "Regras, sem ler mensagens", text: "O {app} nunca lê as mensagens, conversas ou fotos da criança. Ele gerencia tempo, apps e sites, o que preserva a confiança entre vocês."},
                     price: {title: "Preço anual, não uma conta mensal", text: "O {app} é grátis para uma criança e um dispositivo, e o plano Max custa {max} por ano para até 10 crianças."},
@@ -265,9 +271,7 @@ const site: Messages["site"] = {
                 summary: "Vem com as assinaturas de segurança da Norton, sem suporte a computadores Mac.",
                 intro: "O Norton Family supervisiona PCs Windows, dispositivos Android, iPhones e iPads, e está incluído em alguns planos de segurança Norton 360. Macs não são suportados, e muitas vezes é preciso comprar um pacote antivírus inteiro para tê-lo. O {app} é um serviço dedicado de controle parental para Android, iOS, Windows e macOS.",
                 price: "Assinatura paga, incluída em alguns planos Norton 360",
-                notes: {
-                    macos: "Computadores Mac não são suportados."
-                },
+                notes: {locationSchedules: "Só alertas de localização, sem regras baseadas em onde a criança está.", macos: "Computadores Mac não são suportados."},
                 reasons: {
                     devices: {title: "Macs incluídos", text: "O {app} tem um app nativo para macOS com as mesmas regras dos celulares, tablets e PCs Windows."},
                     focus: {title: "Controle parental, não um pacote antivírus", text: "Tenha exatamente o que as famílias precisam: limites de tempo, políticas de apps, agendas, localização e uma linha do tempo de atividades, começando grátis."},

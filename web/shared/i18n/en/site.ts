@@ -193,6 +193,8 @@ export default {
         seeFeatures: "See all features",
         disclaimer: "Competitor details come from their public websites and help pages as of November 2026 and may change. Product names are trademarks of their respective owners.",
         rows: {
+            bonuses: "Time bonuses the child uses without asking",
+            locationSchedules: "Location schedules: usable only in a chosen area",
             android: "Android phones and tablets",
             ios: "iPhone and iPad",
             windows: "Windows computers",
@@ -200,12 +202,15 @@ export default {
             openSource: "Open source, can be self-hosted",
             mcp: "Manage from AI assistants (MCP)"
         },
+        saidatelaNotes: {locationSchedules: "Max plan, on Android and iOS."},
         competitors: {
             familyLink: {
                 summary: "Free, but child supervision only works on Android devices, Chromebooks and Fitbit.",
                 intro: "Google Family Link is free and built into Android, so it is the default for many families. It stops at Google's own devices, though: iPhones, iPads and computers other than Chromebooks cannot be supervised. {app} applies the same rules on Android, iOS, Windows and macOS.",
                 price: "Free",
                 notes: {
+                    bonuses: "Kids can ask for more time, a parent has to approve each request.",
+                    locationSchedules: "Location alerts only, no rules based on where your child is.",
                     ios: "iPhones and iPads cannot be supervised. Only some Google account settings apply.",
                     windows: "Only Chromebooks can be supervised, other computers cannot.",
                     macos: "Only Chromebooks can be supervised, other computers cannot."
@@ -221,6 +226,7 @@ export default {
                 intro: "Microsoft Family Safety is free and works well on Windows PCs and Xbox consoles. Its screen time limits do not apply to iPhones, iPads or Macs, Android only gets per app limits, and web filtering only works in Microsoft Edge. {app} enforces the same rules on Android, iOS, Windows and macOS.",
                 price: "Free",
                 notes: {
+                    bonuses: "Kids can ask for more time, a parent has to approve each request.",
                     android: "Limits for apps and games only, no device-wide screen time limit.",
                     ios: "The iOS app is for parents. Screen time limits do not apply to iPhones and iPads."
                 },
@@ -237,7 +243,7 @@ export default {
                 summary: "Supports every platform, but is closed source and costs from $59.95 a year.",
                 intro: "Qustodio supports a wide range of devices and has a long feature list, with a price to match: the Basic plan costs $59.95 and Complete costs $104.95 per year. {app} covers Android, iOS, Windows and macOS too, starts free and is fully open source.",
                 price: "From $59.95 per year",
-                notes: {},
+                notes: {locationSchedules: "Location alerts only, no rules based on where your child is."},
                 reasons: {
                     price: {title: "Pay less, or nothing at all", text: "{app} is free for one child and one device. Plus costs {plus} per year, and Max, with up to 10 children and the MCP server, costs {max} per year."},
                     openSource: {title: "Open source, nothing hidden", text: "The web service and every child app are open source. Check exactly what is collected, or run your own {app} server."},
@@ -251,7 +257,7 @@ export default {
                 summary: "Built around scanning your child's texts and social media, from $14 a month.",
                 intro: "Bark is known for monitoring texts, apps and social media, and alerting parents to potential dangers. That means a service reading your child's private conversations, and plans start at $14 per month. {app} takes a different path: clear limits and rules on every device, without reading messages.",
                 price: "From $14 per month",
-                notes: {},
+                notes: {locationSchedules: "Location alerts only, no rules based on where your child is."},
                 reasons: {
                     privacy: {title: "Rules, not reading messages", text: "{app} never reads your child's messages, chats or photos. It manages time, apps and websites, which keeps trust between you and your child."},
                     price: {title: "A yearly price, not a monthly bill", text: "{app} is free for one child and one device, and the Max plan costs {max} per year for up to 10 children."},
@@ -262,9 +268,7 @@ export default {
                 summary: "Comes with Norton's security subscriptions, with no support for Mac computers.",
                 intro: "Norton Family supervises Windows PCs, Android devices, iPhones and iPads, and is included in some Norton 360 security plans. Macs are not supported, and you often buy a whole antivirus bundle to get it. {app} is a dedicated parental control service for Android, iOS, Windows and macOS.",
                 price: "Paid subscription, included in some Norton 360 plans",
-                notes: {
-                    macos: "Mac computers are not supported."
-                },
+                notes: {locationSchedules: "Location alerts only, no rules based on where your child is.", macos: "Mac computers are not supported."},
                 reasons: {
                     devices: {title: "Macs included", text: "{app} has a native macOS app with the same rules as on phones, tablets and Windows PCs."},
                     focus: {title: "Parental controls, not an antivirus bundle", text: "Get exactly what families need: time budgets, app policies, schedules, location and an activity timeline, starting free."},

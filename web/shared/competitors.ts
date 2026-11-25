@@ -2,7 +2,7 @@
 // websites and help pages; the texts live in the `site.compare` dictionary under each competitor's `key`.
 export type Support = "yes" | "partial" | "no"
 
-export const comparisonRows = ["android", "ios", "windows", "macos", "openSource", "mcp"] as const
+export const comparisonRows = ["android", "ios", "windows", "macos", "bonuses", "locationSchedules", "openSource", "mcp"] as const
 export type ComparisonRow = (typeof comparisonRows)[number]
 
 export type CompetitorKey = "familyLink" | "familySafety" | "qustodio" | "bark" | "nortonFamily"
@@ -18,47 +18,49 @@ export type Competitor = {
     reasons: string[]
 }
 
-export const saidatelaSupport: Record<ComparisonRow, Support> = {android: "yes", ios: "yes", windows: "yes", macos: "yes", openSource: "yes", mcp: "yes"}
+// Rows with a Saidatela caveat in the dictionary (`site.compare.saidatelaNotes.<row>`).
+export const saidatelaNotes: ComparisonRow[] = ["locationSchedules"]
+export const saidatelaSupport: Record<ComparisonRow, Support> = {android: "yes", ios: "yes", windows: "yes", macos: "yes", bonuses: "yes", locationSchedules: "yes", openSource: "yes", mcp: "yes"}
 
 export const competitors: Competitor[] = [
     {
         slug: "google-family-link",
         key: "familyLink",
         name: "Google Family Link",
-        support: {android: "yes", ios: "no", windows: "no", macos: "no", openSource: "no", mcp: "no"},
-        notes: ["ios", "windows", "macos"],
+        support: {android: "yes", ios: "no", windows: "no", macos: "no", bonuses: "no", locationSchedules: "no", openSource: "no", mcp: "no"},
+        notes: ["ios", "windows", "macos", "bonuses", "locationSchedules"],
         reasons: ["devices", "budget", "accounts"]
     },
     {
         slug: "microsoft-family-safety",
         key: "familySafety",
         name: "Microsoft Family Safety",
-        support: {android: "partial", ios: "no", windows: "yes", macos: "no", openSource: "no", mcp: "no"},
-        notes: ["android", "ios"],
+        support: {android: "partial", ios: "no", windows: "yes", macos: "no", bonuses: "no", locationSchedules: "no", openSource: "no", mcp: "no"},
+        notes: ["android", "ios", "bonuses"],
         reasons: ["devices", "browsers", "offline"]
     },
     {
         slug: "qustodio",
         key: "qustodio",
         name: "Qustodio",
-        support: {android: "yes", ios: "yes", windows: "yes", macos: "yes", openSource: "no", mcp: "no"},
-        notes: [],
+        support: {android: "yes", ios: "yes", windows: "yes", macos: "yes", bonuses: "no", locationSchedules: "no", openSource: "no", mcp: "no"},
+        notes: ["locationSchedules"],
         reasons: ["price", "openSource", "privacy"]
     },
     {
         slug: "bark",
         key: "bark",
         name: "Bark",
-        support: {android: "yes", ios: "yes", windows: "yes", macos: "yes", openSource: "no", mcp: "no"},
-        notes: [],
+        support: {android: "yes", ios: "yes", windows: "yes", macos: "yes", bonuses: "no", locationSchedules: "no", openSource: "no", mcp: "no"},
+        notes: ["locationSchedules"],
         reasons: ["privacy", "price", "budget"]
     },
     {
         slug: "norton-family",
         key: "nortonFamily",
         name: "Norton Family",
-        support: {android: "yes", ios: "yes", windows: "yes", macos: "no", openSource: "no", mcp: "no"},
-        notes: ["macos"],
+        support: {android: "yes", ios: "yes", windows: "yes", macos: "no", bonuses: "no", locationSchedules: "no", openSource: "no", mcp: "no"},
+        notes: ["macos", "locationSchedules"],
         reasons: ["devices", "focus", "offline"]
     }
 ]

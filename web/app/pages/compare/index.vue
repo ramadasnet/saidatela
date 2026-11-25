@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Overview of how Saidatela compares to the most popular parental control apps.
-import {ArrowRight} from "lucide-vue-next"
+import {ArrowRight, Info} from "lucide-vue-next"
 import type {MessageKey} from "~~/shared/i18n"
-import {comparisonRows, competitors, saidatelaSupport} from "~~/shared/competitors"
+import {comparisonRows, competitors, saidatelaNotes, saidatelaSupport} from "~~/shared/competitors"
 
 const config = useRuntimeConfig()
 const {t} = useI18n()
@@ -44,7 +44,10 @@ useSeoMeta({title: () => t("site.compare.seoTitle"), description: () => t("site.
                         </td>
                         <td class="compare-own">
                             <span class="platform-label">{{ app }}</span>
-                            <SupportBadge :support="saidatelaSupport[row]" />
+                            <div>
+                                <SupportBadge :support="saidatelaSupport[row]" />
+                                <p v-if="saidatelaNotes.includes(row)" class="feature-note"><Info :size="14" /> {{ t(`site.compare.saidatelaNotes.${row}` as MessageKey) }}</p>
+                            </div>
                         </td>
                         <td v-for="competitor in competitors" :key="competitor.slug">
                             <span class="platform-label">{{ competitor.name }}</span>

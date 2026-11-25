@@ -2,7 +2,7 @@
 // Saidatela compared side by side with one competitor, with the reasons to pick Saidatela.
 import {ArrowRight, Info} from "lucide-vue-next"
 import type {MessageKey, MessageParams} from "~~/shared/i18n"
-import {comparisonRows, competitors, findCompetitor, saidatelaSupport} from "~~/shared/competitors"
+import {comparisonRows, competitors, findCompetitor, saidatelaNotes, saidatelaSupport} from "~~/shared/competitors"
 import type {PlanLimits, PlansResponse} from "~~/shared/types/api"
 import type {PlanId} from "~~/shared/types/domain"
 
@@ -68,7 +68,10 @@ useSeoMeta({title, description: () => text("summary")})
                     </td>
                     <td class="compare-own">
                         <span class="platform-label">{{ app }}</span>
-                        <SupportBadge :support="saidatelaSupport[row]" />
+                        <div>
+                            <SupportBadge :support="saidatelaSupport[row]" />
+                            <p v-if="saidatelaNotes.includes(row)" class="feature-note"><Info :size="14" /> {{ t(`site.compare.saidatelaNotes.${row}` as MessageKey) }}</p>
+                        </div>
                     </td>
                     <td>
                         <span class="platform-label">{{ current.name }}</span>
