@@ -12,9 +12,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.data.store.StateStore
@@ -39,10 +44,14 @@ fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: ()
     var protectionIncomplete by rememberSaveable { mutableStateOf(AppGraph.enforcement.protectionIncomplete) }
 
     // Poll the permission status while the app is visible so the banner reacts to changes made in Settings.
-    LaunchedEffect(paired) {
-        while (paired) {
-            protectionIncomplete = AppGraph.enforcement.refreshPermissions()
-            delay(3_000L)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, paired) {
+        if (!paired) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (currentCoroutineContext().isActive) {
+                protectionIncomplete = AppGraph.enforcement.refreshPermissions()
+                delay(3_000L)
+            }
         }
     }
 

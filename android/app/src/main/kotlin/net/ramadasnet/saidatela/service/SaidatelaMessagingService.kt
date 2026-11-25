@@ -1,5 +1,6 @@
 package net.ramadasnet.saidatela.service
 
+import android.os.SystemClock
 import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -20,12 +21,13 @@ class SaidatelaMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
         if (!AppGraph.isInitialized || !AppGraph.secureStore.isPaired) return
         val type = message.data["type"] ?: "sync"
+        val receivedAt = SystemClock.elapsedRealtimeNanos()
         Log.d(TAG, "Push received: $type")
 
         // Pushes are delivery hints: heartbeat right away (commands come back in the state). The expedited worker
         // guarantees the sync completes even when the process is killed shortly after.
-        WorkScheduler.enqueueImmediateSync(this, "push:$type")
-        AppGraph.scope.launch { AppGraph.sync.heartbeat("push:$type") }
+        WorkScheduler.enqueueImmediateSync(this, "push:$type", receivedAt)
+        AppGraph.scope.launch { AppGraph.sync.heartbeat("push:$type", pushReceivedAt = receivedAt) }
     }
 
     companion object {

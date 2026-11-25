@@ -25,11 +25,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import net.ramadasnet.saidatela.AppGraph
 import net.ramadasnet.saidatela.R
 import net.ramadasnet.saidatela.data.model.GuardianCodeConfig
@@ -52,10 +57,13 @@ fun HomeScreen(protectionIncomplete: Boolean, onFixPermissions: () -> Unit, onPa
     var showUnlock by remember { mutableStateOf(false) }
 
     // Refresh the remaining time every second while the screen is visible.
-    LaunchedEffect(state) {
-        while (true) {
-            allowance = AppGraph.enforcement.effectiveAllowance()
-            delay(1_000L)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, state) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (currentCoroutineContext().isActive) {
+                allowance = AppGraph.enforcement.effectiveAllowance()
+                delay(1_000L)
+            }
         }
     }
 
