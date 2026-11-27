@@ -21,10 +21,11 @@ clean:
 build:
 	./gradlew :app:assembleDebug
 
-# Build the signed production APK (needs the SDT_RELEASE_* signing variables) into dist/saidatela-android.apk
+# Build the signed production APK (needs the SDT_RELEASE_* signing settings, from the environment or gradle.properties) into dist/saidatela-android.apk
 release:
-	@test -n "$$SDT_RELEASE_STORE_FILE" || (echo "SDT_RELEASE_STORE_FILE is not set: source the signing env file first" && exit 1)
+	rm -f app/build/outputs/apk/release/app-release.apk
 	SDT_API_BASE_URL=https://saidatela.com ./gradlew :app:assembleRelease
+	@test -f app/build/outputs/apk/release/app-release.apk || (echo "No signed release APK was built: set the SDT_RELEASE_* signing settings (environment or gradle.properties)" && exit 1)
 	mkdir -p dist
 	cp app/build/outputs/apk/release/app-release.apk dist/saidatela-android.apk
 
