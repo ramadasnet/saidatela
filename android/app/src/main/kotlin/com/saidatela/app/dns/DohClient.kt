@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.dns
+package com.saidatela.app.dns
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit

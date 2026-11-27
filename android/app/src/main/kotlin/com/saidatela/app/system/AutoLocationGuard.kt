@@ -1,11 +1,11 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
-import net.ramadasnet.saidatela.data.store.AutoLocationFix
+import com.saidatela.app.data.store.AutoLocationFix
 
 /** Client-side copy of the server's five-minute and meaningful-movement automatic location guard. */
 object AutoLocationGuard {

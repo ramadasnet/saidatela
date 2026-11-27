@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui.screens
+package com.saidatela.app.ui.screens
 
 import android.content.Context
 import android.content.Intent
@@ -42,16 +42,16 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.service.MonitorService
-import net.ramadasnet.saidatela.system.PermissionId
-import net.ramadasnet.saidatela.system.PermissionKind
-import net.ramadasnet.saidatela.system.PermissionStatus
-import net.ramadasnet.saidatela.ui.components.AlertMessage
-import net.ramadasnet.saidatela.ui.components.PageScaffold
-import net.ramadasnet.saidatela.ui.theme.BrandAmber
-import net.ramadasnet.saidatela.ui.theme.BrandGreen
+import com.saidatela.app.AppGraph
+import com.saidatela.app.R
+import com.saidatela.app.service.MonitorService
+import com.saidatela.app.system.PermissionId
+import com.saidatela.app.system.PermissionKind
+import com.saidatela.app.system.PermissionStatus
+import com.saidatela.app.ui.components.AlertMessage
+import com.saidatela.app.ui.components.PageScaffold
+import com.saidatela.app.ui.theme.BrandAmber
+import com.saidatela.app.ui.theme.BrandGreen
 
 /** Affiliate link used wherever the UI mentions NextDNS. */
 private const val NEXT_DNS_URL = "https://nextdns.io/?from=rwtvvhda"

@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui.screens
+package com.saidatela.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,16 +35,16 @@ import java.time.format.FormatStyle
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.data.model.GuardianCodeConfig
-import net.ramadasnet.saidatela.domain.AllowanceCalculator
-import net.ramadasnet.saidatela.domain.TimeRules
-import net.ramadasnet.saidatela.ui.components.PageScaffold
-import net.ramadasnet.saidatela.ui.components.UnlockDialog
-import net.ramadasnet.saidatela.ui.components.formatDuration
-import net.ramadasnet.saidatela.ui.theme.BrandAmber
-import net.ramadasnet.saidatela.ui.theme.BrandGreen
+import com.saidatela.app.AppGraph
+import com.saidatela.app.R
+import com.saidatela.app.data.model.GuardianCodeConfig
+import com.saidatela.app.domain.AllowanceCalculator
+import com.saidatela.app.domain.TimeRules
+import com.saidatela.app.ui.components.PageScaffold
+import com.saidatela.app.ui.components.UnlockDialog
+import com.saidatela.app.ui.components.formatDuration
+import com.saidatela.app.ui.theme.BrandAmber
+import com.saidatela.app.ui.theme.BrandGreen
 
 /**
  * Child home screen: protection status first, then the remaining time, allowed hours and the locked guardian area

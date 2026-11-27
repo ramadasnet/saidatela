@@ -1,8 +1,8 @@
-package net.ramadasnet.saidatela.domain
+package com.saidatela.app.domain
 
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import net.ramadasnet.saidatela.data.model.GuardianCodeConfig
+import com.saidatela.app.data.model.GuardianCodeConfig
 import org.junit.Test
 
 /** Offline guardian code verification (RFC 6238, HMAC-SHA256) with the vectors of docs/device-api.md. */

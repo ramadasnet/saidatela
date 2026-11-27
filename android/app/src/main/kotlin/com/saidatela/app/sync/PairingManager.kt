@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.sync
+package com.saidatela.app.sync
 
 import android.content.Context
 import android.net.Uri
@@ -7,17 +7,17 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.BuildConfig
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.data.api.ApiException
-import net.ramadasnet.saidatela.data.api.DeviceApi
-import net.ramadasnet.saidatela.data.model.PairRequest
-import net.ramadasnet.saidatela.data.store.SecureStore
-import net.ramadasnet.saidatela.data.store.StateStore
-import net.ramadasnet.saidatela.service.MonitorService
-import net.ramadasnet.saidatela.system.DeviceInfoProvider
-import net.ramadasnet.saidatela.work.WorkScheduler
+import com.saidatela.app.AppGraph
+import com.saidatela.app.BuildConfig
+import com.saidatela.app.R
+import com.saidatela.app.data.api.ApiException
+import com.saidatela.app.data.api.DeviceApi
+import com.saidatela.app.data.model.PairRequest
+import com.saidatela.app.data.store.SecureStore
+import com.saidatela.app.data.store.StateStore
+import com.saidatela.app.service.MonitorService
+import com.saidatela.app.system.DeviceInfoProvider
+import com.saidatela.app.work.WorkScheduler
 
 /** Pairing payload parsed from a QR code or deep link: `saidatela://pair?code=XXXXXXXXXX&api=https://...`. */
 data class PairingPayload(

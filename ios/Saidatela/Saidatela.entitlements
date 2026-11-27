@@ -8,11 +8,11 @@
     <!-- Shared container and Keychain access group for the app and its extensions. -->
     <key>com.apple.security.application-groups</key>
     <array>
-        <string>group.net.ramadasnet.saidatela</string>
+        <string>group.com.saidatela.app</string>
     </array>
     <key>keychain-access-groups</key>
     <array>
-        <string>group.net.ramadasnet.saidatela</string>
+        <string>group.com.saidatela.app</string>
     </array>
     <!-- Push notifications (FCM over APNs). The environment is derived per configuration from
          SDT_APNS_ENVIRONMENT in Config/*.xcconfig (development for Debug, production for Release). -->

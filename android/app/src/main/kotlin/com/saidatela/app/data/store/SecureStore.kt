@@ -1,10 +1,10 @@
-package net.ramadasnet.saidatela.data.store
+package com.saidatela.app.data.store
 
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
-import net.ramadasnet.saidatela.BuildConfig
+import com.saidatela.app.BuildConfig
 
 /**
  * Keystore backed storage for the secrets: device token and API base URL.

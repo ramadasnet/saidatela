@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.domain
+package com.saidatela.app.domain
 
 /**
  * Which allowance warnings a remaining-time reading should raise. Zero is included so a sync that

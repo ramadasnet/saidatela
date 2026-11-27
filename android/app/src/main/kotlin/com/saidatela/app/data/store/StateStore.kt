@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.data.store
+package com.saidatela.app.data.store
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -13,10 +13,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.Serializable
-import net.ramadasnet.saidatela.data.api.AppJson
-import net.ramadasnet.saidatela.data.model.DeviceState
-import net.ramadasnet.saidatela.data.model.ProtectionRequest
-import net.ramadasnet.saidatela.data.model.ProtectionState
+import com.saidatela.app.data.api.AppJson
+import com.saidatela.app.data.model.DeviceState
+import com.saidatela.app.data.model.ProtectionRequest
+import com.saidatela.app.data.model.ProtectionState
 
 /** A queued protection report plus the generation that distinguishes identical payloads. */
 data class StoredPendingProtection(val generation: Long, val request: ProtectionRequest)

@@ -1,8 +1,8 @@
-package net.ramadasnet.saidatela.domain
+package com.saidatela.app.domain
 
 import java.time.LocalDate
-import net.ramadasnet.saidatela.data.model.DeviceState
-import net.ramadasnet.saidatela.data.model.TimeWindow
+import com.saidatela.app.data.model.DeviceState
+import com.saidatela.app.data.model.TimeWindow
 
 /**
  * Combines the server allowance (total across all devices of the child) with the seconds counted locally since

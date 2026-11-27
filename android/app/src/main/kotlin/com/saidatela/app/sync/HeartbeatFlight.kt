@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.sync
+package com.saidatela.app.sync
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart

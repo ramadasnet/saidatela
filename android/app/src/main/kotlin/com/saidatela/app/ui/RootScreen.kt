@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui
+package com.saidatela.app.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,13 +21,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.data.store.StateStore
-import net.ramadasnet.saidatela.sync.PairingPayload
-import net.ramadasnet.saidatela.ui.screens.HomeScreen
-import net.ramadasnet.saidatela.ui.screens.PairingScreen
-import net.ramadasnet.saidatela.ui.screens.ParentAreaScreen
-import net.ramadasnet.saidatela.ui.screens.PermissionsScreen
+import com.saidatela.app.AppGraph
+import com.saidatela.app.data.store.StateStore
+import com.saidatela.app.sync.PairingPayload
+import com.saidatela.app.ui.screens.HomeScreen
+import com.saidatela.app.ui.screens.PairingScreen
+import com.saidatela.app.ui.screens.ParentAreaScreen
+import com.saidatela.app.ui.screens.PermissionsScreen
 
 /**
  * Root router of the main activity: pairing -> permissions -> home, with the guardian area and the "fix permissions"

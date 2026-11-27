@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.data.store
+package com.saidatela.app.data.store
 
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

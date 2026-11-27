@@ -27,7 +27,7 @@ internal sealed class PipeServer(ServiceBrain brain, ILogger logger)
             while (!ct.IsCancellationRequested)
             {
                 await slots.WaitAsync(ct);
-                var pipe = NamedPipeServerStreamAcl.Create("Saidatela", PipeDirection.InOut, 32, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 65536, 65536, security);
+                var pipe = NamedPipeServerStreamAcl.Create("com.saidatela.app", PipeDirection.InOut, 32, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 65536, 65536, security);
                 try { await pipe.WaitForConnectionAsync(ct); }
                 catch { pipe.Dispose(); slots.Release(); throw; }
                 clients.RemoveAll(t => t.IsCompleted);

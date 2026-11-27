@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui
+package com.saidatela.app.ui
 
 /**
  * Holds a "keep awake" flag for a short time after an interaction or a fresh block.

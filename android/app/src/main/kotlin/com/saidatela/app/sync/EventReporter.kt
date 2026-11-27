@@ -1,14 +1,14 @@
-package net.ramadasnet.saidatela.sync
+package com.saidatela.app.sync
 
 import android.util.Log
 import java.time.Instant
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import net.ramadasnet.saidatela.data.api.ApiException
-import net.ramadasnet.saidatela.data.api.DeviceApi
-import net.ramadasnet.saidatela.data.model.DeviceEvent
-import net.ramadasnet.saidatela.data.model.EventsRequest
-import net.ramadasnet.saidatela.data.store.QueueStore
+import com.saidatela.app.data.api.ApiException
+import com.saidatela.app.data.api.DeviceApi
+import com.saidatela.app.data.model.DeviceEvent
+import com.saidatela.app.data.model.EventsRequest
+import com.saidatela.app.data.store.QueueStore
 
 /** Records timeline events in the offline queue and flushes them to the server with exponential backoff. */
 class EventReporter(

@@ -1,11 +1,11 @@
-package net.ramadasnet.saidatela.sync
+package com.saidatela.app.sync
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import net.ramadasnet.saidatela.data.model.CommandAckRequest
-import net.ramadasnet.saidatela.data.model.PendingCommandAck
+import com.saidatela.app.data.model.CommandAckRequest
+import com.saidatela.app.data.model.PendingCommandAck
 
 /** Failed command effects must be retried, and a queued failure must not be replaced with ok. */
 class CommandAckPolicyTest {

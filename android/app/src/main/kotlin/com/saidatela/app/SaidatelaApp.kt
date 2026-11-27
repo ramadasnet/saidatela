@@ -1,9 +1,9 @@
-package net.ramadasnet.saidatela
+package com.saidatela.app
 
 import android.app.Application
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.service.MonitorService
-import net.ramadasnet.saidatela.work.WorkScheduler
+import com.saidatela.app.service.MonitorService
+import com.saidatela.app.work.WorkScheduler
 
 /** Application entry point: builds the dependency graph and resumes protection when the device is paired. */
 class SaidatelaApp : Application() {

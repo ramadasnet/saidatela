@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui
+package com.saidatela.app.ui
 
 import android.content.Intent
 import android.os.Bundle
@@ -8,10 +8,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.service.MonitorService
-import net.ramadasnet.saidatela.sync.PairingPayload
-import net.ramadasnet.saidatela.ui.theme.SaidatelaTheme
+import com.saidatela.app.AppGraph
+import com.saidatela.app.service.MonitorService
+import com.saidatela.app.sync.PairingPayload
+import com.saidatela.app.ui.theme.SaidatelaTheme
 
 /**
  * Single activity hosting the Compose flows (pairing, onboarding, home, parent area). Handles the

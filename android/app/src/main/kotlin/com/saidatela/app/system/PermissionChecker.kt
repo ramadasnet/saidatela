@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 import android.Manifest
 import android.app.AppOpsManager
@@ -15,9 +15,9 @@ import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.service.AppAccessibilityService
-import net.ramadasnet.saidatela.service.SaidatelaDeviceAdminReceiver
+import com.saidatela.app.R
+import com.saidatela.app.service.AppAccessibilityService
+import com.saidatela.app.service.SaidatelaDeviceAdminReceiver
 
 /** Identifier of every permission / special access the app needs. */
 enum class PermissionId(val wireId: String, @StringRes val consequence: Int, val required: Boolean = false) {

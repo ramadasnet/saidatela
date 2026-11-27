@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.sync
+package com.saidatela.app.sync
 
 import android.content.Context
 import android.os.SystemClock
@@ -10,33 +10,33 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import net.ramadasnet.saidatela.BuildConfig
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.data.api.ApiException
-import net.ramadasnet.saidatela.data.api.DeviceApi
-import net.ramadasnet.saidatela.data.model.AppsRequest
-import net.ramadasnet.saidatela.data.model.CommandAckRequest
-import net.ramadasnet.saidatela.data.model.DeviceCommand
-import net.ramadasnet.saidatela.data.model.DeviceState
-import net.ramadasnet.saidatela.data.model.HeartbeatRequest
-import net.ramadasnet.saidatela.data.model.NetworkInfo
-import net.ramadasnet.saidatela.data.model.PendingCommandAck
-import net.ramadasnet.saidatela.data.model.ProtectionReport
-import net.ramadasnet.saidatela.data.model.PushTokenRequest
-import net.ramadasnet.saidatela.data.model.VpnInfo
-import net.ramadasnet.saidatela.data.store.QueueStore
-import net.ramadasnet.saidatela.data.store.SecureStore
-import net.ramadasnet.saidatela.data.store.StateStore
-import net.ramadasnet.saidatela.service.DnsVpnService
-import net.ramadasnet.saidatela.service.EnforcementController
-import net.ramadasnet.saidatela.service.ForegroundTracker
-import net.ramadasnet.saidatela.service.UsageSession
-import net.ramadasnet.saidatela.system.AppInventory
-import net.ramadasnet.saidatela.system.ChildNotifications
-import net.ramadasnet.saidatela.system.DeviceInfoProvider
-import net.ramadasnet.saidatela.system.LocationReporter
-import net.ramadasnet.saidatela.system.NetworkSnapshot
-import net.ramadasnet.saidatela.system.PermissionChecker
+import com.saidatela.app.BuildConfig
+import com.saidatela.app.R
+import com.saidatela.app.data.api.ApiException
+import com.saidatela.app.data.api.DeviceApi
+import com.saidatela.app.data.model.AppsRequest
+import com.saidatela.app.data.model.CommandAckRequest
+import com.saidatela.app.data.model.DeviceCommand
+import com.saidatela.app.data.model.DeviceState
+import com.saidatela.app.data.model.HeartbeatRequest
+import com.saidatela.app.data.model.NetworkInfo
+import com.saidatela.app.data.model.PendingCommandAck
+import com.saidatela.app.data.model.ProtectionReport
+import com.saidatela.app.data.model.PushTokenRequest
+import com.saidatela.app.data.model.VpnInfo
+import com.saidatela.app.data.store.QueueStore
+import com.saidatela.app.data.store.SecureStore
+import com.saidatela.app.data.store.StateStore
+import com.saidatela.app.service.DnsVpnService
+import com.saidatela.app.service.EnforcementController
+import com.saidatela.app.service.ForegroundTracker
+import com.saidatela.app.service.UsageSession
+import com.saidatela.app.system.AppInventory
+import com.saidatela.app.system.ChildNotifications
+import com.saidatela.app.system.DeviceInfoProvider
+import com.saidatela.app.system.LocationReporter
+import com.saidatela.app.system.NetworkSnapshot
+import com.saidatela.app.system.PermissionChecker
 
 /**
  * Orchestrates the conversation with the server: heartbeats, state refresh, command handling, installed apps,

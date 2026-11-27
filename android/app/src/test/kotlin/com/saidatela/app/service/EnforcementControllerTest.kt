@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -8,23 +8,23 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import net.ramadasnet.saidatela.data.model.Allowance
-import net.ramadasnet.saidatela.data.model.AppPolicy
-import net.ramadasnet.saidatela.data.model.DeviceConfig
-import net.ramadasnet.saidatela.data.model.DeviceState
-import net.ramadasnet.saidatela.data.model.LocationSchedule
-import net.ramadasnet.saidatela.data.model.ProtectionState
-import net.ramadasnet.saidatela.data.model.SystemPolicy
-import net.ramadasnet.saidatela.data.model.TimeWindow
-import net.ramadasnet.saidatela.data.store.InMemoryDataStore
-import net.ramadasnet.saidatela.data.store.StateStore
-import net.ramadasnet.saidatela.data.store.UsageStore
-import net.ramadasnet.saidatela.domain.BlockReason
-import net.ramadasnet.saidatela.domain.Decision
-import net.ramadasnet.saidatela.domain.LocationFix
-import net.ramadasnet.saidatela.domain.PolicyEngine
-import net.ramadasnet.saidatela.domain.PolicyInput
-import net.ramadasnet.saidatela.domain.TimeRules
+import com.saidatela.app.data.model.Allowance
+import com.saidatela.app.data.model.AppPolicy
+import com.saidatela.app.data.model.DeviceConfig
+import com.saidatela.app.data.model.DeviceState
+import com.saidatela.app.data.model.LocationSchedule
+import com.saidatela.app.data.model.ProtectionState
+import com.saidatela.app.data.model.SystemPolicy
+import com.saidatela.app.data.model.TimeWindow
+import com.saidatela.app.data.store.InMemoryDataStore
+import com.saidatela.app.data.store.StateStore
+import com.saidatela.app.data.store.UsageStore
+import com.saidatela.app.domain.BlockReason
+import com.saidatela.app.domain.Decision
+import com.saidatela.app.domain.LocationFix
+import com.saidatela.app.domain.PolicyEngine
+import com.saidatela.app.domain.PolicyInput
+import com.saidatela.app.domain.TimeRules
 import org.junit.Test
 
 /**
@@ -168,7 +168,7 @@ class EnforcementControllerTest {
     }
 
     companion object {
-        private const val OWN = "net.ramadasnet.saidatela"
+        private const val OWN = "com.saidatela.app"
         private const val LAUNCHER = "com.google.android.apps.nexuslauncher"
         private const val SETTINGS = "com.android.settings"
     }

@@ -1,11 +1,11 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.AppGraph
+import com.saidatela.app.AppGraph
 
 /** Fired by the AlarmManager when a paused protection must be re-enabled (works offline). */
 class ReactivateReceiver : BroadcastReceiver() {
@@ -28,6 +28,6 @@ class ReactivateReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "ReactivateReceiver"
-        const val ACTION_REACTIVATE = "net.ramadasnet.saidatela.action.REACTIVATE"
+        const val ACTION_REACTIVATE = "com.saidatela.app.action.REACTIVATE"
     }
 }

@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 import android.content.Context
 import android.content.Intent

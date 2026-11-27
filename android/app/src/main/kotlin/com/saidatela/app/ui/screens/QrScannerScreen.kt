@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui.screens
+package com.saidatela.app.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -43,8 +43,8 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.ui.components.AlertMessage
+import com.saidatela.app.R
+import com.saidatela.app.ui.components.AlertMessage
 
 /** Full screen camera preview scanning QR codes with ML Kit; delivers the first decoded value once. */
 @Composable

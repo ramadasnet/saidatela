@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -8,10 +8,10 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.domain.BlockReason
-import net.ramadasnet.saidatela.ui.MainActivity
-import net.ramadasnet.saidatela.ui.screens.blockReasonText
+import com.saidatela.app.R
+import com.saidatela.app.domain.BlockReason
+import com.saidatela.app.ui.MainActivity
+import com.saidatela.app.ui.screens.blockReasonText
 
 /** Creates the notification channels and posts the child facing notifications. */
 class ChildNotifications(private val context: Context) {

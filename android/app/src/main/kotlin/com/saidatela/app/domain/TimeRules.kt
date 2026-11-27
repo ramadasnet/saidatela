@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.domain
+package com.saidatela.app.domain
 
 import java.time.DayOfWeek
 import java.time.Instant
@@ -7,9 +7,9 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import net.ramadasnet.saidatela.data.model.DeviceConfig
-import net.ramadasnet.saidatela.data.model.Schedule
-import net.ramadasnet.saidatela.data.model.TimeWindow
+import com.saidatela.app.data.model.DeviceConfig
+import com.saidatela.app.data.model.Schedule
+import com.saidatela.app.data.model.TimeWindow
 
 /**
  * Pure helpers for the family timezone clock: weekday keys, HH:MM windows, holiday resolution and schedules.

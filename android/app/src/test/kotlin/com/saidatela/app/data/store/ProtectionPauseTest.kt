@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.data.store
+package com.saidatela.app.data.store
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -6,9 +6,9 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
-import net.ramadasnet.saidatela.data.model.DeviceState
-import net.ramadasnet.saidatela.data.model.ProtectionRequest
-import net.ramadasnet.saidatela.data.model.ProtectionState
+import com.saidatela.app.data.model.DeviceState
+import com.saidatela.app.data.model.ProtectionRequest
+import com.saidatela.app.data.model.ProtectionState
 import org.junit.Test
 
 /**

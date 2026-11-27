@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.domain
+package com.saidatela.app.domain
 
 import java.time.Instant
 import java.time.LocalDate
@@ -9,10 +9,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import net.ramadasnet.saidatela.data.model.DeviceConfig
-import net.ramadasnet.saidatela.data.model.HolidayConfig
-import net.ramadasnet.saidatela.data.model.Schedule
-import net.ramadasnet.saidatela.data.model.TimeWindow
+import com.saidatela.app.data.model.DeviceConfig
+import com.saidatela.app.data.model.HolidayConfig
+import com.saidatela.app.data.model.Schedule
+import com.saidatela.app.data.model.TimeWindow
 import org.junit.Test
 
 /** Family timezone clock, windows, holiday resolution and schedule matching. */

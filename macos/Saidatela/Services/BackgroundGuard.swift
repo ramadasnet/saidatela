@@ -6,7 +6,7 @@ import ServiceManagement
 /// agent when it is quit or killed. macOS asks an administrator to approve the daemon once in System Settings >
 /// General > Login Items; standard accounts cannot turn it off afterwards.
 final class BackgroundGuard {
-    private let daemon = SMAppService.daemon(plistName: "net.ramadasnet.saidatela.guard.plist")
+    private let daemon = SMAppService.daemon(plistName: "com.saidatela.app.guard.plist")
     private let log = CoreLog(category: "Guard")
 
     /// Registers both services (idempotent). Registration of a daemon needs approval, which is reported as missing.

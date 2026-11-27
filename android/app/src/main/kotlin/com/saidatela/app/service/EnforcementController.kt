@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import android.content.Context
 import android.content.Intent
@@ -7,19 +7,19 @@ import android.os.Looper
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import net.ramadasnet.saidatela.data.model.DeviceState
-import net.ramadasnet.saidatela.data.store.StateStore
-import net.ramadasnet.saidatela.domain.AllowanceCalculator
-import net.ramadasnet.saidatela.domain.BlockReason
-import net.ramadasnet.saidatela.domain.Decision
-import net.ramadasnet.saidatela.domain.LocationFix
-import net.ramadasnet.saidatela.domain.PolicyEngine
-import net.ramadasnet.saidatela.domain.PolicyInput
-import net.ramadasnet.saidatela.domain.TimeRules
-import net.ramadasnet.saidatela.system.AppInventory
-import net.ramadasnet.saidatela.system.ChildNotifications
-import net.ramadasnet.saidatela.system.PermissionChecker
-import net.ramadasnet.saidatela.ui.BlockedActivity
+import com.saidatela.app.data.model.DeviceState
+import com.saidatela.app.data.store.StateStore
+import com.saidatela.app.domain.AllowanceCalculator
+import com.saidatela.app.domain.BlockReason
+import com.saidatela.app.domain.Decision
+import com.saidatela.app.domain.LocationFix
+import com.saidatela.app.domain.PolicyEngine
+import com.saidatela.app.domain.PolicyInput
+import com.saidatela.app.domain.TimeRules
+import com.saidatela.app.system.AppInventory
+import com.saidatela.app.system.ChildNotifications
+import com.saidatela.app.system.PermissionChecker
+import com.saidatela.app.ui.BlockedActivity
 
 /** A block currently being enforced. */
 data class ActiveBlock(

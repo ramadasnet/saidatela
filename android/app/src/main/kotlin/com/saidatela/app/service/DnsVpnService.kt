@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import android.content.Context
 import android.content.Intent
@@ -16,10 +16,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.BuildConfig
-import net.ramadasnet.saidatela.dns.DnsPacket
-import net.ramadasnet.saidatela.dns.DohClient
+import com.saidatela.app.AppGraph
+import com.saidatela.app.BuildConfig
+import com.saidatela.app.dns.DnsPacket
+import com.saidatela.app.dns.DohClient
 
 /**
  * Local VPN that captures only DNS traffic: the TUN interface advertises a fake DNS server and routes solely that
@@ -206,7 +206,7 @@ class DnsVpnService : VpnService() {
         private const val TAG = "DnsVpnService"
         private const val MTU = 1500
         private const val WORKERS = 4
-        private const val ACTION_STOP = "net.ramadasnet.saidatela.action.DNS_STOP"
+        private const val ACTION_STOP = "com.saidatela.app.action.DNS_STOP"
         private const val EXTRA_CODE = "code"
 
         /** True while the tunnel is up (used to tell our VPN apart from third party VPNs). */

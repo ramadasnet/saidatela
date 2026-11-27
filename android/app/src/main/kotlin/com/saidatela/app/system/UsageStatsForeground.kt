@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager

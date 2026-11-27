@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui.components
+package com.saidatela.app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,8 +29,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.ui.theme.BrandAmber
+import com.saidatela.app.R
+import com.saidatela.app.ui.theme.BrandAmber
 
 /**
  * Responsive page wrapper: scrollable column limited to a comfortable width so phones and tablets both look good.

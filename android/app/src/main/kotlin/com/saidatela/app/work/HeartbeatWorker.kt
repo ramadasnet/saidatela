@@ -1,10 +1,10 @@
-package net.ramadasnet.saidatela.work
+package com.saidatela.app.work
 
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.service.MonitorService
+import com.saidatela.app.AppGraph
+import com.saidatela.app.service.MonitorService
 
 /** Idle heartbeat: sends usage, applies the state, drains the queues and makes sure the monitor service is alive. */
 class HeartbeatWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {

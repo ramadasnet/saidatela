@@ -30,7 +30,7 @@ struct AppSettings {
         heartbeatIdleInterval = AppSettings.seconds(info["SDT_HEARTBEAT_IDLE_SECONDS"], fallback: 900)
         locationTimeout = AppSettings.seconds(info["SDT_LOCATION_TIMEOUT_SECONDS"], fallback: 20)
         locationThrottle = AppSettings.seconds(info["SDT_LOCATION_THROTTLE_SECONDS"], fallback: 600)
-        backgroundRefreshTaskId = (info["SDT_BG_REFRESH_TASK_ID"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "net.ramadasnet.saidatela.refresh"
+        backgroundRefreshTaskId = (info["SDT_BG_REFRESH_TASK_ID"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "com.saidatela.app.refresh"
     }
 
     /// Info.plist values of the bundle with the containing app's values merged in for the missing keys, so

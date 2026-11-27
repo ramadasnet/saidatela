@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui.screens
+package com.saidatela.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,13 +38,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.data.model.BonusStatus
-import net.ramadasnet.saidatela.domain.BlockReason
-import net.ramadasnet.saidatela.sync.ProtectionManager
-import net.ramadasnet.saidatela.ui.components.AlertMessage
-import net.ramadasnet.saidatela.ui.components.GuardianCodeFields
-import net.ramadasnet.saidatela.ui.theme.BrandNavy
+import com.saidatela.app.R
+import com.saidatela.app.data.model.BonusStatus
+import com.saidatela.app.domain.BlockReason
+import com.saidatela.app.sync.ProtectionManager
+import com.saidatela.app.ui.components.AlertMessage
+import com.saidatela.app.ui.components.GuardianCodeFields
+import com.saidatela.app.ui.theme.BrandNavy
 
 /**
  * Full screen "Blocked" view. The "Guardian area" button reveals the guardian code form: a valid code pauses

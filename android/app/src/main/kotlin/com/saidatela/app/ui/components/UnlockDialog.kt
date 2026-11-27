@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui.components
+package com.saidatela.app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,8 +24,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.sync.ProtectionManager
+import com.saidatela.app.R
+import com.saidatela.app.sync.ProtectionManager
 
 /**
  * Dialog opening the guardian area: a guardian code (verified offline) pauses protection for the chosen duration.

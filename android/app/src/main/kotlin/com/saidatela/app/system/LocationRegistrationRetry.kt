@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 internal class LocationRegistrationRetry {
     private var retryAt = 0L

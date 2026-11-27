@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.work
+package com.saidatela.app.work
 
 import android.content.Context
 import androidx.work.Constraints
@@ -11,7 +11,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
-import net.ramadasnet.saidatela.BuildConfig
+import com.saidatela.app.BuildConfig
 
 /** Schedules the WorkManager jobs: idle heartbeats, daily app inventory and one-off syncs. */
 object WorkScheduler {

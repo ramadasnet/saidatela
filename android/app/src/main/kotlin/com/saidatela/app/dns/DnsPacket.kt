@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.dns
+package com.saidatela.app.dns
 
 /**
  * Minimal IPv4 + UDP packet model for the DNS tunnel. Parses a raw packet read from the TUN interface and builds the

@@ -1,6 +1,6 @@
-package net.ramadasnet.saidatela.data.model
+package com.saidatela.app.data.model
 
-import net.ramadasnet.saidatela.data.api.AppJson
+import com.saidatela.app.data.api.AppJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

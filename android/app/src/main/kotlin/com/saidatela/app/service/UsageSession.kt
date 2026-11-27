@@ -1,14 +1,14 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import android.os.SystemClock
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import net.ramadasnet.saidatela.data.store.StateStore
-import net.ramadasnet.saidatela.data.store.UsageStore
-import net.ramadasnet.saidatela.domain.TimeRules
-import net.ramadasnet.saidatela.domain.UsageTracker
+import com.saidatela.app.data.store.StateStore
+import com.saidatela.app.data.store.UsageStore
+import com.saidatela.app.domain.TimeRules
+import com.saidatela.app.domain.UsageTracker
 
 /**
  * Runtime owner of the usage counter: keeps the UsageTracker in memory (monotonic clock), rolls the day over at

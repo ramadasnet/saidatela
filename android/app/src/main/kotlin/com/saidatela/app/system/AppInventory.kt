@@ -1,11 +1,11 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import java.security.MessageDigest
-import net.ramadasnet.saidatela.data.model.InstalledApp
-import net.ramadasnet.saidatela.domain.PolicyInput
+import com.saidatela.app.data.model.InstalledApp
+import com.saidatela.app.domain.PolicyInput
 
 /** Builds the list of user visible apps for PUT /api/device/apps. */
 class AppInventory(private val context: Context) {

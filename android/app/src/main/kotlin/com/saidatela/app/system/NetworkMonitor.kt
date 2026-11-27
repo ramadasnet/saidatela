@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -11,7 +11,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import net.ramadasnet.saidatela.service.DnsVpnService
+import com.saidatela.app.service.DnsVpnService
 
 /** Snapshot of the connectivity relevant for heartbeats and timeline events. */
 data class NetworkSnapshot(

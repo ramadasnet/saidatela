@@ -1,12 +1,12 @@
-package net.ramadasnet.saidatela.domain
+package com.saidatela.app.domain
 
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeParseException
-import net.ramadasnet.saidatela.data.model.AppPolicy
-import net.ramadasnet.saidatela.data.model.DeviceState
-import net.ramadasnet.saidatela.data.model.Schedule
-import net.ramadasnet.saidatela.data.model.TimeWindow
+import com.saidatela.app.data.model.AppPolicy
+import com.saidatela.app.data.model.DeviceState
+import com.saidatela.app.data.model.Schedule
+import com.saidatela.app.data.model.TimeWindow
 
 /** Why an app is blocked. */
 enum class BlockReason {

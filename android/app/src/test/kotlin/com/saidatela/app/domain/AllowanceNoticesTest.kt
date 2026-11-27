@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.domain
+package com.saidatela.app.domain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

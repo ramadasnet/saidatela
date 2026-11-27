@@ -1,7 +1,7 @@
-package net.ramadasnet.saidatela.sync
+package com.saidatela.app.sync
 
-import net.ramadasnet.saidatela.data.model.CommandAckRequest
-import net.ramadasnet.saidatela.data.model.PendingCommandAck
+import com.saidatela.app.data.model.CommandAckRequest
+import com.saidatela.app.data.model.PendingCommandAck
 
 /**
  * Decides what to do with a server command. A failed effect is not marked handled, so a resend retries it

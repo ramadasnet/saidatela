@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 import kotlin.test.assertEquals
 import org.junit.Test

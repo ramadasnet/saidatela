@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.data.store
+package com.saidatela.app.data.store
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences

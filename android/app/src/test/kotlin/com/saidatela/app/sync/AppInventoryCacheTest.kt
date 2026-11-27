@@ -1,7 +1,7 @@
-package net.ramadasnet.saidatela.sync
+package com.saidatela.app.sync
 
 import kotlinx.coroutines.runBlocking
-import net.ramadasnet.saidatela.data.model.AppsRequest
+import com.saidatela.app.data.model.AppsRequest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

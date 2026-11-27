@@ -1,11 +1,11 @@
-package net.ramadasnet.saidatela.domain
+package com.saidatela.app.domain
 
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
-import net.ramadasnet.saidatela.data.model.GuardianCodeConfig
+import com.saidatela.app.data.model.GuardianCodeConfig
 
 /**
  * Offline verification of the guardian codes (TOTP, RFC 6238 with HMAC-SHA256) described in docs/device-api.md

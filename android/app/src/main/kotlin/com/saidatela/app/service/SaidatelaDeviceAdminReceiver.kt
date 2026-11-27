@@ -1,13 +1,13 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import android.app.admin.DeviceAdminReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.data.model.DeviceEvent
+import com.saidatela.app.AppGraph
+import com.saidatela.app.R
+import com.saidatela.app.data.model.DeviceEvent
 
 /** Device admin hooks: warns before deactivation and reports the removal of the admin as a tamper event. */
 class SaidatelaDeviceAdminReceiver : DeviceAdminReceiver() {

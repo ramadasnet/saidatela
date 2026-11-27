@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.data.store
+package com.saidatela.app.data.store
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -9,9 +9,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
-import net.ramadasnet.saidatela.data.api.AppJson
-import net.ramadasnet.saidatela.data.model.DeviceEvent
-import net.ramadasnet.saidatela.data.model.PendingCommandAck
+import com.saidatela.app.data.api.AppJson
+import com.saidatela.app.data.model.DeviceEvent
+import com.saidatela.app.data.model.PendingCommandAck
 
 /**
  * Offline queues and sync bookkeeping: timeline events and command acknowledgements waiting to be sent, the last

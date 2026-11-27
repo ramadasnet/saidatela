@@ -28,7 +28,7 @@ final class NetworkMonitor {
         monitor.pathUpdateHandler = { [weak self] path in
             DispatchQueue.main.async { self?.handle(path: path) }
         }
-        monitor.start(queue: DispatchQueue(label: "net.ramadasnet.saidatela.network"))
+        monitor.start(queue: DispatchQueue(label: "com.saidatela.app.network"))
     }
 
     /// Classifies the path, detects VPN tunnels and refreshes the SSID.

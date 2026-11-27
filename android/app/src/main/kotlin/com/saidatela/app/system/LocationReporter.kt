@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -26,12 +26,12 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import net.ramadasnet.saidatela.BuildConfig
-import net.ramadasnet.saidatela.data.api.DeviceApi
-import net.ramadasnet.saidatela.data.model.LocationRequest
-import net.ramadasnet.saidatela.data.store.AutoLocationFix
-import net.ramadasnet.saidatela.data.store.QueueStore
-import net.ramadasnet.saidatela.domain.LocationFix
+import com.saidatela.app.BuildConfig
+import com.saidatela.app.data.api.DeviceApi
+import com.saidatela.app.data.model.LocationRequest
+import com.saidatela.app.data.store.AutoLocationFix
+import com.saidatela.app.data.store.QueueStore
+import com.saidatela.app.domain.LocationFix
 
 /** Reports manual fixes and manages balanced-power automatic updates while the monitor service is alive. */
 class LocationReporter(

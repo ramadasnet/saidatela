@@ -1,18 +1,18 @@
-package net.ramadasnet.saidatela.domain
+package com.saidatela.app.domain
 
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import net.ramadasnet.saidatela.data.model.Allowance
-import net.ramadasnet.saidatela.data.model.AppPolicy
-import net.ramadasnet.saidatela.data.model.DeviceConfig
-import net.ramadasnet.saidatela.data.model.DeviceState
-import net.ramadasnet.saidatela.data.model.LocationSchedule
-import net.ramadasnet.saidatela.data.model.ProtectionState
-import net.ramadasnet.saidatela.data.model.Schedule
-import net.ramadasnet.saidatela.data.model.SystemPolicy
-import net.ramadasnet.saidatela.data.model.TimeWindow
+import com.saidatela.app.data.model.Allowance
+import com.saidatela.app.data.model.AppPolicy
+import com.saidatela.app.data.model.DeviceConfig
+import com.saidatela.app.data.model.DeviceState
+import com.saidatela.app.data.model.LocationSchedule
+import com.saidatela.app.data.model.ProtectionState
+import com.saidatela.app.data.model.Schedule
+import com.saidatela.app.data.model.SystemPolicy
+import com.saidatela.app.data.model.TimeWindow
 import org.junit.Test
 
 /** Enforcement precedence from docs/device-api.md, checked against the pure PolicyEngine. */
@@ -50,7 +50,7 @@ class PolicyEngineTest {
         packageName = pkg,
         remainingSeconds = remaining,
         window = window,
-        ownPackage = "net.ramadasnet.saidatela",
+        ownPackage = "com.saidatela.app",
         launcherPackages = setOf("com.google.android.apps.nexuslauncher")
     )
 
@@ -167,7 +167,7 @@ class PolicyEngineTest {
     @Test
     fun `own package, launcher and system ui are never blocked nor counted`() {
         val night = ZonedDateTime.of(2026, 9, 16, 23, 0, 0, 0, zone)
-        for (pkg in listOf("net.ramadasnet.saidatela", "com.google.android.apps.nexuslauncher", "com.android.systemui")) {
+        for (pkg in listOf("com.saidatela.app", "com.google.android.apps.nexuslauncher", "com.android.systemui")) {
             val decision = engine.evaluate(input(state(), pkg, remaining = 0, now = night))
             assertEquals(Decision.Allow(countsUsage = false), decision, "package $pkg")
         }

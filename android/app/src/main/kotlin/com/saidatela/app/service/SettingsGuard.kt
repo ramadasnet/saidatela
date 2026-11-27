@@ -1,8 +1,8 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
-import net.ramadasnet.saidatela.domain.PolicyInput
+import com.saidatela.app.domain.PolicyInput
 
 /**
  * Detects the Settings (and app store) screens that could disable Saidatela: device admin deactivation, the app

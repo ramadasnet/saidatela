@@ -1,11 +1,11 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import net.ramadasnet.saidatela.service.ReactivateReceiver
+import com.saidatela.app.service.ReactivateReceiver
 
 /** Schedules the alarm that re-enables protection at `reactivateAt`, exact when the OS allows it. */
 class ProtectionScheduler(private val context: Context) {

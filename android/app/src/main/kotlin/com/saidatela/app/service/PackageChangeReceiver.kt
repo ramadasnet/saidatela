@@ -1,10 +1,10 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.work.WorkScheduler
+import com.saidatela.app.AppGraph
+import com.saidatela.app.work.WorkScheduler
 
 /** Manifest receiver for package removals (still delivered to manifest receivers); triggers an app inventory sync. */
 class PackageChangeReceiver : BroadcastReceiver() {

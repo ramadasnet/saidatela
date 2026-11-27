@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.data.model
+package com.saidatela.app.data.model
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject

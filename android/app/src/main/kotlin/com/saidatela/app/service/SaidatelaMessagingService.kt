@@ -1,12 +1,12 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import android.os.SystemClock
 import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.work.WorkScheduler
+import com.saidatela.app.AppGraph
+import com.saidatela.app.work.WorkScheduler
 
 /** Receives FCM data messages (`type` = sync / locate / extra_time / reactivate) and triggers an immediate heartbeat. */
 class SaidatelaMessagingService : FirebaseMessagingService() {

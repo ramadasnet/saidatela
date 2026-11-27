@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.domain
+package com.saidatela.app.domain
 
 /**
  * Accumulates seconds of counted foreground usage. Pure and clock agnostic: the caller passes timestamps.

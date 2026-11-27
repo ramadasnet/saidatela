@@ -42,7 +42,7 @@ internal sealed class ServiceClient : IDisposable
         using var frames = new JsonFraming(pipe);
         return await Exchange<T>(frames, type, payload, timeout.Token);
     }
-    private static NamedPipeClientStream NewPipe() => new(".", "Saidatela", PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
+    private static NamedPipeClientStream NewPipe() => new(".", "com.saidatela.app", PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
     private static async Task<T?> Exchange<T>(JsonFraming frames, string type, object payload, CancellationToken ct)
     {
         var id = Guid.NewGuid().ToString("N");

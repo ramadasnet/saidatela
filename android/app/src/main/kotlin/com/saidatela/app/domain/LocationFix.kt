@@ -1,9 +1,9 @@
-package net.ramadasnet.saidatela.domain
+package com.saidatela.app.domain
 
 import java.time.Duration
 import java.time.Instant
-import net.ramadasnet.saidatela.data.model.LocationSchedule
-import net.ramadasnet.saidatela.system.AutoLocationGuard
+import com.saidatela.app.data.model.LocationSchedule
+import com.saidatela.app.system.AutoLocationGuard
 
 data class LocationFix(val latitude: Double, val longitude: Double, val accuracyMeters: Double, val at: Instant) {
     fun isInside(rule: LocationSchedule, now: Instant): Boolean {

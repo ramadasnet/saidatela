@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
@@ -18,18 +18,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.BuildConfig
-import net.ramadasnet.saidatela.data.model.DeviceEvent
-import net.ramadasnet.saidatela.data.store.UsageStore
-import net.ramadasnet.saidatela.domain.AllowanceNotices
-import net.ramadasnet.saidatela.domain.Decision
-import net.ramadasnet.saidatela.domain.TimeRules
-import net.ramadasnet.saidatela.system.ChildNotifications
-import net.ramadasnet.saidatela.system.NetworkMonitor
-import net.ramadasnet.saidatela.system.NetworkSnapshot
-import net.ramadasnet.saidatela.system.UsageStatsForeground
-import net.ramadasnet.saidatela.work.WorkScheduler
+import com.saidatela.app.AppGraph
+import com.saidatela.app.BuildConfig
+import com.saidatela.app.data.model.DeviceEvent
+import com.saidatela.app.data.store.UsageStore
+import com.saidatela.app.domain.AllowanceNotices
+import com.saidatela.app.domain.Decision
+import com.saidatela.app.domain.TimeRules
+import com.saidatela.app.system.ChildNotifications
+import com.saidatela.app.system.NetworkMonitor
+import com.saidatela.app.system.NetworkSnapshot
+import com.saidatela.app.system.UsageStatsForeground
+import com.saidatela.app.work.WorkScheduler
 
 /**
  * Foreground service that keeps the protection alive: counts screen time every second while the screen is on,
@@ -328,8 +328,8 @@ class MonitorService : LifecycleService() {
         private const val TAG = "MonitorService"
         private const val TICK_MILLIS = 1_000L
         private const val PERMISSION_CHECK_MILLIS = 60_000L
-        private const val ACTION_REFRESH_NOTIFICATION = "net.ramadasnet.saidatela.action.REFRESH_NOTIFICATION"
-        const val ACTION_HEARTBEAT = "net.ramadasnet.saidatela.action.HEARTBEAT"
+        private const val ACTION_REFRESH_NOTIFICATION = "com.saidatela.app.action.REFRESH_NOTIFICATION"
+        const val ACTION_HEARTBEAT = "com.saidatela.app.action.HEARTBEAT"
 
         /** Starts the service in the foreground (no-op when not paired). */
         fun start(context: Context) = start(context, null)

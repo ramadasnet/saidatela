@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui
+package com.saidatela.app.ui
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

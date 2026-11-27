@@ -1,9 +1,9 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import net.ramadasnet.saidatela.data.store.AutoLocationFix
+import com.saidatela.app.data.store.AutoLocationFix
 
 class AutoLocationGuardTest {
 

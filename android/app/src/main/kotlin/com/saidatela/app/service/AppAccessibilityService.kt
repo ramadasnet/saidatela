@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import android.accessibilityservice.AccessibilityService
 import android.os.Build
@@ -9,9 +9,9 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.data.model.DeviceEvent
-import net.ramadasnet.saidatela.domain.Decision
+import com.saidatela.app.AppGraph
+import com.saidatela.app.data.model.DeviceEvent
+import com.saidatela.app.domain.Decision
 
 /**
  * Observes window changes to learn the foreground package in real time, asks the EnforcementController for a

@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.dns
+package com.saidatela.app.dns
 
 /** Internet checksum (RFC 1071) helpers for IPv4 headers and UDP segments. */
 object Checksums {

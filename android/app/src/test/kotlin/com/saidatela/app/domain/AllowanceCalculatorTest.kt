@@ -1,15 +1,15 @@
-package net.ramadasnet.saidatela.domain
+package com.saidatela.app.domain
 
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import net.ramadasnet.saidatela.data.model.Allowance
-import net.ramadasnet.saidatela.data.model.DeviceConfig
-import net.ramadasnet.saidatela.data.model.DeviceState
-import net.ramadasnet.saidatela.data.model.HolidayConfig
-import net.ramadasnet.saidatela.data.model.TimeWindow
+import com.saidatela.app.data.model.Allowance
+import com.saidatela.app.data.model.DeviceConfig
+import com.saidatela.app.data.model.DeviceState
+import com.saidatela.app.data.model.HolidayConfig
+import com.saidatela.app.data.model.TimeWindow
 import org.junit.Test
 
 /** Effective allowance: server totals plus local usage since the last sync, and offline day rollover. */

@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui.screens
+package com.saidatela.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -21,11 +21,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.sync.PairingPayload
-import net.ramadasnet.saidatela.ui.components.AlertMessage
-import net.ramadasnet.saidatela.ui.components.PageScaffold
+import com.saidatela.app.AppGraph
+import com.saidatela.app.R
+import com.saidatela.app.sync.PairingPayload
+import com.saidatela.app.ui.components.AlertMessage
+import com.saidatela.app.ui.components.PageScaffold
 
 /**
  * First launch: asks for the 10 character pairing code (typed or scanned) and pairs the device.

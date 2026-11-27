@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

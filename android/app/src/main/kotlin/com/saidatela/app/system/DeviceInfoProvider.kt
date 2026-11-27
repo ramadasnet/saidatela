@@ -1,10 +1,10 @@
-package net.ramadasnet.saidatela.system
+package com.saidatela.app.system
 
 import android.content.Context
 import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
-import net.ramadasnet.saidatela.BuildConfig
+import com.saidatela.app.BuildConfig
 
 /** Static and dynamic facts about the device sent in pairing and heartbeats. */
 class DeviceInfoProvider(private val context: Context) {

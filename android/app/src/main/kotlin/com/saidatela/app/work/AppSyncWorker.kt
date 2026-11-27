@@ -1,9 +1,9 @@
-package net.ramadasnet.saidatela.work
+package com.saidatela.app.work
 
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import net.ramadasnet.saidatela.AppGraph
+import com.saidatela.app.AppGraph
 
 /** Uploads the installed apps inventory (daily and after package changes). */
 class AppSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {

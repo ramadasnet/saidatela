@@ -1,5 +1,5 @@
 SIMULATOR ?= iPhone 17 Pro
-BUNDLE_ID := net.ramadasnet.saidatela
+BUNDLE_ID := com.saidatela.app
 DERIVED_DATA := build/DerivedData
 APP := $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Saidatela.app
 XCODEBUILD := xcodebuild -project Saidatela.xcodeproj -scheme Saidatela -derivedDataPath $(DERIVED_DATA)

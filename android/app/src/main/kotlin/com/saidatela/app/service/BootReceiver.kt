@@ -1,12 +1,12 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.work.WorkScheduler
+import com.saidatela.app.AppGraph
+import com.saidatela.app.work.WorkScheduler
 
 /** Restarts the monitor service and the periodic work after a reboot or an app update. */
 class BootReceiver : BroadcastReceiver() {

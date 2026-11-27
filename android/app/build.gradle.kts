@@ -26,11 +26,11 @@ fun quoted(value: String): String = "\"" + value.replace("\\", "\\\\").replace("
 val pairScheme = envValue("SDT_PAIR_SCHEME", "saidatela")
 
 android {
-    namespace = "net.ramadasnet.saidatela"
+    namespace = "com.saidatela.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "net.ramadasnet.saidatela"
+        applicationId = "com.saidatela.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

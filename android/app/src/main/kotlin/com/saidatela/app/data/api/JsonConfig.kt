@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.data.api
+package com.saidatela.app.data.api
 
 import kotlinx.serialization.json.Json
 

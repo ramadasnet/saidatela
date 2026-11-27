@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui.theme
+package com.saidatela.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme

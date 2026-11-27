@@ -26,7 +26,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         Settings.Load();
-        instance = new Mutex(true, @"Local\Saidatela.App", out var first);
+        instance = new Mutex(true, @"Local\com.saidatela.app", out var first);
         if (!first)
         {
             try { await InstanceRelay.Forward(e.Args); }

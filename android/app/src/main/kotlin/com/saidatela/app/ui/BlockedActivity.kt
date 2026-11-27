@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.ui
+package com.saidatela.app.ui
 
 import android.content.Intent
 import android.os.Build
@@ -17,14 +17,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import net.ramadasnet.saidatela.AppGraph
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.data.api.ApiException
-import net.ramadasnet.saidatela.data.model.GuardianCodeConfig
-import net.ramadasnet.saidatela.data.model.TimeRequestBody
-import net.ramadasnet.saidatela.domain.BlockReason
-import net.ramadasnet.saidatela.ui.screens.BlockedScreen
-import net.ramadasnet.saidatela.ui.theme.SaidatelaTheme
+import com.saidatela.app.AppGraph
+import com.saidatela.app.R
+import com.saidatela.app.data.api.ApiException
+import com.saidatela.app.data.model.GuardianCodeConfig
+import com.saidatela.app.data.model.TimeRequestBody
+import com.saidatela.app.domain.BlockReason
+import com.saidatela.app.ui.screens.BlockedScreen
+import com.saidatela.app.ui.theme.SaidatelaTheme
 
 /**
  * Full screen "Blocked" view shown on top of blocked apps (and the lock screen). Back is disabled; the activity

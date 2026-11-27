@@ -1,19 +1,19 @@
-package net.ramadasnet.saidatela.sync
+package com.saidatela.app.sync
 
 import android.content.Context
 import android.util.Log
 import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import net.ramadasnet.saidatela.R
-import net.ramadasnet.saidatela.data.api.ApiException
-import net.ramadasnet.saidatela.data.api.DeviceApi
-import net.ramadasnet.saidatela.data.model.ProtectionRequest
-import net.ramadasnet.saidatela.data.model.ProtectionState
-import net.ramadasnet.saidatela.data.store.StateStore
-import net.ramadasnet.saidatela.domain.GuardianCode
-import net.ramadasnet.saidatela.domain.TimeRules
-import net.ramadasnet.saidatela.system.ProtectionScheduler
+import com.saidatela.app.R
+import com.saidatela.app.data.api.ApiException
+import com.saidatela.app.data.api.DeviceApi
+import com.saidatela.app.data.model.ProtectionRequest
+import com.saidatela.app.data.model.ProtectionState
+import com.saidatela.app.data.store.StateStore
+import com.saidatela.app.domain.GuardianCode
+import com.saidatela.app.domain.TimeRules
+import com.saidatela.app.system.ProtectionScheduler
 
 /**
  * Pauses and resumes protection following docs/device-api.md "Deactivation": a guardian code verified offline pauses

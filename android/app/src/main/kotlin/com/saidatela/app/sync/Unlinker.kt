@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.sync
+package com.saidatela.app.sync
 
 import android.content.Context
 import android.content.Intent
@@ -7,17 +7,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import net.ramadasnet.saidatela.data.store.QueueStore
-import net.ramadasnet.saidatela.data.store.SecureStore
-import net.ramadasnet.saidatela.data.store.StateStore
-import net.ramadasnet.saidatela.service.DnsVpnService
-import net.ramadasnet.saidatela.service.EnforcementController
-import net.ramadasnet.saidatela.service.MonitorService
-import net.ramadasnet.saidatela.service.UsageSession
-import net.ramadasnet.saidatela.system.ChildNotifications
-import net.ramadasnet.saidatela.system.ProtectionScheduler
-import net.ramadasnet.saidatela.ui.MainActivity
-import net.ramadasnet.saidatela.work.WorkScheduler
+import com.saidatela.app.data.store.QueueStore
+import com.saidatela.app.data.store.SecureStore
+import com.saidatela.app.data.store.StateStore
+import com.saidatela.app.service.DnsVpnService
+import com.saidatela.app.service.EnforcementController
+import com.saidatela.app.service.MonitorService
+import com.saidatela.app.service.UsageSession
+import com.saidatela.app.system.ChildNotifications
+import com.saidatela.app.system.ProtectionScheduler
+import com.saidatela.app.ui.MainActivity
+import com.saidatela.app.work.WorkScheduler
 
 /** Handles the 401 / unlink flow: wipes token, state (guardian code included), stops every service and returns to pairing. */
 class Unlinker(

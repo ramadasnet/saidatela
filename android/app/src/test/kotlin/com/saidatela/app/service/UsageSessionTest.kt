@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.service
+package com.saidatela.app.service
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
@@ -7,11 +7,11 @@ import kotlinx.coroutines.runBlocking
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.assertEquals
-import net.ramadasnet.saidatela.data.model.DeviceState
-import net.ramadasnet.saidatela.data.store.InMemoryDataStore
-import net.ramadasnet.saidatela.data.store.StateStore
-import net.ramadasnet.saidatela.data.store.UsageStore
-import net.ramadasnet.saidatela.domain.TimeRules
+import com.saidatela.app.data.model.DeviceState
+import com.saidatela.app.data.store.InMemoryDataStore
+import com.saidatela.app.data.store.StateStore
+import com.saidatela.app.data.store.UsageStore
+import com.saidatela.app.domain.TimeRules
 import org.junit.Test
 
 /**

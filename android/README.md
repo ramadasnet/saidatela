@@ -5,7 +5,7 @@ Kotlin + Jetpack Compose (Material 3) app installed on the child's Android phone
 ## Architecture
 
 ```
-app/src/main/kotlin/net/ramadasnet/saidatela/
+app/src/main/kotlin/com/saidatela/app/
 ├── SaidatelaApp.kt        Application: builds AppGraph, resumes protection when paired
 ├── AppGraph.kt             Manual dependency graph (service locator)
 ├── data/
@@ -68,7 +68,7 @@ Release builds are signed only when `SDT_RELEASE_STORE_FILE`, `SDT_RELEASE_STORE
 
 ### `google-services.json` (Firebase Cloud Messaging)
 
-Push notifications use FCM. Download `google-services.json` for the Android app `net.ramadasnet.saidatela` from the Firebase console and place it at `app/google-services.json` (gitignored). `app/google-services.example.json` shows the expected shape.
+Push notifications use FCM. Download `google-services.json` for the Android app `com.saidatela.app` from the Firebase console and place it at `app/google-services.json` (gitignored). `app/google-services.example.json` shows the expected shape.
 
 The Google services Gradle plugin is applied **only when the file exists**, so the project builds without it; in that case Firebase is not initialised, the app reports no push token and relies on the periodic heartbeats only.
 

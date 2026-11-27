@@ -1,7 +1,7 @@
-package net.ramadasnet.saidatela.sync
+package com.saidatela.app.sync
 
 import java.util.concurrent.atomic.AtomicInteger
-import net.ramadasnet.saidatela.data.model.AppsRequest
+import com.saidatela.app.data.model.AppsRequest
 
 internal class AppInventoryCache {
     data class Snapshot(val request: AppsRequest, val signature: String, val generation: Int, val scannedAt: Long)

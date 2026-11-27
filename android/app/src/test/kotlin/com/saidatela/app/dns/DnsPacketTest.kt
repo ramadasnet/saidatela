@@ -1,4 +1,4 @@
-package net.ramadasnet.saidatela.dns
+package com.saidatela.app.dns
 
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals

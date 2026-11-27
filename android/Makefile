@@ -2,7 +2,7 @@ ANDROID_HOME ?= $(HOME)/Library/Android/sdk
 ADB := $(ANDROID_HOME)/platform-tools/adb
 EMULATOR := $(ANDROID_HOME)/emulator/emulator
 AVD ?= Pixel_API36
-APP_ID := net.ramadasnet.saidatela
+APP_ID := com.saidatela.app
 APK := app/build/outputs/apk/debug/app-debug.apk
 
 # The Android Gradle Plugin needs JDK 17; use the Homebrew one when installed
