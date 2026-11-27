@@ -61,7 +61,7 @@ Plain HTTP (cleartext) is allowed in debug builds only (`app/src/debug/AndroidMa
 Example for a production build:
 
 ```bash
-SDT_API_BASE_URL=https://saidatela.app ./gradlew :app:assembleRelease
+SDT_API_BASE_URL=https://saidatela.com ./gradlew :app:assembleRelease
 ```
 
 ### `google-services.json` (Firebase Cloud Messaging)

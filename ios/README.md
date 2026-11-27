@@ -66,7 +66,7 @@ Everything environment specific lives in `Config/Settings.xcconfig` and is expos
 
 | xcconfig / Info.plist key             | Default                            | Meaning                                                              |
 | ------------------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
-| `SDT_API_BASE_URL`             | `https://saidatela.app`           | Default server origin. The `api` param of the pairing QR overrides it. |
+| `SDT_API_BASE_URL`             | `https://saidatela.com`           | Default server origin. The `api` param of the pairing QR overrides it. |
 | `SDT_PAIRING_SCHEME`           | `saidatela`                       | URL scheme of the QR payload (`saidatela://pair?code=…&api=…`).     |
 | `SDT_HEARTBEAT_ACTIVE_SECONDS` | `60`                               | Heartbeat interval while the app is in the foreground.               |
 | `SDT_HEARTBEAT_IDLE_SECONDS`   | `900`                              | Background refresh cadence (minimum heartbeat while idle).           |

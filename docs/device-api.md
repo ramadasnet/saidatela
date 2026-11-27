@@ -25,7 +25,7 @@ Abuse-prone endpoints are throttled per client IP and per target (pairing code, 
 The parent creates a device in the dashboard and receives a 10 character code (uppercase letters and digits, without `0 O 1 I`), valid for a limited time (default 30 minutes, configurable server side). The dashboard also renders it as a QR code with this payload:
 
 ```
-saidatela://pair?code=ABCDEFGHJK&api=https://saidatela.app
+saidatela://pair?code=ABCDEFGHJK&api=https://saidatela.com
 ```
 
 `api` is the server origin the app must use for all requests.

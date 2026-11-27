@@ -83,17 +83,17 @@ The owner downgrades to Free from the family page: the Creem subscription is can
 
 ## Deployment
 
-Production runs on [Cloudflare Containers](https://developers.cloudflare.com/containers/) (Workers Paid plan): the Worker in [`../cloudflare/`](../cloudflare/worker.ts) serves `app.url` (`saidatela.app`, a Worker custom domain) and forwards every request to one container built from the `Dockerfile`.
+Production runs on [Cloudflare Containers](https://developers.cloudflare.com/containers/) (Workers Paid plan): the Worker in [`../cloudflare/`](../cloudflare/worker.ts) serves `app.url` (`saidatela.com`, a Worker custom domain) and forwards every request to one container built from the `Dockerfile`.
 
 A new Git tag deploys automatically. `make deploy` (on a clean `master` that is in sync with origin) sets a new version, commits it and pushes the `v{version}` tag; the [Deploy to Cloudflare](../.github/workflows/deploy.yml) workflow then typechecks, tests, builds the image and runs `wrangler deploy`. Pushes to branches never deploy. `make deploy-local` deploys from your machine instead (Docker and `wrangler login` required).
 
 The workflow needs these repository secrets (Settings > Secrets and variables > Actions):
 
-- `CLOUDFLARE_API_TOKEN`: API token that can deploy Workers and Containers and manage the `saidatela.app` zone routes (the "Edit Cloudflare Workers" template plus Containers edit).
+- `CLOUDFLARE_API_TOKEN`: API token that can deploy Workers and Containers and manage the `saidatela.com` zone routes (the "Edit Cloudflare Workers" template plus Containers edit).
 - `CLOUDFLARE_ACCOUNT_ID`.
 - `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID`: stored as Worker secrets and passed to the container, which loads every other secret from Infisical on startup. Any other Worker secret starting with `SDT_` is passed to the container as well.
 
-The Worker sets `X-Forwarded-For` to the visitor IP and starts the container with `SDT_rateLimit_trustProxy=true`, so only the Cloudflare container trusts it for rate limiting; direct Bun or Docker deployments keep `rateLimit.trustProxy` off unless they sit behind a proxy that overwrites the header. Download links for the `/downloads` page are set in `app.downloads` (`ios` TestFlight invite, `android` APK, `windows` installer, `macos` app); they are public values, so they can go straight into `settings.production.json`, or be set at runtime with `SDT_app_downloads_<platform>` (the page reads them from `GET /api/downloads`).
+The Worker sets `X-Forwarded-For` to the visitor IP and starts the container with `SDT_rateLimit_trustProxy=true`, so only the Cloudflare container trusts it for rate limiting; direct Bun or Docker deployments keep `rateLimit.trustProxy` off unless they sit behind a proxy that overwrites the header. Download links for the `/downloads` page are set in `app.downloads` (`ios` TestFlight invite, `android` APK, `windows` installer, `macos` app); they are public values, so they live in `settings.json` (the Android, Windows and macOS links point at `https://downloads.saidatela.com/`, a Cloudflare R2 bucket), or be set at runtime with `SDT_app_downloads_<platform>` (the page reads them from `GET /api/downloads`).
 
 ## Scheduled jobs
 

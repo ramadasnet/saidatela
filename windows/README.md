@@ -103,15 +103,15 @@ From `windows/`, on Linux (Bash):
 
 ```bash
 # Use a fresh output directory for each release; archive/remove an old publish first.
-dotnet publish src/Saidatela.Service/Saidatela.Service.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.app -o publish/win-x64
-dotnet publish src/Saidatela.App/Saidatela.App.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.app -o publish/win-x64
+dotnet publish src/Saidatela.Service/Saidatela.Service.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.com -o publish/win-x64
+dotnet publish src/Saidatela.App/Saidatela.App.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.com -o publish/win-x64
 ```
 
 On Windows (PowerShell), from `windows/`:
 
 ```powershell
-dotnet publish src/Saidatela.Service/Saidatela.Service.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.app -o publish/win-x64
-dotnet publish src/Saidatela.App/Saidatela.App.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.app -o publish/win-x64
+dotnet publish src/Saidatela.Service/Saidatela.Service.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.com -o publish/win-x64
+dotnet publish src/Saidatela.App/Saidatela.App.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.com -o publish/win-x64
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DMyAppVersion=1.0.0 installer/Saidatela.iss
 ```
 

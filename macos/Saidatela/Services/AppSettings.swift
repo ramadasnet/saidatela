@@ -20,7 +20,7 @@ struct AppSettings {
 
     init(bundle: Bundle = .main) {
         let info = bundle.infoDictionary ?? [:]
-        defaultAPIBaseURL = (info["SDT_API_BASE_URL"] as? String).flatMap { URL(string: $0) } ?? URL(string: "https://saidatela.app")!
+        defaultAPIBaseURL = (info["SDT_API_BASE_URL"] as? String).flatMap { URL(string: $0) } ?? URL(string: "https://saidatela.com")!
         pairingScheme = (info["SDT_PAIRING_SCHEME"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "saidatela"
         heartbeatInterval = AppSettings.seconds(info["SDT_HEARTBEAT_SECONDS"], fallback: 60)
         idleThreshold = AppSettings.seconds(info["SDT_IDLE_SECONDS"], fallback: 120)

@@ -227,9 +227,9 @@ final class ModelDecodingTests: XCTestCase {
     }
 
     func testPairingPayloadParsing() {
-        let qr = PairingPayload.parse("saidatela://pair?code=ABCDEFGHJK&api=https://saidatela.app")
+        let qr = PairingPayload.parse("saidatela://pair?code=ABCDEFGHJK&api=https://saidatela.com")
         XCTAssertEqual(qr?.code, "ABCDEFGHJK")
-        XCTAssertEqual(qr?.apiBaseURL?.absoluteString, "https://saidatela.app")
+        XCTAssertEqual(qr?.apiBaseURL?.absoluteString, "https://saidatela.com")
 
         XCTAssertEqual(PairingPayload.parse(" abcd-efgh jk ")?.code, "ABCDEFGHJK")
         XCTAssertNil(PairingPayload.parse("ABCDEFGH10"), "0 and 1 are not allowed")

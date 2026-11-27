@@ -1,7 +1,7 @@
 import Foundation
 
 /// Parsed pairing information: the 10 character code and the optional server origin from the QR payload
-/// (`saidatela://pair?code=ABCDEFGHJK&api=https://saidatela.app`).
+/// (`saidatela://pair?code=ABCDEFGHJK&api=https://saidatela.com`).
 public struct PairingPayload: Equatable, Sendable {
     public static let codeLength = 10
     /// Characters allowed by the server (uppercase letters and digits without 0 O 1 I).

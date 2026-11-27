@@ -24,7 +24,7 @@ struct AppSettings {
     /// lookup falls back to the containing app's Info.plist (same xcconfig values) before the defaults.
     init(bundle: Bundle = .main) {
         let info = AppSettings.info(for: bundle)
-        defaultAPIBaseURL = (info["SDT_API_BASE_URL"] as? String).flatMap { URL(string: $0) } ?? URL(string: "https://saidatela.app")!
+        defaultAPIBaseURL = (info["SDT_API_BASE_URL"] as? String).flatMap { URL(string: $0) } ?? URL(string: "https://saidatela.com")!
         pairingScheme = (info["SDT_PAIRING_SCHEME"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "saidatela"
         heartbeatActiveInterval = AppSettings.seconds(info["SDT_HEARTBEAT_ACTIVE_SECONDS"], fallback: 60)
         heartbeatIdleInterval = AppSettings.seconds(info["SDT_HEARTBEAT_IDLE_SECONDS"], fallback: 900)
