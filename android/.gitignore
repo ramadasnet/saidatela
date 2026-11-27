@@ -6,6 +6,7 @@ local.properties
 .idea/
 .kotlin/
 captures/
+dist/
 *.iml
 
 # Firebase configuration with real project values

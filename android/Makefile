@@ -21,6 +21,13 @@ clean:
 build:
 	./gradlew :app:assembleDebug
 
+# Build the signed production APK (needs the SDT_RELEASE_* signing variables) into dist/saidatela-android.apk
+release:
+	@test -n "$$SDT_RELEASE_STORE_FILE" || (echo "SDT_RELEASE_STORE_FILE is not set: source the signing env file first" && exit 1)
+	SDT_API_BASE_URL=https://saidatela.com ./gradlew :app:assembleRelease
+	mkdir -p dist
+	cp app/build/outputs/apk/release/app-release.apk dist/saidatela-android.apk
+
 # Run the JVM unit tests
 test:
 	./gradlew :app:testDebugUnitTest
@@ -57,4 +64,4 @@ update:
 stop:
 	$(ADB) emu kill
 
-.PHONY: clean build test avds emulator start device stop update
+.PHONY: clean build release test avds emulator start device stop update

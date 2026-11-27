@@ -64,6 +64,8 @@ Example for a production build:
 SDT_API_BASE_URL=https://saidatela.com ./gradlew :app:assembleRelease
 ```
 
+Release builds are signed only when `SDT_RELEASE_STORE_FILE`, `SDT_RELEASE_STORE_PASSWORD`, `SDT_RELEASE_KEY_ALIAS` and `SDT_RELEASE_KEY_PASSWORD` are set (environment or gradle properties); otherwise the release APK is unsigned. The keystore lives outside the repository and must never be committed or lost: every update has to be signed with the same key. `make release` builds the signed production APK into `dist/saidatela-android.apk`, ready for `https://downloads.saidatela.com/`.
+
 ### `google-services.json` (Firebase Cloud Messaging)
 
 Push notifications use FCM. Download `google-services.json` for the Android app `net.ramadasnet.saidatela` from the Firebase console and place it at `app/google-services.json` (gitignored). `app/google-services.example.json` shows the expected shape.
