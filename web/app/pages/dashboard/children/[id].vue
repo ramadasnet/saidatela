@@ -56,6 +56,14 @@ async function savePrivacy() {
 // The page component is reused across /dashboard/children/:id. A dirty profile must not follow the route.
 watch(childId, () => resetSettings())
 
+// The AI advice tab links here when the age is missing: switch to the settings tab and focus the age field.
+const ageInput = useTemplateRef<HTMLInputElement>("ageInput")
+async function openAgeSettings() {
+    tab.value = "settings"
+    await nextTick()
+    ageInput.value?.focus()
+}
+
 async function reload() {
     const fresh = await $fetch<ChildSummary>(`/api/children/${childId.value}`)
     children.upsert(fresh)
@@ -65,7 +73,7 @@ async function reload() {
 async function saveSettings() {
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
     const sent = JSON.parse(JSON.stringify(settings.value))
-    const ageText = settings.value.age.trim()
+    const ageText = String(settings.value.age).trim()
     const payload = {name: settings.value.name, age: ageText ? Number(ageText) : null, color: settings.value.color}
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: payload}))
     if (updated) {
@@ -165,7 +173,7 @@ onBeforeUnmount(() => clearInterval(timer))
             <TimelineList :events="events ?? []" />
         </div>
 
-        <AiRecommendations v-else-if="tab === 'advice'" :key="child.id" :child="child" />
+        <AiRecommendations v-else-if="tab === 'advice'" :key="child.id" :child="child" @open-settings="openAgeSettings" />
 
         <div v-else-if="tab === 'settings'" class="grid grid-2">
             <form class="card" @submit.prevent="savePrivacy">
@@ -187,7 +195,8 @@ onBeforeUnmount(() => clearInterval(timer))
                 <div class="stack">
                     <label class="field">{{ t("dashboard.fields.name") }} <input v-model="settings.name" class="input" type="text" required maxlength="60" /></label>
                     <label class="field"
-                        >{{ t("dashboard.fields.ageOptional") }} <input v-model="settings.age" class="input compact" type="number" inputmode="numeric" min="1" max="25" step="1" :placeholder="t('dashboard.fields.agePlaceholder')" style="width: 110px"
+                        >{{ t("dashboard.fields.ageOptional") }}
+                        <input ref="ageInput" v-model="settings.age" class="input compact" type="number" inputmode="numeric" min="1" max="25" step="1" :placeholder="t('dashboard.fields.agePlaceholder')" style="width: 110px"
                     /></label>
                     <div class="field">
                         {{ t("dashboard.fields.color") }}

@@ -5,7 +5,7 @@ import {tmpdir} from "node:os"
 import path from "node:path"
 import type {H3Event} from "h3"
 import {createId} from "../server/data/ids"
-import {getChild, insertChild, insertDevice, insertEvents, insertFamily, insertUsageDay, insertUser, upsertAppUsage} from "../server/data/records"
+import {insertChild, insertDevice, insertEvents, insertFamily, insertUsageDay, insertUser, upsertAppUsage} from "../server/data/records"
 import {closeDatabase} from "../server/data/sql"
 import {defaultChildConfig} from "../shared/screen-time"
 import type {ChildDocument, Doc, FamilyDocument, UserDocument} from "../shared/types/domain"
@@ -153,7 +153,7 @@ describe("AI recommendations", () => {
     })
 
     test("caches results for 24h on paid plans and avoids duplicate LLM calls", async () => {
-        const {context, child} = await seedFamilyAndChild("plus", "active")
+        const {context, child} = await seedFamilyAndChild("plus", "active", 10)
         let calls = 0
         let lastUserPrompt = ""
         const fakeFetch = async (_url: string, init?: RequestInit) => {
@@ -193,13 +193,12 @@ describe("AI recommendations", () => {
         expect(initial.recommendation).toBeNull()
         expect(calls).toBe(0)
 
-        // First manual trigger calls the LLM and persists the child's age.
-        const first = await triggerChildRecommendation(context, child, 10, {locale: "en", now: t0, fetchImpl: fakeFetch})
+        // First manual trigger calls the LLM.
+        const first = await triggerChildRecommendation(context, child, {locale: "en", now: t0, fetchImpl: fakeFetch})
         expect(calls).toBe(1)
         expect(first.recommendation?.cached).toBe(false)
         expect(first.canRefresh).toBe(false)
         expect(first.recommendation?.actions.length).toBe(2)
-        expect((await getChild(child._id))?.age).toBe(10)
 
         // Prompt includes age, screen time, installed/blocked/always-allowed apps, and important events only (no location).
         const promptData = JSON.parse(lastUserPrompt)
@@ -212,13 +211,13 @@ describe("AI recommendations", () => {
 
         // Second trigger 12 hours later returns the cache without calling the LLM.
         const t12h = new Date(t0.getTime() + 12 * 60 * 60 * 1000)
-        const second = await triggerChildRecommendation(context, child, 10, {locale: "en", now: t12h, fetchImpl: fakeFetch})
+        const second = await triggerChildRecommendation(context, child, {locale: "en", now: t12h, fetchImpl: fakeFetch})
         expect(calls).toBe(1)
         expect(second.recommendation?.cached).toBe(true)
 
         // Trigger after 24 hours calls the LLM again.
         const t25h = new Date(t0.getTime() + 25 * 60 * 60 * 1000)
-        const third = await triggerChildRecommendation(context, child, 10, {locale: "en", now: t25h, fetchImpl: fakeFetch})
+        const third = await triggerChildRecommendation(context, child, {locale: "en", now: t25h, fetchImpl: fakeFetch})
         expect(calls).toBe(2)
         expect(third.recommendation?.cached).toBe(false)
     })
@@ -234,18 +233,18 @@ describe("AI recommendations", () => {
         }
 
         const t0 = new Date("2026-11-10T12:00:00Z")
-        await triggerChildRecommendation(context, child, undefined, {now: t0, fetchImpl: fakeFetch})
+        await triggerChildRecommendation(context, child, {now: t0, fetchImpl: fakeFetch})
         expect(calls).toBe(1)
 
         // Still cached after 3 days on Free plan.
         const t3d = new Date(t0.getTime() + 3 * 24 * 60 * 60 * 1000)
-        const cached = await triggerChildRecommendation(context, child, undefined, {now: t3d, fetchImpl: fakeFetch})
+        const cached = await triggerChildRecommendation(context, child, {now: t3d, fetchImpl: fakeFetch})
         expect(calls).toBe(1)
         expect(cached.recommendation?.cached).toBe(true)
 
         // Refreshes after 7 days.
         const t8d = new Date(t0.getTime() + 8 * 24 * 60 * 60 * 1000)
-        const fresh = await triggerChildRecommendation(context, child, undefined, {now: t8d, fetchImpl: fakeFetch})
+        const fresh = await triggerChildRecommendation(context, child, {now: t8d, fetchImpl: fakeFetch})
         expect(calls).toBe(2)
         expect(fresh.recommendation?.cached).toBe(false)
     })
@@ -296,7 +295,7 @@ describe("AI recommendations", () => {
                 ]
             })
 
-        await triggerChildRecommendation(context, child, 9, {fetchImpl: fakeFetch})
+        await triggerChildRecommendation(context, child, {fetchImpl: fakeFetch})
 
         const applied1 = await applyRecommendationAction(mockEvent, context, child, "act_1")
         expect(applied1.child.config.dailyLimitMinutes.mon).toBe(60)
