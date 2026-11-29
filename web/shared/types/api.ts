@@ -35,6 +35,9 @@ export interface AccountSummary {
     mcpConnections: McpConnectionSummary[]
     locale?: Locale
     measurementSystem: MeasurementSystem
+    // Active consent for Saidatela support to view the family data; null when absent or lapsed.
+    supportAccess: {grantedAt: string; expiresAt: string} | null
+    supportAccessDays: number
 }
 
 export interface PlanLimits {

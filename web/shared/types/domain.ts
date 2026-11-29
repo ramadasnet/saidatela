@@ -136,6 +136,9 @@ export interface UserPreferences {
     // Language of the emails and of the dashboard; set when the parent picks a language or signs in.
     locale?: Locale
     measurementSystem?: MeasurementSystem
+    // When the parent allowed Saidatela support to view the family data (ISO instant). Absent or null means no consent;
+    // it lapses by itself after admin.supportAccessDays. Null clears it (json_patch removes the key).
+    supportAccessGrantedAt?: string | null
 }
 
 export interface UserDocument {
