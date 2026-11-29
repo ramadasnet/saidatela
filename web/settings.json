@@ -3,6 +3,20 @@
     // settings.development.json / settings.production.json, secrets in settings.secret.json,
     // or any key via environment variables using the SDT_ prefix, for example
     // SDT_database_apiToken or SDT_auth_google_clientId.
+    "admin": {
+        // Google accounts allowed to sign in to the admin site (comma-separated in SDT_admin_allowedEmails). Empty denies everyone.
+        "allowedEmails": [],
+        // Admin Google OAuth client. Empty uses auth.google; its redirect URI is <admin.url>/api/auth/callback.
+        "google": {
+            "clientId": "",
+            "clientSecret": ""
+        },
+        "sessionHours": 8,
+        // Days a parent's consent to let support view their family data lasts before it lapses by itself.
+        "supportAccessDays": 30,
+        // Admin site origin. Empty derives it from app.url (dev.example.com -> dev-admin.example.com, localhost -> port 3011).
+        "url": ""
+    },
     "ai": {
         // OpenAI-compatible chat completions base URL (defaults to OpenRouter).
         "baseUrl": "https://openrouter.ai/api/v1",
