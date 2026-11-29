@@ -13,7 +13,7 @@ import {planPriceEur} from "../billing/prices"
 
 // Subscription statuses that keep a paid plan active. scheduled_cancel still grants the plan until
 // the period ends. The schedule prune SQL must use this same list.
-const activeSubscriptionStatuses = ["active", "trialing", "past_due", "scheduled_cancel"] as const
+export const activeSubscriptionStatuses = ["active", "trialing", "past_due", "scheduled_cancel"] as const
 const activeStatuses = new Set<string>(activeSubscriptionStatuses)
 
 type PlanSubject = Pick<FamilyDocument, "plan" | "creemSubscriptionStatus" | "promoEndsAt">

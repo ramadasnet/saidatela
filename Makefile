@@ -1,6 +1,6 @@
 # Runs the same target across all components that can be built on this host
 # (override with COMPONENTS="web android" to pick specific ones).
-COMPONENTS := web android
+COMPONENTS := web admin android
 ifeq ($(OS),Windows_NT)
 COMPONENTS += windows
 else ifeq ($(shell uname -s),Darwin)
@@ -25,6 +25,9 @@ update-%:
 
 dev-web:
 	$(MAKE) -C web dev
+
+dev-admin:
+	$(MAKE) -C admin dev
 
 dev-%:
 	$(MAKE) -C $* start

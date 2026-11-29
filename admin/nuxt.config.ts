@@ -1,0 +1,39 @@
+// Admin site: a standalone Nuxt app that reuses the web app's server code (settings, D1 access, billing) from ../web.
+import {fileURLToPath} from "node:url"
+
+const web = fileURLToPath(new URL("../web", import.meta.url))
+const webShared = fileURLToPath(new URL("../web/shared", import.meta.url))
+
+// The web settings files are the single source of truth; this is also set by server/preload.ts at runtime.
+process.env.SDT_SETTINGS_DIR ||= web
+
+const {adminUrl} = await import("./server/utils/config")
+
+export default defineNuxtConfig({
+    compatibilityDate: "2025-07-15",
+    devtools: {enabled: false},
+    css: ["~/assets/admin.css"],
+    sourcemap: {server: false},
+    // Web server code imports "~~/shared/..." (its own root); point it at the web app from here too.
+    alias: {"~~/shared": webShared},
+    vite: {
+        server: {allowedHosts: [new URL(adminUrl()).hostname]}
+    },
+    nitro: {
+        preset: "bun",
+        sourceMap: false,
+        alias: {"~~/shared": webShared}
+    },
+    app: {
+        head: {
+            title: "Saidatela Admin",
+            htmlAttrs: {lang: "en"},
+            meta: [
+                {name: "robots", content: "noindex, nofollow"},
+                {name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover"}
+            ],
+            link: [{rel: "icon", type: "image/svg+xml", href: "/favicon.svg"}]
+        }
+    },
+    typescript: {strict: true, typeCheck: false}
+})

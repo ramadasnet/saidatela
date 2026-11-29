@@ -33,7 +33,7 @@ const maxUpgradeCodeAttempts = 60
 // Re-evaluations of one event when the family is changed by a concurrent webhook.
 const maxApplyAttempts = 3
 // Subscription statuses that renew at the end of the period, so the owner can still downgrade.
-const renewingStatuses = new Set(["active", "trialing", "past_due"])
+export const renewingStatuses = new Set(["active", "trialing", "past_due"])
 
 let client: Creem | undefined
 

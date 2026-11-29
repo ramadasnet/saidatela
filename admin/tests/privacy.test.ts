@@ -1,0 +1,162 @@
+// Redaction of consented family data in the admin user detail, and the subscription guard of account deletion (privacy critical).
+import {afterAll, beforeAll, describe, expect, test} from "bun:test"
+import {mkdtempSync, rmSync} from "node:fs"
+import {createServer, type Server} from "node:http"
+import {tmpdir} from "node:os"
+import path from "node:path"
+import {createEvent, type H3Event} from "h3"
+import {createId} from "../../web/server/data/ids"
+import {insertChild, insertDevice, insertFamily, insertUser, updateUserPreferences} from "../../web/server/data/records"
+import {closeDatabase} from "../../web/server/data/sql"
+import {iso} from "../../web/server/data/rows"
+import {resetSettings, getSettings} from "../../web/server/utils/settings"
+import type {ChildConfig} from "../../web/shared/types/domain"
+import {deleteUserAccount, getUserDetail} from "../server/utils/users"
+import {ensureAdminSchema} from "../server/utils/store"
+
+const dir = mkdtempSync(path.join(tmpdir(), "saidatela-admin-privacy-"))
+const previousAppEnv = process.env.APP_ENV
+;(globalThis as Record<string, unknown>).createError ??= (options: {statusCode: number; statusMessage: string}) => Object.assign(new Error(options.statusMessage), options)
+
+const config: ChildConfig = {
+    privacyMode: false,
+    dailyLimitMinutes: {mon: 60, tue: 60, wed: 60, thu: 60, fri: 60, sat: 60, sun: 60},
+    windows: {mon: null, tue: null, wed: null, thu: null, fri: null, sat: null, sun: null},
+    holiday: null,
+    apps: [],
+    system: {settingsBlocked: false, storeBlocked: false},
+    nextDns: null,
+    schedules: [],
+    locationSchedules: [],
+    bonuses: null
+}
+
+const now = new Date()
+const familyId = createId()
+const ownerId = createId()
+const memberId = createId()
+const otherFamilyId = createId()
+const otherOwnerId = createId()
+
+// Minimal HTTP harness: real H3 events with a signed-in admin identity, dispatching to the two functions under test.
+let server: Server
+let baseUrl: string
+
+async function handle(event: H3Event): Promise<void> {
+    const url = event.node.req.url ?? ""
+    try {
+        let result: unknown
+        if (url.startsWith("/user/")) {
+            result = await getUserDetail(event, url.slice("/user/".length))
+        } else if (url.startsWith("/delete/")) {
+            result = await deleteUserAccount(event, url.slice("/delete/".length))
+        } else {
+            throw Object.assign(new Error("Not found"), {statusCode: 404})
+        }
+        event.node.res.statusCode = 200
+        event.node.res.end(JSON.stringify(result))
+    } catch (error) {
+        event.node.res.statusCode = (error as {statusCode?: number}).statusCode ?? 500
+        event.node.res.end(JSON.stringify({error: error instanceof Error ? error.message : String(error)}))
+    }
+}
+
+async function detail(id: string): Promise<unknown> {
+    const response = await fetch(`${baseUrl}/user/${id}`)
+    if (!response.ok) {
+        throw new Error(`detail failed: ${response.status}`)
+    }
+    return response.json()
+}
+
+beforeAll(async () => {
+    delete process.env.APP_ENV
+    process.env.SDT_database_localPath = path.join(dir, "test.sqlite")
+    process.env.SDT_database_accountId = ""
+    process.env.SDT_database_databaseId = ""
+    process.env.SDT_database_apiToken = ""
+    resetSettings()
+    await closeDatabase()
+    await ensureAdminSchema()
+
+    await insertFamily({_id: familyId, name: "Testfamily Alpha", ownerUserId: ownerId, timezone: "UTC", plan: "max", creemSubscriptionStatus: "active", createdAt: now, updatedAt: now})
+    await insertUser({_id: ownerId, email: "owner@example.com", familyId, providers: [], createdAt: now, updatedAt: now})
+    await insertUser({_id: memberId, email: "member@example.com", familyId, providers: [], createdAt: now, updatedAt: now})
+    const childId = createId()
+    await insertChild({_id: childId, familyId, name: "Secret Kid One", color: "#ff0000", config, createdAt: now, updatedAt: now})
+    await insertDevice({
+        _id: createId(),
+        familyId,
+        childId,
+        name: "Secret Kid One Phone",
+        platform: "ios",
+        status: "active",
+        protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+        apps: [],
+        allowAllAppsUntil: null,
+        lastLocation: {address: "Secret Street 1, Berlin", latitude: 52.5, longitude: 13.4, at: now},
+        createdAt: now,
+        updatedAt: now
+    })
+    // Single-owner family with a renewing status but no subscription id, for the deletion guard.
+    await insertFamily({_id: otherFamilyId, name: "Other", ownerUserId: otherOwnerId, timezone: "UTC", plan: "plus", creemSubscriptionStatus: "active", createdAt: now, updatedAt: now})
+    await insertUser({_id: otherOwnerId, email: "other@example.com", familyId: otherFamilyId, providers: [], createdAt: now, updatedAt: now})
+
+    server = createServer((req, res) => {
+        const event = createEvent(req, res)
+        event.context.admin = {email: "admin@example.com", name: "Admin"}
+        void handle(event)
+    })
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+    baseUrl = `http://127.0.0.1:${(server.address() as {port: number}).port}`
+})
+
+afterAll(async () => {
+    server?.close()
+    await closeDatabase()
+    if (previousAppEnv === undefined) {
+        delete process.env.APP_ENV
+    } else {
+        process.env.APP_ENV = previousAppEnv
+    }
+    resetSettings()
+    rmSync(dir, {recursive: true, force: true})
+})
+
+describe("getUserDetail redaction", () => {
+    test("without consent no child, device, address or family names leave the server", async () => {
+        const body = JSON.stringify(await detail(ownerId))
+        expect(body).not.toContain("Secret Kid One")
+        expect(body).not.toContain("Secret Kid One Phone")
+        expect(body).not.toContain("Secret Street")
+        expect(body).not.toContain("Testfamily Alpha")
+        expect(body).toContain("Child 1")
+    })
+
+    test("with an active consent they appear", async () => {
+        await updateUserPreferences(ownerId, {supportAccessGrantedAt: iso(new Date())}, new Date())
+        const body = JSON.stringify(await detail(ownerId))
+        expect(body).toContain("Secret Kid One")
+        expect(body).toContain("Secret Kid One Phone")
+        expect(body).toContain("Secret Street")
+        expect(body).toContain("Testfamily Alpha")
+    })
+
+    test("a grant older than supportAccessDays no longer counts", async () => {
+        const expired = new Date(Date.now() - (getSettings().admin.supportAccessDays + 1) * 24 * 60 * 60 * 1000)
+        await updateUserPreferences(ownerId, {supportAccessGrantedAt: iso(expired)}, new Date())
+        const body = JSON.stringify(await detail(ownerId))
+        expect(body).not.toContain("Secret Kid One")
+        expect(body).not.toContain("Secret Street")
+        expect(body).not.toContain("Testfamily Alpha")
+    })
+})
+
+describe("deleteUserAccount", () => {
+    test("refuses the owner of a family whose subscription still renews, even without a subscription id", async () => {
+        const response = await fetch(`${baseUrl}/delete/${otherOwnerId}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({confirmEmail: "other@example.com"})})
+        expect(response.status).toBe(409)
+        const body = (await response.json()) as {error: string}
+        expect(body.error).toContain("subscription")
+    })
+})
