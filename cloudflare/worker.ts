@@ -1,5 +1,6 @@
-// Cloudflare Worker in front of the Saidatela web app, which runs as a Cloudflare Container built from web/Dockerfile.
-// Every request goes to a single container instance. Deployed on each v* Git tag by .github/workflows/deploy.yml.
+// Cloudflare Worker in front of a Saidatela app (web or admin), which runs as a Cloudflare Container; wrangler.jsonc
+// picks web/Dockerfile, wrangler.admin.jsonc admin/Dockerfile. Every request goes to a single container instance.
+// Deployed on each v* Git tag by .github/workflows/deploy.yml.
 import {Container, getContainer} from "@cloudflare/containers"
 
 interface Env {

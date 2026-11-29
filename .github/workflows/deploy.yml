@@ -1,4 +1,4 @@
-# Deploys the web app to Cloudflare Containers when a version tag (v*) is pushed, for example by `make deploy` in web/.
+# Deploys the web app and the admin site to Cloudflare Containers when a version tag (v*) is pushed, for example by `make deploy` in web/.
 # Pushes to branches and PRs never deploy. Requires the repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
 # SDT_INFISICAL_CLIENT_ID, SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID (see web/README.md).
 name: Deploy to Cloudflare
@@ -57,6 +57,12 @@ jobs:
             - name: Test
               run: bun run test
 
+            - name: Typecheck admin
+              run: bun run admin:typecheck
+
+            - name: Test admin
+              run: bun run admin:test
+
             - name: Install Cloudflare tooling
               working-directory: cloudflare
               run: bun install --frozen-lockfile
@@ -79,4 +85,19 @@ jobs:
                   secrets="$RUNNER_TEMP/secrets.json"
                   jq -n '{SDT_INFISICAL_CLIENT_ID: env.SDT_INFISICAL_CLIENT_ID, SDT_INFISICAL_CLIENT_SECRET: env.SDT_INFISICAL_CLIENT_SECRET, SDT_INFISICAL_PROJECT_ID: env.SDT_INFISICAL_PROJECT_ID}' > "$secrets"
                   bunx wrangler deploy --secrets-file "$secrets" --message "Release ${GITHUB_REF_NAME}"
+                  rm -f "$secrets"
+
+            # Same rollout for the admin site: wrangler builds admin/Dockerfile with the admin worker configuration.
+            - name: Deploy admin
+              working-directory: cloudflare
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  SDT_INFISICAL_CLIENT_ID: ${{ secrets.SDT_INFISICAL_CLIENT_ID }}
+                  SDT_INFISICAL_CLIENT_SECRET: ${{ secrets.SDT_INFISICAL_CLIENT_SECRET }}
+                  SDT_INFISICAL_PROJECT_ID: ${{ secrets.SDT_INFISICAL_PROJECT_ID }}
+              run: |
+                  secrets="$RUNNER_TEMP/secrets.json"
+                  jq -n '{SDT_INFISICAL_CLIENT_ID: env.SDT_INFISICAL_CLIENT_ID, SDT_INFISICAL_CLIENT_SECRET: env.SDT_INFISICAL_CLIENT_SECRET, SDT_INFISICAL_PROJECT_ID: env.SDT_INFISICAL_PROJECT_ID}' > "$secrets"
+                  bunx wrangler deploy -c wrangler.admin.jsonc --secrets-file "$secrets" --message "Release ${GITHUB_REF_NAME}"
                   rm -f "$secrets"

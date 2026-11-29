@@ -1,4 +1,4 @@
-# Docker build context is the repository root (web/Dockerfile); only the workspace manifests and web/ are needed.
+# Docker build context is the repository root (web/Dockerfile, admin/Dockerfile); only the workspace manifests and web/ + admin/ are needed.
 *
 !package.json
 !bun.lock
@@ -10,3 +10,9 @@ web/.data
 web/settings.secret.json
 web/settings.local.json
 web/**/*.log
+!admin
+admin/node_modules
+admin/.nuxt
+admin/.output
+admin/.data
+admin/**/*.log
