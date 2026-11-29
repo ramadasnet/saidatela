@@ -44,15 +44,18 @@ const rateLimitBucketSchema = z.object({
 // Full settings tree. Keep in sync with settings.json.
 export const settingsSchema = z.object({
     // AI advisor for child device recommendations (any OpenAI-compatible chat completions provider).
-    ai: z.object({
-        baseUrl: str.pipe(z.url()),
-        apiKey: str,
-        model: str.pipe(z.string().min(1)),
-        lookbackDays: int.min(1).max(365),
-        paidCacheHours: int.min(1),
-        freeCacheHours: int.min(1),
-        timeoutMs: int.min(1000).max(120000)
-    }),
+    // An empty model defaults to OpenRouter's free models router on OpenRouter; other providers need an explicit model.
+    ai: z
+        .object({
+            baseUrl: str.pipe(z.url()),
+            apiKey: str,
+            model: str,
+            lookbackDays: int.min(1).max(365),
+            paidCacheHours: int.min(1),
+            freeCacheHours: int.min(1),
+            timeoutMs: int.min(1000).max(120000)
+        })
+        .transform((ai) => ({...ai, model: ai.model.trim() || (new URL(ai.baseUrl).hostname === "openrouter.ai" ? "openrouter/free" : "")})),
     app: z.object({
         name: str,
         url: z.url().transform((value) => new URL(value).origin),

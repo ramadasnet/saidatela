@@ -30,6 +30,17 @@ describe("parseSettings", () => {
         expect(settings.screenTime.extraTimePresets).toEqual([10, 20])
     })
 
+    test("defaults the AI model to openrouter/free only on OpenRouter", () => {
+        const raw = loadJson("settings.json") as Record<string, Record<string, unknown>>
+        expect(parseSettings(raw).ai.model).toBe("openrouter/free")
+        raw.ai!.model = "google/gemini-2.5-flash"
+        expect(parseSettings(raw).ai.model).toBe("google/gemini-2.5-flash")
+        raw.ai = {...raw.ai, baseUrl: "https://api.openai.com/v1", model: ""}
+        expect(parseSettings(raw).ai.model).toBe("")
+        raw.ai.model = "gpt-5-mini"
+        expect(parseSettings(raw).ai.model).toBe("gpt-5-mini")
+    })
+
     test("rejects invalid values", () => {
         const raw = loadJson("settings.json") as Record<string, Record<string, unknown>>
         raw.screenTime!.defaultWindow = {start: "8:00", end: "21:00"}

@@ -490,7 +490,7 @@ export default {
     ai: {
         title: "AI recommendations",
         note: "Get tailored advice based on {name}'s age, screen time, installed, blocked and always allowed apps, and important activity from the last {days} days.",
-        notConfigured: "AI recommendations are not configured on this server yet (set ai.apiKey).",
+        notConfigured: "AI recommendations are not configured on this server yet (set ai.apiKey, and ai.model for providers other than OpenRouter).",
         ageRequired: "AI advice needs {name}'s age so the recommendations match their age group.",
         ageOpenSettings: "Set the age in Settings",
         generate: "Get recommendations",

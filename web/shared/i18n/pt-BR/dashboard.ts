@@ -492,7 +492,7 @@ const dashboard: Messages["dashboard"] = {
     ai: {
         title: "Recomendações de IA",
         note: "Receba sugestões personalizadas com base na idade de {name}, no tempo de tela, nos apps instalados, bloqueados e sempre permitidos, e nas atividades importantes dos últimos {days} dias.",
-        notConfigured: "As recomendações de IA ainda não estão configuradas neste servidor (defina ai.apiKey).",
+        notConfigured: "As recomendações de IA ainda não estão configuradas neste servidor (defina ai.apiKey e, para provedores além do OpenRouter, ai.model).",
         ageRequired: "As dicas de IA precisam da idade de {name} para que as sugestões correspondam à faixa etária.",
         ageOpenSettings: "Definir a idade nas Configurações",
         generate: "Gerar recomendações",

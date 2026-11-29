@@ -7,8 +7,9 @@
         // OpenAI-compatible chat completions base URL (defaults to OpenRouter).
         "baseUrl": "https://openrouter.ai/api/v1",
         "apiKey": "",
-        // Model identifier sent to the AI provider.
-        "model": "google/gemini-2.5-flash",
+        // Model identifier sent to the AI provider. Empty uses "openrouter/free" (OpenRouter's free models router)
+        // when baseUrl is OpenRouter; any other provider needs an explicit model.
+        "model": "",
         // Past days of screen time and important timeline events included in the recommendation prompt.
         "lookbackDays": 14,
         // Hours a recommendation stays cached before a fresh AI request runs (paid vs free accounts).

@@ -491,7 +491,7 @@ const dashboard: Messages["dashboard"] = {
     ai: {
         title: "KI-Empfehlungen",
         note: "Erhalte passende Tipps auf Basis von {name}s Alter, der Bildschirmzeit, den installierten, gesperrten und immer erlaubten Apps sowie wichtigen Ereignissen der letzten {days} Tage.",
-        notConfigured: "KI-Empfehlungen sind auf diesem Server noch nicht eingerichtet (setze ai.apiKey).",
+        notConfigured: "KI-Empfehlungen sind auf diesem Server noch nicht eingerichtet (setze ai.apiKey und bei anderen Anbietern als OpenRouter ai.model).",
         ageRequired: "Für KI-Tipps wird das Alter von {name} benötigt, damit die Empfehlungen zur Altersgruppe passen.",
         ageOpenSettings: "Alter in den Einstellungen festlegen",
         generate: "Empfehlungen abrufen",
