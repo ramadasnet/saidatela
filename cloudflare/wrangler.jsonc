@@ -6,7 +6,7 @@
     "compatibility_date": "2026-10-01",
     "workers_dev": false,
     // Must match app.url in web/settings.production.json.
-    "routes": [{"pattern": "saidatela.app", "custom_domain": true}],
+    "routes": [{"pattern": "saidatela.com", "custom_domain": true}],
     "observability": {"enabled": true},
     "containers": [
         {

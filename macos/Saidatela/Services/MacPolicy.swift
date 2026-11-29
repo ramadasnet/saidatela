@@ -36,7 +36,7 @@ enum AppDecision: Equatable, Sendable {
 /// (protection, window, allowance, schedules); this maps it onto app bundle identifiers like the Windows engine
 /// does with executable names. The app IDs reported to the server are bundle identifiers.
 enum MacPolicy {
-    static let ownBundle = "net.ramadasnet.saidatela"
+    static let ownBundle = "com.saidatela.app"
 
     /// System Settings and the tools that can stop or remove the protection.
     static let settingsBundles: Set<String> = [

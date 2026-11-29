@@ -5,7 +5,7 @@ import os
 
 /// Minimal logging facade so every target logs under the same subsystem.
 public struct CoreLog: Sendable {
-    public static let subsystem = "net.ramadasnet.saidatela"
+    public static let subsystem = "com.saidatela.app"
     private let category: String
     #if canImport(os)
     private let logger: Logger

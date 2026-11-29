@@ -25,7 +25,7 @@ Abuse-prone endpoints are throttled per client IP and per target (pairing code, 
 The parent creates a device in the dashboard and receives a 10 character code (uppercase letters and digits, without `0 O 1 I`), valid for a limited time (default 30 minutes, configurable server side). The dashboard also renders it as a QR code with this payload:
 
 ```
-saidatela://pair?code=ABCDEFGHJK&api=https://saidatela.app
+saidatela://pair?code=ABCDEFGHJK&api=https://saidatela.com
 ```
 
 `api` is the server origin the app must use for all requests.
@@ -41,7 +41,7 @@ No auth. Body:
     "name": "Pixel 8",
     "model": "Google Pixel 8",
     "osVersion": "15",
-    "appVersion": "1.0.0",
+    "appVersion": "0.0.1",
     "pushToken": "fcm-token-optional"
 }
 ```
@@ -189,7 +189,7 @@ Send every 60 seconds while the screen is on, at least every 15 minutes while id
     "network": {"type": "wifi", "ssid": "Home"},
     "vpn": {"active": false, "name": null},
     "protection": {"active": true, "reactivateAt": null},
-    "appVersion": "1.0.0",
+    "appVersion": "0.0.1",
     "osVersion": "15",
     "appUsage": [{"appId": "com.whatsapp", "usedSeconds": 600}]
 }

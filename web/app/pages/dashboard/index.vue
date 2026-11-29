@@ -19,7 +19,7 @@ const {busy, error, run} = useApiAction()
 const canAddChild = computed(() => Boolean(family.value && children.list.length < family.value.limits.children))
 
 async function addChild() {
-    const ageText = form.value.age.trim()
+    const ageText = String(form.value.age).trim()
     const body = {name: form.value.name, ...(ageText ? {age: Number(ageText)} : {}), color: form.value.color}
     const child = await run(() => $fetch<ChildSummary>("/api/children", {method: "POST", body}))
     if (child) {

@@ -7,7 +7,7 @@ import {addDays, localDate} from "~~/shared/time"
 import type {AiRecommendationState, AiRecommendationSummary, ChildSummary} from "~~/shared/types/api"
 import type {AiActionChange, AiRecommendationAction, AiRecommendationDocument, ChildConfig, ChildDocument, DeviceDocument, Doc, EventDocument, EventType, FamilyDocument, Weekday} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
-import {getAiRecommendation, getChild, listDevicesByChild, listEventsSince, listTopAppUsage, updateAiRecommendationActions, updateChild, upsertAiRecommendation} from "../../data/records"
+import {getAiRecommendation, getChild, listDevicesByChild, listEventsSince, listTopAppUsage, updateAiRecommendationActions, upsertAiRecommendation} from "../../data/records"
 import {serializeByKey} from "../../utils/device-lock"
 import {currentLocale, localizedError} from "../../utils/i18n"
 import logger from "../../utils/logger"
@@ -39,7 +39,7 @@ const maxPromptEvents = 100
 const maxPromptInstalledApps = 120
 const maxPromptTopUsageApps = 40
 const maxActions = 6
-const maxInsights = 8
+const maxInsights = 3
 
 const localeLanguage: Record<Locale, string> = {
     en: "English",
@@ -466,18 +466,21 @@ export function buildRecommendationMessages(input: {
     ]
 
     const system = [
-        "You are a practical, balanced digital-wellbeing advisor for parents using the Saidatela parental-control app.",
+        "You are a direct digital-wellbeing advisor for parents using the Saidatela parental-control app. Parents want only what needs their attention, in as few words as possible.",
         `Write all human-readable text (summary, insights, action titles and reasons) in ${localeLanguage[input.locale]}.`,
-        "Evaluate the child's device usage, installed/blocked/always-allowed apps, current screen-time rules, and recent important timeline events in the context of the child's age.",
+        "Review the child's device usage, installed/blocked/always-allowed apps, current rules and recent important timeline events, considering the child's age.",
         "Return ONLY a single JSON object (no markdown, no extra commentary) with this exact shape:",
-        '{"summary":"2-4 sentences overall assessment","insights":["3-6 concise observations"],"actions":[{"title":"Short actionable title","reason":"1-2 sentences explaining why","change":{...}}]}',
+        '{"summary":"One short sentence","insights":["Short actionable observation"],"actions":[{"title":"Short title","reason":"One short sentence","change":{...}}]}',
         "Supported action `change` objects:",
         ...actionTypes,
         "Rules:",
-        `- Return at most ${maxActions} actions. Only suggest changes that genuinely differ from currentRules and help this child's age group.`,
-        "- For set_app_policy and allow_only schedules, ONLY use exact `appId` values present in the provided data. Never invent appIds. Note that iOS devices do not list apps to the server.",
-        "- If protection was tampered with, VPN was used, or unauthorized apps were installed, call it out clearly and suggest relevant safeguards (such as blocking Settings or the app store).",
-        "- If everything looks healthy and well-balanced, say so in the summary and return an empty actions array."
+        "- Doing nothing is a valid and common answer. When nothing needs attention, the summary says so plainly (for example that everything looks fine) and insights and actions are empty arrays.",
+        `- insights: at most ${maxInsights}, and only for things the parent should act on or know about to protect the child. Never restate the data or the current rules, never mention what is fine (protection active, no tampering, usage within limits), never repeat the summary.`,
+        `- actions: at most ${maxActions}, only when the data clearly supports a change that differs from currentRules. Each insight that needs a change should map to an action.`,
+        "- Limited data (few active days or very little usage) is not evidence of a problem: do not tighten limits or hours because usage is below them. If there is too little data to judge, say so in the summary and return no insights or actions.",
+        "- Always call out tampering with protection, VPN use or installs of apps clearly unsuitable for the child's age, and suggest the matching safeguard (such as blocking the app, Settings or the app store).",
+        "- Mention a missing device permission only if it disables protection.",
+        "- For set_app_policy and allow_only schedules, ONLY use exact `appId` values present in the provided data. Never invent appIds. Note that iOS devices do not list apps to the server."
     ].join("\n")
 
     return [
@@ -554,8 +557,9 @@ export async function getChildRecommendationState(family: FamilyDocument, childI
 }
 
 // Return the cached recommendation when still fresh; otherwise run the AI advisor and store the new result.
-export async function triggerChildRecommendation(context: AuthContext, child: Doc<ChildDocument>, requestedAge?: number, options?: {locale?: Locale; now?: Date; fetchImpl?: FetchLike}): Promise<AiRecommendationState> {
-    const effectiveAge = requestedAge ?? child.age
+// The child's age comes from the child settings only.
+export async function triggerChildRecommendation(context: AuthContext, child: Doc<ChildDocument>, options?: {locale?: Locale; now?: Date; fetchImpl?: FetchLike}): Promise<AiRecommendationState> {
+    const effectiveAge = child.age
     if (!effectiveAge || !Number.isInteger(effectiveAge) || effectiveAge < 1 || effectiveAge > 25) {
         throw localizedError(400, "server.errors.aiAgeRequired")
     }
@@ -563,11 +567,6 @@ export async function triggerChildRecommendation(context: AuthContext, child: Do
     return serializeByKey(`ai:${child._id}`, async () => {
         const now = options?.now ?? new Date()
         const locale = options?.locale ?? currentLocale()
-
-        // Persist the child's age so the parent does not have to re-enter it next time.
-        if (requestedAge !== undefined && requestedAge !== child.age) {
-            await updateChild(child._id, {age: requestedAge, updatedAt: now})
-        }
 
         const existing = await getAiRecommendation(child._id)
         if (existing && isRecommendationFresh(existing, context.family, now)) {

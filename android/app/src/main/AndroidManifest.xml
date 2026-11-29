@@ -105,7 +105,7 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:showWhenLocked="true"
-            android:taskAffinity="net.ramadasnet.saidatela.blocked"
+            android:taskAffinity="com.saidatela.app.blocked"
             android:theme="@style/Theme.Saidatela.Blocked"
             android:turnScreenOn="true" />
 

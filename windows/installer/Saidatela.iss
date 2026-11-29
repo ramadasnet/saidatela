@@ -1,9 +1,9 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "0.0.1"
 #endif
 
 [Setup]
-AppId={{DC808CCE-9D6E-470F-B357-14417DE192FB}
+AppId=com.saidatela.app
 AppName=Saidatela
 AppVersion={#MyAppVersion}
 AppPublisher=Saidatela

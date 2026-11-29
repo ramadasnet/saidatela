@@ -3,7 +3,7 @@
 <plist version="1.0">
 <!--
     Example Firebase configuration. Download the real GoogleService-Info.plist for the iOS app
-    (bundle id net.ramadasnet.saidatela) from the Firebase console and place it next to this file.
+    (bundle id com.saidatela.app) from the Firebase console and place it next to this file.
     The real file is gitignored; without it push notifications are disabled and the app logs a warning.
 -->
 <dict>
@@ -14,7 +14,7 @@
     <key>PLIST_VERSION</key>
     <string>1</string>
     <key>BUNDLE_ID</key>
-    <string>net.ramadasnet.saidatela</string>
+    <string>com.saidatela.app</string>
     <key>PROJECT_ID</key>
     <string>saidatela-example</string>
     <key>STORAGE_BUCKET</key>

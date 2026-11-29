@@ -70,7 +70,7 @@ const server: Messages["server"] = {
         deviceTokenRequired: "Geräte-Token erforderlich",
         deviceNotLinked: "Das Gerät ist nicht verknüpft",
         aiNotConfigured: "KI-Empfehlungen sind noch nicht eingerichtet",
-        aiAgeRequired: "Gib das Alter des Kindes (1 bis 25) an, um Empfehlungen zu erstellen",
+        aiAgeRequired: "Lege das Alter des Kindes in den Kindereinstellungen fest, um Empfehlungen zu erstellen",
         aiRequestFailed: "KI-Empfehlungen konnten gerade nicht abgerufen werden, bitte versuche es später erneut",
         aiInvalidResponse: "Der KI-Anbieter hat eine unerwartete Antwort geliefert, bitte versuche es erneut",
         aiRecommendationNotFound: "Keine KI-Empfehlung für dieses Kind gefunden",

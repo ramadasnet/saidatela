@@ -3,9 +3,9 @@ import SaidatelaCore
 
 extension Notification.Name {
     /// Posted (on any thread) whenever the cached state, ledger or protection changed and the UI should refresh.
-    static let saidatelaDidUpdate = Notification.Name("net.ramadasnet.saidatela.didUpdate")
+    static let saidatelaDidUpdate = Notification.Name("com.saidatela.app.didUpdate")
     /// Posted when the device was unlinked (401) and the app must return to pairing.
-    static let saidatelaDidUnlink = Notification.Name("net.ramadasnet.saidatela.didUnlink")
+    static let saidatelaDidUnlink = Notification.Name("com.saidatela.app.didUnlink")
 }
 
 /// Builds and owns every app side service with their dependencies wired once.

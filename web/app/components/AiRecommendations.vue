@@ -1,18 +1,16 @@
 <script setup lang="ts">
 // AI advisor panel: manually trigger usage-based recommendations, inspect cached results and apply actions in one click.
-import {AlertCircle, Check, Sparkles} from "lucide-vue-next"
+// The child's age is set in the child settings; without it the panel points there (openSettings).
+import {Check, Sparkles} from "lucide-vue-next"
 import type {AiRecommendationState, ChildSummary} from "~~/shared/types/api"
 import type {AiActionChange, Weekday} from "~~/shared/types/domain"
 
 const props = defineProps<{child: ChildSummary}>()
+const emit = defineEmits<{openSettings: []}>()
 const children = useChildrenStore()
 const {t, dateTime, limit} = useI18n()
 
-const ageInput = ref<string>(props.child.age !== undefined ? String(props.child.age) : "")
-const ageTouched = ref(false)
-const ageInputId = useId()
-const ageHintId = useId()
-const ageErrorId = useId()
+const ageMissing = computed(() => props.child.age === undefined)
 
 const state = ref<AiRecommendationState | null>(null)
 const loadingInitial = ref(true)
@@ -36,45 +34,21 @@ async function loadState() {
 }
 
 onMounted(loadState)
-watch(
-    () => props.child.age,
-    (next) => {
-        if (!ageTouched.value && next !== undefined) {
-            ageInput.value = String(next)
-        }
-    }
-)
-
-const parsedAge = computed(() => {
-    const trimmed = ageInput.value.trim()
-    if (!/^\d+$/.test(trimmed)) {
-        return null
-    }
-    const value = Number(trimmed)
-    return value >= 1 && value <= 25 ? value : null
-})
-
-const ageInvalid = computed(() => ageTouched.value && parsedAge.value === null)
-const ageDescribedBy = computed(() => (ageInvalid.value ? `${ageHintId} ${ageErrorId}` : ageHintId))
 
 const recommendation = computed(() => state.value?.recommendation ?? null)
 const lookbackDays = computed(() => state.value?.lookbackDays ?? 14)
 
 // Manually trigger AI recommendations (returns cached result when within the plan's cache window).
 async function trigger() {
-    ageTouched.value = true
     error.value = ""
     notice.value = ""
     actionMessage.value = ""
-    if (parsedAge.value === null) {
+    if (ageMissing.value) {
         return
     }
     generating.value = true
     try {
-        const result = await api<{child: ChildSummary; state: AiRecommendationState}>(`/api/children/${props.child.id}/recommendations`, {
-            method: "POST",
-            body: {age: parsedAge.value}
-        })
+        const result = await api<{child: ChildSummary; state: AiRecommendationState}>(`/api/children/${props.child.id}/recommendations`, {method: "POST"})
         children.upsert(result.child)
         state.value = result.state
         if (result.state.recommendation?.cached && result.state.nextRefreshAt) {
@@ -175,55 +149,23 @@ function describeChange(change: AiActionChange): string {
                 <h3 class="row" style="gap: 8px"><Sparkles :size="18" /> {{ t("dashboard.ai.title") }}</h3>
                 <span v-if="state && !state.canRefresh" class="badge badge-gray">{{ t("dashboard.ai.cachedBadge") }}</span>
             </div>
-            <p class="card-note">{{ t("dashboard.ai.note", {name: child.name, days: lookbackDays}) }}</p>
+            <p class="card-note ai-note">{{ t("dashboard.ai.note", {name: child.name, days: lookbackDays}) }}</p>
 
             <p v-if="state && !state.configured" class="alert alert-info" style="margin-bottom: 16px">{{ t("dashboard.ai.notConfigured") }}</p>
 
-            <div class="ai-trigger-row">
-                <div class="field ai-age-field">
-                    <label :for="ageInputId">{{ t("dashboard.ai.ageLabel") }}</label>
-                    <span :id="ageHintId" class="muted ai-hint">{{ t("dashboard.ai.ageHint", {name: child.name}) }}</span>
-                    <input
-                        :id="ageInputId"
-                        v-model="ageInput"
-                        class="input compact ai-age-input"
-                        :class="{'age-invalid': ageInvalid}"
-                        type="number"
-                        inputmode="numeric"
-                        min="1"
-                        max="25"
-                        step="1"
-                        required
-                        :placeholder="t('dashboard.fields.agePlaceholder')"
-                        :aria-invalid="ageInvalid ? 'true' : 'false'"
-                        :aria-describedby="ageDescribedBy"
-                        @blur="ageTouched = true"
-                    />
-                    <span v-if="ageInvalid" :id="ageErrorId" class="ai-field-error">
-                        <AlertCircle :size="14" aria-hidden="true" />
-                        {{ t("dashboard.ai.ageError") }}
-                    </span>
-                </div>
-                <div class="ai-submit">
-                    <button class="button button-primary" type="submit" :disabled="generating || loadingInitial || (state !== null && !state.configured)">
-                        <Sparkles :size="16" />
-                        {{ recommendation && state?.canRefresh ? t("dashboard.ai.refresh") : t("dashboard.ai.generate") }}
-                    </button>
-                </div>
+            <p v-if="ageMissing" class="alert alert-info" style="margin-bottom: 16px">
+                {{ t("dashboard.ai.ageRequired", {name: child.name}) }}
+                <button type="button" class="ai-link" @click="emit('openSettings')">{{ t("dashboard.ai.ageOpenSettings") }}</button>
+            </p>
+
+            <div class="ai-submit">
+                <button class="button button-primary" type="submit" :disabled="ageMissing || generating || loadingInitial || (state !== null && !state.configured)">
+                    <Sparkles :size="16" />
+                    {{ recommendation && state?.canRefresh ? t("dashboard.ai.refresh") : t("dashboard.ai.generate") }}
+                </button>
             </div>
 
-            <p v-if="state" class="muted ai-cache-note">
-                <template v-if="state.nextRefreshAt">
-                    {{ t("dashboard.ai.nextRefresh", {time: dateTime(state.nextRefreshAt)}) }}
-                </template>
-                <template v-else-if="state.isPaid">
-                    {{ t("dashboard.ai.cachePolicyPaid", {hours: state.cacheHours}) }}
-                </template>
-                <template v-else>
-                    {{ t("dashboard.ai.cachePolicyFree", {days: Math.max(1, Math.round(state.cacheHours / 24))}) }}
-                    <NuxtLink to="/pricing" class="ai-upgrade-link">{{ t("dashboard.ai.upgradeForFaster") }}</NuxtLink>
-                </template>
-            </p>
+            <p v-if="state?.nextRefreshAt" class="muted ai-cache-note">{{ t("dashboard.ai.nextRefresh", {time: dateTime(state.nextRefreshAt)}) }}</p>
 
             <div v-if="generating" class="ai-loading" role="status" aria-live="polite">
                 <progress class="ai-spinner" :aria-label="t('dashboard.ai.generating')" />
@@ -382,34 +324,8 @@ progress.ai-spinner:indeterminate {
 </style>
 
 <style scoped>
-.ai-trigger-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 16px;
-}
-.ai-age-field {
-    flex: 1 1 220px;
-    max-width: 360px;
-}
-.ai-hint {
-    font-size: 0.84rem;
-    font-weight: 400;
-}
-.ai-age-input {
-    width: 110px;
-}
-.ai-age-input:is(:user-invalid, .age-invalid) {
-    border-color: var(--danger);
-    background-color: var(--danger-soft);
-}
-.ai-field-error {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.84rem;
-    font-weight: 500;
-    color: var(--danger);
+.ai-note {
+    max-width: none;
 }
 .ai-submit {
     display: flex;
@@ -419,11 +335,16 @@ progress.ai-spinner:indeterminate {
     margin: 14px 0 0;
     font-size: 0.86rem;
 }
-.ai-upgrade-link {
+.ai-link {
     color: var(--accent-deep);
     text-decoration: underline;
     text-underline-offset: 3px;
     margin-left: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
 }
 .ai-loading {
     display: flex;

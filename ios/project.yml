@@ -3,7 +3,7 @@
 name: Saidatela
 
 options:
-    bundleIdPrefix: net.ramadasnet
+    bundleIdPrefix: com.saidatela
     # Source language of the strings; translations live in the en / pt-BR / de .lproj folders.
     developmentLanguage: en
     deploymentTarget:
@@ -30,7 +30,7 @@ settings:
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"
         ENABLE_USER_SCRIPT_SANDBOXING: YES
         CURRENT_PROJECT_VERSION: 1
-        MARKETING_VERSION: 1.0.0
+        MARKETING_VERSION: 0.0.1
         DEVELOPMENT_TEAM: $(SDT_DEVELOPMENT_TEAM)
         CODE_SIGN_STYLE: Automatic
 
@@ -53,7 +53,7 @@ targets:
             - path: Shared
         settings:
             base:
-                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela
+                PRODUCT_BUNDLE_IDENTIFIER: com.saidatela.app
                 PRODUCT_NAME: Saidatela
                 INFOPLIST_FILE: Saidatela/Resources/Info.plist
                 CODE_SIGN_ENTITLEMENTS: Saidatela/Saidatela.entitlements
@@ -87,7 +87,7 @@ targets:
             - path: SaidatelaTests
         settings:
             base:
-                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela.tests
+                PRODUCT_BUNDLE_IDENTIFIER: com.saidatela.app.tests
                 GENERATE_INFOPLIST_FILE: YES
         dependencies:
             - target: Saidatela
@@ -101,7 +101,7 @@ targets:
             - path: Shared
         settings:
             base:
-                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela.monitor
+                PRODUCT_BUNDLE_IDENTIFIER: com.saidatela.app.monitor
                 INFOPLIST_FILE: SaidatelaMonitor/Info.plist
                 CODE_SIGN_ENTITLEMENTS: SaidatelaMonitor/SaidatelaMonitor.entitlements
                 SKIP_INSTALL: YES
@@ -120,7 +120,7 @@ targets:
             - path: Shared
         settings:
             base:
-                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela.shield
+                PRODUCT_BUNDLE_IDENTIFIER: com.saidatela.app.shield
                 INFOPLIST_FILE: SaidatelaShield/Info.plist
                 CODE_SIGN_ENTITLEMENTS: SaidatelaShield/SaidatelaShield.entitlements
                 SKIP_INSTALL: YES
@@ -140,7 +140,7 @@ targets:
             - path: Shared
         settings:
             base:
-                PRODUCT_BUNDLE_IDENTIFIER: net.ramadasnet.saidatela.shieldaction
+                PRODUCT_BUNDLE_IDENTIFIER: com.saidatela.app.shieldaction
                 INFOPLIST_FILE: SaidatelaShieldAction/Info.plist
                 CODE_SIGN_ENTITLEMENTS: SaidatelaShieldAction/SaidatelaShieldAction.entitlements
                 SKIP_INSTALL: YES

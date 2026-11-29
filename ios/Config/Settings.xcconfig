@@ -5,7 +5,7 @@
 
 // Default server origin. The pairing QR (`api` query param) overrides it at runtime.
 // `$()` is an empty expansion that prevents `//` from being parsed as a comment.
-SDT_API_BASE_URL = https:/$()/saidatela.app
+SDT_API_BASE_URL = https:/$()/saidatela.com
 
 // URL scheme of the pairing QR payload (`saidatela://pair?code=...&api=...`).
 SDT_PAIRING_SCHEME = saidatela
@@ -19,7 +19,7 @@ SDT_LOCATION_TIMEOUT_SECONDS = 20
 SDT_LOCATION_THROTTLE_SECONDS = 600
 
 // BGAppRefreshTask identifier (must also be listed in Info.plist BGTaskSchedulerPermittedIdentifiers).
-SDT_BG_REFRESH_TASK_ID = net.ramadasnet.saidatela.refresh
+SDT_BG_REFRESH_TASK_ID = com.saidatela.app.refresh
 
 // APNs environment written into the `aps-environment` entitlement: development profiles only accept
 // "development", App Store / TestFlight builds need "production". Override per configuration below.

@@ -72,7 +72,7 @@
             <key>CFBundleTypeRole</key>
             <string>Editor</string>
             <key>CFBundleURLName</key>
-            <string>net.ramadasnet.saidatela.pair</string>
+            <string>com.saidatela.app.pair</string>
             <key>CFBundleURLSchemes</key>
             <array>
                 <string>$(SDT_PAIRING_SCHEME)</string>

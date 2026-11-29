@@ -4,7 +4,7 @@ import Security
 
 /// Login keychain wrapper for the device token. Items stay on this Mac and are only readable by this user.
 final class KeychainStore {
-    private let service = "net.ramadasnet.saidatela"
+    private let service = "com.saidatela.app"
     private let account = "deviceToken"
     private let log = CoreLog(category: "Keychain")
 

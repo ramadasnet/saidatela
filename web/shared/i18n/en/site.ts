@@ -348,7 +348,6 @@ export default {
         seoDescription: "Get help with Saidatela.",
         eyebrow: "Support",
         title: "How can we help?",
-        intro: "Ask our assistant anything about setting up devices, plans or the rules you can configure. If it cannot help, it will point you to us.",
         chatTitle: "{app} support chat",
         contactTitle: "Contact us",
         contactLead: "The chat assistant is not configured yet. Send an email to",

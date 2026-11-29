@@ -26,15 +26,15 @@ fun quoted(value: String): String = "\"" + value.replace("\\", "\\\\").replace("
 val pairScheme = envValue("SDT_PAIR_SCHEME", "saidatela")
 
 android {
-    namespace = "net.ramadasnet.saidatela"
+    namespace = "com.saidatela.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "net.ramadasnet.saidatela"
+        applicationId = "com.saidatela.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = "0.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -60,8 +60,22 @@ android {
         buildConfigField("String", "DOH_BASE_URL", quoted(envValue("SDT_DOH_BASE_URL", "https://dns.nextdns.io")))
     }
 
+    // Release signing comes from SDT_RELEASE_* environment variables (or gradle properties); without them the release APK is unsigned.
+    val releaseStoreFile = envValue("SDT_RELEASE_STORE_FILE", "")
+    signingConfigs {
+        if (releaseStoreFile.isNotEmpty()) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = envValue("SDT_RELEASE_STORE_PASSWORD", "")
+                keyAlias = envValue("SDT_RELEASE_KEY_ALIAS", "")
+                keyPassword = envValue("SDT_RELEASE_KEY_PASSWORD", "")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

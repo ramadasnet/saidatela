@@ -41,7 +41,7 @@ windows/
 
 - **Service:** SCM service name `Saidatela`, automatic start, running as LocalSystem. Owns credentials, state, usage, policy enforcement, app termination, synchronization and machine-wide DNS settings. The service refuses to run as another account. SCM restarts it after failures (5, 15, then 60 seconds; failure count resets after a day).
 - **Agent:** runs without elevation in each interactive user session. The machine-wide Run entry starts `Saidatela.exe --background` at sign-in; the service also launches/relaunches it with the user's WTS token. Closing its main window hides it in the tray. The protected child's tray menu has no Exit action; administrator accounts can exit it, though the service watchdog may relaunch it.
-- **IPC:** newline-delimited JSON over the `Saidatela` named pipe. The service validates the caller's process, session and token; privileged guardian actions require a short-lived, user/session-bound parent token. Ticks use a connection separate from potentially slow guardian/API operations.
+- **IPC:** newline-delimited JSON over the `com.saidatela.app` named pipe. The service validates the caller's process, session and token; privileged guardian actions require a short-lived, user/session-bound parent token. Ticks use a connection separate from potentially slow guardian/API operations.
 - **Standard-account rule:** the child must use a standard, non-administrator Windows account. Administrator membership, including a deny-only administrator group in a UAC-filtered token, bypasses app restrictions and usage accounting. Guardians should keep administrator credentials private. DNS configuration is machine-wide, not per account.
 - **Storage:** `%ProgramData%\Saidatela` is restricted to SYSTEM and Administrators. Credentials are additionally encrypted with DPAPI LocalMachine. State, usage, retry queues and DNS recovery data are persisted atomically. Only the agent's language preference is stored under the user's `%LocalAppData%\Saidatela`.
 
@@ -103,16 +103,16 @@ From `windows/`, on Linux (Bash):
 
 ```bash
 # Use a fresh output directory for each release; archive/remove an old publish first.
-dotnet publish src/Saidatela.Service/Saidatela.Service.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.app -o publish/win-x64
-dotnet publish src/Saidatela.App/Saidatela.App.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.app -o publish/win-x64
+dotnet publish src/Saidatela.Service/Saidatela.Service.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.com -o publish/win-x64
+dotnet publish src/Saidatela.App/Saidatela.App.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.com -o publish/win-x64
 ```
 
 On Windows (PowerShell), from `windows/`:
 
 ```powershell
-dotnet publish src/Saidatela.Service/Saidatela.Service.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.app -o publish/win-x64
-dotnet publish src/Saidatela.App/Saidatela.App.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.app -o publish/win-x64
-& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DMyAppVersion=1.0.0 installer/Saidatela.iss
+dotnet publish src/Saidatela.Service/Saidatela.Service.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.com -o publish/win-x64
+dotnet publish src/Saidatela.App/Saidatela.App.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.com -o publish/win-x64
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DMyAppVersion=0.0.1 installer/Saidatela.iss
 ```
 
 When publishing on Linux, transfer the entire `publish/win-x64` folder to the same relative location in a Windows checkout, then run the ISCC command. Output: `publish/installer/Saidatela-1.0.0-win-x64-setup.exe`. Keep `MyAppVersion` aligned with the application version in `Directory.Build.props`. Sign the executable payloads before packaging and sign the installer/uninstaller for distribution; signing is not configured here, and unsigned builds may trigger SmartScreen warnings.

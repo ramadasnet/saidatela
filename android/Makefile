@@ -2,7 +2,7 @@ ANDROID_HOME ?= $(HOME)/Library/Android/sdk
 ADB := $(ANDROID_HOME)/platform-tools/adb
 EMULATOR := $(ANDROID_HOME)/emulator/emulator
 AVD ?= Pixel_API36
-APP_ID := net.ramadasnet.saidatela
+APP_ID := com.saidatela.app
 APK := app/build/outputs/apk/debug/app-debug.apk
 
 # The Android Gradle Plugin needs JDK 17; use the Homebrew one when installed
@@ -20,6 +20,14 @@ clean:
 # Build the debug APK
 build:
 	./gradlew :app:assembleDebug
+
+# Build the signed production APK (needs the SDT_RELEASE_* signing settings, from the environment or gradle.properties) into dist/saidatela-android.apk
+release:
+	rm -f app/build/outputs/apk/release/app-release.apk
+	SDT_API_BASE_URL=https://saidatela.com ./gradlew :app:assembleRelease
+	@test -f app/build/outputs/apk/release/app-release.apk || (echo "No signed release APK was built: set the SDT_RELEASE_* signing settings (environment or gradle.properties)" && exit 1)
+	mkdir -p dist
+	cp app/build/outputs/apk/release/app-release.apk dist/saidatela-android.apk
 
 # Run the JVM unit tests
 test:
@@ -57,4 +65,4 @@ update:
 stop:
 	$(ADB) emu kill
 
-.PHONY: clean build test avds emulator start device stop update
+.PHONY: clean build release test avds emulator start device stop update

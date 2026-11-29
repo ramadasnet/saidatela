@@ -3,9 +3,9 @@
 -dontnote kotlinx.serialization.AnnotationsKt
 -keepclassmembers class kotlinx.serialization.json.** { *** Companion; }
 -keepclasseswithmembers class kotlinx.serialization.json.** { kotlinx.serialization.KSerializer serializer(...); }
--keep,includedescriptorclasses class net.ramadasnet.saidatela.**$$serializer { *; }
--keepclassmembers class net.ramadasnet.saidatela.** { *** Companion; }
--keepclasseswithmembers class net.ramadasnet.saidatela.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep,includedescriptorclasses class com.saidatela.app.**$$serializer { *; }
+-keepclassmembers class com.saidatela.app.** { *** Companion; }
+-keepclasseswithmembers class com.saidatela.app.** { kotlinx.serialization.KSerializer serializer(...); }
 
 # OkHttp
 -dontwarn okhttp3.**
@@ -15,4 +15,4 @@
 -dontwarn org.openjsse.**
 
 # Keep the system components referenced from the manifest.
--keep class net.ramadasnet.saidatela.service.** { *; }
+-keep class com.saidatela.app.service.** { *; }

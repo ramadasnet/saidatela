@@ -8,7 +8,7 @@ import SystemConfiguration
 // cannot unload it, so when the menu bar agent is quit or killed it is relaunched for the console user within a few
 // seconds. It holds no credentials and never talks to the server: the agent reports its status in heartbeats.
 
-let bundleIdentifier = "net.ramadasnet.saidatela"
+let bundleIdentifier = "com.saidatela.app"
 let checkInterval: TimeInterval = 5
 let relaunchCooldown: TimeInterval = 15
 

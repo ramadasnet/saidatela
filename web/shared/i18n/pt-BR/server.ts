@@ -70,7 +70,7 @@ const server: Messages["server"] = {
         deviceTokenRequired: "Token do dispositivo obrigatório",
         deviceNotLinked: "O dispositivo não está vinculado",
         aiNotConfigured: "As recomendações de IA ainda não estão configuradas",
-        aiAgeRequired: "Informe a idade do filho (1 a 25) para gerar recomendações",
+        aiAgeRequired: "Defina a idade do filho nas configurações do filho para gerar recomendações",
         aiRequestFailed: "Não foi possível obter recomendações de IA agora, tente novamente mais tarde",
         aiInvalidResponse: "O provedor de IA retornou uma resposta inesperada, tente novamente",
         aiRecommendationNotFound: "Nenhuma recomendação de IA encontrada para este filho",

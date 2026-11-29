@@ -8,7 +8,7 @@ import SaidatelaCore
 final class NetworkMonitor {
     private let container: SharedContainer
     private let monitor = NWPathMonitor()
-    private let queue = DispatchQueue(label: "net.ramadasnet.saidatela.network")
+    private let queue = DispatchQueue(label: "com.saidatela.app.network")
     private let log = CoreLog(category: "Network")
     private var started = false
 

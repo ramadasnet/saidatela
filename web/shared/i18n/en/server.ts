@@ -68,7 +68,7 @@ export default {
         deviceTokenRequired: "Device token required",
         deviceNotLinked: "Device is not linked",
         aiNotConfigured: "AI recommendations are not configured yet",
-        aiAgeRequired: "Enter the child's age (1 to 25) to generate recommendations",
+        aiAgeRequired: "Set the child's age in the child settings to generate recommendations",
         aiRequestFailed: "Could not get AI recommendations right now, please try again later",
         aiInvalidResponse: "The AI provider returned an unexpected response, please try again",
         aiRecommendationNotFound: "No AI recommendation found for this child",

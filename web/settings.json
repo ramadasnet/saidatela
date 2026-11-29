@@ -7,8 +7,9 @@
         // OpenAI-compatible chat completions base URL (defaults to OpenRouter).
         "baseUrl": "https://openrouter.ai/api/v1",
         "apiKey": "",
-        // Model identifier sent to the AI provider.
-        "model": "google/gemini-2.5-flash",
+        // Model identifier sent to the AI provider. Empty uses "openrouter/free" (OpenRouter's free models router)
+        // when baseUrl is OpenRouter; any other provider needs an explicit model.
+        "model": "",
         // Past days of screen time and important timeline events included in the recommendation prompt.
         "lookbackDays": 14,
         // Hours a recommendation stays cached before a fresh AI request runs (paid vs free accounts).
@@ -19,21 +20,22 @@
     },
     "app": {
         // Child app downloads listed on the /downloads page (empty shows "coming soon").
+        // Android, macOS and Windows builds are hosted on downloads.saidatela.com (Cloudflare R2); iOS ships through TestFlight.
         "downloads": {
             // Android APK file.
-            "android": "",
+            "android": "https://downloads.saidatela.com/saidatela-android.apk",
             // iOS public TestFlight invite link.
             "ios": "",
             // macOS app.
-            "macos": "",
+            "macos": "https://downloads.saidatela.com/saidatela-macos.dmg",
             // Windows installer (.exe).
-            "windows": ""
+            "windows": "https://downloads.saidatela.com/saidatela-win-x64-setup.exe"
         },
         "name": "Saidatela",
         // RAGPulse support chat rendered on the support page: chat instance URL and project ID (empty shows the support email instead).
         "ragpulseProjectId": "uBO89GSWnpQ4klcs",
         "ragpulseUrl": "https://chat.ragpulse.dev",
-        "supportEmail": "support@saidatela.app",
+        "supportEmail": "support@saidatela.com",
         "url": "http://localhost:3010"
     },
     "auth": {
@@ -129,7 +131,7 @@
         "timestamp": true
     },
     "mail": {
-        "from": "Saidatela <no-reply@saidatela.app>",
+        "from": "Saidatela <no-reply@saidatela.com>",
         // Cloudflare Email Service SMTP: set only the password (a Cloudflare API token with email sending permission).
         "host": "smtp.mx.cloudflare.net",
         "password": "",
