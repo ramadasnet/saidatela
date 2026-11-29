@@ -41,7 +41,7 @@ No auth. Body:
     "name": "Pixel 8",
     "model": "Google Pixel 8",
     "osVersion": "15",
-    "appVersion": "1.0.0",
+    "appVersion": "0.0.1",
     "pushToken": "fcm-token-optional"
 }
 ```
@@ -189,7 +189,7 @@ Send every 60 seconds while the screen is on, at least every 15 minutes while id
     "network": {"type": "wifi", "ssid": "Home"},
     "vpn": {"active": false, "name": null},
     "protection": {"active": true, "reactivateAt": null},
-    "appVersion": "1.0.0",
+    "appVersion": "0.0.1",
     "osVersion": "15",
     "appUsage": [{"appId": "com.whatsapp", "usedSeconds": 600}]
 }

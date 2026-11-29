@@ -112,7 +112,7 @@ On Windows (PowerShell), from `windows/`:
 ```powershell
 dotnet publish src/Saidatela.Service/Saidatela.Service.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.com -o publish/win-x64
 dotnet publish src/Saidatela.App/Saidatela.App.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SdtApiBaseUrl=https://saidatela.com -o publish/win-x64
-& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DMyAppVersion=1.0.0 installer/Saidatela.iss
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DMyAppVersion=0.0.1 installer/Saidatela.iss
 ```
 
 When publishing on Linux, transfer the entire `publish/win-x64` folder to the same relative location in a Windows checkout, then run the ISCC command. Output: `publish/installer/Saidatela-1.0.0-win-x64-setup.exe`. Keep `MyAppVersion` aligned with the application version in `Directory.Build.props`. Sign the executable payloads before packaging and sign the installer/uninstaller for distribution; signing is not configured here, and unsigned builds may trigger SmartScreen warnings.

@@ -5,7 +5,7 @@ namespace Saidatela.Service.System;
 
 internal static class DeviceInfoProvider
 {
-    internal static string AppVersion => typeof(DeviceInfoProvider).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+    internal static string AppVersion => typeof(DeviceInfoProvider).Assembly.GetName().Version?.ToString(3) ?? "0.0.1";
     internal static string Model
     {
         get
