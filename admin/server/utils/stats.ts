@@ -92,7 +92,7 @@ export async function statistics(now = new Date()): Promise<Stats> {
         query<{plan: PlanId; total: number}>(`SELECT ${plan.sql} AS plan, COUNT(*) AS total FROM families f GROUP BY 1`, plan.params),
         query<{platform: Platform; total: number}>(`SELECT platform, COUNT(*) AS total FROM devices GROUP BY platform`),
         query<{date: string; total: number}>(`SELECT substr(created_at, 1, 10) AS date, COUNT(*) AS total FROM users WHERE created_at >= ? GROUP BY 1`, [iso(since)]),
-        query<{date: string; total: number}>(`SELECT substr(created_at, 1, 10) AS date, COUNT(*) AS total FROM devices WHERE created_at >= ? GROUP BY 1`, [iso(since)]),
+        query<{date: string; total: number}>(`SELECT substr(paired_at, 1, 10) AS date, COUNT(*) AS total FROM devices WHERE paired_at >= ? GROUP BY 1`, [iso(since)]),
         recentAudit(10)
     ])
     const c = counts!

@@ -7,12 +7,13 @@ import path from "node:path"
 import {createEvent, type H3Event} from "h3"
 import {createId} from "../../web/server/data/ids"
 import {insertChild, insertDevice, insertFamily, insertUser, updateUserPreferences} from "../../web/server/data/records"
-import {closeDatabase} from "../../web/server/data/sql"
+import {closeDatabase, execute} from "../../web/server/data/sql"
 import {iso} from "../../web/server/data/rows"
 import {resetSettings, getSettings} from "../../web/server/utils/settings"
 import type {ChildConfig} from "../../web/shared/types/domain"
 import {deleteUserAccount, getUserDetail} from "../server/utils/users"
 import {ensureAdminSchema} from "../server/utils/store"
+import {statistics} from "../server/utils/stats"
 
 const dir = mkdtempSync(path.join(tmpdir(), "saidatela-admin-privacy-"))
 const previousAppEnv = process.env.APP_ENV
@@ -37,6 +38,7 @@ const ownerId = createId()
 const memberId = createId()
 const otherFamilyId = createId()
 const otherOwnerId = createId()
+const deviceId = createId()
 
 // Minimal HTTP harness: real H3 events with a signed-in admin identity, dispatching to the two functions under test.
 let server: Server
@@ -85,7 +87,7 @@ beforeAll(async () => {
     const childId = createId()
     await insertChild({_id: childId, familyId, name: "Secret Kid One", color: "#ff0000", config, createdAt: now, updatedAt: now})
     await insertDevice({
-        _id: createId(),
+        _id: deviceId,
         familyId,
         childId,
         name: "Secret Kid One Phone",
@@ -150,6 +152,15 @@ describe("getUserDetail redaction", () => {
         expect(body).not.toContain("Secret Street")
         expect(body).not.toContain("Testfamily Alpha")
     })
+})
+
+test("the pairing chart counts completed pairings on the pairing day, not registration day", async () => {
+    const measuredAt = new Date(now.getTime() + 86_400_000)
+    const before = await statistics(measuredAt)
+    expect(before.signups.reduce((total, row) => total + row.devices, 0)).toBe(0)
+    await execute(`UPDATE devices SET paired_at = ? WHERE id = ?`, [iso(measuredAt), deviceId])
+    const after = await statistics(measuredAt)
+    expect(after.signups.filter((row) => row.devices > 0).map(({date, devices}) => ({date, devices}))).toEqual([{date: iso(measuredAt).slice(0, 10), devices: 1}])
 })
 
 describe("deleteUserAccount", () => {
