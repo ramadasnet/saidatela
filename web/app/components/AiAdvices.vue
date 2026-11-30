@@ -10,7 +10,7 @@ const children = useChildrenStore()
 const {t, dateTime, limit} = useI18n()
 const {busy, error, success, run} = useApiAction()
 
-const {data: recommendations, refresh} = await useFetch<AiRecommendationSummary[]>("/api/family/recommendations", {server: false, lazy: true})
+const {data: recommendations, error: loadError, refresh} = await useFetch<AiRecommendationSummary[]>("/api/family/recommendations", {server: false, lazy: true})
 const entries = computed(() => children.list.map((child) => ({child, recommendation: recommendations.value?.find((entry) => entry.childId === child.id)})))
 
 // Apply a single recommended action to the child's configuration in one click.
@@ -92,6 +92,9 @@ function describeChange(child: ChildSummary, change: AiActionChange): string {
         </div>
         <p v-if="success" class="alert alert-success" role="status">{{ success }}</p>
         <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
+        <div v-if="loadError" class="alert alert-error alert-row" role="alert">
+            {{ t("common.errors.generic") }} <button class="button button-small" type="button" @click="refresh()">{{ t("dashboard.actions.retry") }}</button>
+        </div>
         <template v-if="recommendations">
             <article v-for="{child, recommendation} in entries" :key="child.id" class="ai-child">
                 <div class="row" style="gap: 10px">
