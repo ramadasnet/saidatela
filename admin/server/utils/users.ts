@@ -23,7 +23,7 @@ import {renewingStatuses} from "../../../web/server/domain/billing/creem"
 import {defaultMeasurementSystem} from "~~/shared/measurement"
 import type {ChildDocument, DeviceDocument, Doc, FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {ChildView, DeviceView, EventView, FamilyView, PlanId, UserDetail, UserList, UserListItem} from "../../shared/contracts"
-import {effectivePlanSql, familySupportAccess, subscriptionSummary, supportAccessCutoff, supportAccessSql, userSupportAccess} from "./family"
+import {effectivePlanSql, familySupportAccess, subscriptionSummary, supportAccessSql, userSupportAccess} from "./family"
 import {audited, likeEscape, pageQuery, pageSize, recordAudit, textQuery} from "./store"
 
 const eventLimit = 30
@@ -41,6 +41,7 @@ interface UserListRow extends UserRow {
 
 /** Search parents by email, name or id, filtered by effective plan, role and support access. */
 export async function listUsers(event: H3Event): Promise<UserList> {
+    const now = iso(new Date())
     const {page, offset} = pageQuery(event)
     const search = textQuery(event, "search").toLowerCase()
     const params = getQuery(event)
@@ -63,7 +64,7 @@ export async function listUsers(event: H3Event): Promise<UserList> {
     }
     if (params.support === "granted") {
         where.push(supportAccessSql("u.family_id"))
-        values.push(supportAccessCutoff())
+        values.push(now)
     }
     const clause = where.length ? `WHERE ${where.join(" AND ")}` : ""
     const from = `FROM users u LEFT JOIN families f ON f.id = u.family_id`
@@ -74,7 +75,7 @@ export async function listUsers(event: H3Event): Promise<UserList> {
                 (SELECT COUNT(*) FROM devices d WHERE d.family_id = u.family_id) AS devices,
                 ${supportAccessSql("u.family_id")} AS support
             ${from} ${clause} ORDER BY u.created_at DESC, u.id DESC LIMIT ? OFFSET ?`,
-            [supportAccessCutoff(), ...values, pageSize, offset]
+            [now, ...values, pageSize, offset]
         ),
         one<{total: number}>(`SELECT COUNT(*) AS total ${from} ${clause}`, values)
     ])
@@ -252,7 +253,7 @@ export async function revokeUserMcpConnections(event: H3Event, id: string): Prom
 /** End the parent's support access consent (admins can only end it, never grant it). */
 export async function endUserSupportAccess(event: H3Event, id: string): Promise<UserDetail> {
     const {user} = await loadUser(id)
-    await audited(event, "user.supportAccess.end", user._id, undefined, () => updateUserPreferences(user._id, {supportAccessGrantedAt: null}, new Date()))
+    await audited(event, "user.supportAccess.end", user._id, undefined, () => updateUserPreferences(user._id, {supportAccessGrantedAt: null, supportAccessExpiresAt: null}, new Date()))
     return getUserDetail(event, id, false)
 }
 

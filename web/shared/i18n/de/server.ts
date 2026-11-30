@@ -9,6 +9,7 @@ const server: Messages["server"] = {
         authRequired: "Anmeldung erforderlich",
         ownerOnly: "Nur der Familienverwalter kann das tun",
         familyMissing: "Der Familieneintrag fehlt",
+        supportConsentChanged: "Die Angaben zum Support-Zugriff haben sich geändert. Lade die Seite neu und versuche es erneut.",
         unknownProvider: "Unbekannter Anmeldeanbieter",
         missingLoginToken: "Anmeldetoken fehlt",
         loginFailed: "Anmeldung fehlgeschlagen",

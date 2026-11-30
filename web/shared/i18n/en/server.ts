@@ -7,6 +7,7 @@ export default {
         authRequired: "Authentication required",
         ownerOnly: "Only the family owner can do this",
         familyMissing: "Family record is missing",
+        supportConsentChanged: "Support access details changed. Reload the page and try again.",
         unknownProvider: "Unknown login provider",
         missingLoginToken: "Missing login token",
         loginFailed: "Login failed",

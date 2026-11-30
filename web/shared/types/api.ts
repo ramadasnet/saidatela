@@ -27,6 +27,7 @@ export interface McpConnectionSummary {
 // Account preferences for the signed-in parent.
 export interface AccountSummary {
     id: string
+    familyId: string
     email: string
     displayName?: string
     mcpAvailable: boolean

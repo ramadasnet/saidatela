@@ -7,7 +7,7 @@ import {activeSubscriptionStatuses} from "../../../web/server/domain/family/enti
 import {getSettings} from "../../../web/server/utils/settings"
 import type {PlanId, Platform, Stats} from "../../shared/contracts"
 import {platforms} from "./apps"
-import {effectivePlanSql, supportAccessCutoff} from "./family"
+import {activeSupportConsentSql, effectivePlanSql} from "./family"
 import {recentAudit} from "./store"
 
 const day = 24 * 60 * 60 * 1000
@@ -56,7 +56,7 @@ export async function statistics(now = new Date()): Promise<Stats> {
                 (SELECT COUNT(*) FROM users WHERE created_at > ?) AS new30d,
                 (SELECT COUNT(*) FROM users WHERE last_login_at > ?) AS active7d,
                 (SELECT COUNT(*) FROM users WHERE last_login_at > ?) AS active30d,
-                (SELECT COUNT(DISTINCT family_id) FROM users WHERE json_extract(preferences, '$.supportAccessGrantedAt') > ?) AS support,
+                (SELECT COUNT(DISTINCT family_id) FROM users consent WHERE ${activeSupportConsentSql("consent")}) AS support,
                 (SELECT COUNT(*) FROM families) AS families,
                 (SELECT COUNT(*) FROM families WHERE promo_ends_at > ?) AS promo,
                 (SELECT COUNT(*) FROM families WHERE creem_subscription_status IN (${active})) AS paying,
@@ -79,7 +79,7 @@ export async function statistics(now = new Date()): Promise<Stats> {
                 ago(30 * day),
                 ago(7 * day),
                 ago(30 * day),
-                supportAccessCutoff(now),
+                iso(now),
                 instant,
                 ...activeSubscriptionStatuses,
                 ...activeSubscriptionStatuses,

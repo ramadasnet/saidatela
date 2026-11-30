@@ -24,14 +24,14 @@ export function effectivePlanSql(alias = "f", now = new Date()): {sql: string; p
     return {sql: `(CASE WHEN ${alias}.promo_ends_at > ? AND ${rank(`'${promo}'`)} > ${rank(paid)} THEN ? ELSE ${paid} END)`, params: [iso(now), promo]}
 }
 
-/** Earliest grant instant that is still within the consent period: grants after it are active. */
-export function supportAccessCutoff(now = new Date()): string {
-    return iso(new Date(now.getTime() - getSettings().admin.supportAccessDays * 24 * 60 * 60 * 1000))
+/** SQL condition for a parent with an active, explicitly timed support consent. */
+export function activeSupportConsentSql(alias: string): string {
+    return `json_type(${alias}.preferences, '$.supportAccessGrantedAt') = 'text' AND json_extract(${alias}.preferences, '$.supportAccessExpiresAt') > ?`
 }
 
 /** SQL condition: some parent of the family `alias.family_id` currently consents to support access. */
 export function supportAccessSql(familyColumn: string): string {
-    return `EXISTS (SELECT 1 FROM users consent WHERE consent.family_id = ${familyColumn} AND json_extract(consent.preferences, '$.supportAccessGrantedAt') > ?)`
+    return `EXISTS (SELECT 1 FROM users consent WHERE consent.family_id = ${familyColumn} AND ${activeSupportConsentSql("consent")})`
 }
 
 /** Active consent of one parent. */

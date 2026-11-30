@@ -2,8 +2,9 @@
 import type {AccountSummary, McpConnectionSummary} from "~~/shared/types/api"
 import {defaultMeasurementSystem} from "~~/shared/measurement"
 import type {Doc, FamilyDocument, McpConnectionDocument, UserDocument, UserPreferences} from "~~/shared/types/domain"
-import {updateUserPreferences} from "../../data/records"
+import {updateFamilySupportConsent, updateUserPreferences} from "../../data/records"
 import {getSettings, isBillingConfigured} from "../../utils/settings"
+import {localizedError} from "../../utils/i18n"
 import logger from "../../utils/logger"
 import {planLimits} from "../family/entitlement"
 
@@ -20,6 +21,7 @@ export function serializeAccount(user: Doc<UserDocument>, family: Doc<FamilyDocu
     const expiresAt = supportAccessExpiresAt(user.preferences)
     return {
         id: user._id,
+        familyId: family._id,
         email: user.email,
         displayName: user.displayName,
         mcpAvailable: planLimits(family).mcp,
@@ -44,8 +46,19 @@ export function supportAccessExpiresAt(preferences: UserPreferences | undefined,
     if (!Number.isFinite(grantedAt)) {
         return null
     }
-    const expiresAt = new Date(grantedAt + getSettings().admin.supportAccessDays * 24 * 60 * 60 * 1000)
+    const expiresAt = new Date(preferences?.supportAccessExpiresAt ?? "")
     return expiresAt > now ? expiresAt : null
+}
+
+// Freeze the expiry at grant time.
+export async function setSupportAccess(user: Doc<UserDocument>, familyId: string, days: number | null, now = new Date()): Promise<void> {
+    if (familyId !== user.familyId || (days !== null && days !== getSettings().admin.supportAccessDays)) {
+        throw localizedError(409, "server.errors.supportConsentChanged")
+    }
+    const expiresAt = days === null ? null : new Date(now.getTime() + days * 24 * 60 * 60 * 1000)
+    if (!(await updateFamilySupportConsent(user._id, familyId, expiresAt, now))) {
+        throw localizedError(409, "server.errors.supportConsentChanged")
+    }
 }
 
 // Save the supplied preferences and return the updated user.

@@ -9,7 +9,7 @@ import {createId} from "../../web/server/data/ids"
 import {insertChild, insertDevice, insertFamily, insertUser, updateUserPreferences} from "../../web/server/data/records"
 import {closeDatabase, execute} from "../../web/server/data/sql"
 import {iso} from "../../web/server/data/rows"
-import {resetSettings, getSettings} from "../../web/server/utils/settings"
+import {resetSettings} from "../../web/server/utils/settings"
 import type {ChildConfig} from "../../web/shared/types/domain"
 import {deleteUserAccount, getUserDetail} from "../server/utils/users"
 import {ensureAdminSchema} from "../server/utils/store"
@@ -136,7 +136,7 @@ describe("getUserDetail redaction", () => {
     })
 
     test("with an active consent they appear", async () => {
-        await updateUserPreferences(ownerId, {supportAccessGrantedAt: iso(new Date())}, new Date())
+        await updateUserPreferences(ownerId, {supportAccessGrantedAt: iso(now), supportAccessExpiresAt: iso(new Date(now.getTime() + 60_000))}, now)
         const body = JSON.stringify(await detail(ownerId))
         expect(body).toContain("Secret Kid One")
         expect(body).toContain("Secret Kid One Phone")
@@ -144,9 +144,9 @@ describe("getUserDetail redaction", () => {
         expect(body).toContain("Testfamily Alpha")
     })
 
-    test("a grant older than supportAccessDays no longer counts", async () => {
-        const expired = new Date(Date.now() - (getSettings().admin.supportAccessDays + 1) * 24 * 60 * 60 * 1000)
-        await updateUserPreferences(ownerId, {supportAccessGrantedAt: iso(expired)}, new Date())
+    test("a grant past its stored expiry no longer counts", async () => {
+        const expired = new Date(now.getTime() - 60_000)
+        await updateUserPreferences(ownerId, {supportAccessGrantedAt: iso(expired), supportAccessExpiresAt: iso(now)}, now)
         const body = JSON.stringify(await detail(ownerId))
         expect(body).not.toContain("Secret Kid One")
         expect(body).not.toContain("Secret Street")

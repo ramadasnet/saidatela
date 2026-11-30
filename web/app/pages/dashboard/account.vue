@@ -33,10 +33,12 @@ async function saveMeasurementSystem() {
 
 // Turn support access on (after confirmation, also to extend) or off; the API answers with the updated account.
 async function setSupportAccess(enabled: boolean) {
-    if (enabled && !(await confirm({title: t("dashboard.account.supportTitle"), message: t("dashboard.account.supportConfirm", {days: account.value!.supportAccessDays})}))) {
+    const summary = account.value
+    if (!summary || (enabled && !(await confirm({title: t("dashboard.account.supportTitle"), message: t("dashboard.account.supportConfirm", {days: summary.supportAccessDays})})))) {
         return
     }
-    const updated = await run(() => api<AccountSummary>("/api/account", {method: "PATCH", body: {supportAccess: enabled}}), t(enabled ? "dashboard.account.supportGranted" : "dashboard.account.supportRevoked"))
+    const supportAccess = {familyId: summary.familyId, days: enabled ? summary.supportAccessDays : null}
+    const updated = await run(() => api<AccountSummary>("/api/account", {method: "PATCH", body: {supportAccess}}), t(enabled ? "dashboard.account.supportGranted" : "dashboard.account.supportRevoked"))
     if (updated) {
         account.value = updated
     }

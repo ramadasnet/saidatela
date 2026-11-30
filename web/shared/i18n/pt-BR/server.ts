@@ -9,6 +9,7 @@ const server: Messages["server"] = {
         authRequired: "É necessário fazer login",
         ownerOnly: "Somente o responsável principal da família pode fazer isso",
         familyMissing: "O registro da família não foi encontrado",
+        supportConsentChanged: "As informações de acesso do suporte mudaram. Recarregue a página e tente novamente.",
         unknownProvider: "Provedor de login desconhecido",
         missingLoginToken: "Token de login ausente",
         loginFailed: "Falha no login",

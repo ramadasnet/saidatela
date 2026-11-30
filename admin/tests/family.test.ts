@@ -13,7 +13,7 @@ function member(id: string, grantedAt?: string): Doc<UserDocument> {
         email: `${id}@example.com`,
         familyId: "family",
         providers: [],
-        ...(grantedAt ? {preferences: {supportAccessGrantedAt: grantedAt}} : {}),
+        ...(grantedAt ? {preferences: {supportAccessGrantedAt: grantedAt, supportAccessExpiresAt: new Date(Date.parse(grantedAt) + ms).toISOString()}} : {}),
         createdAt: now,
         updatedAt: now
     }

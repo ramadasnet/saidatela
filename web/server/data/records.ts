@@ -169,6 +169,15 @@ export async function updateUserPreferences(id: string, preferences: UserPrefere
     await execute(`UPDATE users SET preferences = json_patch(COALESCE(preferences, '{}'), ?), updated_at = ? WHERE id = ?`, [jsonText(preferences), iso(now), id])
 }
 
+// Change support consent only while the requesting parent still belongs to the family they saw.
+export async function updateFamilySupportConsent(userId: string, familyId: string, expiresAt: Date | null, now: Date): Promise<boolean> {
+    if (expiresAt) {
+        const patch = {supportAccessGrantedAt: iso(now), supportAccessExpiresAt: iso(expiresAt)}
+        return (await execute(`UPDATE users SET preferences = json_patch(preferences, ?), updated_at = ? WHERE id = ? AND family_id = ?`, [jsonText(patch), iso(now), userId, familyId])) === 1
+    }
+    return (await execute(`UPDATE users SET preferences = json_remove(preferences, '$.supportAccessGrantedAt', '$.supportAccessExpiresAt'), updated_at = ? WHERE id = ? AND family_id = ?`, [iso(now), userId, familyId])) === 1
+}
+
 // ---- Families ----
 
 export async function getFamily(id: string): Promise<Doc<FamilyDocument> | null> {
