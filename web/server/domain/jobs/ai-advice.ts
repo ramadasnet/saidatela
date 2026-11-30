@@ -37,13 +37,18 @@ export async function generateWeeklyAdvice(now = new Date(), fetchImpl?: FetchLi
             }
             const pendingSince = family.aiAdvicePendingSince
             if (pendingSince && local.date >= addDays(localDate(pendingSince, family.timezone), adviceInactiveWeeks * 7)) {
+                // Notify first, deduped, so a failure of either step is retried by the next run without a second notice.
+                await addNotification(
+                    familyId,
+                    {
+                        type: "ai_advice_disabled",
+                        title: "server.notifications.aiAdviceDisabled.title",
+                        message: "server.notifications.aiAdviceDisabled.message",
+                        params: {weeks: adviceInactiveWeeks}
+                    },
+                    `ai-advice-disabled:${familyId}:${pendingSince.toISOString()}`
+                )
                 await setAiAdvice(familyId, false, now)
-                await addNotification(familyId, {
-                    type: "ai_advice_disabled",
-                    title: "server.notifications.aiAdviceDisabled.title",
-                    message: "server.notifications.aiAdviceDisabled.message",
-                    params: {weeks: adviceInactiveWeeks}
-                })
                 logger.info("Jobs.aiAdvice", `Family ${familyId}`, `Disabled, ignored since ${pendingSince.toISOString()}`)
                 continue
             }
