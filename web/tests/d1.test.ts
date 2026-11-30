@@ -312,7 +312,7 @@ describe("D1 constraints", () => {
     })
 
     test("promo expiry can be retried, and a current subscription keeps its schedules", async () => {
-        const now = new Date()
+        const now = new Date("2026-06-02T00:00:00.000Z")
         const createdAt = new Date("2026-01-01T00:00:00.000Z")
         const endsAt = new Date("2026-06-01T00:00:00.000Z")
         const plans = ["plus", "max"]
@@ -336,17 +336,28 @@ describe("D1 constraints", () => {
         expect(await pending()).toBe(false)
         expect(await claimPromoExpiry(familyId, endsAt, now)).toBe(false)
 
-        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(1)
+        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now, true)).toBe(1)
         expect((await getChild(childId))?.config.schedules).toEqual([])
         await updateChild(childId, {config: scheduled, updatedAt: now})
         await updateFamily(familyId, {plan: "plus", creemSubscriptionStatus: "active", updatedAt: now})
-        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(0)
+        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now, true)).toBe(0)
         expect((await getChild(childId))?.config.schedules).toHaveLength(1)
         await updateFamily(familyId, {creemSubscriptionStatus: "scheduled_cancel", updatedAt: now})
-        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(0)
+        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now, true)).toBe(0)
         await updateFamily(familyId, {creemSubscriptionStatus: "canceled", updatedAt: now})
-        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now)).toBe(1)
+        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now, true)).toBe(1)
         expect((await getChild(childId))?.config.schedules).toEqual([])
+
+        await updateChild(childId, {config: scheduled, updatedAt: now})
+        const claimedAt = new Date(now.getTime() + 1000)
+        await execute(`UPDATE families SET promo_expired_at = NULL WHERE id = ?`, [familyId])
+        expect(await claimPromoExpiry(familyId, endsAt, claimedAt)).toBe(true)
+        await execute(`UPDATE families SET promo_ends_at = ?, promo_expiry_claimed_at = NULL WHERE id = ?`, ["2026-07-01T00:00:00.000Z", familyId])
+        expect(await claimPromoExpiry(familyId, endsAt, now)).toBe(false)
+        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now, true, {endsAt, claimedAt})).toBe(0)
+        expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now, true)).toBe(0)
+        expect(await completePromoExpiry(familyId, endsAt, claimedAt, now)).toBe(false)
+        expect((await getChild(childId))?.config.schedules).toHaveLength(1)
 
         // Fill the effective plan's device allowance; pending devices do not count toward coverage.
         const family = (await getFamily(familyId))!
