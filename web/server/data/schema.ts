@@ -289,7 +289,8 @@ export const schemaStatements = [
         insights TEXT NOT NULL,
         actions TEXT NOT NULL,
         created_at TEXT NOT NULL
-    )`
+    )`,
+    `CREATE INDEX IF NOT EXISTS ai_recommendations_family ON ai_recommendations (family_id)`
 ]
 
 // Columns added after a table was first created. CREATE TABLE IF NOT EXISTS skips existing tables, so these are added when missing.

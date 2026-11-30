@@ -1183,10 +1183,9 @@ export async function listAiAdviceFamilyIds(): Promise<string[]> {
 
 // Turn the weekly AI advice on or off. Either way the stored advice is dropped and the inactivity period restarts.
 export async function setAiAdvice(familyId: string, enabled: boolean, now: Date): Promise<void> {
-    await batch([
-        {sql: `UPDATE families SET ai_advice_enabled = ?, ai_advice_pending_since = NULL, updated_at = ? WHERE id = ?`, params: [enabled ? 1 : 0, iso(now), familyId]},
-        {sql: `DELETE FROM ai_recommendations WHERE family_id = ?`, params: [familyId]}
-    ])
+    // Remote writes are not atomic: deleting first keeps a failure retryable, deleting last covers advice stored in between.
+    const purge = {sql: `DELETE FROM ai_recommendations WHERE family_id = ?`, params: [familyId]}
+    await batch([purge, {sql: `UPDATE families SET ai_advice_enabled = ?, ai_advice_pending_since = NULL, updated_at = ? WHERE id = ?`, params: [enabled ? 1 : 0, iso(now), familyId]}, purge])
 }
 
 // Start the inactivity period at the first advice with suggested changes, unless it is already running.

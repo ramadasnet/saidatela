@@ -20,7 +20,7 @@
     "ai": {
         // Weeks without a parent applying any pending advice until the family's AI advice toggle is turned off.
         "adviceInactiveWeeks": 8,
-        // Family-local weekday and time from which the weekly advice is generated.
+        // Family-local weekday and time from which the weekly advice is generated. The job is hourly, so use 23:00 at the latest.
         "adviceTime": "06:00",
         "adviceWeekday": "mon",
         // OpenAI-compatible chat completions base URL (defaults to OpenRouter).

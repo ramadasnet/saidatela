@@ -1,6 +1,6 @@
 // Generate the weekly AI advice of the families that turned it on, on their local advice weekday and time.
 import {addDays, localDate, localParts, zonedLocalToUtc} from "~~/shared/time"
-import {getAiRecommendation, getChild, getFamily, getUser, listAiAdviceFamilyIds, listChildIds, markAiAdvicePending, setAiAdvice} from "../../data/records"
+import {getAiRecommendation, getChild, getFamily, getUser, listAiAdviceFamilyIds, listChildIds, setAiAdvice} from "../../data/records"
 import {preferredLocale} from "../../utils/i18n"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
@@ -32,7 +32,7 @@ export async function generateWeeklyAdvice(now = new Date(), fetchImpl?: FetchLi
                 continue
             }
             const local = localParts(now, family.timezone)
-            if (!configured || local.weekday !== adviceWeekday || local.clock < adviceTime) {
+            if (local.weekday !== adviceWeekday || local.clock < adviceTime) {
                 continue
             }
             const pendingSince = family.aiAdvicePendingSince
@@ -50,6 +50,9 @@ export async function generateWeeklyAdvice(now = new Date(), fetchImpl?: FetchLi
                 )
                 await setAiAdvice(familyId, false, now)
                 logger.info("Jobs.aiAdvice", `Family ${familyId}`, `Disabled, ignored since ${pendingSince.toISOString()}`)
+                continue
+            }
+            if (!configured) {
                 continue
             }
             const dueAt = zonedLocalToUtc(local.date, adviceTime, family.timezone)
@@ -70,11 +73,8 @@ export async function generateWeeklyAdvice(now = new Date(), fetchImpl?: FetchLi
                     break
                 }
                 try {
-                    const recommendation = await generateChildRecommendation(family, child, child.age, {locale, now, fetchImpl})
+                    await generateChildRecommendation(family, child, child.age, {locale, now, fetchImpl})
                     count++
-                    if (recommendation.actions.length) {
-                        await markAiAdvicePending(familyId, dueAt)
-                    }
                 } catch (error) {
                     failed++
                     logger.error("Jobs.aiAdvice", `Child ${child._id}`, error)

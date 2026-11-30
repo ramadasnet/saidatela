@@ -7,7 +7,7 @@ import {addDays, localDate} from "~~/shared/time"
 import type {AiRecommendationSummary, ChildSummary} from "~~/shared/types/api"
 import type {AiActionChange, AiRecommendationAction, AiRecommendationDocument, ChildConfig, ChildDocument, DeviceDocument, Doc, EventDocument, EventType, FamilyDocument, Weekday} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
-import {clearAiAdvicePending, getAiRecommendation, getChild, listAiRecommendations, listDevicesByChild, listEventsSince, listTopAppUsage, updateAiRecommendationActions, upsertAiRecommendation} from "../../data/records"
+import {clearAiAdvicePending, getAiRecommendation, getChild, listAiRecommendations, listDevicesByChild, listEventsSince, listTopAppUsage, markAiAdvicePending, updateAiRecommendationActions, upsertAiRecommendation} from "../../data/records"
 import {serializeByKey} from "../../utils/device-lock"
 import {localizedError} from "../../utils/i18n"
 import logger from "../../utils/logger"
@@ -574,6 +574,10 @@ export async function generateChildRecommendation(family: Doc<FamilyDocument>, c
         actions: parsed.actions,
         createdAt: now
     }
+    // Before the actions can be applied, so a failure is retried and applying one always ends the period.
+    if (stored.actions.length) {
+        await markAiAdvicePending(family._id, now)
+    }
     await upsertAiRecommendation(stored)
     logger.info("Ai.recommend", `Child ${child._id}`, `Model ${stored.model}`, `${stored.actions.length} actions`)
     return stored
@@ -612,8 +616,9 @@ export async function applyRecommendationAction(event: H3Event, context: AuthCon
 
         const now = new Date()
         const updatedActions = recommendation.actions.map((entry, idx) => (idx === index ? {...entry, appliedAt: now.toISOString()} : entry))
-        await updateAiRecommendationActions(recommendation._id, updatedActions)
+        // Cleared first: a retry after the action is marked as applied returns early.
         await clearAiAdvicePending(context.family._id)
+        await updateAiRecommendationActions(recommendation._id, updatedActions)
         logger.info("Ai.applyAction", `Child ${child._id}`, `Action ${actionId}`, action.change.type)
         return {child: updatedChild, recommendation: serializeRecommendation({...recommendation, actions: updatedActions})}
     })

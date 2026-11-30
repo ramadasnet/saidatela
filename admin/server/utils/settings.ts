@@ -111,7 +111,7 @@ const groups: GroupDefinition[] = [
             {key: "ai.model", label: "Model"},
             {key: "ai.lookbackDays", label: "Lookback (days)", type: "number"},
             {key: "ai.adviceWeekday", label: "Advice weekday", type: "select", options: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]},
-            {key: "ai.adviceTime", label: "Advice time", hint: "HH:MM, in the family timezone"},
+            {key: "ai.adviceTime", label: "Advice time", hint: "HH:MM up to 23:00, in the family timezone"},
             {key: "ai.adviceInactiveWeeks", label: "Turn off after inactivity (weeks)", type: "number"},
             {key: "ai.timeoutMs", label: "Timeout (ms)", type: "number"}
         ]
