@@ -185,10 +185,13 @@ async function reload() {
                             <option v-for="option in field.type === 'boolean' ? ['true', 'false'] : (field.options ?? [])" :key="option" :value="option">{{ option }}</option>
                         </select>
                         <textarea
-                            v-else-if="field.type === 'text' && !field.secret"
+                            v-else-if="field.type === 'text'"
                             :id="`setting-${field.key}`"
                             class="textarea"
                             :value="draft(field)"
+                            :placeholder="field.secret && field.configured ? 'Leave blank to keep the current value' : undefined"
+                            autocomplete="off"
+                            spellcheck="false"
                             :disabled="changes[field.key] === null"
                             :aria-invalid="!!fieldErrors[field.key]"
                             :aria-describedby="`setting-${field.key}-hint`"

@@ -327,7 +327,7 @@ export async function updateSettings(event: H3Event): Promise<SettingsResponse> 
         for (const [key, value] of Object.entries(update.changes)) {
             if (value === null) {
                 next.delete(envName(key))
-            } else if (value.trim() !== value) {
+            } else if (fields.get(key)?.type !== "text" && value.trim() !== value) {
                 invalid[key] = "Remove the leading or trailing spaces"
             } else {
                 next.set(envName(key), value)
