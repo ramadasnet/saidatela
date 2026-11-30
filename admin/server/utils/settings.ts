@@ -5,8 +5,10 @@ import path from "node:path"
 import {createError, readValidatedBody, type H3Event} from "h3"
 import setmeup from "setmeup"
 import {z} from "zod"
+import {refreshPlanPrices, resetCreem} from "../../../web/server/domain/billing/creem"
 import {infisicalLoadedKeysEnv} from "../../../web/server/utils/infisical"
 import {hashSecret} from "../../../web/server/utils/codes"
+import logger from "../../../web/server/utils/logger"
 import {getSettings, resetSettings, resolveSettingsDir, settingsSchema} from "../../../web/server/utils/settings"
 import type {SettingField, SettingGroup, SettingsResponse, SettingType} from "../../shared/contracts"
 import {deleteInfisicalSecret, infisicalConnection, readInfisicalSecrets, upsertInfisicalSecrets} from "./infisical"
@@ -361,6 +363,7 @@ export async function updateSettings(event: H3Event): Promise<SettingsResponse> 
 
 // Mirror the saved values in this process's environment and reload its settings, like a restart would.
 function applyToAdmin(saved: Map<string, string>): void {
+    const previous = getSettings()
     const loaded = infisicalLoadedKeys()
     for (const key of fields.keys()) {
         const name = envName(key)
@@ -378,5 +381,14 @@ function applyToAdmin(saved: Map<string, string>): void {
     }
     process.env[infisicalLoadedKeysEnv] = JSON.stringify([...loaded])
     resetSettings()
-    getSettings()
+    const current = getSettings()
+    if (
+        previous.creem.apiKey !== current.creem.apiKey ||
+        previous.creem.server !== current.creem.server ||
+        previous.plans.plus.creemProductId !== current.plans.plus.creemProductId ||
+        previous.plans.max.creemProductId !== current.plans.max.creemProductId
+    ) {
+        resetCreem()
+        refreshPlanPrices().catch((error: unknown) => logger.warn("Billing.prices", "Could not refresh the plan prices", error))
+    }
 }
