@@ -140,7 +140,9 @@ export async function acceptInvite(user: Doc<UserDocument>, token: string): Prom
         throw localizedError(409, "server.errors.leaveFamilyFirst")
     }
     const now = new Date()
-    await setUserFamily(user._id, target._id, now)
+    if (!(await setUserFamily(user._id, target._id, now))) {
+        throw localizedError(400, "server.errors.inviteFamilyGone")
+    }
     // MCP approvals were given for the previous family.
     await deleteMcpConnectionsForUser(user._id)
     await deleteOwnedFamily(user.familyId, user._id)
@@ -160,7 +162,10 @@ export async function removeMember(family: Doc<FamilyDocument>, memberId: string
         throw localizedError(404, "server.errors.parentNotFound")
     }
     const familyId = await createFamily(memberId, member.displayName ? `${member.displayName.split(" ")[0]}'s family` : "My family", family.timezone)
-    await setUserFamily(memberId, familyId, new Date())
+    if (!(await setUserFamily(memberId, familyId, new Date()))) {
+        await deleteOwnedFamily(familyId, memberId)
+        throw localizedError(404, "server.errors.parentNotFound")
+    }
     await deleteSessionsForUser(memberId)
     await deleteMcpConnectionsForUser(memberId)
     logger.info("Family.removeMember", `Family ${family._id}`, `Removed ${memberId}`)

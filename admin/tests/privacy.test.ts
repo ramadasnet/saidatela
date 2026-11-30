@@ -6,7 +6,7 @@ import {tmpdir} from "node:os"
 import path from "node:path"
 import {createEvent, type H3Event} from "h3"
 import {createId} from "../../web/server/data/ids"
-import {getFamily, getUser, insertChild, insertDevice, insertFamily, insertUser, updateFamily, updateUserPreferences} from "../../web/server/data/records"
+import {getFamily, getUser, insertChild, insertDevice, insertFamily, insertUser, setUserFamily, updateFamily, updateUserPreferences} from "../../web/server/data/records"
 import {closeDatabase, execute} from "../../web/server/data/sql"
 import {iso} from "../../web/server/data/rows"
 import {resetSettings} from "../../web/server/utils/settings"
@@ -192,5 +192,7 @@ describe("deleteUserAccount", () => {
         expect((await remove()).status).toBe(200)
         expect(await getFamily(otherFamilyId)).toBeNull()
         expect(await getUser(otherOwnerId)).toBeNull()
+        expect(await setUserFamily(memberId, otherFamilyId, now)).toBe(false)
+        expect((await getUser(memberId))?.familyId).toBe(familyId)
     })
 })

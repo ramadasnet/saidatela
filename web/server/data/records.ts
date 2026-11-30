@@ -159,8 +159,8 @@ export async function updateUserProfile(id: string, displayName: string | null, 
 export async function setUserFamily(id: string, familyId: string, now: Date): Promise<boolean> {
     const changed = await execute(
         `UPDATE users SET preferences = CASE WHEN family_id <> ? THEN json_remove(preferences, '$.supportAccessGrantedAt', '$.supportAccessExpiresAt') ELSE preferences END, family_id = ?, updated_at = ?
-         WHERE id = ?`,
-        [familyId, familyId, iso(now), id]
+         WHERE id = ? AND EXISTS (SELECT 1 FROM families WHERE families.id = ?)`,
+        [familyId, familyId, iso(now), id, familyId]
     )
     return changed === 1
 }
