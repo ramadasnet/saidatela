@@ -4,8 +4,14 @@ import {createError, getQuery, getRouterParam, type H3Event} from "h3"
 import {createId, isId, canonicalId} from "../../../web/server/data/ids"
 import {iso, jsonParse, jsonText} from "../../../web/server/data/rows"
 import {ensureSchema, execute, one, query} from "../../../web/server/data/sql"
+import {renewingStatuses} from "../../../web/server/domain/billing/creem"
 import logger from "../../../web/server/utils/logger"
 import type {AdminIdentity, AuditEntry, AuditList} from "../../shared/contracts"
+
+export const deletionBlockedByMembers = "Remove the other parents from this family first, or delete their accounts"
+export const deletionBlockedByBilling = "Cancel the renewing subscription first"
+const familyTables = ["device_commands", "app_usage", "usage_days", "bonus_uses", "time_requests", "events", "notifications", "ai_recommendations", "devices", "children", "family_invites"]
+const ownerFamily = "(SELECT id FROM families WHERE id = OLD.family_id AND owner_user_id = OLD.id)"
 
 const statements = [
     `CREATE TABLE IF NOT EXISTS admin_sessions (
@@ -34,7 +40,22 @@ const statements = [
         created_at TEXT NOT NULL,
         finished_at TEXT
     )`,
-    `CREATE INDEX IF NOT EXISTS admin_audit_created ON admin_audit (created_at)`
+    `CREATE INDEX IF NOT EXISTS admin_audit_created ON admin_audit (created_at)`,
+    `CREATE VIEW IF NOT EXISTS admin_deletable_users AS SELECT id, email, family_id FROM users`,
+    // D1's HTTP queries commit individually. The trigger makes the guards and deletes one statement.
+    `CREATE TRIGGER IF NOT EXISTS admin_delete_user INSTEAD OF DELETE ON admin_deletable_users BEGIN
+        SELECT RAISE(ABORT, '${deletionBlockedByMembers}')
+            WHERE EXISTS (SELECT 1 FROM users WHERE family_id = ${ownerFamily} AND id <> OLD.id);
+        SELECT RAISE(ABORT, '${deletionBlockedByBilling}')
+            WHERE EXISTS (SELECT 1 FROM families WHERE id = ${ownerFamily} AND creem_subscription_status IN (${[...renewingStatuses].map((status) => `'${status}'`).join(", ")}));
+        DELETE FROM mcp_connections WHERE user_id = OLD.id;
+        DELETE FROM oauth_authorizations WHERE user_id = OLD.id;
+        DELETE FROM sessions WHERE user_id = OLD.id;
+        DELETE FROM login_tokens WHERE email = OLD.email;
+        ${familyTables.map((table) => `DELETE FROM ${table} WHERE family_id = ${ownerFamily};`).join("\n        ")}
+        DELETE FROM families WHERE id = ${ownerFamily};
+        DELETE FROM users WHERE id = OLD.id;
+    END`
 ]
 
 /** Apply the web schema (idempotent) and the admin tables. */

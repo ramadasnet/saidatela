@@ -6,7 +6,7 @@ import {tmpdir} from "node:os"
 import path from "node:path"
 import {createEvent, type H3Event} from "h3"
 import {createId} from "../../web/server/data/ids"
-import {insertChild, insertDevice, insertFamily, insertUser, updateUserPreferences} from "../../web/server/data/records"
+import {getFamily, getUser, insertChild, insertDevice, insertFamily, insertUser, updateFamily, updateUserPreferences} from "../../web/server/data/records"
 import {closeDatabase, execute} from "../../web/server/data/sql"
 import {iso} from "../../web/server/data/rows"
 import {resetSettings} from "../../web/server/utils/settings"
@@ -169,5 +169,28 @@ describe("deleteUserAccount", () => {
         expect(response.status).toBe(409)
         const body = (await response.json()) as {error: string}
         expect(body.error).toContain("subscription")
+    })
+
+    test("refuses an owner with another parent and does not delete the family", async () => {
+        const response = await fetch(`${baseUrl}/delete/${ownerId}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({confirmEmail: "owner@example.com"})})
+        expect(response.status).toBe(409)
+        expect(((await response.json()) as {error: string}).error).toContain("other parents")
+        expect(await getFamily(familyId)).not.toBeNull()
+    })
+
+    test("rolls back a failed owner deletion and can retry without orphaning a parent", async () => {
+        await updateFamily(otherFamilyId, {creemSubscriptionStatus: "canceled", updatedAt: now})
+        await execute(`CREATE TRIGGER test_abort_user_delete BEFORE DELETE ON users WHEN OLD.email = 'other@example.com' BEGIN SELECT RAISE(ABORT, 'test delete failed'); END`)
+        const remove = () => fetch(`${baseUrl}/delete/${otherOwnerId}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({confirmEmail: "other@example.com"})})
+        try {
+            expect((await remove()).status).toBe(500)
+            expect(await getFamily(otherFamilyId)).not.toBeNull()
+            expect(await getUser(otherOwnerId)).not.toBeNull()
+        } finally {
+            await execute(`DROP TRIGGER test_abort_user_delete`)
+        }
+        expect((await remove()).status).toBe(200)
+        expect(await getFamily(otherFamilyId)).toBeNull()
+        expect(await getUser(otherOwnerId)).toBeNull()
     })
 })

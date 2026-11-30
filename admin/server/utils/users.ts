@@ -3,29 +3,16 @@
 import {createError, getQuery, readValidatedBody, type H3Event} from "h3"
 import {z} from "zod"
 import {iso, eventFromRow, userFromRow, type EventRow, type UserRow} from "../../../web/server/data/rows"
-import {batch, execute, one, query, type SqlValue} from "../../../web/server/data/sql"
-import {
-    countPendingInvites,
-    deleteLoginTokens,
-    deleteMcpConnectionsForUser,
-    deleteSessionsForUser,
-    getFamily,
-    getUser,
-    listChildren,
-    listDevicesByFamily,
-    listMcpConnections,
-    listUsersByFamily,
-    updateUserPreferences
-} from "../../../web/server/data/records"
+import {one, query, type SqlValue} from "../../../web/server/data/sql"
+import {countPendingInvites, deleteMcpConnectionsForUser, deleteSessionsForUser, getFamily, getUser, listChildren, listDevicesByFamily, listMcpConnections, listUsersByFamily, updateUserPreferences} from "../../../web/server/data/records"
 import {isDeviceOnline} from "../../../web/server/domain/devices/serialize"
 import {effectivePlan} from "../../../web/server/domain/family/entitlement"
 import {familySupportAccess} from "../../../web/server/domain/account/preferences"
-import {renewingStatuses} from "../../../web/server/domain/billing/creem"
 import {defaultMeasurementSystem} from "~~/shared/measurement"
 import type {ChildDocument, DeviceDocument, Doc, FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {ChildView, DeviceView, EventView, FamilyView, PlanId, UserDetail, UserList, UserListItem} from "../../shared/contracts"
 import {effectivePlanSql, subscriptionSummary, supportAccessSql, userSupportAccess} from "./family"
-import {audited, likeEscape, pageQuery, pageSize, recordAudit, textQuery} from "./store"
+import {audited, deletionBlockedByBilling, deletionBlockedByMembers, likeEscape, pageQuery, pageSize, recordAudit, textQuery} from "./store"
 
 const eventLimit = 30
 const byCreation = <T extends {createdAt: Date; _id: string}>(a: T, b: T) => a.createdAt.getTime() - b.createdAt.getTime() || a._id.localeCompare(b._id)
@@ -260,9 +247,6 @@ export async function endUserSupportAccess(event: H3Event, id: string): Promise<
 
 const deleteSchema = z.object({confirmEmail: z.string().trim().toLowerCase()})
 
-// Rows that belong to one family. Child data first, the family row last.
-const familyTables = ["device_commands", "app_usage", "usage_days", "bonus_uses", "time_requests", "events", "notifications", "ai_recommendations", "devices", "children", "family_invites"]
-
 /**
  * Delete a parent account. A linked parent is removed alone; an owner takes the whole family with them,
  * which requires no other parents and no subscription that still renews.
@@ -274,25 +258,21 @@ export async function deleteUserAccount(event: H3Event, id: string): Promise<{ok
         throw createError({statusCode: 400, statusMessage: "The confirmation email does not match this account"})
     }
     const owner = family.ownerUserId === user._id
-    if (owner) {
-        const members = await listUsersByFamily(family._id)
-        if (members.some((member) => member._id !== user._id)) {
-            throw createError({statusCode: 409, statusMessage: "Remove the other parents from this family first, or delete their accounts"})
-        }
-        if (renewingStatuses.has(family.creemSubscriptionStatus ?? "")) {
-            throw createError({statusCode: 409, statusMessage: "Cancel the renewing subscription first"})
-        }
-    }
     // Ids only: the audit log must not keep the personal data being erased.
     await audited(event, owner ? "family.delete" : "user.delete", user._id, {familyId: family._id, role: owner ? "owner" : "member"}, async () => {
-        await deleteMcpConnectionsForUser(user._id)
-        await deleteSessionsForUser(user._id)
-        await deleteLoginTokens(user.email)
-        await execute(`DELETE FROM oauth_authorizations WHERE user_id = ?`, [user._id])
-        if (owner) {
-            await batch([...familyTables.map((table) => ({sql: `DELETE FROM ${table} WHERE family_id = ?`, params: [family._id]})), {sql: `DELETE FROM families WHERE id = ?`, params: [family._id]}])
+        try {
+            const deleted = await one<{id: string}>(`DELETE FROM admin_deletable_users WHERE id = ? AND family_id = ? AND lower(email) = ? RETURNING id`, [user._id, family._id, confirmEmail])
+            if (!deleted) {
+                throw createError({statusCode: 409, statusMessage: "The account changed. Reload and try again."})
+            }
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error)
+            const guard = [deletionBlockedByMembers, deletionBlockedByBilling].find((reason) => message.includes(reason))
+            if (guard) {
+                throw createError({statusCode: 409, statusMessage: guard})
+            }
+            throw error
         }
-        await execute(`DELETE FROM users WHERE id = ?`, [user._id])
     })
     return {ok: true}
 }
