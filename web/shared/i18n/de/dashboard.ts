@@ -468,7 +468,7 @@ const dashboard: Messages["dashboard"] = {
         unitsSaved: "Maßeinheiten gespeichert.",
         supportTitle: "Support-Zugriff",
         supportHelp:
-            'Wenn aktiviert, kann der Saidatela-Support die Daten dieser Familie (Kinder, Geräte, Standorte, App-Nutzung und Zeitleiste) einsehen, um bei einer Support-Anfrage zu helfen. Wenn deaktiviert, sieht der Support nur Konto- und Abrechnungsdaten sowie anonyme Platzhalter wie "Kind 1" und "Gerät 1". Er schaltet sich nach {days} Tagen von selbst ab. Jeder Erziehungsberechtigte der Familie kann ihn aktivieren, und das Deaktivieren beendet den Zugriff sofort.',
+            'Wenn aktiviert, kann der Saidatela-Support die Daten dieser Familie (Kinder, Geräte, Standorte, App-Nutzung und Zeitleiste) einsehen, um bei einer Support-Anfrage zu helfen. Wenn deaktiviert, sieht der Support nur Konto- und Abrechnungsdaten sowie anonyme Platzhalter wie "Kind 1" und "Gerät 1". Neue Freigaben gelten {days} Tage. Jeder Erziehungsberechtigte kann den Zugriff aktivieren oder ihn für die gesamte Familie sofort beenden.',
         supportOn: "Aktiv bis {date}",
         supportOff: "Aus",
         supportAllow: "Support-Zugriff erlauben",

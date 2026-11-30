@@ -2,7 +2,7 @@
 import type {AccountSummary, McpConnectionSummary} from "~~/shared/types/api"
 import {defaultMeasurementSystem} from "~~/shared/measurement"
 import type {Doc, FamilyDocument, McpConnectionDocument, UserDocument, UserPreferences} from "~~/shared/types/domain"
-import {updateFamilySupportConsent, updateUserPreferences} from "../../data/records"
+import {listUsersByFamily, updateFamilySupportConsent, updateUserPreferences} from "../../data/records"
 import {getSettings, isBillingConfigured} from "../../utils/settings"
 import {localizedError} from "../../utils/i18n"
 import logger from "../../utils/logger"
@@ -10,7 +10,7 @@ import {planLimits} from "../family/entitlement"
 
 // Public account payload, including the MCP endpoint the parent can give an MCP client and the
 // connections approved on the consent page.
-export function serializeAccount(user: Doc<UserDocument>, family: Doc<FamilyDocument>, connections: (Doc<McpConnectionDocument> & {clientHost: string})[]): AccountSummary {
+export async function serializeAccount(user: Doc<UserDocument>, family: Doc<FamilyDocument>, connections: (Doc<McpConnectionDocument> & {clientHost: string})[]): Promise<AccountSummary> {
     const mcpConnections: McpConnectionSummary[] = connections.map((connection) => ({
         id: connection._id,
         clientName: connection.clientName,
@@ -18,7 +18,7 @@ export function serializeAccount(user: Doc<UserDocument>, family: Doc<FamilyDocu
         createdAt: connection.createdAt.toISOString(),
         ...(connection.lastUsedAt ? {lastUsedAt: connection.lastUsedAt.toISOString()} : {})
     }))
-    const expiresAt = supportAccessExpiresAt(user.preferences)
+    const supportAccess = familySupportAccess(await listUsersByFamily(family._id))
     return {
         id: user._id,
         familyId: family._id,
@@ -30,7 +30,7 @@ export function serializeAccount(user: Doc<UserDocument>, family: Doc<FamilyDocu
         mcpConnections,
         locale: user.preferences?.locale,
         measurementSystem: user.preferences?.measurementSystem ?? defaultMeasurementSystem,
-        supportAccess: expiresAt ? {grantedAt: user.preferences!.supportAccessGrantedAt!, expiresAt: expiresAt.toISOString()} : null,
+        supportAccess: supportAccess ? {grantedAt: supportAccess.grantedAt, expiresAt: supportAccess.expiresAt} : null,
         supportAccessDays: getSettings().admin.supportAccessDays
     }
 }
@@ -50,7 +50,17 @@ export function supportAccessExpiresAt(preferences: UserPreferences | undefined,
     return expiresAt > now ? expiresAt : null
 }
 
-// Freeze the expiry at grant time.
+// The family remains visible until its longest active consent ends.
+export function familySupportAccess(members: Doc<UserDocument>[], now = new Date()) {
+    const active = members.flatMap((member) => {
+        const grantedAt = member.preferences?.supportAccessGrantedAt
+        const expiresAt = supportAccessExpiresAt(member.preferences, now)
+        return grantedAt && expiresAt ? [{grantedByUserId: member._id, grantedByEmail: member.email, grantedAt, expiresAt: expiresAt.toISOString()}] : []
+    })
+    return active.sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0] ?? null
+}
+
+// Freeze the expiry at grant time; a parent can revoke every grant for their family.
 export async function setSupportAccess(user: Doc<UserDocument>, familyId: string, days: number | null, now = new Date()): Promise<void> {
     if (familyId !== user.familyId || (days !== null && days !== getSettings().admin.supportAccessDays)) {
         throw localizedError(409, "server.errors.supportConsentChanged")

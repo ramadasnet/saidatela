@@ -40,16 +40,6 @@ export function userSupportAccess(user: Doc<UserDocument>, now = new Date()): Su
     return expiresAt ? {grantedByUserId: user._id, grantedByEmail: user.email, grantedAt: user.preferences!.supportAccessGrantedAt!, expiresAt: iso(expiresAt)} : null
 }
 
-/** Active consent of a family: the one of its parents that lasts the longest. */
-export function familySupportAccess(members: Doc<UserDocument>[], now = new Date()): SupportAccess | null {
-    return (
-        members
-            .map((member) => userSupportAccess(member, now))
-            .filter((access): access is SupportAccess => access !== null)
-            .sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0] ?? null
-    )
-}
-
 /** Subscription state of a family as shown to admins. */
 export function subscriptionSummary(family: Doc<FamilyDocument>, owner: Pick<Doc<UserDocument>, "_id" | "email" | "displayName"> | null, now = new Date()): SubscriptionSummary {
     const paid = paidPlan(family)

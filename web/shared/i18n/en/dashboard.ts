@@ -467,7 +467,7 @@ export default {
         unitsSaved: "Measurement units saved.",
         supportTitle: "Support access",
         supportHelp:
-            'When on, Saidatela support can view this family\'s data (children, devices, locations, app usage and timeline) to help with a support request. When off, support only sees account and billing details and anonymous placeholders like "Child 1" and "Device 1". It turns off by itself after {days} days. Any guardian of the family can turn it on, and turning it off stops access right away.',
+            'When on, Saidatela support can view this family\'s data (children, devices, locations, app usage and timeline) to help with a support request. When off, support only sees account and billing details and anonymous placeholders like "Child 1" and "Device 1". New grants last {days} days. Any guardian can turn access on or turn it off for the whole family immediately.',
         supportOn: "On until {date}",
         supportOff: "Off",
         supportAllow: "Allow support access",

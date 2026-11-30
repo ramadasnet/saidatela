@@ -180,7 +180,14 @@ export async function updateFamilySupportConsent(userId: string, familyId: strin
         const patch = {supportAccessGrantedAt: iso(now), supportAccessExpiresAt: iso(expiresAt)}
         return (await execute(`UPDATE users SET preferences = json_patch(preferences, ?), updated_at = ? WHERE id = ? AND family_id = ?`, [jsonText(patch), iso(now), userId, familyId])) === 1
     }
-    return (await execute(`UPDATE users SET preferences = json_remove(preferences, '$.supportAccessGrantedAt', '$.supportAccessExpiresAt'), updated_at = ? WHERE id = ? AND family_id = ?`, [iso(now), userId, familyId])) === 1
+    return (
+        (await execute(
+            `UPDATE users SET preferences = json_remove(preferences, '$.supportAccessGrantedAt', '$.supportAccessExpiresAt'), updated_at = ?
+            WHERE family_id = ? AND (id = ? OR json_type(preferences, '$.supportAccessGrantedAt') IS NOT NULL)
+                AND EXISTS (SELECT 1 FROM users parent WHERE parent.id = ? AND parent.family_id = ?)`,
+            [iso(now), familyId, userId, userId, familyId]
+        )) > 0
+    )
 }
 
 // ---- Families ----

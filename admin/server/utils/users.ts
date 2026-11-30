@@ -19,11 +19,12 @@ import {
 } from "../../../web/server/data/records"
 import {isDeviceOnline} from "../../../web/server/domain/devices/serialize"
 import {effectivePlan} from "../../../web/server/domain/family/entitlement"
+import {familySupportAccess} from "../../../web/server/domain/account/preferences"
 import {renewingStatuses} from "../../../web/server/domain/billing/creem"
 import {defaultMeasurementSystem} from "~~/shared/measurement"
 import type {ChildDocument, DeviceDocument, Doc, FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {ChildView, DeviceView, EventView, FamilyView, PlanId, UserDetail, UserList, UserListItem} from "../../shared/contracts"
-import {effectivePlanSql, familySupportAccess, subscriptionSummary, supportAccessSql, userSupportAccess} from "./family"
+import {effectivePlanSql, subscriptionSummary, supportAccessSql, userSupportAccess} from "./family"
 import {audited, likeEscape, pageQuery, pageSize, recordAudit, textQuery} from "./store"
 
 const eventLimit = 30

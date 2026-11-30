@@ -2,7 +2,8 @@
 import {describe, expect, test} from "bun:test"
 import {getSettings} from "../../web/server/utils/settings"
 import type {Doc, UserDocument} from "../../web/shared/types/domain"
-import {familySupportAccess, userSupportAccess} from "../server/utils/family"
+import {familySupportAccess} from "../../web/server/domain/account/preferences"
+import {userSupportAccess} from "../server/utils/family"
 
 const now = new Date("2026-01-31T00:00:00Z")
 const ms = getSettings().admin.supportAccessDays * 24 * 60 * 60 * 1000

@@ -30,6 +30,7 @@ import {
     markNotificationsRead,
     promoExpiryClaimLeaseMs,
     releasePromoExpiryClaim,
+    setUserFamily,
     updateChild,
     updateDevice,
     updateFamily,
@@ -38,12 +39,12 @@ import {
     upsertAppUsage
 } from "../server/data/records"
 import {closeDatabase, execute, isUniqueViolation, pingDatabase, purgeExpired} from "../server/data/sql"
-import {serializeAccount, setPreferences} from "../server/domain/account/preferences"
+import {serializeAccount, setPreferences, setSupportAccess} from "../server/domain/account/preferences"
 import {serializeUser} from "../server/domain/auth/session"
 import {updateChildEntry} from "../server/domain/children/manage"
 import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
-import {resetSettings} from "../server/utils/settings"
+import {getSettings, resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
 import {recordEvents, recordEventOnce, childTimeline} from "../server/domain/events/record"
 
@@ -86,6 +87,34 @@ afterAll(async () => {
 })
 
 describe("D1 constraints", () => {
+    test("support access is shown and revoked at family level, and does not follow a parent", async () => {
+        const now = new Date()
+        const owner = {_id: createId(), email: "consent-owner@example.com", familyId: createId(), providers: [], createdAt: now, updatedAt: now}
+        const member = {...owner, _id: createId(), email: "consent-member@example.com"}
+        const family = {_id: owner.familyId, name: "Consent", ownerUserId: owner._id, timezone: "UTC", plan: "free" as const, createdAt: now, updatedAt: now}
+        const other = {...family, _id: createId(), ownerUserId: member._id}
+        await insertFamily(family)
+        await insertFamily(other)
+        await insertUser(owner)
+        await insertUser(member)
+        const days = getSettings().admin.supportAccessDays
+        await expect(setSupportAccess(owner, family._id, days + 1, now)).rejects.toMatchObject({statusCode: 409})
+        await setSupportAccess(owner, family._id, days, now)
+        expect((await serializeAccount(member, family, [])).supportAccess?.grantedAt).toBe(now.toISOString())
+        await setSupportAccess(member, family._id, days, now)
+        await setSupportAccess(member, family._id, null, now)
+        expect((await serializeAccount(owner, family, [])).supportAccess).toBeNull()
+        expect((await getUser(member._id))?.preferences?.supportAccessExpiresAt).toBeUndefined()
+
+        await setSupportAccess(member, family._id, days, now)
+        await setUserFamily(member._id, other._id, now)
+        await expect(setSupportAccess(member, family._id, days, now)).rejects.toMatchObject({statusCode: 409})
+        await expect(setSupportAccess({...member, familyId: other._id}, family._id, days, now)).rejects.toMatchObject({statusCode: 409})
+        expect((await serializeAccount(member, other, [])).supportAccess).toBeNull()
+        await setUserFamily(member._id, family._id, now)
+        expect((await serializeAccount(owner, family, [])).supportAccess).toBeNull()
+    })
+
     test("saves measurement units per guardian and preserves other preferences", async () => {
         const now = new Date()
         const userId = createId()
@@ -95,11 +124,11 @@ describe("D1 constraints", () => {
         const user = {_id: userId, email: `${userId}@example.com`, familyId: family._id, providers: [], preferences: {locale: "de" as const}, createdAt: now, updatedAt: now}
         await insertUser(user)
         await insertUser({...user, _id: otherUserId, email: `${otherUserId}@example.com`, preferences: undefined})
-        expect(serializeAccount(user, family, []).measurementSystem).toBe("metric")
+        expect((await serializeAccount(user, family, [])).measurementSystem).toBe("metric")
         expect(serializeUser({user, family}).measurementSystem).toBe("metric")
 
         const updated = await setPreferences(user, {measurementSystem: "imperial"})
-        expect(serializeAccount(updated, family, []).measurementSystem).toBe("imperial")
+        expect((await serializeAccount(updated, family, [])).measurementSystem).toBe("imperial")
         expect((await getUser(userId))?.preferences).toEqual({locale: "de", measurementSystem: "imperial"})
 
         await updateUserPreferences(userId, {locale: "pt-BR"}, now)

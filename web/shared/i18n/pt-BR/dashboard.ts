@@ -469,7 +469,7 @@ const dashboard: Messages["dashboard"] = {
         unitsSaved: "Unidades de medida salvas.",
         supportTitle: "Acesso do suporte",
         supportHelp:
-            'Quando ativado, o suporte da Saidatela pode ver os dados desta família (crianças, dispositivos, localizações, uso de apps e linha do tempo) para ajudar em um pedido de suporte. Quando desativado, o suporte vê apenas os dados da conta e da cobrança e nomes anônimos como "Criança 1" e "Dispositivo 1". Desativa sozinho após {days} dias. Qualquer responsável da família pode ativar, e desativar interrompe o acesso na hora.',
+            'Quando ativado, o suporte da Saidatela pode ver os dados desta família (crianças, dispositivos, localizações, uso de apps e linha do tempo) para ajudar em um pedido de suporte. Quando desativado, o suporte vê apenas os dados da conta e da cobrança e nomes anônimos como "Criança 1" e "Dispositivo 1". Novas permissões duram {days} dias. Qualquer responsável pode ativar o acesso ou desativá-lo imediatamente para toda a família.',
         supportOn: "Ativado até {date}",
         supportOff: "Desativado",
         supportAllow: "Permitir acesso do suporte",
