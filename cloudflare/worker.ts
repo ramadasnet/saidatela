@@ -4,11 +4,12 @@
 import {Container, getContainer} from "@cloudflare/containers"
 
 interface Env {
-    APP: DurableObjectNamespace<AppContainer>
+    APP: DurableObjectNamespace<Saidatela>
     [key: string]: unknown
 }
 
-export class AppContainer extends Container<Env> {
+// Durable Object running the web container.
+export class Saidatela extends Container<Env> {
     defaultPort = 3000
     sleepAfter = "2h"
 
@@ -21,6 +22,9 @@ export class AppContainer extends Container<Env> {
         this.envVars = {...Object.fromEntries(settings), APP_ENV: "production", NODE_ENV: "production", SDT_rateLimit_trustProxy: "true"}
     }
 }
+
+// Same container behaviour for the admin site, named separately so each app is identifiable in the Cloudflare dashboard.
+export class SaidatelaAdmin extends Saidatela {}
 
 export default {
     async fetch(request: Request, env: Env): Promise<Response> {
