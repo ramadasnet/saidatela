@@ -107,7 +107,7 @@ Before the first tagged deploy of the admin site:
 - `admin.allowedEmails` must be non-empty, or the container refuses to start.
 - The Google OAuth redirect URI `<admin.url>/api/auth/callback` must be registered on the `admin.google` client, or on the `auth.google` client when the admin has none of its own.
 - The Infisical machine identity needs write access to the project, or saving in the settings editor fails.
-- The `admin.saidatela.com` custom domain is created by wrangler on deploy; no manual DNS setup is needed.
+- The old `saidatela-admin` Worker and its `admin.saidatela.com` custom domain must be deleted manually, then DNS must point the hostname at the admin server and its reverse proxy must terminate HTTPS and forward to the container on port 3000; publishing the image does not perform that cutover.
 
 ## Scheduled jobs
 
