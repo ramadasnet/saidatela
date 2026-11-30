@@ -51,7 +51,7 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 30
         steps:
-            # Credentials are scoped to the steps that need them, never to installs, tests or third-party actions.
+            # Cloudflare and Infisical credentials are scoped to the steps that need them, never to installs, tests or third-party actions.
             - name: Check secrets
               env:
                   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -104,7 +104,7 @@ jobs:
         strategy:
             matrix:
                 app: [web, admin]
-        uses: docker/github-builder/.github/workflows/build.yml@v1
+        uses: docker/github-builder/.github/workflows/build.yml@bb1eb9fb69408ac52395fb21f49c6b52d564529a # v1
         permissions:
             contents: read
             id-token: write
