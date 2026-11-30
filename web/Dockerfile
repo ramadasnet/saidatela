@@ -3,6 +3,7 @@ FROM oven/bun:1 AS build
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY web/package.json ./web/
+COPY admin/package.json ./admin/
 RUN bun install --frozen-lockfile --ignore-scripts
 COPY web ./web
 WORKDIR /app/web
