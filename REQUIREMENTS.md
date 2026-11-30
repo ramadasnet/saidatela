@@ -26,6 +26,8 @@ The following features must be made available:
 - Schedules can be set for the child. A schedule is compromised of days of week, a start and end time, and one of the following actions:
     - Allow only specific apps (follow the time allowance).
     - Block all apps.
+- Location-based schedules are available on the Max plan only.
+- On the Max plan, parents can turn on AI recommendations for the children in the account settings (applies to the whole family). They are generated every Monday at 6AM (family timezone) and shown on an Advices panel on the dashboard overview. If no advice is acted on for more than 8 weeks, the toggle is turned off automatically.
 - A special holiday mode can be activated. It allows setting a start and end date, and a different screen time allowance and time of the day allowances. The holiday mode is deactivated automatically once the set end date has passed.
 - Parents can trigger a location request which will show on a map where the device of a child is right now. The timeline and map show a geocoded address when available, using free on-device geocoding first, then Mapbox with Google fallback.
 - Per-child Privacy mode disables automatic location collection and limits the timeline to pairing/removal, protection pause/restart and extra time (guardian grants and weekly/monthly bonuses). Manual location requests remain available.
@@ -62,7 +64,7 @@ The website must be developed with the following requirements:
 
 - Free: for a single user account (parent), a single child and 1 device only. In this plan parents cannot set custom schedules.
 - Plus: for 2 linked parent accounts, up to two child, 2 devices per child, automatic location tracking.
-- Max: for 3 linked parent accounts, up to 10 children, 10 devices per child, automatic location tracking.
+- Max: for 3 linked parent accounts, up to 10 children, 10 devices per child, automatic location tracking, location-based schedules, weekly AI advice.
 
 Plus will cost 39 EUR per year, Max will cost 59 EUR per year.
 

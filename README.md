@@ -23,12 +23,14 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 - Allowed hours per weekday; the device is fully blocked outside them.
 - App policies (always allow / always block), Settings and store blocking, NextDNS encrypted DNS.
 - Schedules (allow only specific apps, or block everything) per weekday and time range.
+- Location-based schedules (Max plan only, Android and iOS): the device is usable only inside a chosen area during the given hours.
+- Weekly AI advice (Max plan only, off until a parent turns it on for the family in the account settings): recommendations for each child on the dashboard overview, generated every Monday at 6AM in the family timezone and applied in one click. Turned off automatically after 8 weeks without applying any.
 - Holiday mode with its own limits between two dates, disabled automatically afterwards.
 - Per-child privacy mode disables automatic location collection and keeps only pairing, protection and extra-time timeline events. Manual location requests remain available.
 - Plus and Max include battery-friendly automatic location updates when the device moves, at most once every five minutes, shown on the timeline.
 - Geocoded street addresses from free on-device geocoding, with Mapbox and Google reverse-geocoding fallback. Location requests shown on a map, and a timeline of app installs, Wi-Fi networks, VPNs, protection pauses, extra time and time bonuses.
 - Guardian codes (time based, like 2FA) from the dashboard to pause protection, verified offline on the device, with mandatory auto reactivation after 10 minutes, 1 hour or 24 hours and a dashboard notification.
-- Plans: Free (1 parent, 1 child, 1 device, no custom schedules or automatic location), Plus (2 parents, 2 children, 2 devices per child, 39 EUR/year), Max (3 parents, 10 children, 10 devices per child, MCP server for AI assistants, 59 EUR/year), billed through Creem (merchant of record).
+- Plans: Free (1 parent, 1 child, 1 device, no custom schedules or automatic location), Plus (2 parents, 2 children, 2 devices per child, 39 EUR/year), Max (3 parents, 10 children, 10 devices per child, location-based schedules, weekly AI advice, MCP server for AI assistants, 59 EUR/year), billed through Creem (merchant of record).
 - Support access consent: staff of the admin site only see a family's children, devices and locations while a parent has turned on time-limited support access in the account settings.
 - Available in English, Brazilian Portuguese and German: website, dashboard, emails, notifications and all child apps. See [web/README.md](web/README.md#translations) to add a language.
 
