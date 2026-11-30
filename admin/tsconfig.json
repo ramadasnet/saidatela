@@ -1,0 +1,26 @@
+{
+    // https://nuxt.com/docs/guide/concepts/typescript
+    "files": [],
+    "references": [
+        {
+            "path": "./.nuxt/tsconfig.app.json"
+        },
+        {
+            "path": "./.nuxt/tsconfig.server.json"
+        },
+        {
+            "path": "./.nuxt/tsconfig.shared.json"
+        },
+        {
+            "path": "./.nuxt/tsconfig.node.json"
+        }
+    ],
+    // Mirrors the Nuxt aliases so `bun test` resolves the web server code imported from ../web.
+    "compilerOptions": {
+        "baseUrl": ".",
+        "paths": {
+            "~~/shared/*": ["../web/shared/*"],
+            "~/*": ["./app/*"]
+        }
+    }
+}

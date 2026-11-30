@@ -41,8 +41,30 @@ const rateLimitBucketSchema = z.object({
     windowSeconds: int.min(1)
 })
 
+// Comma-separated list (environment variables) or array of lowercased email addresses.
+const emailList = z.preprocess(
+    (value) =>
+        typeof value === "string"
+            ? value
+                  .split(",")
+                  .map((item) => item.trim())
+                  .filter(Boolean)
+            : value,
+    z.array(z.email().transform((item) => item.toLowerCase()))
+)
+
 // Full settings tree. Keep in sync with settings.json.
 export const settingsSchema = z.object({
+    // Admin site (admin/): staff Google sign-in, the allow-listed admins, and how long a parent's support access consent lasts.
+    admin: z.object({
+        // Admin site origin. Empty derives it from app.url ("dev.example.com" becomes "dev-admin.example.com", localhost uses port 3011).
+        url: str.pipe(z.union([z.literal(""), z.url().transform((value) => new URL(value).origin)])),
+        allowedEmails: emailList,
+        // Google OAuth client of the admin site. Empty falls back to auth.google (add the admin callback URL to that client).
+        google: z.object({clientId: str, clientSecret: str}),
+        sessionHours: int.min(1).max(24),
+        supportAccessDays: int.min(1).max(365)
+    }),
     // AI advisor for child device recommendations (any OpenAI-compatible chat completions provider).
     // An empty model defaults to OpenRouter's free models router on OpenRouter; other providers need an explicit model.
     ai: z

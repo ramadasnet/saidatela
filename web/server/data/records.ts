@@ -89,7 +89,7 @@ async function countOf(statement: string, params: SqlValue[]): Promise<number> {
     return Number(row?.count ?? 0)
 }
 
-function placeholders(values: string[]): string {
+function placeholders(values: readonly string[]): string {
     return values.map(() => "?").join(", ")
 }
 
@@ -156,8 +156,13 @@ export async function updateUserProfile(id: string, displayName: string | null, 
     ])
 }
 
-export async function setUserFamily(id: string, familyId: string, now: Date): Promise<void> {
-    await execute(`UPDATE users SET family_id = ?, updated_at = ? WHERE id = ?`, [familyId, iso(now), id])
+export async function setUserFamily(id: string, familyId: string, now: Date): Promise<boolean> {
+    const changed = await execute(
+        `UPDATE users SET preferences = CASE WHEN family_id <> ? THEN json_remove(preferences, '$.supportAccessGrantedAt', '$.supportAccessExpiresAt') ELSE preferences END, family_id = ?, updated_at = ?
+         WHERE id = ? AND EXISTS (SELECT 1 FROM families WHERE families.id = ?)`,
+        [familyId, familyId, iso(now), id, familyId]
+    )
+    return changed === 1
 }
 
 export async function setLastLogin(id: string, at: Date): Promise<void> {
@@ -167,6 +172,22 @@ export async function setLastLogin(id: string, at: Date): Promise<void> {
 // Merge preference changes without replacing settings written by another request.
 export async function updateUserPreferences(id: string, preferences: UserPreferences, now: Date): Promise<void> {
     await execute(`UPDATE users SET preferences = json_patch(COALESCE(preferences, '{}'), ?), updated_at = ? WHERE id = ?`, [jsonText(preferences), iso(now), id])
+}
+
+// Change support consent only while the requesting parent still belongs to the family they saw.
+export async function updateFamilySupportConsent(userId: string, familyId: string, expiresAt: Date | null, now: Date): Promise<boolean> {
+    if (expiresAt) {
+        const patch = {supportAccessGrantedAt: iso(now), supportAccessExpiresAt: iso(expiresAt)}
+        return (await execute(`UPDATE users SET preferences = json_patch(preferences, ?), updated_at = ? WHERE id = ? AND family_id = ?`, [jsonText(patch), iso(now), userId, familyId])) === 1
+    }
+    return (
+        (await execute(
+            `UPDATE users SET preferences = json_remove(preferences, '$.supportAccessGrantedAt', '$.supportAccessExpiresAt'), updated_at = ?
+            WHERE family_id = ? AND (id = ? OR json_type(preferences, '$.supportAccessGrantedAt') IS NOT NULL)
+                AND EXISTS (SELECT 1 FROM users parent WHERE parent.id = ? AND parent.family_id = ?)`,
+            [iso(now), familyId, userId, userId, familyId]
+        )) > 0
+    )
 }
 
 // ---- Families ----
@@ -264,6 +285,12 @@ export async function listFamiliesPendingPromoExpiry(now: Date): Promise<Doc<Fam
     return result.rows.map(familyFromRow)
 }
 
+// Read the family only if the job still owns the claim for the current promo date.
+export async function getClaimedPromoFamily(id: string, endsAt: Date, claimedAt: Date): Promise<Doc<FamilyDocument> | null> {
+    const row = await one<FamilyRow>(`SELECT * FROM families WHERE id = ? AND promo_ends_at = ? AND promo_expiry_claimed_at = ?`, [id, iso(endsAt), iso(claimedAt)])
+    return row ? familyFromRow(row) : null
+}
+
 // A crashed claim stays taken for this long. It is shorter than the hourly cron, so the next run can retry it.
 export const promoExpiryClaimLeaseMs = 15 * 60 * 1000
 
@@ -271,25 +298,19 @@ export const promoExpiryClaimLeaseMs = 15 * 60 * 1000
 // Returns false when another run holds a fresh claim or the family is already finished.
 export async function claimPromoExpiry(id: string, endsAt: Date, now: Date): Promise<boolean> {
     const staleBefore = new Date(now.getTime() - promoExpiryClaimLeaseMs)
-    const changes = await execute(`UPDATE families SET promo_expiry_claimed_at = ?, updated_at = ? WHERE id = ? AND (promo_expired_at IS NULL OR promo_expired_at != ?) AND (promo_expiry_claimed_at IS NULL OR promo_expiry_claimed_at <= ?)`, [
-        iso(now),
-        iso(now),
-        id,
-        iso(endsAt),
-        iso(staleBefore)
-    ])
+    const changes = await execute(
+        `UPDATE families SET promo_expiry_claimed_at = ?, updated_at = ? WHERE id = ? AND promo_ends_at = ? AND promo_ends_at <= ? AND (promo_expired_at IS NULL OR promo_expired_at != promo_ends_at) AND (promo_expiry_claimed_at IS NULL OR promo_expiry_claimed_at <= ?)`,
+        [iso(now), iso(now), id, iso(endsAt), iso(now), iso(staleBefore)]
+    )
     return changes === 1
 }
 
 // Record that the promo end was processed, and only while this run still holds the claim.
 export async function completePromoExpiry(id: string, endsAt: Date, claimedAt: Date, now: Date): Promise<boolean> {
-    const changes = await execute(`UPDATE families SET promo_expired_at = ?, promo_expiry_claimed_at = NULL, updated_at = ? WHERE id = ? AND promo_expiry_claimed_at = ? AND (promo_expired_at IS NULL OR promo_expired_at != ?)`, [
-        iso(endsAt),
-        iso(now),
-        id,
-        iso(claimedAt),
-        iso(endsAt)
-    ])
+    const changes = await execute(
+        `UPDATE families SET promo_expired_at = ?, promo_expiry_claimed_at = NULL, updated_at = ? WHERE id = ? AND promo_ends_at = ? AND promo_expiry_claimed_at = ? AND (promo_expired_at IS NULL OR promo_expired_at != promo_ends_at)`,
+        [iso(endsAt), iso(now), id, iso(endsAt), iso(claimedAt)]
+    )
     return changes === 1
 }
 
@@ -663,21 +684,27 @@ export async function deleteChild(id: string): Promise<void> {
 
 // Clear stored schedules only while the family row is not on a paid plan that includes them.
 // The subscription check is in the same UPDATE as the write, so a subscription update cannot commit between the decision and the delete.
-export async function clearSchedulesIfUnentitled(familyId: string, plans: readonly string[], statuses: readonly string[], now: Date): Promise<number> {
+export async function clearSchedulesIfUnentitled(familyId: string, plans: readonly string[], statuses: readonly string[], now: Date, promoGrantsSchedules: boolean, claim?: {endsAt: Date; claimedAt: Date}): Promise<number> {
     const hasSchedules = `json_array_length(json_extract(config, '$.schedules')) > 0`
-    const clear = `UPDATE children SET config = json_set(config, '$.schedules', json('[]')), updated_at = ? WHERE family_id = ? AND ${hasSchedules}`
-    if (!plans.length || !statuses.length) {
-        return execute(clear, [iso(now), familyId])
+    const checks = ["id = ?"]
+    const params = [iso(now), familyId, familyId]
+    if (plans.length && statuses.length) {
+        checks.push(`(creem_subscription_status IS NULL OR creem_subscription_status NOT IN (${placeholders(statuses)}) OR plan NOT IN (${placeholders(plans)}))`)
+        params.push(...statuses, ...plans)
     }
-    const planList = [...plans]
-    const statusList = [...statuses]
-    return execute(`${clear} AND EXISTS (SELECT 1 FROM families WHERE id = ? AND (creem_subscription_status IS NULL OR creem_subscription_status NOT IN (${placeholders(statusList)}) OR plan NOT IN (${placeholders(planList)})))`, [
-        iso(now),
-        familyId,
-        familyId,
-        ...statusList,
-        ...planList
-    ])
+    if (promoGrantsSchedules || claim) {
+        checks.push("(promo_ends_at IS NULL OR promo_ends_at <= ?)")
+        params.push(iso(now))
+    }
+    if (claim) {
+        checks.push("promo_ends_at = ? AND promo_expiry_claimed_at = ?")
+        params.push(iso(claim.endsAt), iso(claim.claimedAt))
+    }
+    return execute(
+        `UPDATE children SET config = json_set(config, '$.schedules', json('[]')), updated_at = ? WHERE family_id = ? AND ${hasSchedules}
+            AND EXISTS (SELECT 1 FROM families WHERE ${checks.join(" AND ")})`,
+        params
+    )
 }
 
 export async function childNames(ids: string[]): Promise<NameRow[]> {

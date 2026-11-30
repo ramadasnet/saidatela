@@ -7,7 +7,10 @@
         "type": "git",
         "url": "https://github.com/ramadasnet/saidatela.git"
     },
-    "workspaces": ["web"],
+    "workspaces": [
+        "web",
+        "admin"
+    ],
     "scripts": {
         "dev": "bun --filter @saidatela/web dev",
         "build": "bun --filter @saidatela/web build",
@@ -15,8 +18,13 @@
         "typecheck": "bun --filter @saidatela/web typecheck",
         "test": "bun --filter @saidatela/web test",
         "check": "bun --filter @saidatela/web check",
-        "format": "prettier --write \"web/**/*.{ts,vue,json,css,md}\" \"docs/**/*.md\" \"*.md\"",
-        "format:check": "prettier --check \"web/**/*.{ts,vue,json,css,md}\" \"docs/**/*.md\" \"*.md\""
+        "admin:dev": "bun --filter @saidatela/admin dev",
+        "admin:build": "bun --filter @saidatela/admin build",
+        "admin:typecheck": "bun --filter @saidatela/admin typecheck",
+        "admin:test": "bun --filter @saidatela/admin test",
+        "admin:check": "bun --filter @saidatela/admin check",
+        "format": "prettier --write \"web/**/*.{ts,vue,json,css,md}\" \"admin/**/*.{ts,vue,json,css,md}\" \"cloudflare/**/*.{ts,jsonc}\" \"docs/**/*.md\" \"*.md\"",
+        "format:check": "prettier --check \"web/**/*.{ts,vue,json,css,md}\" \"admin/**/*.{ts,vue,json,css,md}\" \"cloudflare/**/*.{ts,jsonc}\" \"docs/**/*.md\" \"*.md\""
     },
     "engines": {
         "bun": ">=1.2.0"

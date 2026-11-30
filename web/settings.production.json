@@ -3,6 +3,9 @@
     "app": {
         "url": "https://saidatela.com"
     },
+    "admin": {
+        "url": "https://admin.saidatela.com"
+    },
     "logging": {
         "json": true,
         "timestamp": false

@@ -11,7 +11,7 @@ import path from "node:path"
 const {createId} = await import("../server/data/ids")
 const {getFamily, getUser, insertFamily, insertMcpConnection, insertUser, updateFamily} = await import("../server/data/records")
 const {closeDatabase, one} = await import("../server/data/sql")
-const {applySubscription, createCheckoutSession, getCreem, handleWebhook, isBillingConfigured, paidPeriodEur, planForProduct, reactivateSubscription, refreshPlanPrices, scheduleDowngrade, upgradeDiscountPercent} =
+const {applySubscription, createCheckoutSession, getCreem, handleWebhook, isBillingConfigured, paidPeriodEur, planForProduct, reactivateSubscription, refreshPlanPrices, resetCreem, scheduleDowngrade, upgradeDiscountPercent} =
     await import("../server/domain/billing/creem")
 const {CreemError} = await import("creem/models/errors")
 const {planPriceEur, resetPlanPrices, setPlanPriceEur} = await import("../server/domain/billing/prices")
@@ -139,6 +139,26 @@ describe("billing configuration", () => {
 })
 
 describe("plan prices", () => {
+    test("resetCreem replaces the client and ignores prices still loading for the previous configuration", async () => {
+        const oldClient = getCreem()
+        const {promise, resolve} = Promise.withResolvers<{price: number; currency: string}>()
+        const originalGet = oldClient.products.get
+        Object.assign(oldClient.products, {get: () => promise})
+        try {
+            setPlanPriceEur("plus", 45)
+            const refresh = refreshPlanPrices()
+            resetCreem()
+            expect(getCreem()).not.toBe(oldClient)
+            expect(planPriceEur("plus", 99)).toBe(99)
+            resolve({price: 4500, currency: "EUR"})
+            await refresh
+            expect(planPriceEur("plus", 99)).toBe(99)
+        } finally {
+            Object.assign(oldClient.products, {get: originalGet})
+            resetCreem()
+        }
+    })
+
     test("publicPlans and planLimits show the live Creem price once loaded", async () => {
         const settings = getSettings()
         resetPlanPrices()

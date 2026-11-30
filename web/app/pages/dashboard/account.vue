@@ -31,6 +31,19 @@ async function saveMeasurementSystem() {
     measurementSystem.value = account.value?.measurementSystem ?? defaultMeasurementSystem
 }
 
+// Turn support access on (after confirmation, also to extend) or off; the API answers with the updated account.
+async function setSupportAccess(enabled: boolean) {
+    const summary = account.value
+    if (!summary || (enabled && !(await confirm({title: t("dashboard.account.supportTitle"), message: t("dashboard.account.supportConfirm", {days: summary.supportAccessDays})})))) {
+        return
+    }
+    const supportAccess = {familyId: summary.familyId, days: enabled ? summary.supportAccessDays : null}
+    const updated = await run(() => api<AccountSummary>("/api/account", {method: "PATCH", body: {supportAccess}}), t(enabled ? "dashboard.account.supportGranted" : "dashboard.account.supportRevoked"))
+    if (updated) {
+        account.value = updated
+    }
+}
+
 // Revoke one MCP connection after confirmation; the API answers with the updated account.
 async function revoke(connection: McpConnectionSummary) {
     if (!(await confirm({title: t("dashboard.account.revoke"), message: t("dashboard.account.revokeConfirm", {name: connection.clientName}), danger: true}))) {
@@ -74,6 +87,22 @@ async function revoke(connection: McpConnectionSummary) {
                     <option value="metric">{{ t("dashboard.account.unitsMetric") }}</option>
                     <option value="imperial">{{ t("dashboard.account.unitsImperial") }}</option>
                 </select>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 20px">
+            <div class="card-header">
+                <h3>{{ t("dashboard.account.supportTitle") }}</h3>
+            </div>
+            <p class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.supportHelp", {days: account.supportAccessDays}) }}</p>
+            <div class="row spread" style="margin-top: 14px">
+                <strong>{{ account.supportAccess ? t("dashboard.account.supportOn", {date: dateTime(account.supportAccess.expiresAt)}) : t("dashboard.account.supportOff") }}</strong>
+                <div class="row">
+                    <button v-if="account.supportAccess" class="button" type="button" :disabled="busy" @click="setSupportAccess(true)">{{ t("dashboard.account.supportExtend") }}</button>
+                    <button class="button" :class="{'button-primary': !account.supportAccess}" type="button" :disabled="busy" @click="setSupportAccess(!account.supportAccess)">
+                        {{ account.supportAccess ? t("dashboard.account.supportRevoke") : t("dashboard.account.supportAllow") }}
+                    </button>
+                </div>
             </div>
         </div>
 

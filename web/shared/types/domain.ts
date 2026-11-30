@@ -136,6 +136,9 @@ export interface UserPreferences {
     // Language of the emails and of the dashboard; set when the parent picks a language or signs in.
     locale?: Locale
     measurementSystem?: MeasurementSystem
+    // When the parent allowed support to view the family data, and when that consent ends (ISO instants).
+    supportAccessGrantedAt?: string | null
+    supportAccessExpiresAt?: string | null
 }
 
 export interface UserDocument {

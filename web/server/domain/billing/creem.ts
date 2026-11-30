@@ -14,7 +14,7 @@ import {getSettings, isBillingConfigured, requireSetting} from "../../utils/sett
 import {revokeFamilyMcpConnections} from "../mcp/auth"
 import {addNotification} from "../notifications/notify"
 import {isActiveSubscriptionStatus, paidPlan, planLimits, pruneCustomSchedules} from "../family/entitlement"
-import {planPriceEur, setPlanPriceEur} from "./prices"
+import {planPriceEur, resetPlanPrices, setPlanPriceEur} from "./prices"
 import {localizedError} from "../../utils/i18n"
 
 // Subscription fields the billing flow reads. Webhook objects and API entities both satisfy it.
@@ -33,9 +33,10 @@ const maxUpgradeCodeAttempts = 60
 // Re-evaluations of one event when the family is changed by a concurrent webhook.
 const maxApplyAttempts = 3
 // Subscription statuses that renew at the end of the period, so the owner can still downgrade.
-const renewingStatuses = new Set(["active", "trialing", "past_due"])
+export const renewingStatuses = new Set(["active", "trialing", "past_due"])
 
 let client: Creem | undefined
+let priceGeneration = 0
 
 // Lazily create the Creem client.
 export function getCreem(): Creem {
@@ -44,6 +45,13 @@ export function getCreem(): Creem {
         client = new Creem({apiKey: requireSetting(settings.creem.apiKey, "creem.apiKey"), server: settings.creem.server})
     }
     return client
+}
+
+// Invalidate the client and any plan prices still being fetched for the old configuration.
+export function resetCreem(): void {
+    client = undefined
+    priceGeneration++
+    resetPlanPrices()
 }
 
 // Re-export billing configuration check so billing callers keep a single entry point.
@@ -57,6 +65,7 @@ export async function refreshPlanPrices(): Promise<void> {
         return
     }
     const plans = getSettings().plans
+    const generation = priceGeneration
     await Promise.all(
         (["plus", "max"] as const).map(async (plan) => {
             const productId = plans[plan].creemProductId
@@ -65,6 +74,9 @@ export async function refreshPlanPrices(): Promise<void> {
             }
             try {
                 const product = await getCreem().products.get(productId, {timeoutMs: getSettings().creem.priceTimeoutMs})
+                if (generation !== priceGeneration) {
+                    return
+                }
                 if (product.currency === "EUR") {
                     setPlanPriceEur(plan, product.price / 100)
                     logger.info("Billing.prices", `Plan ${plan}`, `${product.price / 100} EUR from product ${productId}`)

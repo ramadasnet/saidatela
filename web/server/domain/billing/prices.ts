@@ -15,7 +15,7 @@ export function setPlanPriceEur(plan: PlanId, priceEur: number): void {
     prices.set(plan, priceEur)
 }
 
-// Drop the cached prices (tests only).
+// Drop the cached prices.
 export function resetPlanPrices(): void {
     prices.clear()
 }

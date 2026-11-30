@@ -27,6 +27,7 @@ export interface McpConnectionSummary {
 // Account preferences for the signed-in parent.
 export interface AccountSummary {
     id: string
+    familyId: string
     email: string
     displayName?: string
     mcpAvailable: boolean
@@ -35,6 +36,9 @@ export interface AccountSummary {
     mcpConnections: McpConnectionSummary[]
     locale?: Locale
     measurementSystem: MeasurementSystem
+    // Active consent for Saidatela support to view the family data; null when absent or lapsed.
+    supportAccess: {grantedAt: string; expiresAt: string} | null
+    supportAccessDays: number
 }
 
 export interface PlanLimits {

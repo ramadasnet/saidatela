@@ -1,10 +1,10 @@
 // Once the free promo ended, move the families that relied on it back to their paid plan (or Free).
 import {isPlanAtLeast} from "~~/shared/plans"
-import {claimPromoExpiry, completePromoExpiry, getFamily, listActiveDevicesByFamily, listFamiliesPendingPromoExpiry, releasePromoExpiryClaim} from "../../data/records"
+import {claimPromoExpiry, completePromoExpiry, getClaimedPromoFamily, listActiveDevicesByFamily, listFamiliesPendingPromoExpiry, releasePromoExpiryClaim} from "../../data/records"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 import {enqueueCommand} from "../devices/commands"
-import {paidPlan, planLimits, pruneSchedulesUnlessSubscribed} from "../family/entitlement"
+import {paidPlan, planLimits, prunePromoSchedules} from "../family/entitlement"
 import {revokeFamilyMcpConnections} from "../mcp/auth"
 import {addNotification} from "../notifications/notify"
 
@@ -31,10 +31,13 @@ export async function expirePromo(): Promise<number> {
         }
         try {
             // The family loaded above can be older than a subscription. Prune from the current row.
-            const pruned = new Set(await pruneSchedulesUnlessSubscribed(family._id))
-            const current = await getFamily(family._id)
+            const pruned = new Set(await prunePromoSchedules(family._id, endsAt, claimedAt))
+            const current = await getClaimedPromoFamily(family._id, endsAt, claimedAt)
+            if (!current) {
+                continue
+            }
             let moved = false
-            if (current && !isPlanAtLeast(paidPlan(current), promo.plan)) {
+            if (!isPlanAtLeast(paidPlan(current), promo.plan)) {
                 // The resolved plan may lack MCP: revoke the family's approved connections, like a
                 // billing downgrade does.
                 if (!planLimits(current).mcp) {

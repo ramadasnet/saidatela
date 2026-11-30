@@ -13,7 +13,7 @@ import {planPriceEur} from "../billing/prices"
 
 // Subscription statuses that keep a paid plan active. scheduled_cancel still grants the plan until
 // the period ends. The schedule prune SQL must use this same list.
-const activeSubscriptionStatuses = ["active", "trialing", "past_due", "scheduled_cancel"] as const
+export const activeSubscriptionStatuses = ["active", "trialing", "past_due", "scheduled_cancel"] as const
 const activeStatuses = new Set<string>(activeSubscriptionStatuses)
 
 type PlanSubject = Pick<FamilyDocument, "plan" | "creemSubscriptionStatus" | "promoEndsAt">
@@ -163,13 +163,14 @@ export async function enforceDeviceLimit(family: Doc<FamilyDocument>, childId: s
 
 // Delete stored schedules when the current family row is not on a paid plan that includes them, then sync.
 // The delete checks that row in the same statement as the write. Returns the pruned child ids.
-async function pruneStoredSchedules(familyId: string): Promise<string[]> {
+async function pruneStoredSchedules(familyId: string, claim?: {endsAt: Date; claimedAt: Date}): Promise<string[]> {
     const children = await listChildrenWithSchedules(familyId)
     if (!children.length) {
         return []
     }
-    const plans = planIds.filter((id) => getSettings().plans[id].customSchedules)
-    const cleared = await clearSchedulesIfUnentitled(familyId, plans, activeSubscriptionStatuses, new Date())
+    const settings = getSettings()
+    const plans = planIds.filter((id) => settings.plans[id].customSchedules)
+    const cleared = await clearSchedulesIfUnentitled(familyId, plans, activeSubscriptionStatuses, new Date(), settings.plans[settings.promo.plan].customSchedules, claim)
     if (!cleared) {
         return []
     }
@@ -190,6 +191,6 @@ export async function pruneCustomSchedules(family: Doc<FamilyDocument>): Promise
 
 // Same prune, without trusting a family snapshot. Promo expiry uses this after the promo ended,
 // when a subscription can have changed since the family was loaded.
-export async function pruneSchedulesUnlessSubscribed(familyId: string): Promise<string[]> {
-    return pruneStoredSchedules(familyId)
+export async function prunePromoSchedules(familyId: string, endsAt: Date, claimedAt: Date): Promise<string[]> {
+    return pruneStoredSchedules(familyId, {endsAt, claimedAt})
 }

@@ -1,0 +1,29 @@
+{
+    "name": "@saidatela/admin",
+    "version": "26.487.12145",
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "build": "NITRO_PRESET=bun nuxt build",
+        "check": "bun run typecheck && bun test",
+        "dev": "bun --preload ./server/preload.ts ./node_modules/.bin/nuxt dev --no-fork --host 0.0.0.0 --port 3011",
+        "postinstall": "nuxt prepare",
+        "start": "bun --preload ./server/preload.ts .output/server/index.mjs",
+        "test": "bun test",
+        "typecheck": "nuxt typecheck"
+    },
+    "dependencies": {
+        "h3": "^1.15.11",
+        "lucide-vue-next": "^1.0.0",
+        "nuxt": "^4.6.4",
+        "setmeup": "^1.9.5",
+        "vue": "^3.5.46",
+        "vue-router": "^5.5.1",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@types/node": "^26.6.6",
+        "typescript": "6",
+        "vue-tsc": "^3.3.14"
+    }
+}
