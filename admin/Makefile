@@ -43,15 +43,10 @@ start: build
 docker-build:
 	docker build -f Dockerfile -t saidatela/admin ..
 
-# Deploy to Cloudflare Containers directly from this machine (needs Docker and a wrangler login)
-# Releases are tagged with `make deploy` in web/, which deploys both the web app and the admin site.
-deploy-local:
-	cd ../cloudflare && bun install --frozen-lockfile && bunx wrangler deploy -c wrangler.admin.jsonc
-
 # Update dependencies (within their semver ranges) and set new version
 update:
 	bun update
 	npm pkg set version=$(VERSION)
 	bun run check
 
-.PHONY: clean install build check typecheck test format dev start docker-build deploy-local update
+.PHONY: clean install build check typecheck test format dev start docker-build update

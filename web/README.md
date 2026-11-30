@@ -86,7 +86,7 @@ The owner downgrades to Free from the family page: the Creem subscription is can
 
 Production runs on [Cloudflare Containers](https://developers.cloudflare.com/containers/) (Workers Paid plan): the Worker in [`../cloudflare/`](../cloudflare/worker.ts) serves `app.url` (`saidatela.com`, a Worker custom domain) and forwards every request to one container built from the `Dockerfile`.
 
-A new Git tag deploys automatically. `make deploy` (on a clean `master` that is in sync with origin) sets a new version, commits it and pushes the `v{version}` tag; the [Deploy to Cloudflare](../.github/workflows/deploy.yml) workflow then typechecks, tests, builds the image and runs `wrangler deploy`. Pushes to branches never deploy. `make deploy-local` deploys from your machine instead (Docker and `wrangler login` required).
+A new Git tag deploys automatically. `make deploy` (on a clean `master` that is in sync with origin) sets a new version, commits it and pushes the `v{version}` tag; the [Release](../.github/workflows/deploy.yml) workflow then typechecks, tests, builds the image and runs `wrangler deploy`, and publishes the Docker images below. Pushes to branches never deploy. `make deploy-local` deploys from your machine instead (Docker and `wrangler login` required).
 
 The workflow needs these repository secrets (Settings > Secrets and variables > Actions):
 
@@ -94,18 +94,20 @@ The workflow needs these repository secrets (Settings > Secrets and variables > 
 - `CLOUDFLARE_ACCOUNT_ID`.
 - `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID`: stored as Worker secrets and passed to the container, which loads every other secret from Infisical on startup. Any other Worker secret starting with `SDT_` is passed to the container as well.
 
+The same tag also publishes public multi-arch (`linux/amd64`, `linux/arm64`) images of the web app and the admin site to the GitHub Container Registry, tagged with the version and `latest`: `ghcr.io/ramadasnet/saidatela-web` (`web/Dockerfile`) and `ghcr.io/ramadasnet/saidatela-admin` (`admin/Dockerfile`). They only need the workflow `GITHUB_TOKEN`. Both listen on port 3000 and run with the production settings, so pass the Infisical credentials (or the `SDT_` settings directly) at runtime, for example `docker run -p 3000:3000 -e SDT_INFISICAL_CLIENT_ID=... -e SDT_INFISICAL_CLIENT_SECRET=... -e SDT_INFISICAL_PROJECT_ID=... ghcr.io/ramadasnet/saidatela-admin`. New GHCR packages are private, so set each package to public once in its package settings after its first push.
+
 The Worker sets `X-Forwarded-For` to the visitor IP and starts the container with `SDT_rateLimit_trustProxy=true`, so only the Cloudflare container trusts it for rate limiting; direct Bun or Docker deployments keep `rateLimit.trustProxy` off unless they sit behind a proxy that overwrites the header. Download links for the `/downloads` page are set in `app.downloads` (`ios` TestFlight invite, `android` APK, `windows` installer, `macos` app); they are public values, so they live in `settings.json` (the Android, Windows and macOS links point at `https://downloads.saidatela.com/`, a Cloudflare R2 bucket), or be set at runtime with `SDT_app_downloads_<platform>` (the page reads them from `GET /api/downloads`).
 
 ## Admin site
 
-The staff admin site lives in [`../admin/`](../admin) (`@saidatela/admin`, dev port 3011): a separate Nuxt app that reuses this app's server code and settings, with Google sign-in restricted to the `admin.allowedEmails` staff list. Family data (children, devices, events, the family name) is redacted unless a parent of the family has an active support access consent (`supportAccessDays`), and every consented view and mutation is written to the admin audit log. It deploys as its own `saidatela-admin` Worker and container ([`../cloudflare/wrangler.admin.jsonc`](../cloudflare/wrangler.admin.jsonc), route `admin.saidatela.com` = `admin.url`) from the same `v*` tag as the web app.
+The staff admin site lives in [`../admin/`](../admin) (`@saidatela/admin`, dev port 3011): a separate Nuxt app that reuses this app's server code and settings, with Google sign-in restricted to the `admin.allowedEmails` staff list. Family data (children, devices, events, the family name) is redacted unless a parent of the family has an active support access consent (`supportAccessDays`), and every consented view and mutation is written to the admin audit log. It is not deployed to Cloudflare: each `v*` tag publishes the `ghcr.io/ramadasnet/saidatela-admin` image (see [Deployment](#deployment)), which runs on its own server at `admin.url` (`admin.saidatela.com`). Behind a reverse proxy that overwrites `X-Forwarded-For`, set `SDT_rateLimit_trustProxy=true` so rate limiting sees the visitor IP.
 
 Before the first tagged deploy of the admin site:
 
 - `admin.allowedEmails` must be non-empty, or the container refuses to start.
 - The Google OAuth redirect URI `<admin.url>/api/auth/callback` must be registered on the `admin.google` client, or on the `auth.google` client when the admin has none of its own.
 - The Infisical machine identity needs write access to the project, or saving in the settings editor fails.
-- The `admin.saidatela.com` custom domain is created by wrangler on deploy; no manual DNS setup is needed.
+- The old `saidatela-admin` Worker and its `admin.saidatela.com` custom domain must be deleted manually, then DNS must point the hostname at the admin server and its reverse proxy must terminate HTTPS and forward to the container on port 3000; publishing the image does not perform that cutover.
 
 ## Scheduled jobs
 

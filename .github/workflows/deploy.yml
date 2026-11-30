@@ -1,7 +1,8 @@
-# Deploys the web app and the admin site to Cloudflare Containers when a version tag (v*) is pushed, for example by `make deploy` in web/.
-# Pushes to branches and PRs never deploy. Requires the repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
-# SDT_INFISICAL_CLIENT_ID, SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID (see web/README.md).
-name: Deploy to Cloudflare
+# Releases when a version tag (v*) is pushed, for example by `make deploy` in web/: deploys the web app to Cloudflare Containers and
+# publishes the web and admin Docker images (linux/amd64 + linux/arm64) to the GitHub Container Registry. Pushes to branches and PRs never release.
+# The Cloudflare deploy requires the repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, SDT_INFISICAL_CLIENT_ID,
+# SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID (see web/README.md). The images only need the workflow GITHUB_TOKEN.
+name: Release
 on:
     push:
         tags:
@@ -12,37 +13,19 @@ concurrency:
 permissions:
     contents: read
 jobs:
-    deploy:
+    test:
         runs-on: ubuntu-latest
-        timeout-minutes: 30
+        timeout-minutes: 20
         steps:
-            # Credentials are scoped to the steps that need them, never to installs, tests or third-party actions.
-            - name: Check secrets
-              env:
-                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-                  SDT_INFISICAL_CLIENT_ID: ${{ secrets.SDT_INFISICAL_CLIENT_ID }}
-                  SDT_INFISICAL_CLIENT_SECRET: ${{ secrets.SDT_INFISICAL_CLIENT_SECRET }}
-                  SDT_INFISICAL_PROJECT_ID: ${{ secrets.SDT_INFISICAL_PROJECT_ID }}
-              run: |
-                  missing=""
-                  for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SDT_INFISICAL_CLIENT_ID SDT_INFISICAL_CLIENT_SECRET SDT_INFISICAL_PROJECT_ID; do
-                      if [ -z "${!name}" ]; then missing="$missing $name"; fi
-                  done
-                  if [ -n "$missing" ]; then
-                      echo "::error::Missing repository secrets:$missing. Add them under Settings > Secrets and variables > Actions."
-                      exit 1
-                  fi
-
             - uses: actions/checkout@v7
               with:
                   fetch-depth: 0
 
-            # Only reviewed code deploys: the tagged commit must be on master, whoever pushed the tag.
+            # Only reviewed code is released: the tagged commit must be on master, whoever pushed the tag.
             - name: Check tag is on master
               run: |
                   if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
-                      echo "::error::Tag ${GITHUB_REF_NAME} points to ${GITHUB_SHA}, which is not on master. Only commits on master can be deployed."
+                      echo "::error::Tag ${GITHUB_REF_NAME} points to ${GITHUB_SHA}, which is not on master. Only commits on master can be released."
                       exit 1
                   fi
 
@@ -62,6 +45,33 @@ jobs:
 
             - name: Test admin
               run: bun run admin:test
+
+    deploy:
+        needs: test
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            # Cloudflare and Infisical credentials are scoped to the steps that need them, never to installs, tests or third-party actions.
+            - name: Check secrets
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  SDT_INFISICAL_CLIENT_ID: ${{ secrets.SDT_INFISICAL_CLIENT_ID }}
+                  SDT_INFISICAL_CLIENT_SECRET: ${{ secrets.SDT_INFISICAL_CLIENT_SECRET }}
+                  SDT_INFISICAL_PROJECT_ID: ${{ secrets.SDT_INFISICAL_PROJECT_ID }}
+              run: |
+                  missing=""
+                  for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SDT_INFISICAL_CLIENT_ID SDT_INFISICAL_CLIENT_SECRET SDT_INFISICAL_PROJECT_ID; do
+                      if [ -z "${!name}" ]; then missing="$missing $name"; fi
+                  done
+                  if [ -n "$missing" ]; then
+                      echo "::error::Missing repository secrets:$missing. Add them under Settings > Secrets and variables > Actions."
+                      exit 1
+                  fi
+
+            - uses: actions/checkout@v7
+
+            - uses: oven-sh/setup-bun@v2
 
             - name: Install Cloudflare tooling
               working-directory: cloudflare
@@ -87,17 +97,34 @@ jobs:
                   bunx wrangler deploy --secrets-file "$secrets" --message "Release ${GITHUB_REF_NAME}"
                   rm -f "$secrets"
 
-            # Same rollout for the admin site: wrangler builds admin/Dockerfile with the admin worker configuration.
-            - name: Deploy admin
-              working-directory: cloudflare
-              env:
-                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-                  SDT_INFISICAL_CLIENT_ID: ${{ secrets.SDT_INFISICAL_CLIENT_ID }}
-                  SDT_INFISICAL_CLIENT_SECRET: ${{ secrets.SDT_INFISICAL_CLIENT_SECRET }}
-                  SDT_INFISICAL_PROJECT_ID: ${{ secrets.SDT_INFISICAL_PROJECT_ID }}
-              run: |
-                  secrets="$RUNNER_TEMP/secrets.json"
-                  jq -n '{SDT_INFISICAL_CLIENT_ID: env.SDT_INFISICAL_CLIENT_ID, SDT_INFISICAL_CLIENT_SECRET: env.SDT_INFISICAL_CLIENT_SECRET, SDT_INFISICAL_PROJECT_ID: env.SDT_INFISICAL_PROJECT_ID}' > "$secrets"
-                  bunx wrangler deploy -c wrangler.admin.jsonc --secrets-file "$secrets" --message "Release ${GITHUB_REF_NAME}"
-                  rm -f "$secrets"
+    # Docker's reusable builder builds each platform on a native runner (no QEMU), merges them into one multi-arch image and signs
+    # the provenance. Images: ghcr.io/<owner>/saidatela-web and ghcr.io/<owner>/saidatela-admin, tagged {version} and latest.
+    images:
+        needs: test
+        strategy:
+            matrix:
+                app: [web, admin]
+        uses: docker/github-builder/.github/workflows/build.yml@bb1eb9fb69408ac52395fb21f49c6b52d564529a # v1
+        permissions:
+            contents: read
+            id-token: write
+            packages: write
+        with:
+            output: image
+            push: true
+            context: .
+            file: ${{ matrix.app }}/Dockerfile
+            platforms: linux/amd64,linux/arm64
+            job-name-prefix: ${{ matrix.app }}
+            cache: true
+            cache-scope: ${{ matrix.app }}
+            meta-images: ghcr.io/${{ github.repository_owner }}/saidatela-${{ matrix.app }}
+            meta-tags: |
+                type=semver,pattern={{version}}
+            set-meta-labels: true
+            set-meta-annotations: true
+        secrets:
+            registry-auths: |
+                - registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
