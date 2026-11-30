@@ -1199,10 +1199,11 @@ export async function clearAiAdvicePending(familyId: string): Promise<void> {
     await execute(`UPDATE families SET ai_advice_pending_since = NULL WHERE id = ?`, [familyId])
 }
 
-// Store or replace the latest AI recommendation for a child.
+// Store or replace the latest AI recommendation for a child. Nothing is stored if the family turned the advice off meanwhile.
 export async function upsertAiRecommendation(recommendation: Doc<AiRecommendationDocument>): Promise<void> {
     await execute(
-        `INSERT INTO ai_recommendations (id, family_id, child_id, child_age, locale, provider, model, lookback_days, summary, insights, actions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO ai_recommendations (id, family_id, child_id, child_age, locale, provider, model, lookback_days, summary, insights, actions, created_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM families WHERE id = ? AND ai_advice_enabled = 1)
          ON CONFLICT (child_id) DO UPDATE SET id = excluded.id, child_age = excluded.child_age, locale = excluded.locale, provider = excluded.provider, model = excluded.model, lookback_days = excluded.lookback_days, summary = excluded.summary, insights = excluded.insights, actions = excluded.actions, created_at = excluded.created_at`,
         [
             recommendation._id,
@@ -1216,7 +1217,8 @@ export async function upsertAiRecommendation(recommendation: Doc<AiRecommendatio
             recommendation.summary,
             jsonText(recommendation.insights),
             jsonText(recommendation.actions),
-            iso(recommendation.createdAt)
+            iso(recommendation.createdAt),
+            recommendation.familyId
         ]
     )
 }
