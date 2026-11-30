@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Weekly AI advices of every child on the dashboard overview, with one-click actions.
+// Weekly AI advice for every child on the dashboard overview, with one-click actions.
 // The child's age is set in the child settings; without it the panel links there.
 import {Check, Sparkles} from "lucide-vue-next"
 import type {AiRecommendationSummary, ChildSummary, FamilySummary} from "~~/shared/types/api"
@@ -19,7 +19,7 @@ async function applyAction(child: ChildSummary, actionId: string) {
     if (result) {
         children.upsert(result.child)
     }
-    // Also after a failure: newer advices may have replaced the ones on screen.
+    // Also after a failure: newer advice may have replaced the one on screen.
     await refresh()
 }
 
@@ -86,7 +86,7 @@ function describeChange(child: ChildSummary, change: AiActionChange): string {
 </script>
 
 <template>
-    <section class="card ai-advices">
+    <section class="card ai-advice">
         <div class="card-header">
             <h3 class="row" style="gap: 8px"><Sparkles :size="18" /> {{ t("dashboard.ai.title") }}</h3>
         </div>
@@ -133,10 +133,10 @@ function describeChange(child: ChildSummary, change: AiActionChange): string {
 </template>
 
 <style scoped>
-.ai-advices {
+.ai-advice {
     margin-top: 16px;
 }
-.ai-advices > .alert {
+.ai-advice > .alert {
     margin-bottom: 14px;
 }
 .ai-child + .ai-child {

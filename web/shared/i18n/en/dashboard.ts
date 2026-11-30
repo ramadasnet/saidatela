@@ -504,9 +504,9 @@ export default {
         loadMore: "Load older notifications"
     },
     ai: {
-        title: "Advices",
-        pending: "The next advices arrive on {weekday} at {time}.",
-        ageRequired: "Advices need {name}'s age so they match the age group.",
+        title: "Advice",
+        pending: "The next advice arrives on {weekday} at {time}.",
+        ageRequired: "Advice needs {name}'s age so it matches the age group.",
         ageOpenSettings: "Set the age in Settings",
         generated: "Generated {time}",
         apply: "Apply",

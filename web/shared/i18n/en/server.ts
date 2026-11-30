@@ -107,7 +107,7 @@ export default {
         devicePaired: {title: "Device paired", message: "{device} is now protected by Saidatela.", messageWithChild: "{device} was assigned to {child} and is now protected by Saidatela."},
         memberJoined: {title: "Guardian joined", message: "{name} joined your family"},
         planChanged: {title: "Plan updated", message: "Your family is now on the {plan} plan."},
-        aiAdviceDisabled: {title: "AI advices turned off", message: "No advice was applied in the last {weeks} weeks, so the recommendations for the children were turned off. You can turn them on again in the account settings."},
+        aiAdviceDisabled: {title: "AI advice turned off", message: "No advice was applied in the last {weeks} weeks, so the recommendations for the children were turned off. You can turn them on again in the account settings."},
         promoEnded: {
             title: "Free {promo} ended",
             message: "Your family is now on the {plan} plan: only the first {children} and {devices} per child stay protected. Subscribe to protect everyone again.",
