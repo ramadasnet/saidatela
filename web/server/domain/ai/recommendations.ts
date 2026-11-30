@@ -1,4 +1,5 @@
 // Generate, store and apply AI-powered device rule recommendations for a child.
+import {isDeepStrictEqual} from "node:util"
 import type {H3Event} from "h3"
 import {z} from "zod"
 import type {Locale} from "~~/shared/i18n"
@@ -265,20 +266,13 @@ export function actionToConfigPatch(current: ChildConfig, change: AiActionChange
                     storeBlocked: change.storeBlocked ?? current.system.storeBlocked
                 }
             }
-        case "add_schedule":
-            return {
-                schedules: [
-                    ...current.schedules,
-                    {
-                        name: change.name,
-                        days: change.days,
-                        start: change.start,
-                        end: change.end,
-                        action: change.action,
-                        apps: change.action === "allow_only" ? change.apps : []
-                    }
-                ]
-            }
+        case "add_schedule": {
+            const {name, days, start, end, action} = change
+            const added = {name, days, start, end, action, apps: action === "allow_only" ? change.apps : []}
+            // Retrying an apply that failed after saving the config must not add the schedule twice.
+            const exists = current.schedules.some(({id: _id, ...schedule}) => isDeepStrictEqual(schedule, added))
+            return {schedules: exists ? current.schedules : [...current.schedules, added]}
+        }
         case "set_bonuses":
             return {bonuses: change.bonuses}
     }

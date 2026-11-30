@@ -6,13 +6,14 @@ import path from "node:path"
 import type {H3Event} from "h3"
 import {createId} from "../server/data/ids"
 import {getAiRecommendation, getFamily, insertChild, insertDevice, insertEvents, insertFamily, insertUsageDay, insertUser, listNotifications, setAiAdvice, updateFamily, upsertAppUsage} from "../server/data/records"
-import {closeDatabase} from "../server/data/sql"
+import {closeDatabase, execute} from "../server/data/sql"
 import {defaultChildConfig} from "../shared/screen-time"
 import type {ChildDocument, Doc, FamilyDocument, UserDocument} from "../shared/types/domain"
 
 ;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string; message?: string}) => Object.assign(new Error(options.message ?? options.statusMessage), options)
 
 const {actionToConfigPatch, applyRecommendationAction, generateChildRecommendation, listFamilyRecommendations, parseRecommendationResponse, requestChatCompletion} = await import("../server/domain/ai/recommendations")
+const {applyConfigPatch} = await import("../server/domain/children/config")
 const {updateFamilyDetails} = await import("../server/domain/family/manage")
 const {generateWeeklyAdvice} = await import("../server/domain/jobs/ai-advice")
 const {getSettings, resetSettings} = await import("../server/utils/settings")
@@ -199,6 +200,29 @@ describe("AI recommendations", () => {
         await setAiAdvice(context.family._id, false, new Date())
     })
 
+    test("advice is never kept after opting out, even mid-request or when the opt-out is retried", async () => {
+        const {context, child} = await seedFamilyAndChild("max", "active", 10)
+        const familyId = context.family._id
+        const provider = adviceProvider()
+        await updateFamilyDetails(context, {aiAdvice: true})
+
+        // The parent opts out while the provider request is running.
+        await generateWeeklyAdvice(new Date("2026-11-09T06:00:00Z"), async () => {
+            await updateFamilyDetails(context, {aiAdvice: false})
+            return provider.fetch()
+        })
+        expect(provider.calls).toBe(1)
+        expect(await getAiRecommendation(child._id)).toBeNull()
+
+        // A row left behind by a failed delete is removed when the opt-out is sent again.
+        await setAiAdvice(familyId, true, new Date())
+        await generateWeeklyAdvice(new Date("2026-11-09T06:00:00Z"), provider.fetch)
+        await execute(`UPDATE families SET ai_advice_enabled = 0 WHERE id = ?`, [familyId])
+        expect(await getAiRecommendation(child._id)).not.toBeNull()
+        await updateFamilyDetails({...context, family: (await getFamily(familyId))!}, {aiAdvice: false})
+        expect(await getAiRecommendation(child._id)).toBeNull()
+    })
+
     test("only Max families can turn the advice on", async () => {
         const {context} = await seedFamilyAndChild("plus", "active", 10)
         await expect(updateFamilyDetails(context, {name: "Renamed", aiAdvice: true})).rejects.toMatchObject({statusCode: 403})
@@ -367,6 +391,9 @@ describe("AI recommendations", () => {
 
         const sched = actionToConfigPatch(base, {type: "add_schedule", name: "Study", days: ["mon", "tue"], start: "15:00", end: "17:00", action: "block_all", apps: []})
         expect(sched.schedules?.length).toBe(1)
+        // A retry with the schedule already saved does not add it again.
+        const saved = applyConfigPatch(base, sched)
+        expect(actionToConfigPatch(saved, {type: "add_schedule", name: "Study", days: ["mon", "tue"], start: "15:00", end: "17:00", action: "block_all", apps: []}).schedules).toEqual(saved.schedules)
 
         const bonuses = actionToConfigPatch(base, {type: "set_bonuses", bonuses: {count: 3, period: "week", minutes: 15, maxPerDay: 1}})
         expect(bonuses.bonuses).toEqual({count: 3, period: "week", minutes: 15, maxPerDay: 1})

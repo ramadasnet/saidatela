@@ -18,8 +18,9 @@ export async function updateFamilyDetails(context: AuthContext, input: {name?: s
     const {family, user} = context
     const {aiAdvice, ...details} = input
     const now = new Date()
-    // Saving an unchanged toggle must not restart the inactivity period.
-    const toggleAdvice = aiAdvice !== undefined && aiAdvice !== Boolean(family.aiAdviceEnabled)
+    // Saving a toggle that is already on must not restart the inactivity period. Off is always written,
+    // so retrying a failed opt-out finishes deleting the stored advice.
+    const toggleAdvice = aiAdvice === false || (aiAdvice === true && !family.aiAdviceEnabled)
     if (toggleAdvice && aiAdvice) {
         assertAiAdvice(family)
         if (!isAiConfigured()) {
