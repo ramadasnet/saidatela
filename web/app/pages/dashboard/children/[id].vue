@@ -16,10 +16,10 @@ const {t, locale} = useI18n()
 const {confirm} = useConfirm()
 useSeoMeta({title: () => child.value?.name ?? t("dashboard.child.fallbackTitle")})
 
-const tabs = ["time", "apps", "schedules", "holiday", "devices", "timeline", "advice", "settings"] as const
+const tabs = ["time", "apps", "schedules", "holiday", "devices", "timeline", "settings"] as const
 type TabId = (typeof tabs)[number]
 // A child without devices opens on the devices tab so the first device can be added right away.
-const initialTab = (): TabId => (route.query.tab as TabId) || (child.value && !child.value.devices.length ? "devices" : "time")
+const initialTab = (): TabId => tabs.find((entry) => entry === route.query.tab) ?? (child.value && !child.value.devices.length ? "devices" : "time")
 const tab = ref<TabId>(initialTab())
 watch(tab, (value) => navigateTo({query: {...route.query, tab: value}}, {replace: true}))
 // The page is reused across children, and the children may load after hydration: pick the tab again then.
@@ -55,14 +55,6 @@ async function savePrivacy() {
 }
 // The page component is reused across /dashboard/children/:id. A dirty profile must not follow the route.
 watch(childId, () => resetSettings())
-
-// The AI advice tab links here when the age is missing: switch to the settings tab and focus the age field.
-const ageInput = useTemplateRef<HTMLInputElement>("ageInput")
-async function openAgeSettings() {
-    tab.value = "settings"
-    await nextTick()
-    ageInput.value?.focus()
-}
 
 async function reload() {
     const fresh = await $fetch<ChildSummary>(`/api/children/${childId.value}`)
@@ -143,7 +135,7 @@ onBeforeUnmount(() => clearInterval(timer))
         <AppPoliciesEditor v-else-if="tab === 'apps'" :key="child.id" :child="child" />
         <div v-else-if="tab === 'schedules' && family" class="stack">
             <SchedulesEditor :key="child.id" :child="child" :limits="family.limits" />
-            <LocationSchedulesEditor :key="`location-${child.id}`" :child="child" :max="family.plan === 'max'" />
+            <LocationSchedulesEditor :key="`location-${child.id}`" :child="child" :max="family.limits.locationSchedules" />
         </div>
         <HolidayEditor v-else-if="tab === 'holiday'" :key="child.id" :child="child" />
 
@@ -173,8 +165,6 @@ onBeforeUnmount(() => clearInterval(timer))
             <TimelineList :events="events ?? []" />
         </div>
 
-        <AiRecommendations v-else-if="tab === 'advice'" :key="child.id" :child="child" @open-settings="openAgeSettings" />
-
         <div v-else-if="tab === 'settings'" class="grid grid-2">
             <form class="card" @submit.prevent="savePrivacy">
                 <div class="card-header">
@@ -195,8 +185,7 @@ onBeforeUnmount(() => clearInterval(timer))
                 <div class="stack">
                     <label class="field">{{ t("dashboard.fields.name") }} <input v-model="settings.name" class="input" type="text" required maxlength="60" /></label>
                     <label class="field"
-                        >{{ t("dashboard.fields.ageOptional") }}
-                        <input ref="ageInput" v-model="settings.age" class="input compact" type="number" inputmode="numeric" min="1" max="25" step="1" :placeholder="t('dashboard.fields.agePlaceholder')" style="width: 110px"
+                        >{{ t("dashboard.fields.ageOptional") }} <input v-model="settings.age" class="input compact" type="number" inputmode="numeric" min="1" max="25" step="1" :placeholder="t('dashboard.fields.agePlaceholder')" style="width: 110px"
                     /></label>
                     <div class="field">
                         {{ t("dashboard.fields.color") }}

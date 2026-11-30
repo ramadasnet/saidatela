@@ -1,22 +1,22 @@
-// Generate, cache and apply AI-powered device rule recommendations for a child.
+// Generate, store and apply AI-powered device rule recommendations for a child.
 import type {H3Event} from "h3"
 import {z} from "zod"
 import type {Locale} from "~~/shared/i18n"
 import {effectiveDay} from "~~/shared/screen-time"
 import {addDays, localDate} from "~~/shared/time"
-import type {AiRecommendationState, AiRecommendationSummary, ChildSummary} from "~~/shared/types/api"
+import type {AiRecommendationSummary, ChildSummary} from "~~/shared/types/api"
 import type {AiActionChange, AiRecommendationAction, AiRecommendationDocument, ChildConfig, ChildDocument, DeviceDocument, Doc, EventDocument, EventType, FamilyDocument, Weekday} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
-import {getAiRecommendation, getChild, listDevicesByChild, listEventsSince, listTopAppUsage, updateAiRecommendationActions, upsertAiRecommendation} from "../../data/records"
+import {clearAiAdvicePending, getAiRecommendation, getChild, listAiRecommendations, listDevicesByChild, listEventsSince, listTopAppUsage, updateAiRecommendationActions, upsertAiRecommendation} from "../../data/records"
 import {serializeByKey} from "../../utils/device-lock"
-import {currentLocale, localizedError} from "../../utils/i18n"
+import {localizedError} from "../../utils/i18n"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 import type {AuthContext} from "../auth/session"
 import {bonusesSchema, type ChildConfigPatch} from "../children/config"
 import {updateChildEntry} from "../children/manage"
 import {mergeInstalledApps, serializeChild} from "../children/serialize"
-import {assertCustomSchedules, effectivePlan, planLimits} from "../family/entitlement"
+import {assertAiAdvice, assertCustomSchedules, isAiAdviceActive, planLimits} from "../family/entitlement"
 import {getUsageRange, totalsOf} from "../usage/usage"
 
 // Timeline events relevant to parental-control advice (omits noisy Wi-Fi and location updates).
@@ -118,60 +118,10 @@ export function isAiConfigured(): boolean {
     return Boolean(baseUrl && apiKey && model)
 }
 
-// Whether the family's effective plan is a paid tier (Plus or Max).
-export function isPaidFamily(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus" | "promoEndsAt">, now = new Date()): boolean {
-    return effectivePlan(family, now) !== "free"
-}
-
-// Cache duration in hours: 24h for paid plans, 1 week (168h) for Free (both configurable in settings).
-export function cacheHoursForFamily(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus" | "promoEndsAt">, now = new Date()): number {
-    const ai = getSettings().ai
-    return isPaidFamily(family, now) ? ai.paidCacheHours : ai.freeCacheHours
-}
-
-// Instant when a stored recommendation becomes eligible for a fresh AI call.
-export function nextRefreshInstant(createdAt: Date, cacheHours: number): Date {
-    return new Date(createdAt.getTime() + cacheHours * 60 * 60 * 1000)
-}
-
-// Whether a stored recommendation is still within the plan's cache window.
-export function isRecommendationFresh(recommendation: Pick<AiRecommendationDocument, "createdAt">, family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus" | "promoEndsAt">, now = new Date()): boolean {
-    const cacheHours = cacheHoursForFamily(family, now)
-    return now.getTime() < nextRefreshInstant(recommendation.createdAt, cacheHours).getTime()
-}
-
-// Format a stored recommendation and cache metadata for the dashboard API.
-function serializeState(family: Pick<FamilyDocument, "plan" | "creemSubscriptionStatus">, recommendation: Doc<AiRecommendationDocument> | null, cached: boolean, now = new Date()): AiRecommendationState {
-    const ai = getSettings().ai
-    const paid = isPaidFamily(family, now)
-    const cacheHours = paid ? ai.paidCacheHours : ai.freeCacheHours
-    const nextRefresh = recommendation ? nextRefreshInstant(recommendation.createdAt, cacheHours) : null
-    const fresh = Boolean(nextRefresh && now.getTime() < nextRefresh.getTime())
-    const serialized: AiRecommendationSummary | null = recommendation
-        ? {
-              id: recommendation._id,
-              childId: recommendation.childId,
-              childAge: recommendation.childAge,
-              locale: recommendation.locale,
-              model: recommendation.model,
-              lookbackDays: recommendation.lookbackDays,
-              summary: recommendation.summary,
-              insights: recommendation.insights,
-              actions: recommendation.actions,
-              createdAt: recommendation.createdAt.toISOString(),
-              nextRefreshAt: nextRefresh!.toISOString(),
-              cached
-          }
-        : null
-    return {
-        configured: isAiConfigured(),
-        lookbackDays: ai.lookbackDays,
-        cacheHours,
-        isPaid: paid,
-        canRefresh: !fresh,
-        nextRefreshAt: fresh && nextRefresh ? nextRefresh.toISOString() : null,
-        recommendation: serialized
-    }
+// Format a stored recommendation for the dashboard API.
+function serializeRecommendation(recommendation: Doc<AiRecommendationDocument>): AiRecommendationSummary {
+    const {_id, childId, summary, insights, actions, createdAt} = recommendation
+    return {id: _id, childId, summary, insights, actions, createdAt: createdAt.toISOString()}
 }
 
 // Resolve an app reference from the model against known apps (exact appId, then unique case-insensitive name match).
@@ -275,7 +225,8 @@ export function parseRecommendationResponse(raw: string, knownApps: KnownAppInfo
                 sanitized = {type: "set_bonuses", bonuses: change.bonuses}
             }
             if (sanitized) {
-                actions.push({id: `act_${actions.length + 1}`, title, reason, change: sanitized})
+                // Unique across weeks, so a dashboard left open cannot apply a different action of newer advice.
+                actions.push({id: createId(), title, reason, change: sanitized})
             }
         }
     }
@@ -550,119 +501,90 @@ export async function requestChatCompletion(messages: ChatMessage[], fetchImpl: 
     return {content, provider: parsedUrl.host, model: body?.model || model}
 }
 
-// Read the current recommendation and cache status for a child without calling the AI provider.
-export async function getChildRecommendationState(family: FamilyDocument, childId: string, now = new Date()): Promise<AiRecommendationState> {
-    const existing = await getAiRecommendation(childId)
-    return serializeState(family, existing, Boolean(existing), now)
+// Latest recommendations of a family's children, none while the advice is off or not in the plan.
+export async function listFamilyRecommendations(family: Doc<FamilyDocument>): Promise<AiRecommendationSummary[]> {
+    return isAiAdviceActive(family) ? (await listAiRecommendations(family._id)).map(serializeRecommendation) : []
 }
 
-// Return the cached recommendation when still fresh; otherwise run the AI advisor and store the new result.
-// The child's age comes from the child settings only.
-export async function triggerChildRecommendation(context: AuthContext, child: Doc<ChildDocument>, options?: {locale?: Locale; now?: Date; fetchImpl?: FetchLike}): Promise<AiRecommendationState> {
-    const effectiveAge = child.age
-    if (!effectiveAge || !Number.isInteger(effectiveAge) || effectiveAge < 1 || effectiveAge > 25) {
-        throw localizedError(400, "server.errors.aiAgeRequired")
+// Run the AI advisor for a child and store the result, replacing the previous one.
+export async function generateChildRecommendation(family: Doc<FamilyDocument>, child: Doc<ChildDocument>, childAge: number, options: {locale: Locale; now: Date; fetchImpl?: FetchLike}): Promise<Doc<AiRecommendationDocument>> {
+    const {locale, now} = options
+    const lookbackDays = getSettings().ai.lookbackDays
+    const today = localDate(now, family.timezone)
+    const fromDate = addDays(today, -(lookbackDays - 1))
+    const since = new Date(now.getTime() - lookbackDays * 24 * 60 * 60 * 1000)
+
+    const [devices, storedUsage, topAppUsage, events] = await Promise.all([
+        listDevicesByChild(child._id),
+        getUsageRange(child._id, fromDate, today),
+        listTopAppUsage(child._id, fromDate, today, maxPromptTopUsageApps),
+        listEventsSince(child._id, since, importantEventTypes, maxPromptEvents)
+    ])
+    const installedApps = mergeInstalledApps(devices)
+    const usageByDate = new Map(storedUsage.map((day) => [day.date, day]))
+    const usageDays: {date: string; usedMinutes: number; extraMinutes: number; limitMinutes: number | null}[] = []
+    for (let date = fromDate; date <= today; date = addDays(date, 1)) {
+        const totals = totalsOf(usageByDate.get(date) ?? null, date)
+        const dayRule = effectiveDay(child.config, date)
+        usageDays.push({
+            date,
+            usedMinutes: Math.round(totals.usedSeconds / 60),
+            extraMinutes: totals.extraMinutes,
+            limitMinutes: dayRule.dailyLimitMinutes
+        })
     }
 
-    return serializeByKey(`ai:${child._id}`, async () => {
-        const now = options?.now ?? new Date()
-        const locale = options?.locale ?? currentLocale()
-
-        const existing = await getAiRecommendation(child._id)
-        if (existing && isRecommendationFresh(existing, context.family, now)) {
-            logger.info("Ai.recommend", `Child ${child._id}`, "Cache hit")
-            return serializeState(context.family, existing, true, now)
-        }
-
-        if (!isAiConfigured()) {
-            throw localizedError(503, "server.errors.aiNotConfigured")
-        }
-
-        const lookbackDays = getSettings().ai.lookbackDays
-        const today = localDate(now, context.family.timezone)
-        const fromDate = addDays(today, -(lookbackDays - 1))
-        const since = new Date(now.getTime() - lookbackDays * 24 * 60 * 60 * 1000)
-
-        const [freshChild, devices, storedUsage, topAppUsage, events] = await Promise.all([
-            getChild(child._id),
-            listDevicesByChild(child._id),
-            getUsageRange(child._id, fromDate, today),
-            listTopAppUsage(child._id, fromDate, today, maxPromptTopUsageApps),
-            listEventsSince(child._id, since, importantEventTypes, maxPromptEvents)
-        ])
-        const targetChild = freshChild ?? child
-        const installedApps = mergeInstalledApps(devices)
-        const usageByDate = new Map(storedUsage.map((day) => [day.date, day]))
-        const usageDays: {date: string; usedMinutes: number; extraMinutes: number; limitMinutes: number | null}[] = []
-        for (let date = fromDate; date <= today; date = addDays(date, 1)) {
-            const totals = totalsOf(usageByDate.get(date) ?? null, date)
-            const dayRule = effectiveDay(targetChild.config, date)
-            usageDays.push({
-                date,
-                usedMinutes: Math.round(totals.usedSeconds / 60),
-                extraMinutes: totals.extraMinutes,
-                limitMinutes: dayRule.dailyLimitMinutes
-            })
-        }
-
-        const canUseCustomSchedules = planLimits(context.family).customSchedules
-        const messages = buildRecommendationMessages({
-            childAge: effectiveAge,
-            locale,
-            lookbackDays,
-            timezone: context.family.timezone,
-            canUseCustomSchedules,
-            config: targetChild.config,
-            devices,
-            installedApps,
-            topAppUsage,
-            usageDays,
-            events
-        })
-
-        const completion = await requestChatCompletion(messages, options?.fetchImpl)
-
-        // Build the complete list of known apps (installed + already configured) for strict appId validation.
-        const knownMap = new Map<string, KnownAppInfo>(installedApps.map((app) => [app.appId, {appId: app.appId, name: app.name}]))
-        for (const entry of targetChild.config.apps) {
-            if (!knownMap.has(entry.appId)) {
-                knownMap.set(entry.appId, {appId: entry.appId, name: entry.appId})
-            }
-        }
-
-        let parsed: {summary: string; insights: string[]; actions: AiRecommendationAction[]}
-        try {
-            parsed = parseRecommendationResponse(completion.content, [...knownMap.values()], canUseCustomSchedules)
-        } catch (error) {
-            logger.error("Ai.parse", `Child ${child._id}`, error)
-            throw localizedError(502, "server.errors.aiInvalidResponse")
-        }
-
-        const stored: Doc<AiRecommendationDocument> = {
-            _id: createId(),
-            familyId: context.family._id,
-            childId: child._id,
-            childAge: effectiveAge,
-            locale,
-            provider: completion.provider,
-            model: completion.model,
-            lookbackDays,
-            summary: parsed.summary,
-            insights: parsed.insights,
-            actions: parsed.actions,
-            createdAt: now
-        }
-        await upsertAiRecommendation(stored)
-        logger.info("Ai.recommend", `Child ${child._id}`, `Model ${stored.model}`, `${stored.actions.length} actions`)
-        return serializeState(context.family, stored, false, now)
+    const canUseCustomSchedules = planLimits(family).customSchedules
+    const messages = buildRecommendationMessages({
+        childAge,
+        locale,
+        lookbackDays,
+        timezone: family.timezone,
+        canUseCustomSchedules,
+        config: child.config,
+        devices,
+        installedApps,
+        topAppUsage,
+        usageDays,
+        events
     })
+
+    const completion = await requestChatCompletion(messages, options.fetchImpl)
+
+    // Build the complete list of known apps (installed + already configured) for strict appId validation.
+    const knownMap = new Map<string, KnownAppInfo>(installedApps.map((app) => [app.appId, {appId: app.appId, name: app.name}]))
+    for (const entry of child.config.apps) {
+        if (!knownMap.has(entry.appId)) {
+            knownMap.set(entry.appId, {appId: entry.appId, name: entry.appId})
+        }
+    }
+
+    const parsed = parseRecommendationResponse(completion.content, [...knownMap.values()], canUseCustomSchedules)
+    const stored: Doc<AiRecommendationDocument> = {
+        _id: createId(),
+        familyId: family._id,
+        childId: child._id,
+        childAge,
+        locale,
+        provider: completion.provider,
+        model: completion.model,
+        lookbackDays,
+        summary: parsed.summary,
+        insights: parsed.insights,
+        actions: parsed.actions,
+        createdAt: now
+    }
+    await upsertAiRecommendation(stored)
+    logger.info("Ai.recommend", `Child ${child._id}`, `Model ${stored.model}`, `${stored.actions.length} actions`)
+    return stored
 }
 
 // Apply one recommended action to the child's configuration, sync devices and mark the action applied.
-export async function applyRecommendationAction(event: H3Event, context: AuthContext, child: Doc<ChildDocument>, actionId: string): Promise<{child: ChildSummary; state: AiRecommendationState}> {
+export async function applyRecommendationAction(event: H3Event, context: AuthContext, child: Doc<ChildDocument>, actionId: string): Promise<{child: ChildSummary; recommendation: AiRecommendationSummary}> {
+    assertAiAdvice(context.family)
     return serializeByKey(`ai-apply:${child._id}`, async () => {
         const recommendation = await getAiRecommendation(child._id)
-        if (!recommendation || recommendation.familyId !== context.family._id) {
+        if (!recommendation || recommendation.familyId !== context.family._id || !context.family.aiAdviceEnabled) {
             throw localizedError(404, "server.errors.aiRecommendationNotFound")
         }
         const index = recommendation.actions.findIndex((entry) => entry.id === actionId)
@@ -678,7 +600,7 @@ export async function applyRecommendationAction(event: H3Event, context: AuthCon
         // Idempotent: an action already applied returns the latest child and recommendation state.
         if (action.appliedAt) {
             const summary = await serializeChild(freshChild, context.family)
-            return {child: summary, state: serializeState(context.family, recommendation, true)}
+            return {child: summary, recommendation: serializeRecommendation(recommendation)}
         }
 
         if (action.change.type === "add_schedule") {
@@ -691,8 +613,8 @@ export async function applyRecommendationAction(event: H3Event, context: AuthCon
         const now = new Date()
         const updatedActions = recommendation.actions.map((entry, idx) => (idx === index ? {...entry, appliedAt: now.toISOString()} : entry))
         await updateAiRecommendationActions(recommendation._id, updatedActions)
-        const updatedDoc: Doc<AiRecommendationDocument> = {...recommendation, actions: updatedActions}
+        await clearAiAdvicePending(context.family._id)
         logger.info("Ai.applyAction", `Child ${child._id}`, `Action ${actionId}`, action.change.type)
-        return {child: updatedChild, state: serializeState(context.family, updatedDoc, true, now)}
+        return {child: updatedChild, recommendation: serializeRecommendation({...recommendation, actions: updatedActions})}
     })
 }

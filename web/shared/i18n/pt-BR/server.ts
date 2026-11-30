@@ -71,7 +71,7 @@ const server: Messages["server"] = {
         deviceTokenRequired: "Token do dispositivo obrigatório",
         deviceNotLinked: "O dispositivo não está vinculado",
         aiNotConfigured: "As recomendações de IA ainda não estão configuradas",
-        aiAgeRequired: "Defina a idade do filho nas configurações do filho para gerar recomendações",
+        aiAdviceRequiresPlan: "Os conselhos de IA exigem o plano Max",
         aiRequestFailed: "Não foi possível obter recomendações de IA agora, tente novamente mais tarde",
         aiInvalidResponse: "O provedor de IA retornou uma resposta inesperada, tente novamente",
         aiRecommendationNotFound: "Nenhuma recomendação de IA encontrada para este filho",
@@ -109,6 +109,10 @@ const server: Messages["server"] = {
         devicePaired: {title: "Dispositivo pareado", message: "{device} agora está protegido pelo Saidatela.", messageWithChild: "{device} foi vinculado a {child} e agora está protegido pelo Saidatela."},
         memberJoined: {title: "Responsável adicionado", message: "{name} entrou na sua família"},
         planChanged: {title: "Plano atualizado", message: "Sua família agora está no plano {plan}."},
+        aiAdviceDisabled: {
+            title: "Conselhos de IA desativados",
+            message: "Nenhum conselho foi aplicado nas últimas {weeks} semanas, por isso as recomendações para os filhos foram desativadas. Você pode ativá-las novamente nas configurações da conta."
+        },
         promoEnded: {
             title: "O {promo} gratuito terminou",
             message: "Sua família agora está no plano {plan}: só {children} e {devices} por filho continuam protegidos. Assine para proteger todos novamente.",

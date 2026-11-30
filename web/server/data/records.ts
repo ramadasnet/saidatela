@@ -1170,7 +1170,36 @@ export async function getAiRecommendation(childId: string): Promise<Doc<AiRecomm
     return row ? aiRecommendationFromRow(row) : null
 }
 
-// Store or replace the latest cached AI recommendation for a child.
+export async function listAiRecommendations(familyId: string): Promise<Doc<AiRecommendationDocument>[]> {
+    const result = await query<AiRecommendationRow>(`SELECT * FROM ai_recommendations WHERE family_id = ?`, [familyId])
+    return result.rows.map(aiRecommendationFromRow)
+}
+
+// Families that turned the weekly AI advice on.
+export async function listAiAdviceFamilyIds(): Promise<string[]> {
+    const result = await query<IdRow>(`SELECT id FROM families WHERE ai_advice_enabled = 1`)
+    return result.rows.map((row) => row.id)
+}
+
+// Turn the weekly AI advice on or off. Either way the stored advice is dropped and the inactivity period restarts.
+export async function setAiAdvice(familyId: string, enabled: boolean, now: Date): Promise<void> {
+    await batch([
+        {sql: `UPDATE families SET ai_advice_enabled = ?, ai_advice_pending_since = NULL, updated_at = ? WHERE id = ?`, params: [enabled ? 1 : 0, iso(now), familyId]},
+        {sql: `DELETE FROM ai_recommendations WHERE family_id = ?`, params: [familyId]}
+    ])
+}
+
+// Start the inactivity period at the first advice with suggested changes, unless it is already running.
+export async function markAiAdvicePending(familyId: string, since: Date): Promise<void> {
+    await execute(`UPDATE families SET ai_advice_pending_since = ? WHERE id = ? AND ai_advice_enabled = 1 AND ai_advice_pending_since IS NULL`, [iso(since), familyId])
+}
+
+// A parent acted on the advice: end the inactivity period.
+export async function clearAiAdvicePending(familyId: string): Promise<void> {
+    await execute(`UPDATE families SET ai_advice_pending_since = NULL WHERE id = ?`, [familyId])
+}
+
+// Store or replace the latest AI recommendation for a child.
 export async function upsertAiRecommendation(recommendation: Doc<AiRecommendationDocument>): Promise<void> {
     await execute(
         `INSERT INTO ai_recommendations (id, family_id, child_id, child_age, locale, provider, model, lookback_days, summary, insights, actions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

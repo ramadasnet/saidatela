@@ -1,10 +1,12 @@
 // Scheduled jobs, started by the Cloudflare cron Worker (web/cron) through POST /api/jobs.
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
+import {generateWeeklyAdvice} from "./ai-advice"
 import {expirePromo} from "./promo-expiry"
 
 // Every job by name. Its schedule is the `jobs.schedules.<name>` cron expression.
 const jobs: Record<string, () => Promise<unknown>> = {
+    aiAdvice: () => generateWeeklyAdvice(),
     promoExpiry: expirePromo
 }
 

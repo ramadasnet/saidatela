@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Dashboard overview: one card per child plus child registration.
+// Dashboard overview: one card per child, the weekly AI advices and child registration.
 import {Plus} from "lucide-vue-next"
 import type {MessageKey} from "~~/shared/i18n"
 import type {ChildSummary, FamilySummary} from "~~/shared/types/api"
@@ -69,6 +69,7 @@ onBeforeUnmount(() => clearInterval(timer))
         <div v-else class="grid grid-2">
             <ChildCard v-for="child in children.list" :key="child.id" :child="child" />
         </div>
+        <AiAdvices v-if="family?.aiAdvice.enabled && children.list.length" :schedule="family.aiAdvice" />
 
         <OverlayDialog v-if="adding" :title="t('dashboard.overview.addChildTitle')" @close="adding = false">
             <form class="stack" style="gap: 18px" @submit.prevent="addChild">

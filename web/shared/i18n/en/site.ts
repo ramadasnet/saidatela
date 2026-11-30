@@ -158,6 +158,7 @@ export default {
                 note: "iOS installs a DNS profile that must be enabled once in Settings. On macOS the DNS setting is enabled once in System Settings."
             },
             schedules: {name: "Schedules", description: "Allow only specific apps, or block everything, on given weekdays and hours."},
+            locationSchedules: {name: "Location-based schedules", description: "Devices are usable only inside a chosen area on given weekdays and hours. Available only on the Max plan."},
             location: {name: "Location requests", description: "Ask a device for its position and see it on the map.", note: "Windows and macOS require location services to be enabled."},
             autoLocation: {name: "Automatic location tracking", description: "Devices report their position by themselves when they move, unless privacy mode is on."},
             timeline: {name: "Activity timeline", description: "App installs, Wi-Fi networks, VPN connections, protection pauses, extra time.", note: "iOS cannot report installed apps."},
@@ -168,6 +169,11 @@ export default {
             },
             guardianCode: {name: "Offline guardian codes", description: "Pause protection with a code from the dashboard that changes every minute and is verified on the device, even without internet."},
             notifications: {name: "Child notifications", description: "15 and 5 minutes before the budget runs out or the device locks. Extra time received."},
+            aiAdvice: {
+                name: "AI advice",
+                description: "Weekly recommendations for each child, applied in one click. Optional, available only on the Max plan.",
+                note: "iOS cannot report installed apps, so its advice relies on screen time and activity."
+            },
             mcp: {name: "MCP server", description: "Control your child devices directly from ChatGPT, Claude, Grok Bot and other AI assistants."}
         }
     },
@@ -300,7 +306,9 @@ export default {
         vatNote: "Prices include VAT where applicable. You can manage or cancel your subscription at any time."
     },
     plans: {
-        autoLocation: "Automatic location tracking (Plus and Max)",
+        autoLocation: "Automatic location tracking",
+        locationSchedules: "Location-based schedules",
+        aiAdvice: "Weekly AI advice for each child",
         parents: {one: "{count} guardian account", other: "{count} linked guardian accounts"},
         children: {one: "{count} child", other: "{count} children"},
         devices: {one: "{count} device per child", other: "{count} devices per child"},

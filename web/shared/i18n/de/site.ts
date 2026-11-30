@@ -161,6 +161,7 @@ const site: Messages["site"] = {
                 note: "iOS installiert ein DNS-Profil, das einmalig in den Einstellungen aktiviert werden muss. Unter macOS wird die DNS-Einstellung einmalig in den Systemeinstellungen aktiviert."
             },
             schedules: {name: "Zeitpläne", description: "Nur bestimmte Apps erlauben oder alles sperren – an festgelegten Wochentagen und Uhrzeiten."},
+            locationSchedules: {name: "Standortbasierte Zeitpläne", description: "Geräte sind an festgelegten Wochentagen und Uhrzeiten nur im gewählten Bereich nutzbar. Nur im Max-Tarif verfügbar."},
             location: {name: "Standortabfragen", description: "Frag ein Gerät nach seinem Standort und sieh ihn auf der Karte.", note: "Unter Windows und macOS müssen die Standortdienste aktiviert sein."},
             autoLocation: {name: "Automatische Standortverfolgung", description: "Geräte melden ihren Standort von selbst, wenn sie sich bewegen, außer der Privatsphäre-Modus ist aktiv."},
             timeline: {name: "Aktivitätsverlauf", description: "App-Installationen, WLAN-Netze, VPN-Verbindungen, Schutzpausen, Extrazeit.", note: "iOS kann installierte Apps nicht melden."},
@@ -171,6 +172,11 @@ const site: Messages["site"] = {
             },
             guardianCode: {name: "Offline-Freigabecodes", description: "Pausiere den Schutz mit einem Code aus dem Dashboard, der sich jede Minute ändert und auf dem Gerät geprüft wird, auch ohne Internet."},
             notifications: {name: "Hinweise für Kinder", description: "15 und 5 Minuten bevor das Budget aufgebraucht ist oder das Gerät sperrt. Erhaltene Extrazeit."},
+            aiAdvice: {
+                name: "KI-Ratschläge",
+                description: "Wöchentliche Empfehlungen für jedes Kind, mit einem Klick anwendbar. Optional, nur im Max-Tarif verfügbar.",
+                note: "iOS kann installierte Apps nicht melden, daher stützen sich die Ratschläge dort auf Bildschirmzeit und Ereignisse."
+            },
             mcp: {name: "MCP-Server", description: "Steuere die Geräte deiner Kinder direkt über ChatGPT, Claude, Grok Bot und andere KI-Assistenten."}
         }
     },
@@ -306,7 +312,9 @@ const site: Messages["site"] = {
         vatNote: "Preise inkl. MwSt., sofern anfallend. Du kannst dein Abo jederzeit verwalten oder kündigen."
     },
     plans: {
-        autoLocation: "Automatische Standortverfolgung (Plus und Max)",
+        autoLocation: "Automatische Standortverfolgung",
+        locationSchedules: "Standortbasierte Zeitpläne",
+        aiAdvice: "Wöchentliche KI-Ratschläge für jedes Kind",
         parents: {one: "{count} Konto für Erziehungsberechtigte", other: "{count} verknüpfte Konten für Erziehungsberechtigte"},
         children: {one: "{count} Kind", other: "{count} Kinder"},
         devices: {one: "{count} Gerät pro Kind", other: "{count} Geräte pro Kind"},

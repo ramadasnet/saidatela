@@ -161,6 +161,7 @@ const site: Messages["site"] = {
                 note: "No iOS é instalado um perfil de DNS que precisa ser ativado uma vez nos Ajustes. No macOS, a configuração de DNS é ativada uma vez nos Ajustes do Sistema."
             },
             schedules: {name: "Agendas", description: "Permita só alguns apps, ou bloqueie tudo, em dias da semana e horários definidos."},
+            locationSchedules: {name: "Horários por localização", description: "Os dispositivos só podem ser usados dentro de uma área escolhida, em dias da semana e horários definidos. Disponível somente no plano Max."},
             location: {name: "Pedidos de localização", description: "Peça a localização de um dispositivo e veja no mapa.", note: "No Windows e no macOS, os serviços de localização precisam estar ativados."},
             autoLocation: {name: "Localização automática", description: "Os dispositivos informam a localização sozinhos quando se movem, a menos que o modo privacidade esteja ativado."},
             timeline: {name: "Linha do tempo de atividades", description: "Instalações de apps, redes Wi-Fi, conexões VPN, pausas na proteção, tempo extra.", note: "O iOS não informa os apps instalados."},
@@ -171,6 +172,11 @@ const site: Messages["site"] = {
             },
             guardianCode: {name: "Códigos do responsável offline", description: "Pause a proteção com um código do painel que muda a cada minuto e é verificado no próprio dispositivo, mesmo sem internet."},
             notifications: {name: "Notificações para a criança", description: "15 e 5 minutos antes de o tempo acabar ou de o dispositivo bloquear. Aviso de tempo extra recebido."},
+            aiAdvice: {
+                name: "Conselhos de IA",
+                description: "Recomendações semanais para cada criança, aplicadas com um clique. Opcional, disponível somente no plano Max.",
+                note: "O iOS não informa os apps instalados, então os conselhos se baseiam no tempo de tela e nas atividades."
+            },
             mcp: {name: "Servidor MCP", description: "Controle os dispositivos dos seus filhos diretamente pelo ChatGPT, Claude, Grok Bot e outros assistentes de IA."}
         }
     },
@@ -303,7 +309,9 @@ const site: Messages["site"] = {
         vatNote: "Os preços incluem impostos quando aplicável. Você pode gerenciar ou cancelar sua assinatura a qualquer momento."
     },
     plans: {
-        autoLocation: "Localização automática (Plus e Max)",
+        autoLocation: "Localização automática",
+        locationSchedules: "Horários por localização",
+        aiAdvice: "Conselhos semanais de IA para cada criança",
         parents: {one: "{count} conta de responsável", other: "{count} contas de responsáveis vinculadas"},
         children: {one: "{count} criança", other: "{count} crianças"},
         devices: {one: "{count} dispositivo por criança", other: "{count} dispositivos por criança"},

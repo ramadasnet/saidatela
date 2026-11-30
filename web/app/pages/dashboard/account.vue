@@ -1,13 +1,14 @@
 <script setup lang="ts">
-// Account preferences and the list of MCP clients approved on the consent page.
+// Account preferences, the family's AI advice toggle and the list of MCP clients approved on the consent page.
 import {defaultMeasurementSystem} from "~~/shared/measurement"
-import type {AccountSummary, McpConnectionSummary} from "~~/shared/types/api"
+import type {AccountSummary, FamilySummary, McpConnectionSummary} from "~~/shared/types/api"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
 const {t, dateTime, timeAgo} = useI18n()
 useSeoMeta({title: () => t("dashboard.account.title")})
 
 const {data: account} = await useFetch<AccountSummary>("/api/account")
+const {data: family} = await useFetch<FamilySummary>("/api/family")
 const measurementSystem = ref(account.value?.measurementSystem ?? defaultMeasurementSystem)
 const auth = useAuthStore()
 const {busy, error, success, run} = useApiAction()
@@ -29,6 +30,14 @@ async function saveMeasurementSystem() {
         syncSessionUnits(updated)
     }
     measurementSystem.value = account.value?.measurementSystem ?? defaultMeasurementSystem
+}
+
+// Turn the AI advice of the whole family on or off.
+async function setAiAdvice(enabled: boolean) {
+    const updated = await run(() => $fetch<FamilySummary>("/api/family", {method: "PATCH", body: {aiAdvice: enabled}}), t(enabled ? "dashboard.account.aiAdviceOn" : "dashboard.account.aiAdviceOff"))
+    if (updated) {
+        family.value = updated
+    }
 }
 
 // Turn support access on (after confirmation, also to extend) or off; the API answers with the updated account.
@@ -65,43 +74,67 @@ async function revoke(connection: McpConnectionSummary) {
         <p v-if="error" class="alert alert-error" role="alert" style="margin-bottom: 20px">{{ error }}</p>
         <p v-if="success" class="alert alert-success" role="status" style="margin-bottom: 20px">{{ success }}</p>
 
-        <div class="card" style="margin-bottom: 20px">
-            <div class="card-header">
-                <h3>{{ t("common.language") }}</h3>
+        <div class="grid grid-2" style="margin-bottom: 16px">
+            <div class="card">
+                <div class="card-header">
+                    <h3>{{ t("common.language") }}</h3>
+                </div>
+                <div class="row spread">
+                    <p class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.languageHelp") }}</p>
+                    <LanguageSelect />
+                </div>
             </div>
-            <div class="row spread">
-                <p class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.languageHelp") }}</p>
-                <LanguageSelect />
+
+            <div class="card">
+                <div class="card-header">
+                    <h3>
+                        <label for="measurement-units">{{ t("dashboard.account.units") }}</label>
+                    </h3>
+                </div>
+                <div class="row spread">
+                    <p id="measurement-units-help" class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.unitsHelp") }}</p>
+                    <select id="measurement-units" v-model="measurementSystem" class="select compact" aria-describedby="measurement-units-help" :disabled="busy" @change="saveMeasurementSystem">
+                        <option value="metric">{{ t("dashboard.account.unitsMetric") }}</option>
+                        <option value="imperial">{{ t("dashboard.account.unitsImperial") }}</option>
+                    </select>
+                </div>
             </div>
         </div>
 
-        <div class="card" style="margin-bottom: 20px">
-            <div class="card-header">
-                <h3>
-                    <label for="measurement-units">{{ t("dashboard.account.units") }}</label>
-                </h3>
+        <div class="grid grid-2" style="margin-bottom: 16px">
+            <div v-if="family" class="card">
+                <div class="card-header">
+                    <h3>{{ t("dashboard.account.aiAdvice") }}</h3>
+                    <button
+                        class="switch"
+                        :class="{on: family.aiAdvice.enabled}"
+                        type="button"
+                        role="switch"
+                        :aria-checked="family.aiAdvice.enabled"
+                        :aria-label="t('dashboard.account.aiAdvice')"
+                        :disabled="busy || !family.limits.aiAdvice"
+                        @click="setAiAdvice(!family.aiAdvice.enabled)"
+                    />
+                </div>
+                <p class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.aiAdviceHelp") }}</p>
+                <p v-if="!family.limits.aiAdvice" class="alert alert-warn" style="margin-top: 14px">
+                    {{ t("dashboard.account.aiAdviceRequiresMax") }} <NuxtLink to="/pricing?highlight=max">{{ t("dashboard.account.aiAdviceUpgrade") }}</NuxtLink>
+                </p>
             </div>
-            <div class="row spread">
-                <p id="measurement-units-help" class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.unitsHelp") }}</p>
-                <select id="measurement-units" v-model="measurementSystem" class="select compact" aria-describedby="measurement-units-help" :disabled="busy" @change="saveMeasurementSystem">
-                    <option value="metric">{{ t("dashboard.account.unitsMetric") }}</option>
-                    <option value="imperial">{{ t("dashboard.account.unitsImperial") }}</option>
-                </select>
-            </div>
-        </div>
 
-        <div class="card" style="margin-bottom: 20px">
-            <div class="card-header">
-                <h3>{{ t("dashboard.account.supportTitle") }}</h3>
-            </div>
-            <p class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.supportHelp", {days: account.supportAccessDays}) }}</p>
-            <div class="row spread" style="margin-top: 14px">
-                <strong>{{ account.supportAccess ? t("dashboard.account.supportOn", {date: dateTime(account.supportAccess.expiresAt)}) : t("dashboard.account.supportOff") }}</strong>
-                <div class="row">
-                    <button v-if="account.supportAccess" class="button" type="button" :disabled="busy" @click="setSupportAccess(true)">{{ t("dashboard.account.supportExtend") }}</button>
-                    <button class="button" :class="{'button-primary': !account.supportAccess}" type="button" :disabled="busy" @click="setSupportAccess(!account.supportAccess)">
-                        {{ account.supportAccess ? t("dashboard.account.supportRevoke") : t("dashboard.account.supportAllow") }}
-                    </button>
+            <div class="card">
+                <div class="card-header">
+                    <h3>{{ t("dashboard.account.supportTitle") }}</h3>
+                </div>
+                <p class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.supportHelp", {days: account.supportAccessDays}) }}</p>
+                <div class="row spread" style="margin-top: 14px">
+                    <strong>{{ account.supportAccess ? t("dashboard.account.supportOn", {date: dateTime(account.supportAccess.expiresAt)}) : t("dashboard.account.supportOff") }}</strong>
+                    <div class="row">
+                        <button v-if="account.supportAccess" class="button" type="button" :disabled="busy" @click="setSupportAccess(true)">{{ t("dashboard.account.supportExtend") }}</button>
+                        <button class="button" :class="{'button-primary': !account.supportAccess}" type="button" :disabled="busy" @click="setSupportAccess(!account.supportAccess)">
+                            {{ account.supportAccess ? t("dashboard.account.supportRevoke") : t("dashboard.account.supportAllow") }}
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
