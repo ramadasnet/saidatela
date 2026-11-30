@@ -146,6 +146,8 @@ export interface FamilyRow {
     promo_ends_at: string | null
     promo_expired_at: string | null
     promo_expiry_claimed_at: string | null
+    ai_advice_enabled: number
+    ai_advice_pending_since: string | null
     created_at: string
     updated_at: string
 }
@@ -186,6 +188,13 @@ export function familyFromRow(row: FamilyRow): Doc<FamilyDocument> {
     const promoExpiredAt = dateOrUndefined(row.promo_expired_at)
     if (promoExpiredAt) {
         family.promoExpiredAt = promoExpiredAt
+    }
+    if (row.ai_advice_enabled) {
+        family.aiAdviceEnabled = true
+    }
+    const aiAdvicePendingSince = dateOrUndefined(row.ai_advice_pending_since)
+    if (aiAdvicePendingSince) {
+        family.aiAdvicePendingSince = aiAdvicePendingSince
     }
     return family
 }

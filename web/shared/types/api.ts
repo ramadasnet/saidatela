@@ -47,7 +47,9 @@ export interface PlanLimits {
     children: number
     devicesPerChild: number
     customSchedules: boolean
+    locationSchedules: boolean
     autoLocation: boolean
+    aiAdvice: boolean
     mcp: boolean
     priceEur: number
 }
@@ -85,6 +87,8 @@ export interface FamilySummary {
     planPeriodEnd?: string
     // Set while the plan is granted for free by the promo, until this instant.
     promoEndsAt?: string
+    // Weekly AI advice: whether it is on (and included in the plan), and when it is generated.
+    aiAdvice: {enabled: boolean; weekday: Weekday; time: string}
     members: FamilyMember[]
     invites: FamilyInvite[]
     // unprotectedDevices counts paired devices outside the plan's children/devices-per-child coverage.
@@ -133,31 +137,14 @@ export interface ChildSummary {
     updatedAt: string
 }
 
-// Serialized AI recommendation returned to the guardian dashboard.
+// Latest weekly AI recommendation of a child, shown on the dashboard overview.
 export interface AiRecommendationSummary {
     id: string
     childId: string
-    childAge: number
-    locale: Locale
-    model: string
-    lookbackDays: number
     summary: string
     insights: string[]
     actions: AiRecommendationAction[]
     createdAt: string
-    nextRefreshAt: string
-    cached: boolean
-}
-
-// Current AI recommendation status for one child, including cache window and configuration state.
-export interface AiRecommendationState {
-    configured: boolean
-    lookbackDays: number
-    cacheHours: number
-    isPaid: boolean
-    canRefresh: boolean
-    nextRefreshAt: string | null
-    recommendation: AiRecommendationSummary | null
 }
 
 export interface TimelineEvent {

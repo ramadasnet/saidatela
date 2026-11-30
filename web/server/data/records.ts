@@ -1170,10 +1170,39 @@ export async function getAiRecommendation(childId: string): Promise<Doc<AiRecomm
     return row ? aiRecommendationFromRow(row) : null
 }
 
-// Store or replace the latest cached AI recommendation for a child.
+export async function listAiRecommendations(familyId: string): Promise<Doc<AiRecommendationDocument>[]> {
+    const result = await query<AiRecommendationRow>(`SELECT * FROM ai_recommendations WHERE family_id = ?`, [familyId])
+    return result.rows.map(aiRecommendationFromRow)
+}
+
+// Families that turned the weekly AI advice on.
+export async function listAiAdviceFamilyIds(): Promise<string[]> {
+    const result = await query<IdRow>(`SELECT id FROM families WHERE ai_advice_enabled = 1`)
+    return result.rows.map((row) => row.id)
+}
+
+// Turn the weekly AI advice on or off. Either way the stored advice is dropped and the inactivity period restarts.
+export async function setAiAdvice(familyId: string, enabled: boolean, now: Date): Promise<void> {
+    // Remote writes are not atomic: deleting first keeps a failure retryable, deleting last covers advice stored in between.
+    const purge = {sql: `DELETE FROM ai_recommendations WHERE family_id = ?`, params: [familyId]}
+    await batch([purge, {sql: `UPDATE families SET ai_advice_enabled = ?, ai_advice_pending_since = NULL, updated_at = ? WHERE id = ?`, params: [enabled ? 1 : 0, iso(now), familyId]}, purge])
+}
+
+// Start the inactivity period at the first advice with suggested changes, unless it is already running.
+export async function markAiAdvicePending(familyId: string, since: Date): Promise<void> {
+    await execute(`UPDATE families SET ai_advice_pending_since = ? WHERE id = ? AND ai_advice_enabled = 1 AND ai_advice_pending_since IS NULL`, [iso(since), familyId])
+}
+
+// A parent acted on the advice: end the inactivity period.
+export async function clearAiAdvicePending(familyId: string): Promise<void> {
+    await execute(`UPDATE families SET ai_advice_pending_since = NULL WHERE id = ?`, [familyId])
+}
+
+// Store or replace the latest AI recommendation for a child. Nothing is stored if the family turned the advice off meanwhile.
 export async function upsertAiRecommendation(recommendation: Doc<AiRecommendationDocument>): Promise<void> {
     await execute(
-        `INSERT INTO ai_recommendations (id, family_id, child_id, child_age, locale, provider, model, lookback_days, summary, insights, actions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO ai_recommendations (id, family_id, child_id, child_age, locale, provider, model, lookback_days, summary, insights, actions, created_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM families WHERE id = ? AND ai_advice_enabled = 1)
          ON CONFLICT (child_id) DO UPDATE SET id = excluded.id, child_age = excluded.child_age, locale = excluded.locale, provider = excluded.provider, model = excluded.model, lookback_days = excluded.lookback_days, summary = excluded.summary, insights = excluded.insights, actions = excluded.actions, created_at = excluded.created_at`,
         [
             recommendation._id,
@@ -1187,7 +1216,8 @@ export async function upsertAiRecommendation(recommendation: Doc<AiRecommendatio
             recommendation.summary,
             jsonText(recommendation.insights),
             jsonText(recommendation.actions),
-            iso(recommendation.createdAt)
+            iso(recommendation.createdAt),
+            recommendation.familyId
         ]
     )
 }

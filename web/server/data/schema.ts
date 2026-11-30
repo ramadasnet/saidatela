@@ -19,6 +19,8 @@ export const schemaStatements = [
         promo_ends_at TEXT,
         promo_expired_at TEXT,
         promo_expiry_claimed_at TEXT,
+        ai_advice_enabled INTEGER NOT NULL DEFAULT 0,
+        ai_advice_pending_since TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     )`,
@@ -273,7 +275,7 @@ export const schemaStatements = [
     )`,
     `CREATE UNIQUE INDEX IF NOT EXISTS mcp_connections_user_client ON mcp_connections (user_id, client_id)`,
     `CREATE INDEX IF NOT EXISTS mcp_connections_refresh ON mcp_connections (previous_refresh_token_hash)`,
-    // Cached AI recommendations for a child (one latest row per child, enforced by child_id UNIQUE).
+    // Weekly AI recommendations for a child (one latest row per child, enforced by child_id UNIQUE).
     `CREATE TABLE IF NOT EXISTS ai_recommendations (
         id TEXT PRIMARY KEY,
         family_id TEXT NOT NULL,
@@ -287,7 +289,8 @@ export const schemaStatements = [
         insights TEXT NOT NULL,
         actions TEXT NOT NULL,
         created_at TEXT NOT NULL
-    )`
+    )`,
+    `CREATE INDEX IF NOT EXISTS ai_recommendations_family ON ai_recommendations (family_id)`
 ]
 
 // Columns added after a table was first created. CREATE TABLE IF NOT EXISTS skips existing tables, so these are added when missing.
@@ -298,6 +301,8 @@ export const addedColumns = [
     {table: "families", column: "promo_expired_at", definition: "TEXT"},
     {table: "families", column: "promo_expiry_claimed_at", definition: "TEXT"},
     {table: "families", column: "creem_replaced_subscription_id", definition: "TEXT"},
+    {table: "families", column: "ai_advice_enabled", definition: "INTEGER NOT NULL DEFAULT 0"},
+    {table: "families", column: "ai_advice_pending_since", definition: "TEXT"},
     {table: "login_tokens", column: "timezone", definition: "TEXT"},
     {table: "oauth_transactions", column: "timezone", definition: "TEXT"},
     {table: "notifications", column: "i18n", definition: "TEXT"}

@@ -52,7 +52,18 @@ export function effectivePlan(family: PlanSubject, now = new Date()): PlanId {
 // Public limits payload for one plan, with the live Creem price when it was loaded.
 function limitsForPlan(id: PlanId): PlanLimits {
     const plan = getSettings().plans[id]
-    return {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, autoLocation: plan.autoLocation, mcp: plan.mcp, priceEur: planPriceEur(id, plan.priceEur)}
+    return {
+        name: plan.name,
+        parents: plan.parents,
+        children: plan.children,
+        devicesPerChild: plan.devicesPerChild,
+        customSchedules: plan.customSchedules,
+        locationSchedules: plan.locationSchedules,
+        autoLocation: plan.autoLocation,
+        aiAdvice: plan.aiAdvice,
+        mcp: plan.mcp,
+        priceEur: planPriceEur(id, plan.priceEur)
+    }
 }
 
 // Public limits payload for a family.
@@ -96,14 +107,28 @@ export function schedulesForPlan<T>(family: PlanSubject, schedules: T[]): T[] {
     return planLimits(family).customSchedules ? schedules : []
 }
 
+// Fail when the plan does not include location schedules.
 export function assertLocationSchedules(family: PlanSubject): void {
-    if (effectivePlan(family) !== "max") {
+    if (!planLimits(family).locationSchedules) {
         throw localizedError(403, "server.errors.locationSchedulesRequirePlan")
     }
 }
 
+// Location schedules a device enforces: none on other platforms or plans without them.
 export function locationSchedulesForDevice(family: PlanSubject, platform: Platform, schedules: LocationSchedule[]): LocationSchedule[] {
-    return (platform === "android" || platform === "ios") && effectivePlan(family) === "max" ? schedules : []
+    return (platform === "android" || platform === "ios") && planLimits(family).locationSchedules ? schedules : []
+}
+
+// Fail when the plan does not include AI advice.
+export function assertAiAdvice(family: PlanSubject): void {
+    if (!planLimits(family).aiAdvice) {
+        throw localizedError(403, "server.errors.aiAdviceRequiresPlan")
+    }
+}
+
+// Whether the family turned AI advice on and its plan includes it.
+export function isAiAdviceActive(family: PlanSubject & Pick<FamilyDocument, "aiAdviceEnabled">): boolean {
+    return Boolean(family.aiAdviceEnabled) && planLimits(family).aiAdvice
 }
 
 // Whether the plan covers a device: the first `devicesPerChild` paired devices of each of the first

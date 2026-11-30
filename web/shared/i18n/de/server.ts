@@ -71,7 +71,7 @@ const server: Messages["server"] = {
         deviceTokenRequired: "Geräte-Token erforderlich",
         deviceNotLinked: "Das Gerät ist nicht verknüpft",
         aiNotConfigured: "KI-Empfehlungen sind noch nicht eingerichtet",
-        aiAgeRequired: "Lege das Alter des Kindes in den Kindereinstellungen fest, um Empfehlungen zu erstellen",
+        aiAdviceRequiresPlan: "KI-Ratschläge erfordern den Max-Tarif",
         aiRequestFailed: "KI-Empfehlungen konnten gerade nicht abgerufen werden, bitte versuche es später erneut",
         aiInvalidResponse: "Der KI-Anbieter hat eine unerwartete Antwort geliefert, bitte versuche es erneut",
         aiRecommendationNotFound: "Keine KI-Empfehlung für dieses Kind gefunden",
@@ -109,6 +109,10 @@ const server: Messages["server"] = {
         devicePaired: {title: "Gerät gekoppelt", message: "{device} ist jetzt durch Saidatela geschützt.", messageWithChild: "{device} wurde {child} zugeordnet und ist jetzt durch Saidatela geschützt."},
         memberJoined: {title: "Erziehungsberechtigte Person beigetreten", message: "{name} ist deiner Familie beigetreten"},
         planChanged: {title: "Tarif aktualisiert", message: "Deine Familie nutzt jetzt den {plan}-Tarif."},
+        aiAdviceDisabled: {
+            title: "KI-Ratschläge deaktiviert",
+            message: "In den letzten {weeks} Wochen wurde kein Ratschlag angewendet, daher wurden die Empfehlungen für die Kinder deaktiviert. Du kannst sie in den Kontoeinstellungen wieder aktivieren."
+        },
         promoEnded: {
             title: "Kostenloses {promo} beendet",
             message: "Deine Familie nutzt jetzt den {plan}-Tarif: Nur {children} und {devices} pro Kind bleiben geschützt. Schließe ein Abo ab, um wieder alle zu schützen.",

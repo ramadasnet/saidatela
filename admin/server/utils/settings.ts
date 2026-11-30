@@ -36,7 +36,9 @@ const planFields = (plan: "free" | "plus" | "max"): FieldDefinition[] => [
     {key: `plans.${plan}.children`, label: "Children", type: "number"},
     {key: `plans.${plan}.devicesPerChild`, label: "Devices per child", type: "number"},
     {key: `plans.${plan}.customSchedules`, label: "Custom schedules", type: "boolean"},
+    {key: `plans.${plan}.locationSchedules`, label: "Location schedules", type: "boolean"},
     {key: `plans.${plan}.autoLocation`, label: "Automatic location", type: "boolean"},
+    {key: `plans.${plan}.aiAdvice`, label: "AI advice", type: "boolean"},
     {key: `plans.${plan}.mcp`, label: "MCP access", type: "boolean"},
     ...(plan === "free" ? [] : [{key: `plans.${plan}.creemProductId`, label: "Creem product ID", hint: "prod_..."}])
 ]
@@ -108,8 +110,9 @@ const groups: GroupDefinition[] = [
             {key: "ai.apiKey", label: "API key", secret: true},
             {key: "ai.model", label: "Model"},
             {key: "ai.lookbackDays", label: "Lookback (days)", type: "number"},
-            {key: "ai.paidCacheHours", label: "Cache, paid plans (hours)", type: "number"},
-            {key: "ai.freeCacheHours", label: "Cache, Free plan (hours)", type: "number"},
+            {key: "ai.adviceWeekday", label: "Advice weekday", type: "select", options: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]},
+            {key: "ai.adviceTime", label: "Advice time", hint: "HH:MM up to 23:00, in the family timezone"},
+            {key: "ai.adviceInactiveWeeks", label: "Turn off after inactivity (weeks)", type: "number"},
             {key: "ai.timeoutMs", label: "Timeout (ms)", type: "number"}
         ]
     },
@@ -163,6 +166,7 @@ const groups: GroupDefinition[] = [
         fields: [
             {key: "jobs.secret", label: "Jobs bearer token", secret: true, hint: "Shared with the cron Worker: run make cron-deploy after changing it"},
             {key: "jobs.schedules.promoExpiry", label: "promoExpiry schedule", hint: "Cron expression (UTC); empty disables. Run make cron-deploy after changing it"},
+            {key: "jobs.schedules.aiAdvice", label: "aiAdvice schedule", hint: "Cron expression (UTC), hourly so every family timezone gets its advice on time; empty disables. Run make cron-deploy after changing it"},
             {key: "rateLimit.enabled", label: "Rate limiting", type: "boolean"},
             {key: "logging.level", label: "Log level", type: "select", options: ["debug", "info", "warn", "error"]},
             {key: "admin.sessionHours", label: "Admin session (hours)", type: "number"},

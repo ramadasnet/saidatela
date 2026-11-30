@@ -16,7 +16,7 @@ type RowId = keyof Messages["site"]["features"]["rows"]
 
 // Platform support per feature; `note` marks rows with a platform caveat in the dictionary, `plan` the
 // plan setting that enables the feature (every plan has it otherwise).
-const rows: {id: RowId; android: Support; ios: Support; windows: Support; macos: Support; note?: boolean; plan?: "customSchedules" | "autoLocation" | "mcp"}[] = [
+const rows: {id: RowId; android: Support; ios: Support; windows: Support; macos: Support; note?: boolean; plan?: "customSchedules" | "locationSchedules" | "autoLocation" | "aiAdvice" | "mcp"}[] = [
     {id: "budget", android: "yes", ios: "yes", windows: "yes", macos: "yes", note: true},
     {id: "extraTime", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
     {id: "hours", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
@@ -26,12 +26,14 @@ const rows: {id: RowId; android: Support; ios: Support; windows: Support; macos:
     {id: "blockStore", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
     {id: "nextdns", android: "yes", ios: "partial", windows: "yes", macos: "partial", note: true},
     {id: "schedules", android: "yes", ios: "yes", windows: "yes", macos: "yes", plan: "customSchedules"},
+    {id: "locationSchedules", android: "yes", ios: "yes", windows: "no", macos: "no", plan: "locationSchedules"},
     {id: "location", android: "yes", ios: "yes", windows: "yes", macos: "yes", note: true},
     {id: "autoLocation", android: "yes", ios: "yes", windows: "yes", macos: "yes", plan: "autoLocation"},
     {id: "timeline", android: "yes", ios: "partial", windows: "yes", macos: "yes", note: true},
     {id: "tamper", android: "yes", ios: "partial", windows: "partial", macos: "partial", note: true},
     {id: "guardianCode", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
     {id: "notifications", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
+    {id: "aiAdvice", android: "yes", ios: "partial", windows: "yes", macos: "yes", note: true, plan: "aiAdvice"},
     {id: "mcp", android: "yes", ios: "yes", windows: "yes", macos: "yes", plan: "mcp"}
 ]
 const plans = config.public.plans as Record<PlanId, PlanLimits>

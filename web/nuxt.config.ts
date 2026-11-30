@@ -9,7 +9,18 @@ const appHost = new URL(settings.app.url).hostname
 const publicPlans = Object.fromEntries(
     Object.entries(settings.plans).map(([id, plan]) => [
         id,
-        {name: plan.name, parents: plan.parents, children: plan.children, devicesPerChild: plan.devicesPerChild, customSchedules: plan.customSchedules, autoLocation: plan.autoLocation, mcp: plan.mcp, priceEur: plan.priceEur}
+        {
+            name: plan.name,
+            parents: plan.parents,
+            children: plan.children,
+            devicesPerChild: plan.devicesPerChild,
+            customSchedules: plan.customSchedules,
+            locationSchedules: plan.locationSchedules,
+            autoLocation: plan.autoLocation,
+            aiAdvice: plan.aiAdvice,
+            mcp: plan.mcp,
+            priceEur: plan.priceEur
+        }
     ])
 )
 

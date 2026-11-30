@@ -28,7 +28,7 @@ export type EventType =
     | "app_blocked"
     | "apps_allowed"
     | "bonus_used"
-export type NotificationType = "protection_paused" | "bonus_used" | "protection_tampered" | "device_paired" | "plan_changed" | "member_joined" | "time_requested" | "time_request_decided"
+export type NotificationType = "protection_paused" | "bonus_used" | "protection_tampered" | "device_paired" | "plan_changed" | "member_joined" | "time_requested" | "time_request_decided" | "ai_advice_disabled"
 export type TimeRequestStatus = "pending" | "approved" | "denied" | "expired"
 
 export const devicePermissions = ["usage_access", "accessibility", "overlay", "device_admin", "notifications", "location", "background_location", "battery", "vpn", "screen_time", "next_dns", "background_service", "standard_account"] as const
@@ -171,6 +171,10 @@ export interface FamilyDocument {
     promoEndsAt?: Date
     // End of the free promo already processed for this family by the promoExpiry job.
     promoExpiredAt?: Date
+    // Parents opted in to the weekly AI advice for the children.
+    aiAdviceEnabled?: boolean
+    // First advice with suggested changes since a parent last applied one. Unset while nothing is ignored.
+    aiAdvicePendingSince?: Date
     createdAt: Date
     updatedAt: Date
 }
@@ -295,7 +299,7 @@ export interface AiRecommendationAction {
     appliedAt?: string
 }
 
-// Cached AI advice and one-click actions generated for one child.
+// Latest weekly AI advice and one-click actions generated for one child.
 export interface AiRecommendationDocument {
     _id?: string
     familyId: string

@@ -29,7 +29,9 @@ const planSchema = z.object({
     children: int.min(1),
     devicesPerChild: int.min(1),
     customSchedules: bool,
+    locationSchedules: bool.default(false),
     autoLocation: bool.default(false),
+    aiAdvice: bool.default(false),
     mcp: bool,
     priceEur: z.coerce.number().min(0),
     creemProductId: str.default("")
@@ -73,8 +75,10 @@ export const settingsSchema = z.object({
             apiKey: str,
             model: str,
             lookbackDays: int.min(1).max(365),
-            paidCacheHours: int.min(1),
-            freeCacheHours: int.min(1),
+            // Weekly advice: family-local weekday and time, and the weeks of inactivity that turn it off.
+            adviceWeekday: z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]),
+            adviceTime: clock,
+            adviceInactiveWeeks: int.min(1),
             timeoutMs: int.min(1000).max(120000)
         })
         .transform((ai) => ({...ai, model: ai.model.trim() || (new URL(ai.baseUrl).hostname === "openrouter.ai" ? "openrouter/free" : "")})),

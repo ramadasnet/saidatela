@@ -1,18 +1,21 @@
-// AI recommendations: cache enforcement (24h paid / 7d free), mandatory age, sanitization and one-click apply.
+// AI recommendations: opt-in, Max plan and weekly schedule enforcement, inactivity, sanitization and one-click apply.
 import {afterAll, beforeAll, describe, expect, test} from "bun:test"
 import {mkdtempSync, rmSync} from "node:fs"
 import {tmpdir} from "node:os"
 import path from "node:path"
 import type {H3Event} from "h3"
 import {createId} from "../server/data/ids"
-import {insertChild, insertDevice, insertEvents, insertFamily, insertUsageDay, insertUser, upsertAppUsage} from "../server/data/records"
-import {closeDatabase} from "../server/data/sql"
+import {getAiRecommendation, getFamily, insertChild, insertDevice, insertEvents, insertFamily, insertUsageDay, insertUser, listNotifications, setAiAdvice, updateFamily, upsertAppUsage} from "../server/data/records"
+import {closeDatabase, execute} from "../server/data/sql"
 import {defaultChildConfig} from "../shared/screen-time"
 import type {ChildDocument, Doc, FamilyDocument, UserDocument} from "../shared/types/domain"
 
 ;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string; message?: string}) => Object.assign(new Error(options.message ?? options.statusMessage), options)
 
-const {actionToConfigPatch, applyRecommendationAction, cacheHoursForFamily, getChildRecommendationState, parseRecommendationResponse, requestChatCompletion, triggerChildRecommendation} = await import("../server/domain/ai/recommendations")
+const {actionToConfigPatch, applyRecommendationAction, generateChildRecommendation, listFamilyRecommendations, parseRecommendationResponse, requestChatCompletion} = await import("../server/domain/ai/recommendations")
+const {applyConfigPatch} = await import("../server/domain/children/config")
+const {updateFamilyDetails} = await import("../server/domain/family/manage")
+const {generateWeeklyAdvice} = await import("../server/domain/jobs/ai-advice")
 const {getSettings, resetSettings} = await import("../server/utils/settings")
 
 const dir = mkdtempSync(path.join(tmpdir(), "saidatela-ai-"))
@@ -135,29 +138,134 @@ async function seedFamilyAndChild(plan: "free" | "plus" | "max", subscriptionSta
 }
 
 describe("AI recommendations", () => {
-    test("cache durations are 24h for paid accounts and 168h (1 week) for free accounts", () => {
-        expect(cacheHoursForFamily({plan: "free"})).toBe(168)
-        expect(cacheHoursForFamily({plan: "plus", creemSubscriptionStatus: "active"})).toBe(24)
-        expect(cacheHoursForFamily({plan: "max", creemSubscriptionStatus: "active"})).toBe(24)
-    })
-
-    test("requires child age before generating recommendations", async () => {
-        const {context, child} = await seedFamilyAndChild("plus", "active")
-        let caught: {statusCode?: number} | undefined
-        try {
-            await triggerChildRecommendation(context, child)
-        } catch (error) {
-            caught = error as {statusCode?: number}
+    // Fake provider answering with one suggested change, counting the calls.
+    function adviceProvider() {
+        const provider = {
+            calls: 0,
+            fetch: async () => {
+                provider.calls++
+                const actions = [{title: "Block app store", reason: "Prevent installs", change: {type: "set_system_policy", storeBlocked: true}}]
+                return makeResponse({choices: [{message: {content: JSON.stringify({summary: "Review.", insights: [], actions})}}]})
+            }
         }
-        expect(caught?.statusCode).toBe(400)
+        return provider
+    }
+
+    test("generates once per week from Monday 6AM in the family timezone, only for opted-in Max families", async () => {
+        const provider = adviceProvider()
+        const {context, child} = await seedFamilyAndChild("max", "active", 10)
+        const ageless = await seedFamilyAndChild("max", "active")
+        const plus = await seedFamilyAndChild("plus", "active", 10)
+        const familyId = context.family._id
+        await updateFamily(familyId, {timezone: "America/Sao_Paulo"})
+
+        // Off by default, even on Max.
+        await generateWeeklyAdvice(new Date("2026-11-09T09:00:00Z"), provider.fetch)
+        expect(provider.calls).toBe(0)
+
+        await updateFamilyDetails(context, {timezone: "America/Sao_Paulo", aiAdvice: true})
+        await setAiAdvice(ageless.context.family._id, true, new Date())
+        await setAiAdvice(plus.context.family._id, true, new Date())
+
+        // Sunday, then Monday 5:59 local (UTC-3): too early.
+        await generateWeeklyAdvice(new Date("2026-11-08T12:00:00Z"), provider.fetch)
+        await generateWeeklyAdvice(new Date("2026-11-09T08:59:00Z"), provider.fetch)
+        expect(provider.calls).toBe(0)
+        expect(await generateWeeklyAdvice(new Date("2026-11-09T09:00:00Z"), provider.fetch)).toBe(1)
+        // Later runs of the same Monday and the rest of the week do nothing.
+        await generateWeeklyAdvice(new Date("2026-11-09T10:00:00Z"), provider.fetch)
+        await generateWeeklyAdvice(new Date("2026-11-10T09:00:00Z"), provider.fetch)
+        expect(provider.calls).toBe(1)
+        expect((await getAiRecommendation(child._id))?.actions.length).toBe(1)
+        expect(await generateWeeklyAdvice(new Date("2026-11-16T09:00:00Z"), provider.fetch)).toBe(1)
+
+        // The job turned the toggle off for the plan that does not include it.
+        expect((await getFamily(plus.context.family._id))?.aiAdviceEnabled).toBeUndefined()
+        expect(await getAiRecommendation(ageless.child._id)).toBeNull()
+
+        // Nothing is listed once the plan is lost, and turning it off deletes the advice.
+        expect((await listFamilyRecommendations((await getFamily(familyId))!)).length).toBe(1)
+        expect(await listFamilyRecommendations({...(await getFamily(familyId))!, creemSubscriptionStatus: "canceled"})).toEqual([])
+        await updateFamilyDetails(context, {aiAdvice: false})
+        expect(await getAiRecommendation(child._id)).toBeNull()
+        await setAiAdvice(ageless.context.family._id, false, new Date())
     })
 
-    test("caches results for 24h on paid plans and avoids duplicate LLM calls", async () => {
-        const {context, child} = await seedFamilyAndChild("plus", "active", 10)
-        let calls = 0
+    test("a failed child is retried by the next run of the same day", async () => {
+        const {context} = await seedFamilyAndChild("max", "active", 10)
+        await setAiAdvice(context.family._id, true, new Date())
+        const provider = adviceProvider()
+        await expect(generateWeeklyAdvice(new Date("2026-11-09T06:00:00Z"), async () => makeResponse({}, 500))).rejects.toThrow()
+        expect(await generateWeeklyAdvice(new Date("2026-11-09T07:00:00Z"), provider.fetch)).toBe(1)
+        await setAiAdvice(context.family._id, false, new Date())
+    })
+
+    test("advice is never kept after opting out, even mid-request or when the opt-out is retried", async () => {
+        const {context, child} = await seedFamilyAndChild("max", "active", 10)
+        const familyId = context.family._id
+        const provider = adviceProvider()
+        await updateFamilyDetails(context, {aiAdvice: true})
+
+        // The parent opts out while the provider request is running.
+        await generateWeeklyAdvice(new Date("2026-11-09T06:00:00Z"), async () => {
+            await updateFamilyDetails(context, {aiAdvice: false})
+            return provider.fetch()
+        })
+        expect(provider.calls).toBe(1)
+        expect(await getAiRecommendation(child._id)).toBeNull()
+
+        // A row left behind by a failed delete is removed when the opt-out is sent again.
+        await setAiAdvice(familyId, true, new Date())
+        await generateWeeklyAdvice(new Date("2026-11-09T06:00:00Z"), provider.fetch)
+        await execute(`UPDATE families SET ai_advice_enabled = 0 WHERE id = ?`, [familyId])
+        expect(await getAiRecommendation(child._id)).not.toBeNull()
+        await updateFamilyDetails({...context, family: (await getFamily(familyId))!}, {aiAdvice: false})
+        expect(await getAiRecommendation(child._id)).toBeNull()
+    })
+
+    test("only Max families can turn the advice on", async () => {
+        const {context} = await seedFamilyAndChild("plus", "active", 10)
+        await expect(updateFamilyDetails(context, {name: "Renamed", aiAdvice: true})).rejects.toMatchObject({statusCode: 403})
+        expect((await getFamily(context.family._id))?.name).toBe("Test Family")
+    })
+
+    test("turns off after 8 weeks without applying an advice, and applying one restarts the period", async () => {
+        const {context, child} = await seedFamilyAndChild("max", "active", 10)
+        const familyId = context.family._id
+        await updateFamilyDetails(context, {aiAdvice: true})
+        const provider = adviceProvider()
+        const monday = (week: number) => new Date(Date.parse("2026-11-09T06:00:00Z") + week * 7 * 24 * 60 * 60 * 1000)
+
+        // Saving the unchanged toggle does not count as acting on the advice.
+        await generateWeeklyAdvice(monday(0), provider.fetch)
+        await updateFamilyDetails({...context, family: (await getFamily(familyId))!}, {aiAdvice: true})
+        expect((await getFamily(familyId))?.aiAdvicePendingSince).toEqual(monday(0))
+
+        // Acting in week 5 restarts the period with the advice of week 6.
+        for (let week = 1; week <= 5; week++) {
+            await generateWeeklyAdvice(monday(week), provider.fetch)
+        }
+        const action = (await getAiRecommendation(child._id))!.actions[0]!
+        await applyRecommendationAction(mockEvent, context, child, action.id)
+        expect((await getFamily(familyId))?.aiAdvicePendingSince).toBeUndefined()
+
+        for (let week = 6; week <= 13; week++) {
+            await generateWeeklyAdvice(monday(week), provider.fetch)
+        }
+        expect((await getFamily(familyId))?.aiAdviceEnabled).toBe(true)
+        expect(provider.calls).toBe(14)
+
+        await generateWeeklyAdvice(monday(14), provider.fetch)
+        expect(provider.calls).toBe(14)
+        expect((await getFamily(familyId))?.aiAdviceEnabled).toBeUndefined()
+        expect(await getAiRecommendation(child._id)).toBeNull()
+        expect((await listNotifications(familyId, 10)).map((entry) => entry.type)).toEqual(["ai_advice_disabled"])
+    })
+
+    test("builds the prompt from the child's data, without locations", async () => {
+        const {context, child} = await seedFamilyAndChild("max", "active", 10)
         let lastUserPrompt = ""
         const fakeFetch = async (_url: string, init?: RequestInit) => {
-            calls++
             const body = JSON.parse(String(init?.body ?? "{}")) as {messages: {role: string; content: string}[]}
             lastUserPrompt = body.messages[1]?.content ?? ""
             return makeResponse({
@@ -187,18 +295,8 @@ describe("AI recommendations", () => {
             })
         }
 
-        const t0 = new Date("2026-11-10T12:00:00Z")
-        // Initial read never triggers the LLM.
-        const initial = await getChildRecommendationState(context.family, child._id, t0)
-        expect(initial.recommendation).toBeNull()
-        expect(calls).toBe(0)
-
-        // First manual trigger calls the LLM.
-        const first = await triggerChildRecommendation(context, child, {locale: "en", now: t0, fetchImpl: fakeFetch})
-        expect(calls).toBe(1)
-        expect(first.recommendation?.cached).toBe(false)
-        expect(first.canRefresh).toBe(false)
-        expect(first.recommendation?.actions.length).toBe(2)
+        const generated = await generateChildRecommendation(context.family, child, 10, {locale: "en", now: new Date("2026-11-10T12:00:00Z"), fetchImpl: fakeFetch})
+        expect(generated.actions.length).toBe(2)
 
         // Prompt includes age, screen time, installed/blocked/always-allowed apps, and important events only (no location).
         const promptData = JSON.parse(lastUserPrompt)
@@ -208,45 +306,6 @@ describe("AI recommendations", () => {
         expect(promptData.installedApps.some((app: {appId: string}) => app.appId === "com.zhiliaoapp.musically")).toBe(true)
         expect(promptData.importantTimelineEvents.map((e: {type: string}) => e.type)).toEqual(["vpn_connected"])
         expect(lastUserPrompt).not.toContain("123 Secret St")
-
-        // Second trigger 12 hours later returns the cache without calling the LLM.
-        const t12h = new Date(t0.getTime() + 12 * 60 * 60 * 1000)
-        const second = await triggerChildRecommendation(context, child, {locale: "en", now: t12h, fetchImpl: fakeFetch})
-        expect(calls).toBe(1)
-        expect(second.recommendation?.cached).toBe(true)
-
-        // Trigger after 24 hours calls the LLM again.
-        const t25h = new Date(t0.getTime() + 25 * 60 * 60 * 1000)
-        const third = await triggerChildRecommendation(context, child, {locale: "en", now: t25h, fetchImpl: fakeFetch})
-        expect(calls).toBe(2)
-        expect(third.recommendation?.cached).toBe(false)
-    })
-
-    test("caches results for 1 week on free plans", async () => {
-        const {context, child} = await seedFamilyAndChild("free", undefined, 11)
-        let calls = 0
-        const fakeFetch = async () => {
-            calls++
-            return makeResponse({
-                choices: [{message: {content: JSON.stringify({summary: "Looks good.", insights: [], actions: []})}}]
-            })
-        }
-
-        const t0 = new Date("2026-11-10T12:00:00Z")
-        await triggerChildRecommendation(context, child, {now: t0, fetchImpl: fakeFetch})
-        expect(calls).toBe(1)
-
-        // Still cached after 3 days on Free plan.
-        const t3d = new Date(t0.getTime() + 3 * 24 * 60 * 60 * 1000)
-        const cached = await triggerChildRecommendation(context, child, {now: t3d, fetchImpl: fakeFetch})
-        expect(calls).toBe(1)
-        expect(cached.recommendation?.cached).toBe(true)
-
-        // Refreshes after 7 days.
-        const t8d = new Date(t0.getTime() + 8 * 24 * 60 * 60 * 1000)
-        const fresh = await triggerChildRecommendation(context, child, {now: t8d, fetchImpl: fakeFetch})
-        expect(calls).toBe(2)
-        expect(fresh.recommendation?.cached).toBe(false)
     })
 
     test("sanitizes model output: filters hallucinated apps, resolves names and enforces schedule plan limits", () => {
@@ -275,7 +334,8 @@ describe("AI recommendations", () => {
     })
 
     test("applies one-click actions to child config and marks them applied idempotently", async () => {
-        const {context, child} = await seedFamilyAndChild("plus", "active", 9)
+        const {context, child} = await seedFamilyAndChild("max", "active", 9)
+        await updateFamilyDetails(context, {aiAdvice: true})
         const fakeFetch = async () =>
             makeResponse({
                 choices: [
@@ -295,24 +355,32 @@ describe("AI recommendations", () => {
                 ]
             })
 
-        await triggerChildRecommendation(context, child, {fetchImpl: fakeFetch})
+        const {actions} = await generateChildRecommendation(context.family, child, 9, {locale: "en", now: new Date(), fetchImpl: fakeFetch})
+        const [limitId, blockId, storeId] = actions.map((action) => action.id) as [string, string, string]
 
-        const applied1 = await applyRecommendationAction(mockEvent, context, child, "act_1")
+        const applied1 = await applyRecommendationAction(mockEvent, context, child, limitId)
         expect(applied1.child.config.dailyLimitMinutes.mon).toBe(60)
         expect(applied1.child.config.dailyLimitMinutes.sat).toBe(120)
-        expect(applied1.state.recommendation?.actions[0]?.appliedAt).toBeTruthy()
+        expect(applied1.recommendation.actions[0]?.appliedAt).toBeTruthy()
 
-        const applied2 = await applyRecommendationAction(mockEvent, context, child, "act_2")
+        const applied2 = await applyRecommendationAction(mockEvent, context, child, blockId)
         expect(applied2.child.config.apps.some((entry) => entry.appId === "com.zhiliaoapp.musically" && entry.policy === "block")).toBe(true)
         // Preserves existing policies.
         expect(applied2.child.config.apps.some((entry) => entry.appId === "com.duolingo" && entry.policy === "allow_always")).toBe(true)
 
-        const applied3 = await applyRecommendationAction(mockEvent, context, child, "act_3")
+        const applied3 = await applyRecommendationAction(mockEvent, context, child, storeId)
         expect(applied3.child.config.system.storeBlocked).toBe(true)
 
         // Calling apply a second time is idempotent.
-        const repeat = await applyRecommendationAction(mockEvent, context, child, "act_1")
-        expect(repeat.state.recommendation?.actions[0]?.appliedAt).toBe(applied1.state.recommendation?.actions[0]?.appliedAt)
+        const repeat = await applyRecommendationAction(mockEvent, context, child, limitId)
+        expect(repeat.recommendation.actions[0]?.appliedAt).toBe(applied1.recommendation.actions[0]?.appliedAt)
+
+        // Advice replaced by a newer one can no longer be applied, nor can any advice off the Max plan.
+        await generateChildRecommendation(context.family, child, 9, {locale: "en", now: new Date(), fetchImpl: fakeFetch})
+        await expect(applyRecommendationAction(mockEvent, context, child, limitId)).rejects.toMatchObject({statusCode: 404})
+        const lapsed = {...context, family: {...context.family, creemSubscriptionStatus: "canceled"}}
+        await expect(applyRecommendationAction(mockEvent, lapsed, child, limitId)).rejects.toMatchObject({statusCode: 403})
+        await setAiAdvice(context.family._id, false, new Date())
     })
 
     test("actionToConfigPatch handles allowed hours, schedules and bonuses cleanly", () => {
@@ -323,6 +391,9 @@ describe("AI recommendations", () => {
 
         const sched = actionToConfigPatch(base, {type: "add_schedule", name: "Study", days: ["mon", "tue"], start: "15:00", end: "17:00", action: "block_all", apps: []})
         expect(sched.schedules?.length).toBe(1)
+        // A retry with the schedule already saved does not add it again.
+        const saved = applyConfigPatch(base, sched)
+        expect(actionToConfigPatch(saved, {type: "add_schedule", name: "Study", days: ["mon", "tue"], start: "15:00", end: "17:00", action: "block_all", apps: []}).schedules).toEqual(saved.schedules)
 
         const bonuses = actionToConfigPatch(base, {type: "set_bonuses", bonuses: {count: 3, period: "week", minutes: 15, maxPerDay: 1}})
         expect(bonuses.bonuses).toEqual({count: 3, period: "week", minutes: 15, maxPerDay: 1})
