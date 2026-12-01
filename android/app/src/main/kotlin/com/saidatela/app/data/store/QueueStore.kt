@@ -104,14 +104,6 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
     /** Time of the last successful app inventory upload. */
     suspend fun appsSyncedAt(): Long = dataStore.data.first()[KEY_APPS_SYNCED_AT] ?: 0L
 
-    /** Legacy location timestamp retained for compatibility with existing cached preferences. */
-    suspend fun lastLocationAt(): Long = dataStore.data.first()[KEY_LOCATION_AT] ?: 0L
-
-    /** Marks a location report. */
-    suspend fun setLastLocationAt(at: Long) {
-        dataStore.edit { prefs -> prefs[KEY_LOCATION_AT] = at }
-    }
-
     /**
      * Movement baseline for client-side guarding: the last accepted position (automatic or manual). `at` is only
      * the time of the last accepted automatic report, and is 0 when there was none.
@@ -161,7 +153,6 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
             prefs.remove(KEY_LAST_SSID)
             prefs.remove(KEY_APPS_SIGNATURE)
             prefs.remove(KEY_APPS_SYNCED_AT)
-            prefs.remove(KEY_LOCATION_AT)
             prefs.remove(KEY_AUTO_LOCATION_AT)
             prefs.remove(KEY_AUTO_LOCATION_LAT)
             prefs.remove(KEY_AUTO_LOCATION_LON)
@@ -215,7 +206,6 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
         private val KEY_LAST_SSID = stringPreferencesKey("queue_last_ssid")
         private val KEY_APPS_SIGNATURE = stringPreferencesKey("queue_apps_signature")
         private val KEY_APPS_SYNCED_AT = longPreferencesKey("queue_apps_synced_at")
-        private val KEY_LOCATION_AT = longPreferencesKey("queue_location_at")
         private val KEY_AUTO_LOCATION_AT = longPreferencesKey("queue_auto_location_at")
         private val KEY_AUTO_LOCATION_LAT = doublePreferencesKey("queue_auto_location_lat")
         private val KEY_AUTO_LOCATION_LON = doublePreferencesKey("queue_auto_location_lon")
