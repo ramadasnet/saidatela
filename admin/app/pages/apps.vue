@@ -33,7 +33,7 @@ async function saveLink(view: PlatformView, value: string | null) {
             await $api<SettingsResponse>("/api/settings", {method: "PATCH", body})
             return true
         },
-        `${platformNames[view.platform]} download link ${value === null ? "reverted to the default" : value === "" ? "cleared" : "saved"}. It applies after the web app restarts.`
+        `${platformNames[view.platform]} download link ${value === null ? "reverted to the default" : value === "" ? "cleared" : "saved"}. It applies after the web and admin apps restart.`
     )
     if (!saved) return
     editing.value = ""
