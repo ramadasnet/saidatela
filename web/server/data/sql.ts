@@ -5,7 +5,7 @@ import path from "node:path"
 import {Database} from "bun:sqlite"
 import logger from "../utils/logger"
 import {getSettings, MissingSettingError, type Settings} from "../utils/settings"
-import {addedColumns, schemaStatements} from "./schema"
+import {schemaStatements} from "./schema"
 
 export type SqlValue = string | number | null
 
@@ -103,18 +103,6 @@ async function connect(): Promise<void> {
     }
     for (const statement of schemaStatements) {
         await run(statement)
-    }
-    for (const {table, column, definition} of addedColumns) {
-        const columns = await run<{name: string}>(`PRAGMA table_info(${table})`)
-        if (!columns.rows.some((row) => row.name === column)) {
-            await run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
-        }
-    }
-    // Assistant sessions were replaced by MCP OAuth connections. Existing databases still carry
-    // the scope column that fresh schemas no longer create; clean those rows where it exists.
-    const sessionColumns = await run<{name: string}>(`PRAGMA table_info(sessions)`)
-    if (sessionColumns.rows.some((row) => row.name === "scope")) {
-        await run(`DELETE FROM sessions WHERE scope = 'mcp'`)
     }
     logger.info("Database.connect", "D1 schema ready")
 }

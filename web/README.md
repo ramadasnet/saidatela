@@ -71,8 +71,6 @@ Login providers appear on `/login` only when configured (Google, Microsoft or Ap
 
 ## Production
 
-**Breaking change (Paddle):** databases created with the Creem billing still have `creem_*` columns in `families` and do not work with this version. There is no migration: recreate the database (the local SQLite file `data/saidatela.sqlite`, or the D1 database), and the app creates the new tables on start. Recreating deletes all data, so export anything you need first.
-
 ```bash
 bun run build
 NODE_ENV=production bun run start   # .output/server/index.mjs
