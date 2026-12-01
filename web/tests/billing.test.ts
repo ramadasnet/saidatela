@@ -217,8 +217,17 @@ describe("applySubscription", () => {
 
     test("a family write based on an outdated subscription is rejected", async () => {
         const {familyId} = await seedSubscribed("max")
-        expect(await updateFamily(familyId, {plan: "plus"}, "sub_previous")).toBe(false)
+        expect(await updateFamily(familyId, {plan: "plus"}, {id: "sub_previous", updatedAt: null})).toBe(false)
         expect((await getFamily(familyId))!.plan).toBe("max")
+    })
+
+    test("a copy older than the applied one does not undo a plan change", async () => {
+        const {sub, familyId} = await seedSubscribed("plus")
+        await applySubscription({...sub, updatedAt: "2026-06-02T00:00:00.000Z", items: [{price: {productId: "pro_max"}}]})
+        await applySubscription({...sub, updatedAt: "2026-06-01T00:00:00.000Z"})
+        expect((await getFamily(familyId))!.plan).toBe("max")
+        await applySubscription({...sub, updatedAt: "2026-06-03T00:00:00.000Z"})
+        expect((await getFamily(familyId))!.plan).toBe("plus")
     })
 })
 

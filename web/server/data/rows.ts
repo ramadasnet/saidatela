@@ -141,6 +141,7 @@ export interface FamilyRow {
     paddle_subscription_id: string | null
     paddle_subscription_status: string | null
     paddle_product_id: string | null
+    paddle_subscription_updated_at: string | null
     plan_period_end: string | null
     promo_ends_at: string | null
     promo_expired_at: string | null
@@ -172,6 +173,9 @@ export function familyFromRow(row: FamilyRow): Doc<FamilyDocument> {
     }
     if (row.paddle_product_id) {
         family.paddleProductId = row.paddle_product_id
+    }
+    if (row.paddle_subscription_updated_at) {
+        family.paddleSubscriptionUpdatedAt = row.paddle_subscription_updated_at
     }
     const planPeriodEnd = dateOrUndefined(row.plan_period_end)
     if (planPeriodEnd) {

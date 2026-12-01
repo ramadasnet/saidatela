@@ -14,6 +14,7 @@ export const schemaStatements = [
         paddle_subscription_id TEXT UNIQUE,
         paddle_subscription_status TEXT,
         paddle_product_id TEXT,
+        paddle_subscription_updated_at TEXT,
         plan_period_end TEXT,
         promo_ends_at TEXT,
         promo_expired_at TEXT,

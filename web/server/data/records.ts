@@ -231,14 +231,15 @@ export interface FamilyPatch {
     paddleSubscriptionId?: string | null
     paddleSubscriptionStatus?: string | null
     paddleProductId?: string | null
+    paddleSubscriptionUpdatedAt?: string | null
     planPeriodEnd?: Date | null
     updatedAt?: Date
 }
 
-// `ifSubscriptionId` makes the write conditional on the family still having that Paddle subscription
-// (null for none), so a writer working from an outdated copy cannot overwrite a newer subscription.
+// `ifSubscription` makes the write conditional on the family still having that version of the Paddle
+// subscription (nulls for none), so a writer working from an outdated copy cannot overwrite a newer one.
 // Returns whether the family was updated.
-export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptionId?: string | null): Promise<boolean> {
+export async function updateFamily(id: string, patch: FamilyPatch, ifSubscription?: {id: string | null; updatedAt: string | null}): Promise<boolean> {
     const columns: string[] = []
     const params: SqlValue[] = []
     const add = (column: string, value: SqlValue | undefined) => {
@@ -255,6 +256,7 @@ export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptio
     add("paddle_subscription_id", patch.paddleSubscriptionId)
     add("paddle_subscription_status", patch.paddleSubscriptionStatus)
     add("paddle_product_id", patch.paddleProductId)
+    add("paddle_subscription_updated_at", patch.paddleSubscriptionUpdatedAt)
     if (patch.planPeriodEnd !== undefined) {
         add("plan_period_end", patch.planPeriodEnd ? iso(patch.planPeriodEnd) : null)
     }
@@ -266,9 +268,9 @@ export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptio
     }
     params.push(id)
     let where = "id = ?"
-    if (ifSubscriptionId !== undefined) {
-        where += " AND paddle_subscription_id IS ?"
-        params.push(ifSubscriptionId)
+    if (ifSubscription) {
+        where += " AND paddle_subscription_id IS ? AND paddle_subscription_updated_at IS ?"
+        params.push(ifSubscription.id, ifSubscription.updatedAt)
     }
     return (await execute(`UPDATE families SET ${columns.join(", ")} WHERE ${where}`, params)) > 0
 }

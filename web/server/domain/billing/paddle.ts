@@ -17,7 +17,7 @@ import {resetPlanPrices, setPlanPriceEur} from "./prices"
 type PaidPlan = Exclude<PlanId, "free">
 
 // Subscription fields the billing flow reads.
-export type PaddleSubscription = Pick<Subscription, "id" | "status" | "customerId" | "customData" | "currentBillingPeriod" | "scheduledChange"> & {items: {price: {productId: string}}[]}
+export type PaddleSubscription = Pick<Subscription, "id" | "status" | "updatedAt" | "customerId" | "customData" | "currentBillingPeriod" | "scheduledChange"> & {items: {price: {productId: string}}[]}
 
 // Re-evaluations of one subscription when the family is changed by a concurrent webhook.
 const maxApplyAttempts = 3
@@ -220,8 +220,9 @@ export async function reactivateSubscription(family: Doc<FamilyDocument>): Promi
     logger.info("Billing.reactivate", `Family ${family._id}`, `Subscription ${subscription.id}`, "Renews again")
 }
 
-// Persist the plan and subscription status from a Paddle subscription. The family is written only if its
-// subscription did not change since it was read, otherwise it is evaluated again against the newer state.
+// Persist the plan and subscription status from a Paddle subscription. A copy older than the one already
+// applied is ignored, and the family is written only if its subscription did not change since it was read,
+// otherwise it is evaluated again against the newer state.
 export async function applySubscription(subscription: PaddleSubscription, familyId?: string): Promise<void> {
     for (let attempt = 0; attempt < maxApplyAttempts; attempt++) {
         if (await applySubscriptionOnce(subscription, familyId)) {
@@ -254,6 +255,10 @@ async function applySubscriptionOnce(subscription: PaddleSubscription, familyId?
             logger.error("Billing.applySubscription", `Family ${family._id}`, `Ignored duplicate subscription ${subscription.id}, ${family.paddleSubscriptionId} is active`)
             return true
         }
+    } else if (Date.parse(subscription.updatedAt) < Date.parse(family.paddleSubscriptionUpdatedAt ?? "")) {
+        // A slow webhook can hold a copy read before a plan change that is already applied.
+        logger.info("Billing.applySubscription", `Family ${family._id}`, `Ignored outdated copy of subscription ${subscription.id}`)
+        return true
     }
     const nextPlan: PlanId = status === "canceled" || !plan ? "free" : plan
     const periodEnd = subscription.scheduledChange?.effectiveAt ?? subscription.currentBillingPeriod?.endsAt
@@ -265,10 +270,11 @@ async function applySubscriptionOnce(subscription: PaddleSubscription, familyId?
             paddleSubscriptionId: subscription.id,
             paddleSubscriptionStatus: status,
             paddleProductId: productId ?? null,
+            paddleSubscriptionUpdatedAt: subscription.updatedAt,
             ...(periodEnd ? {planPeriodEnd: new Date(periodEnd)} : {}),
             updatedAt: new Date()
         },
-        family.paddleSubscriptionId ?? null
+        {id: family.paddleSubscriptionId ?? null, updatedAt: family.paddleSubscriptionUpdatedAt ?? null}
     )
     if (!written) {
         return false
