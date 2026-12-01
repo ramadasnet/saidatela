@@ -401,7 +401,7 @@ export default {
     family: {
         title: "Family & plan",
         eyebrow: "Family",
-        checkoutSuccess: "Thank you! Your subscription is being activated; the plan updates as soon as Creem confirms the payment.",
+        checkoutSuccess: "Thank you! Your subscription is being activated; the plan updates as soon as Paddle confirms the payment.",
         settings: "Settings",
         familyName: "Family name",
         timezone: "Timezone",
@@ -423,11 +423,9 @@ export default {
             active: "Active",
             trialing: "In trial",
             past_due: "Payment overdue",
-            unpaid: "Unpaid",
             paused: "Paused",
             scheduled_cancel: "Downgrade scheduled",
-            canceled: "Canceled",
-            expired: "Expired"
+            canceled: "Canceled"
         },
         downgrade: "Downgrade to {free}",
         downgradeTitle: "Downgrade to {free}?",
@@ -437,6 +435,11 @@ export default {
         downgradePendingNoDate: "You downgraded to {free}. {plan} stays active until the end of the paid period, then your family moves to {free}.",
         reactivate: "Reactivate {plan}",
         reactivated: "{plan} reactivated. Your subscription renews again.",
+        changeTitle: "Switch to {plan}?",
+        changeConfirmCharge: "{amount} is charged to your saved payment method now, with the unused time of your current plan already credited. {plan} then renews at {price}.",
+        changeConfirmCredit: "Nothing is charged now. The switch to {plan} is immediate, and any unused time of your current plan is credited on your next bill. {plan} then renews at {price}.",
+        changeAction: "Switch to {plan}",
+        planChanged: "Your family is now on {plan}.",
         manageBilling: "Manage billing",
         subscribeTo: "Subscribe to {plan} · {price}",
         upgradeTo: "Upgrade to {plan} · {price}",

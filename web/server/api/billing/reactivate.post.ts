@@ -1,6 +1,6 @@
 // Reactivate a subscription whose downgrade to Free is scheduled, so it renews again.
 import {requireOwner} from "../../domain/auth/session"
-import {reactivateSubscription} from "../../domain/billing/creem"
+import {reactivateSubscription} from "../../domain/billing/paddle"
 import {serializeFamily} from "../../domain/family/serialize"
 import {getFamily} from "../../data/records"
 

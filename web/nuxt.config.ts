@@ -5,7 +5,7 @@ import {getSettings, isBillingConfigured, loginFlags} from "./server/utils/setti
 const settings = getSettings()
 const appHost = new URL(settings.app.url).hostname
 
-// Only expose the plan attributes the browser needs (limits and prices, never Creem identifiers).
+// Only expose the plan attributes the browser needs (limits and prices, never Paddle identifiers).
 const publicPlans = Object.fromEntries(
     Object.entries(settings.plans).map(([id, plan]) => [
         id,

@@ -43,7 +43,7 @@ async function seedUser(plan: string): Promise<{user: NonNullable<Awaited<Return
     const now = new Date()
     const familyId = createId()
     const userId = createId()
-    await insertFamily({_id: familyId, name: "Family", ownerUserId: userId, timezone: "UTC", plan, creemSubscriptionStatus: "active", createdAt: now, updatedAt: now})
+    await insertFamily({_id: familyId, name: "Family", ownerUserId: userId, timezone: "UTC", plan, paddleSubscriptionStatus: "active", createdAt: now, updatedAt: now})
     await insertUser({_id: userId, email: `${userId}@example.com`, familyId, providers: [], createdAt: now, updatedAt: now})
     return {user: (await getUser(userId))!, family: (await getFamily(familyId))!}
 }

@@ -32,7 +32,7 @@ export const formatNumber = (value: number) => numbers.format(value)
 /** Whole euros, e.g. "€1,234". */
 export const formatEur = (value: number) => euros.format(value)
 
-/** Minor currency units (Creem amounts) as money, e.g. "€49.00". */
+/** Minor currency units (Paddle amounts) as money, e.g. "€49.00". */
 export function formatCents(cents: number, currency = "EUR") {
     try {
         return new Intl.NumberFormat("en-US", {style: "currency", currency}).format(cents / 100)

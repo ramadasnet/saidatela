@@ -15,9 +15,9 @@
         "typecheck": "nuxt typecheck"
     },
     "dependencies": {
+        "@paddle/paddle-node-sdk": "^3.12.0",
         "@pinia/nuxt": "^1.0.3",
         "anyhow": "^3.4.0",
-        "creem": "^1.14.0",
         "lucide-vue-next": "^1.0.0",
         "mapbox-gl": "^3.36.0",
         "nodemailer": "^10.6.1",

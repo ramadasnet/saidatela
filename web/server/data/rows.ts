@@ -137,11 +137,10 @@ export interface FamilyRow {
     owner_user_id: string
     timezone: string
     plan: PlanId
-    creem_customer_id: string | null
-    creem_subscription_id: string | null
-    creem_subscription_status: string | null
-    creem_product_id: string | null
-    creem_replaced_subscription_id: string | null
+    paddle_customer_id: string | null
+    paddle_subscription_id: string | null
+    paddle_subscription_status: string | null
+    paddle_product_id: string | null
     plan_period_end: string | null
     promo_ends_at: string | null
     promo_expired_at: string | null
@@ -162,20 +161,17 @@ export function familyFromRow(row: FamilyRow): Doc<FamilyDocument> {
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at)
     }
-    if (row.creem_customer_id) {
-        family.creemCustomerId = row.creem_customer_id
+    if (row.paddle_customer_id) {
+        family.paddleCustomerId = row.paddle_customer_id
     }
-    if (row.creem_subscription_id) {
-        family.creemSubscriptionId = row.creem_subscription_id
+    if (row.paddle_subscription_id) {
+        family.paddleSubscriptionId = row.paddle_subscription_id
     }
-    if (row.creem_subscription_status) {
-        family.creemSubscriptionStatus = row.creem_subscription_status
+    if (row.paddle_subscription_status) {
+        family.paddleSubscriptionStatus = row.paddle_subscription_status
     }
-    if (row.creem_product_id) {
-        family.creemProductId = row.creem_product_id
-    }
-    if (row.creem_replaced_subscription_id) {
-        family.creemReplacedSubscriptionId = row.creem_replaced_subscription_id
+    if (row.paddle_product_id) {
+        family.paddleProductId = row.paddle_product_id
     }
     const planPeriodEnd = dateOrUndefined(row.plan_period_end)
     if (planPeriodEnd) {

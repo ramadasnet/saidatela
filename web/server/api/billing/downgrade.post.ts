@@ -1,6 +1,6 @@
-// Downgrade to Free at the end of the paid period by scheduling the Creem cancellation.
+// Downgrade to Free at the end of the paid period by scheduling the Paddle cancellation.
 import {requireOwner} from "../../domain/auth/session"
-import {scheduleDowngrade} from "../../domain/billing/creem"
+import {scheduleDowngrade} from "../../domain/billing/paddle"
 import {serializeFamily} from "../../domain/family/serialize"
 import {getFamily} from "../../data/records"
 

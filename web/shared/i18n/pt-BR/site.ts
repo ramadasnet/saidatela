@@ -292,7 +292,7 @@ const site: Messages["site"] = {
         eyebrow: "Preços",
         titleLead: "Planos anuais simples,",
         titleEmphasis: "sem surpresas.",
-        intro: "Comece grátis com uma criança e um dispositivo. Faça upgrade quando a família crescer. Os planos pagos são cobrados anualmente pela Creem e podem ser cancelados a qualquer momento.",
+        intro: "Comece grátis com uma criança e um dispositivo. Faça upgrade quando a família crescer. Os planos pagos são cobrados anualmente pela Paddle e podem ser cancelados a qualquer momento.",
         promo: "O {plan} é grátis para todas as famílias até {date}",
         promoTail: "Sem pagamento, é só se cadastrar.",
         mostFamilies: "O preferido das famílias",
@@ -322,6 +322,12 @@ const site: Messages["site"] = {
         crossPlatform: "Android, iOS, macOS, Windows",
         core: "Tempo de tela, regras de apps, modo férias",
         location: "Pedidos de localização e linha do tempo de atividades"
+    },
+    checkout: {
+        title: "Pagamento",
+        opening: "Abrindo o pagamento seguro da Paddle...",
+        failed: "Não foi possível abrir o pagamento. Verifique se algo bloqueia a Paddle no navegador e tente novamente.",
+        back: "Voltar aos preços"
     },
     downloads: {
         seoTitle: "Downloads",

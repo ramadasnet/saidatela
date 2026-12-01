@@ -35,7 +35,7 @@ Parental-control platform: native child apps for Android, iOS, Windows and macOS
 
 - `make dev` forces `TMPDIR=/tmp` — the default macOS tmp path breaks the Nuxt Vite Node IPC socket
 - Windows: the service must be installed via the Inno installer — never run `Saidatela.Service.exe` from a terminal
-- Billing is Creem (merchant of record); each paid plan is a separate Creem product, prices fetched live at startup
+- Billing is Paddle (merchant of record); each paid plan is a Paddle product with one yearly price, prices fetched live at startup, checkout runs on `/checkout` (Paddle.js)
 - Push hints to devices go over Firebase Cloud Messaging HTTP v1
 
 ## Pointers

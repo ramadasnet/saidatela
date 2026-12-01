@@ -88,18 +88,13 @@
         "sessionCookie": "saidatela_session",
         "sessionDays": 30
     },
-    // Creem (merchant of record): each paid plan is a separate product whose id goes to plans.<plan>.creemProductId.
-    "creem": {
+    // Paddle (merchant of record): each paid plan is a product with a yearly price, set in plans.<plan>.paddleProductId and paddlePriceId.
+    "paddle": {
         "apiKey": "",
-        // Timeout of each Creem product fetch for the live plan prices, so a slow Creem cannot stall the prices refresh.
-        "priceTimeoutMs": 5000,
-        // "test" hits https://test-api.creem.io, "prod" the live API.
-        "server": "test",
-        // Days the upgrade discount code stays valid, so an abandoned upgrade can resume with the same code.
-        "upgradeDiscountDays": 7,
-        // Plus to Max upgrades get a single-use discount on the Max checkout crediting the unused Plus time,
-        // minus this admin fee in percentage points of the Plus price (Creem has no partial refunds).
-        "upgradeFeePercent": 15,
+        // Client-side token used by Paddle.js on the /checkout page (public).
+        "clientToken": "",
+        // "sandbox" or "production".
+        "environment": "sandbox",
         "webhookSecret": ""
     },
     "database": {
@@ -178,7 +173,8 @@
             "aiAdvice": true,
             "autoLocation": true,
             "children": 10,
-            "creemProductId": "",
+            "paddlePriceId": "",
+            "paddleProductId": "",
             "customSchedules": true,
             "devicesPerChild": 10,
             "locationSchedules": true,
@@ -191,7 +187,8 @@
             "aiAdvice": false,
             "autoLocation": true,
             "children": 2,
-            "creemProductId": "",
+            "paddlePriceId": "",
+            "paddleProductId": "",
             "customSchedules": true,
             "devicesPerChild": 2,
             "locationSchedules": false,
@@ -201,7 +198,7 @@
             "priceEur": 39
         }
     },
-    // Every family that registers while Creem billing is not configured gets `plan` for free until `endsAt` (empty disables it).
+    // Every family that registers while Paddle billing is not configured gets `plan` for free until `endsAt` (empty disables it).
     // Afterwards the promoExpiry job moves those families back to their paid plan, or Free.
     "promo": {
         "endsAt": "2027-01-31T23:59:59+01:00",

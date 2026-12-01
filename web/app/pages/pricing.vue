@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Subscription page: plan comparison and Creem checkout.
+// Subscription page: plan comparison and Paddle checkout.
 import {Check, Minus} from "lucide-vue-next"
 import {isPlanAtLeast, planFeatureList, planIds} from "~~/shared/plans"
 import type {FamilySummary, PlanLimits, PlansResponse} from "~~/shared/types/api"
@@ -25,6 +25,7 @@ const plans = computed(() => plansData.value.plans)
 const billingConfigured = computed(() => plansData.value.billingConfigured)
 const promo = computed(() => plansData.value.promo)
 const {busy, error, run} = useApiAction()
+const startCheckout = useCheckout(run)
 // The plan a signed-in family pays for, so the buttons can tell upgrades, downgrades and the current plan apart.
 const {data: family} = await useFetch<FamilySummary>("/api/family", {server: false, lazy: true, immediate: !!auth.user})
 const currentPlan = computed(() => (auth.user ? family.value?.paidPlan : undefined))
@@ -60,9 +61,8 @@ async function subscribe(plan: PlanId) {
     if (!auth.user) {
         return navigateTo(`/login?redirect=${encodeURIComponent(`/pricing?plan=${plan}`)}`)
     }
-    const result = await run(() => $fetch<{url: string}>("/api/billing/checkout", {method: "POST", body: {plan}}))
-    if (result?.url) {
-        window.location.href = result.url
+    if (await startCheckout(plan, plans.value[plan])) {
+        await navigateTo("/dashboard/family")
     }
 }
 

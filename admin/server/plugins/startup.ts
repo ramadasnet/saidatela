@@ -1,7 +1,7 @@
 // Prepare the database (web schema plus the admin tables), purge expired admin rows on a schedule and load the live
 // plan prices. Production refuses to start without Google sign-in and an allow list.
 import {closeDatabase} from "../../../web/server/data/sql"
-import {refreshPlanPrices} from "../../../web/server/domain/billing/creem"
+import {refreshPlanPrices} from "../../../web/server/domain/billing/paddle"
 import logger from "../../../web/server/utils/logger"
 import {getSettings} from "../../../web/server/utils/settings"
 import {isAdminLoginConfigured} from "../utils/auth"

@@ -1,11 +1,11 @@
-// Family subscriptions for admins: stored Creem state, the live Creem subscription, and support actions that reuse the
+// Family subscriptions for admins: stored Paddle state, the live Paddle subscription, and support actions that reuse the
 // web app's billing flows (sync, scheduled cancellation, reactivation) plus the per-family complimentary promo.
 import {createError, getQuery, readValidatedBody, type H3Event} from "h3"
 import {z} from "zod"
 import {familyFromRow, iso, type FamilyRow} from "../../../web/server/data/rows"
 import {execute, one, query, type SqlValue} from "../../../web/server/data/sql"
 import {getFamily, getUser, listActiveDevicesByFamily} from "../../../web/server/data/records"
-import {applySubscription, getCreem, reactivateSubscription, scheduleDowngrade} from "../../../web/server/domain/billing/creem"
+import {applySubscription, getPaddle, reactivateSubscription, scheduleDowngrade, subscriptionStatus} from "../../../web/server/domain/billing/paddle"
 import {enqueueCommand} from "../../../web/server/domain/devices/commands"
 import {activeSubscriptionStatuses, effectivePlan} from "../../../web/server/domain/family/entitlement"
 import {expirePromo} from "../../../web/server/domain/jobs/promo-expiry"
@@ -13,11 +13,11 @@ import {addNotification} from "../../../web/server/domain/notifications/notify"
 import logger from "../../../web/server/utils/logger"
 import {getSettings, isBillingConfigured} from "../../../web/server/utils/settings"
 import type {Doc, FamilyDocument} from "~~/shared/types/domain"
-import type {CreemSubscriptionView, PlanId, SubscriptionDetail, SubscriptionList} from "../../shared/contracts"
+import type {PaddleSubscriptionView, PlanId, SubscriptionDetail, SubscriptionList} from "../../shared/contracts"
 import {effectivePlanSql, subscriptionSummary} from "./family"
 import {audited, likeEscape, pageQuery, pageSize, textQuery} from "./store"
 
-const endedStatuses = ["canceled", "expired", "unpaid", "paused"]
+const endedStatuses = ["canceled", "paused"]
 const inList = (values: readonly string[]) => values.map(() => "?").join(", ")
 const maxPromoYears = 5
 
@@ -35,23 +35,23 @@ export async function listSubscriptions(event: H3Event): Promise<SubscriptionLis
     const where: string[] = []
     const values: SqlValue[] = []
     if (search) {
-        where.push(`(f.id = ? OR f.creem_customer_id = ? OR f.creem_subscription_id = ? OR lower(o.email) LIKE ? ESCAPE '\\')`)
+        where.push(`(f.id = ? OR f.paddle_customer_id = ? OR f.paddle_subscription_id = ? OR lower(o.email) LIKE ? ESCAPE '\\')`)
         values.push(search.toLowerCase(), search, search, `%${likeEscape(search.toLowerCase())}%`)
     }
     if (status === "paying") {
-        where.push(`f.creem_subscription_status IN (${inList(activeSubscriptionStatuses)})`)
+        where.push(`f.paddle_subscription_status IN (${inList(activeSubscriptionStatuses)})`)
         values.push(...activeSubscriptionStatuses)
     } else if (status === "scheduled_cancel" || status === "past_due") {
-        where.push(`f.creem_subscription_status = ?`)
+        where.push(`f.paddle_subscription_status = ?`)
         values.push(status)
     } else if (status === "ended") {
-        where.push(`f.creem_subscription_status IN (${inList(endedStatuses)})`)
+        where.push(`f.paddle_subscription_status IN (${inList(endedStatuses)})`)
         values.push(...endedStatuses)
     } else if (status === "promo") {
         where.push(`f.promo_ends_at > ?`)
         values.push(iso(now))
     } else if (status === "none") {
-        where.push(`f.creem_subscription_id IS NULL`)
+        where.push(`f.paddle_subscription_id IS NULL`)
     }
     if (typeof plan === "string" && ["free", "plus", "max"].includes(plan)) {
         const expression = effectivePlanSql("f", now)
@@ -80,19 +80,17 @@ async function loadFamily(id: string): Promise<Doc<FamilyDocument>> {
     return family
 }
 
-// Live subscription from Creem, mapped to the fields admins compare with the stored state.
-async function fetchCreemSubscription(id: string) {
-    const subscription = await getCreem().subscriptions.get(id)
-    const product = typeof subscription.product === "string" ? undefined : subscription.product
-    const view: CreemSubscriptionView = {
+// Live subscription from Paddle, mapped to the fields admins compare with the stored state.
+async function fetchPaddleSubscription(id: string) {
+    const subscription = await getPaddle().subscriptions.get(id)
+    const item = subscription.items[0]
+    const view: PaddleSubscriptionView = {
         id: subscription.id,
-        status: subscription.status,
-        productId: product?.id ?? (typeof subscription.product === "string" ? subscription.product : undefined),
-        ...(product ? {productName: product.name, amountCents: product.price, currency: product.currency} : {}),
-        ...(subscription.currentPeriodStartDate ? {currentPeriodStart: iso(subscription.currentPeriodStartDate)} : {}),
-        ...(subscription.currentPeriodEndDate ? {currentPeriodEnd: iso(subscription.currentPeriodEndDate)} : {}),
-        ...(subscription.canceledAt ? {canceledAt: iso(subscription.canceledAt)} : {}),
-        ...(subscription.createdAt ? {createdAt: iso(subscription.createdAt)} : {})
+        status: subscriptionStatus(subscription),
+        ...(item ? {productId: item.product.id, productName: item.product.name, amountCents: Number(item.price.unitPrice.amount), currency: item.price.unitPrice.currencyCode} : {}),
+        ...(subscription.currentBillingPeriod ? {currentPeriodStart: subscription.currentBillingPeriod.startsAt, currentPeriodEnd: subscription.currentBillingPeriod.endsAt} : {}),
+        ...(subscription.canceledAt ? {canceledAt: subscription.canceledAt} : {}),
+        createdAt: subscription.createdAt
     }
     return {subscription, view}
 }
@@ -102,36 +100,36 @@ export async function getSubscriptionDetail(familyId: string): Promise<Subscript
     const family = await loadFamily(familyId)
     const owner = await getUser(family.ownerUserId)
     const billingConfigured = isBillingConfigured()
-    let creem: CreemSubscriptionView | null = null
-    let creemError: string | undefined
-    if (billingConfigured && family.creemSubscriptionId) {
+    let paddle: PaddleSubscriptionView | null = null
+    let paddleError: string | undefined
+    if (billingConfigured && family.paddleSubscriptionId) {
         try {
-            creem = (await fetchCreemSubscription(family.creemSubscriptionId)).view
+            paddle = (await fetchPaddleSubscription(family.paddleSubscriptionId)).view
         } catch (error) {
-            logger.warn("Admin.subscription", `Family ${family._id}`, "Creem subscription could not be loaded", error)
-            creemError = "Creem could not be reached or does not know this subscription"
+            logger.warn("Admin.subscription", `Family ${family._id}`, "Paddle subscription could not be loaded", error)
+            paddleError = "Paddle could not be reached or does not know this subscription"
         }
     }
-    return {subscription: subscriptionSummary(family, owner), creem, ...(creemError ? {creemError} : {}), billingConfigured, promoPlan: getSettings().promo.plan}
+    return {subscription: subscriptionSummary(family, owner), paddle, ...(paddleError ? {paddleError} : {}), billingConfigured, promoPlan: getSettings().promo.plan}
 }
 
 function requireSubscription(family: Doc<FamilyDocument>): string {
     if (!isBillingConfigured()) {
-        throw createError({statusCode: 503, statusMessage: "Creem billing is not configured"})
+        throw createError({statusCode: 503, statusMessage: "Paddle billing is not configured"})
     }
-    if (!family.creemSubscriptionId) {
-        throw createError({statusCode: 409, statusMessage: "This family has no Creem subscription"})
+    if (!family.paddleSubscriptionId) {
+        throw createError({statusCode: 409, statusMessage: "This family has no Paddle subscription"})
     }
-    return family.creemSubscriptionId
+    return family.paddleSubscriptionId
 }
 
-/** Apply the live Creem subscription to the family, like a webhook would (repairs missed webhooks). */
+/** Apply the live Paddle subscription to the family, like a webhook would (repairs missed webhooks). */
 export async function syncSubscription(event: H3Event, familyId: string): Promise<SubscriptionDetail> {
     const family = await loadFamily(familyId)
     const subscriptionId = requireSubscription(family)
     await audited(event, "subscription.sync", family._id, {subscriptionId}, async () => {
-        const {subscription} = await fetchCreemSubscription(subscriptionId)
-        await applySubscription(subscription, subscription.status, {familyId: family._id})
+        const {subscription} = await fetchPaddleSubscription(subscriptionId)
+        await applySubscription(subscription, family._id)
     })
     return getSubscriptionDetail(familyId)
 }

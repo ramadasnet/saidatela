@@ -1,4 +1,4 @@
-// Re-apply the live Creem subscription.
+// Re-apply the live Paddle subscription.
 import {defineEventHandler} from "h3"
 import {routeUuid} from "../../../utils/store"
 import {syncSubscription} from "../../../utils/subscriptions"

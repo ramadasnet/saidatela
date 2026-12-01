@@ -403,7 +403,7 @@ const dashboard: Messages["dashboard"] = {
     family: {
         title: "Família e plano",
         eyebrow: "Família",
-        checkoutSuccess: "Obrigado! Sua assinatura está sendo ativada; o plano é atualizado assim que a Creem confirmar o pagamento.",
+        checkoutSuccess: "Obrigado! Sua assinatura está sendo ativada; o plano é atualizado assim que a Paddle confirmar o pagamento.",
         settings: "Configurações",
         familyName: "Nome da família",
         timezone: "Fuso horário",
@@ -425,11 +425,9 @@ const dashboard: Messages["dashboard"] = {
             active: "Ativa",
             trialing: "Em período de teste",
             past_due: "Pagamento atrasado",
-            unpaid: "Não paga",
             paused: "Pausada",
             scheduled_cancel: "Rebaixamento agendado",
-            canceled: "Cancelada",
-            expired: "Expirada"
+            canceled: "Cancelada"
         },
         downgrade: "Mudar para o plano {free}",
         downgradeTitle: "Mudar para o plano {free}?",
@@ -439,6 +437,11 @@ const dashboard: Messages["dashboard"] = {
         downgradePendingNoDate: "Você mudou para o plano {free}. O {plan} continua ativo até o fim do período pago e depois sua família passa para o plano {free}.",
         reactivate: "Reativar o {plan}",
         reactivated: "{plan} reativado. Sua assinatura volta a ser renovada.",
+        changeTitle: "Mudar para {plan}?",
+        changeConfirmCharge: "{amount} serão cobrados agora na forma de pagamento salva, já descontado o tempo não usado do seu plano atual. Depois, {plan} é renovado por {price}.",
+        changeConfirmCredit: "Nada será cobrado agora. A mudança para {plan} é imediata, e o tempo não usado do plano atual vira crédito na próxima cobrança. Depois, {plan} é renovado por {price}.",
+        changeAction: "Mudar para {plan}",
+        planChanged: "Sua família agora está no {plan}.",
         manageBilling: "Gerenciar cobrança",
         subscribeTo: "Assinar o {plan} · {price}",
         upgradeTo: "Fazer upgrade para o {plan} · {price}",

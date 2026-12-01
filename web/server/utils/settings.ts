@@ -34,7 +34,8 @@ const planSchema = z.object({
     aiAdvice: bool.default(false),
     mcp: bool,
     priceEur: z.coerce.number().min(0),
-    creemProductId: str.default("")
+    paddleProductId: str.default(""),
+    paddlePriceId: str.default("")
 })
 
 // One rate limit bucket: at most `maxAttempts` requests per key within `windowSeconds`.
@@ -185,14 +186,12 @@ export const settingsSchema = z.object({
         secret: str,
         schedules: z.record(z.string(), str)
     }),
-    // Creem (merchant of record): API key, webhook signing secret and the test or prod environment.
-    creem: z.object({
+    // Paddle (merchant of record): API key, client-side token of the checkout page, webhook secret and environment.
+    paddle: z.object({
         apiKey: str,
+        clientToken: str,
         webhookSecret: str,
-        server: z.enum(["test", "prod"]).default("test"),
-        upgradeFeePercent: z.coerce.number().min(0).max(100).default(15),
-        upgradeDiscountDays: int.min(1).default(7),
-        priceTimeoutMs: int.min(1).default(5000)
+        environment: z.enum(["sandbox", "production"]).default("sandbox")
     }),
     firebase: z.object({
         projectId: str,
@@ -260,9 +259,10 @@ export function requireSetting<T>(value: T, name: string): NonNullable<T> {
     return value as NonNullable<T>
 }
 
-// Whether Creem billing credentials (API key and at least one paid plan product id) are configured.
+// Whether the Paddle credentials (API key and client-side token) and at least one paid plan are configured.
 export function isBillingConfigured(settings: Settings = getSettings()): boolean {
-    return Boolean(settings.creem.apiKey && (settings.plans.plus.creemProductId || settings.plans.max.creemProductId))
+    const {plus, max} = settings.plans
+    return Boolean(settings.paddle.apiKey && settings.paddle.clientToken && [plus, max].some((plan) => plan.paddleProductId && plan.paddlePriceId))
 }
 
 // Public login flags shown on the login page. nuxt.config bakes them at build time as defaults;
