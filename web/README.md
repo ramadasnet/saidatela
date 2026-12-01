@@ -71,6 +71,8 @@ Login providers appear on `/login` only when configured (Google, Microsoft or Ap
 
 ## Production
 
+**Breaking change (Paddle):** databases created with the Creem billing still have `creem_*` columns in `families` and do not work with this version. There is no migration: recreate the database (the local SQLite file `data/saidatela.sqlite`, or the D1 database), and the app creates the new tables on start. Recreating deletes all data, so export anything you need first.
+
 ```bash
 bun run build
 NODE_ENV=production bun run start   # .output/server/index.mjs
@@ -80,13 +82,13 @@ Or use the `Dockerfile` (`make docker-build`, the build context is the repositor
 
 Checkout runs on the `/checkout` page, where Paddle.js opens the transaction given in `_ptxn`. Set `<app.url>/checkout` as the default payment link in Paddle (Checkout settings) and get the domain approved there. Each paid plan is a Paddle product (`plans.<plan>.paddleProductId`, which maps subscriptions to plans) with a yearly EUR price (`plans.<plan>.paddlePriceId`, the one sold). Prices must include tax.
 
-Switching plans changes the running subscription, prorated by Paddle. `POST /api/billing/checkout` first answers what the change costs and applies it only with `confirm: true`. An upgrade to Max is charged right away, a switch to Plus is credited on the next bill. Changes are refused while a payment is due or a cancellation is scheduled.
+Switching plans changes the running subscription, prorated by Paddle. `POST /api/billing/checkout` first answers what the change costs and applies it only when called again with that amount as `approved`; if the change costs more by then, it is refused. An upgrade to Max is charged right away, a switch to Plus is credited on the next bill. Changes are refused while a payment is due or a cancellation is scheduled.
 
 The owner downgrades to Free from the family page: the Paddle subscription is cancelled at the end of the paid period (`scheduled_cancel`), so the family keeps its plan until then and moves to Free when Paddle sends `subscription.canceled`. Until that day the family page shows the scheduled downgrade with a button to reactivate the subscription (which removes the scheduled change).
 
 ## Legal pages
 
-`/terms`, `/privacy` and `/impressum` are written per language in `shared/legal` and filled in with `app.operator`, `app.url` and `app.supportEmail`. Change `app.operator` (and review the texts) when self-hosting. The Impressum and its footer link exist only for visitors from Germany and Austria, based on the `CF-IPCountry` header that the Cloudflare Worker sets from the visitor IP. Update the texts when data handling, retention or providers change.
+`/terms`, `/privacy` and `/impressum` are written per language in `shared/legal` and filled in with `app.operator`, `app.url` and `app.supportEmail`. Change `app.operator` (and review the texts) when self-hosting. These values are fixed at build time: rebuild after changing them, or override them on a running build or published image with `NUXT_PUBLIC_OPERATOR_NAME`, `NUXT_PUBLIC_OPERATOR_STREET`, `NUXT_PUBLIC_OPERATOR_CITY`, `NUXT_PUBLIC_OPERATOR_LEGAL_FORM`, `NUXT_PUBLIC_OPERATOR_BUSINESS_ID`, `NUXT_PUBLIC_SITE_URL` and `NUXT_PUBLIC_SUPPORT_EMAIL`. The Impressum and its footer link exist only for visitors from Germany and Austria, based on the `CF-IPCountry` header that the Cloudflare Worker sets from the visitor IP. Update the texts when data handling, retention or providers change.
 
 ## Deployment
 
