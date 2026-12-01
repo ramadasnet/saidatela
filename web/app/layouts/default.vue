@@ -23,6 +23,11 @@
                     <NuxtLink class="footer-compare-label" to="/compare">{{ t("site.compare.footerLabel", {app: config.public.appName}) }}</NuxtLink>
                     <NuxtLink v-for="competitor in competitors" :key="competitor.slug" :to="`/compare/${competitor.slug}`">{{ competitor.name }}</NuxtLink>
                 </nav>
+                <nav class="footer-compare" :aria-label="t('site.legal.navigation')">
+                    <NuxtLink to="/terms">{{ t("site.legal.terms") }}</NuxtLink>
+                    <NuxtLink to="/privacy">{{ t("site.legal.privacy") }}</NuxtLink>
+                    <NuxtLink v-if="showImpressum" to="/impressum">{{ t("site.legal.impressum") }}</NuxtLink>
+                </nav>
                 <div class="footer-base">
                     <span>© {{ new Date().getFullYear() }} {{ config.public.appName }}</span>
                     <a :href="`mailto:${config.public.supportEmail}`">{{ config.public.supportEmail }}</a>
@@ -38,4 +43,5 @@ import {competitors} from "~~/shared/competitors"
 
 const config = useRuntimeConfig()
 const {t} = useI18n()
+const showImpressum = useImpressum()
 </script>

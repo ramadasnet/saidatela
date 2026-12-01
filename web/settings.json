@@ -48,10 +48,18 @@
             "windows": "https://downloads.saidatela.com/saidatela-win-x64-setup.exe"
         },
         "name": "Saidatela",
+        // Who runs this instance, shown on the Terms, Privacy Policy and Impressum pages. Change it when self-hosting.
+        "operator": {
+            "businessId": "DE454468590",
+            "city": "13089 Berlin",
+            "legalForm": "Einzelunternehmen",
+            "name": "Igor Ramadas Leite Nogueira",
+            "street": "Straße 18 16"
+        },
         // RAGPulse support chat rendered on the support page: chat instance URL and project ID (empty shows the support email instead).
         "ragpulseProjectId": "uBO89GSWnpQ4klcs",
         "ragpulseUrl": "https://chat.ragpulse.dev",
-        "supportEmail": "support@saidatela.com",
+        "supportEmail": "info@saidatela.com",
         "url": "http://localhost:3010"
     },
     "auth": {

@@ -52,6 +52,7 @@ export default defineNuxtConfig({
             appName: settings.app.name,
             siteUrl: settings.app.url,
             supportEmail: settings.app.supportEmail,
+            operator: settings.app.operator,
             supportChatUrl: settings.app.ragpulseProjectId ? `${settings.app.ragpulseUrl}/chat/${encodeURIComponent(settings.app.ragpulseProjectId)}` : "",
             downloads: settings.app.downloads,
             mapboxToken: settings.mapbox.token,

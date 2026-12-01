@@ -86,6 +86,8 @@ export const settingsSchema = z.object({
     app: z.object({
         name: str,
         url: z.url().transform((value) => new URL(value).origin),
+        // Shown on the legal pages.
+        operator: z.object({businessId: str, city: str, legalForm: str, name: str, street: str}),
         supportEmail: str,
         ragpulseUrl: z.url().transform((value) => new URL(value).origin),
         ragpulseProjectId: str,

@@ -326,6 +326,13 @@ export default {
         failed: "The checkout could not be opened. Check that nothing blocks Paddle in your browser and try again.",
         back: "Back to pricing"
     },
+    legal: {
+        navigation: "Legal",
+        terms: "Terms and Conditions",
+        privacy: "Privacy Policy",
+        impressum: "Impressum",
+        updated: "Effective as of {date}"
+    },
     downloads: {
         seoTitle: "Downloads",
         seoDescription: "Download the Saidatela child app for iOS, Android, Windows and macOS.",

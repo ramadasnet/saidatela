@@ -332,6 +332,13 @@ const site: Messages["site"] = {
         failed: "Die Bezahlseite konnte nicht geöffnet werden. Prüfe, ob dein Browser Paddle blockiert, und versuche es erneut.",
         back: "Zurück zu den Preisen"
     },
+    legal: {
+        navigation: "Rechtliches",
+        terms: "AGB",
+        privacy: "Datenschutzerklärung",
+        impressum: "Impressum",
+        updated: "Gültig ab {date}"
+    },
     downloads: {
         seoTitle: "Downloads",
         seoDescription: "Lade die Saidatela-App für Kinder für iOS, Android, Windows und macOS herunter.",

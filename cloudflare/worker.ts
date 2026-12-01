@@ -28,6 +28,8 @@ export default {
         // The container trusts X-Forwarded-For (SDT_rateLimit_trustProxy above), so it must only ever hold the visitor IP.
         const headers = new Headers(request.headers)
         headers.set("x-forwarded-for", request.headers.get("cf-connecting-ip") || "")
+        // Country of the visitor IP, which decides whether the Impressum is shown.
+        headers.set("cf-ipcountry", (request.cf?.country as string | undefined) || "")
         return getContainer(env.APP).fetch(new Request(request, {headers}))
     }
 }

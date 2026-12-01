@@ -329,6 +329,13 @@ const site: Messages["site"] = {
         failed: "Não foi possível abrir o pagamento. Verifique se algo bloqueia a Paddle no navegador e tente novamente.",
         back: "Voltar aos preços"
     },
+    legal: {
+        navigation: "Informações legais",
+        terms: "Termos e Condições",
+        privacy: "Política de Privacidade",
+        impressum: "Impressum",
+        updated: "Em vigor desde {date}"
+    },
     downloads: {
         seoTitle: "Downloads",
         seoDescription: "Baixe o app Saidatela para crianças no iOS, Android, Windows e macOS.",

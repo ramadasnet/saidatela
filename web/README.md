@@ -84,6 +84,10 @@ Switching plans changes the running subscription, prorated by Paddle. `POST /api
 
 The owner downgrades to Free from the family page: the Paddle subscription is cancelled at the end of the paid period (`scheduled_cancel`), so the family keeps its plan until then and moves to Free when Paddle sends `subscription.canceled`. Until that day the family page shows the scheduled downgrade with a button to reactivate the subscription (which removes the scheduled change).
 
+## Legal pages
+
+`/terms`, `/privacy` and `/impressum` are written per language in `shared/legal` and filled in with `app.operator`, `app.url` and `app.supportEmail`. Change `app.operator` (and review the texts) when self-hosting. The Impressum and its footer link exist only for visitors from Germany and Austria, based on the `CF-IPCountry` header that the Cloudflare Worker sets from the visitor IP. Update the texts when data handling, retention or providers change.
+
 ## Deployment
 
 Production runs on [Cloudflare Containers](https://developers.cloudflare.com/containers/) (Workers Paid plan): the Worker in [`../cloudflare/`](../cloudflare/worker.ts) serves `app.url` (`saidatela.com`, a Worker custom domain) and forwards every request to one container built from the `Dockerfile`.
@@ -98,7 +102,7 @@ The workflow needs these repository secrets (Settings > Secrets and variables > 
 
 The same tag also publishes public multi-arch (`linux/amd64`, `linux/arm64`) images of the web app and the admin site to the GitHub Container Registry, tagged with the version and `latest`: `ghcr.io/ramadasnet/saidatela-web` (`web/Dockerfile`) and `ghcr.io/ramadasnet/saidatela-admin` (`admin/Dockerfile`). They only need the workflow `GITHUB_TOKEN`. Both listen on port 3000 and run with the production settings, so pass the Infisical credentials (or the `SDT_` settings directly) at runtime, for example `docker run -p 3000:3000 -e SDT_INFISICAL_CLIENT_ID=... -e SDT_INFISICAL_CLIENT_SECRET=... -e SDT_INFISICAL_PROJECT_ID=... ghcr.io/ramadasnet/saidatela-admin`. New GHCR packages are private, so set each package to public once in its package settings after its first push.
 
-The Worker sets `X-Forwarded-For` to the visitor IP and starts the container with `SDT_rateLimit_trustProxy=true`, so only the Cloudflare container trusts it for rate limiting; direct Bun or Docker deployments keep `rateLimit.trustProxy` off unless they sit behind a proxy that overwrites the header. Download links for the `/downloads` page are set in `app.downloads` (`ios` TestFlight invite, `android` APK, `windows` installer, `macos` app); they are public values, so they live in `settings.json` (the Android, Windows and macOS links point at `https://downloads.saidatela.com/`, a Cloudflare R2 bucket), or be set at runtime with `SDT_app_downloads_<platform>` (the page reads them from `GET /api/downloads`).
+The Worker sets `X-Forwarded-For` to the visitor IP and `CF-IPCountry` to its country, and starts the container with `SDT_rateLimit_trustProxy=true`, so only the Cloudflare container trusts it for rate limiting; direct Bun or Docker deployments keep `rateLimit.trustProxy` off unless they sit behind a proxy that overwrites the header. Download links for the `/downloads` page are set in `app.downloads` (`ios` TestFlight invite, `android` APK, `windows` installer, `macos` app); they are public values, so they live in `settings.json` (the Android, Windows and macOS links point at `https://downloads.saidatela.com/`, a Cloudflare R2 bucket), or be set at runtime with `SDT_app_downloads_<platform>` (the page reads them from `GET /api/downloads`).
 
 ## Admin site
 
