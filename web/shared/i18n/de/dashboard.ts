@@ -438,7 +438,7 @@ const dashboard: Messages["dashboard"] = {
         reactivated: "{plan} reaktiviert. Dein Abo verlängert sich wieder.",
         changeTitle: "Zu {plan} wechseln?",
         changeConfirmCharge: "{amount} werden jetzt von deiner hinterlegten Zahlungsmethode abgebucht. Die ungenutzte Zeit deines aktuellen Tarifs ist bereits angerechnet. {plan} verlängert sich danach für {price}.",
-        changeConfirmCredit: "Jetzt wird nichts abgebucht. Der Wechsel zu {plan} gilt sofort, und ungenutzte Zeit deines aktuellen Tarifs wird auf der nächsten Rechnung gutgeschrieben. {plan} verlängert sich danach für {price}.",
+        changeConfirmCredit: "Jetzt wird nichts abgebucht. Der Wechsel zu {plan} gilt sofort, und bereits bezahlte, ungenutzte Zeit wird auf der nächsten Rechnung gutgeschrieben. {plan} verlängert sich danach für {price}.",
         changeAction: "Zu {plan} wechseln",
         planChanged: "Deine Familie nutzt jetzt {plan}.",
         manageBilling: "Abrechnung verwalten",

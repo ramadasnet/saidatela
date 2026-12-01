@@ -6,10 +6,10 @@ import type {PlanId} from "~~/shared/types/domain"
 export function useCheckout(run: <T>(action: () => Promise<T>) => Promise<T | undefined>) {
     const {t, locale, price} = useI18n()
     const {confirm} = useConfirm()
-    const post = (plan: PlanId, confirmed: boolean) => run(() => api<CheckoutResponse>("/api/billing/checkout", {method: "POST", body: {plan, confirm: confirmed}}))
+    const post = (plan: PlanId, approved?: number) => run(() => api<CheckoutResponse>("/api/billing/checkout", {method: "POST", body: {plan, approved}}))
 
     return async (plan: Exclude<PlanId, "free">, limits: PlanLimits): Promise<boolean> => {
-        const result = await post(plan, false)
+        const result = await post(plan)
         if (result && "url" in result) {
             window.location.href = result.url
         }
@@ -22,7 +22,7 @@ export function useCheckout(run: <T>(action: () => Promise<T>) => Promise<T | un
         if (!(await confirm({title: t("dashboard.family.changeTitle", params), message, action: t("dashboard.family.changeAction", params)}))) {
             return false
         }
-        const changed = await post(plan, true)
+        const changed = await post(plan, dueNow)
         return Boolean(changed && "changed" in changed)
     }
 }

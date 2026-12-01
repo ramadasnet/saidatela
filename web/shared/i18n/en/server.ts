@@ -55,6 +55,7 @@ export default {
         billingNotConfigured: "Billing is not configured yet",
         checkoutFailed: "Paddle did not return a checkout link",
         paymentDeclined: "The payment was declined. Update your payment method under Manage billing and try again.",
+        chargeChanged: "The amount of this switch has changed, so nothing was changed. Choose the plan again to see the new amount.",
         planAlreadyActive: "Your family is already subscribed to this plan",
         planChangeBlocked: "Reactivate your subscription or settle the open payment before switching plans",
         noBillingAccount: "This family has no billing account yet",

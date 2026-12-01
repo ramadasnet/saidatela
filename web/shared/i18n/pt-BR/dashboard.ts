@@ -439,7 +439,7 @@ const dashboard: Messages["dashboard"] = {
         reactivated: "{plan} reativado. Sua assinatura volta a ser renovada.",
         changeTitle: "Mudar para {plan}?",
         changeConfirmCharge: "{amount} serão cobrados agora na forma de pagamento salva, já descontado o tempo não usado do seu plano atual. Depois, {plan} é renovado por {price}.",
-        changeConfirmCredit: "Nada será cobrado agora. A mudança para {plan} é imediata, e o tempo não usado do plano atual vira crédito na próxima cobrança. Depois, {plan} é renovado por {price}.",
+        changeConfirmCredit: "Nada será cobrado agora. A mudança para {plan} é imediata, e o tempo já pago e não usado vira crédito na próxima cobrança. Depois, {plan} é renovado por {price}.",
         changeAction: "Mudar para {plan}",
         planChanged: "Sua família agora está no {plan}.",
         manageBilling: "Gerenciar cobrança",

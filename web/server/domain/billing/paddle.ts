@@ -124,15 +124,16 @@ async function openSubscription(family: Doc<FamilyDocument>): Promise<Subscripti
 
 /**
  * Buy a paid plan. Families without a subscription get the checkout URL. An existing subscription is
- * changed in place, prorated by Paddle: without `confirm` only what the change costs is returned, so
- * that a saved payment method is never charged before the owner agreed.
+ * changed in place, prorated by Paddle: without `approved` only what the change costs is returned, and
+ * with it the change is applied only if it costs no more than that, so that a saved payment method is
+ * never charged more than the owner agreed to.
  */
-export async function startCheckout(family: Doc<FamilyDocument>, owner: UserDocument, plan: PaidPlan, confirm = false): Promise<CheckoutResponse> {
+export async function startCheckout(family: Doc<FamilyDocument>, owner: UserDocument, plan: PaidPlan, approved?: number): Promise<CheckoutResponse> {
     const settings = getSettings()
     const priceId = requireSetting(settings.plans[plan].paddlePriceId, `plans.${plan}.paddlePriceId`)
     const current = await openSubscription(family)
     if (current) {
-        return changePlan(family, current, plan, priceId, confirm)
+        return changePlan(family, current, plan, priceId, approved)
     }
     const transaction = await getPaddle().transactions.create({
         items: [{priceId, quantity: 1}],
@@ -148,7 +149,7 @@ export async function startCheckout(family: Doc<FamilyDocument>, owner: UserDocu
 }
 
 // Preview or apply a plan change on a running subscription.
-async function changePlan(family: Doc<FamilyDocument>, subscription: Subscription, plan: PaidPlan, priceId: string, confirm: boolean): Promise<CheckoutResponse> {
+async function changePlan(family: Doc<FamilyDocument>, subscription: Subscription, plan: PaidPlan, priceId: string, approved?: number): Promise<CheckoutResponse> {
     const currentPlan = planForProduct(planProduct(subscription))
     if (currentPlan === plan) {
         throw localizedError(409, "server.errors.planAlreadyActive")
@@ -164,9 +165,14 @@ async function changePlan(family: Doc<FamilyDocument>, subscription: Subscriptio
         prorationBillingMode: subscription.status === "trialing" ? "do_not_bill" : upgrade ? "prorated_immediately" : "prorated_next_billing_period",
         onPaymentFailure: "prevent_change"
     }
-    if (!confirm) {
-        const totals = (await getPaddle().subscriptions.previewUpdate(subscription.id, request)).immediateTransaction?.details.totals
-        return {change: {dueNow: Number(totals?.grandTotal ?? 0) / 100, currency: totals?.currencyCode ?? subscription.currencyCode}}
+    // Previewed again on confirmation: a trial that ended in the meantime turns a free change into a charged one.
+    const totals = (await getPaddle().subscriptions.previewUpdate(subscription.id, request)).immediateTransaction?.details.totals
+    const dueNow = Number(totals?.grandTotal ?? 0) / 100
+    if (approved === undefined) {
+        return {change: {dueNow, currency: totals?.currencyCode ?? subscription.currencyCode}}
+    }
+    if (dueNow > approved) {
+        throw localizedError(409, "server.errors.chargeChanged")
     }
     let updated: Subscription
     try {

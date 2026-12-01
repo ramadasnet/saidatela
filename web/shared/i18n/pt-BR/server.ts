@@ -57,6 +57,7 @@ const server: Messages["server"] = {
         billingNotConfigured: "A cobrança ainda não está configurada",
         checkoutFailed: "A Paddle não retornou um link de pagamento",
         paymentDeclined: "O pagamento foi recusado. Atualize sua forma de pagamento na área de cobrança e tente novamente.",
+        chargeChanged: "O valor desta mudança foi alterado, por isso nada mudou. Escolha o plano novamente para ver o novo valor.",
         planAlreadyActive: "Sua família já assina este plano",
         planChangeBlocked: "Reative sua assinatura ou quite o pagamento pendente antes de mudar de plano",
         noBillingAccount: "Esta família ainda não tem uma conta de cobrança",

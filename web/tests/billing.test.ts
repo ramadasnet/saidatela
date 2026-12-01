@@ -243,27 +243,34 @@ describe("checkout and plan changes", () => {
         expect(await startCheckout(family, owner, "max")).toEqual({change: {dueNow: 16.5, currency: "EUR"}})
         expect(calls.map(([name]) => name)).toEqual(["preview"])
         expect((await getFamily(familyId))!.plan).toBe("plus")
-        expect(await startCheckout(family, owner, "max", true)).toEqual({changed: true})
-        expect(calls[1]).toEqual(["update", sub.id, {items: [{priceId: "pri_max", quantity: 1}], prorationBillingMode: "prorated_immediately", onPaymentFailure: "prevent_change"}])
+        expect(await startCheckout(family, owner, "max", 16.5)).toEqual({changed: true})
+        expect(calls[2]).toEqual(["update", sub.id, {items: [{priceId: "pri_max", quantity: 1}], prorationBillingMode: "prorated_immediately", onPaymentFailure: "prevent_change"}])
         expect((await getFamily(familyId))!.plan).toBe("max")
+    })
+
+    test("a change costing more than approved is refused", async () => {
+        const {sub, familyId} = await seedSubscribed()
+        const calls = stubSubscriptions(() => sub)
+        await expect(startCheckout((await getFamily(familyId))!, owner, "max", 0)).rejects.toMatchObject({statusCode: 409})
+        expect(calls.map(([name]) => name)).toEqual(["preview"])
     })
 
     test("switching down is credited on the next bill", async () => {
         const {sub, familyId} = await seedSubscribed("max")
         const calls = stubSubscriptions(() => sub, {...sub, items: [{price: {productId: "pro_plus"}}]})
-        await startCheckout((await getFamily(familyId))!, owner, "plus", true)
-        expect(calls[0]![2]).toMatchObject({prorationBillingMode: "prorated_next_billing_period"})
+        await startCheckout((await getFamily(familyId))!, owner, "plus", 16.5)
+        expect(calls[1]![2]).toMatchObject({prorationBillingMode: "prorated_next_billing_period"})
     })
 
     test("the same plan, an open payment and a scheduled cancellation are refused", async () => {
         const {sub, familyId} = await seedSubscribed()
         const family = (await getFamily(familyId))!
         const calls = stubSubscriptions(() => sub)
-        await expect(startCheckout(family, owner, "plus", true)).rejects.toMatchObject({statusCode: 409})
+        await expect(startCheckout(family, owner, "plus", 0)).rejects.toMatchObject({statusCode: 409})
         stubSubscriptions(() => ({...sub, status: "past_due"}))
-        await expect(startCheckout(family, owner, "max", true)).rejects.toMatchObject({statusCode: 409})
+        await expect(startCheckout(family, owner, "max", 0)).rejects.toMatchObject({statusCode: 409})
         stubSubscriptions(() => ({...sub, scheduledChange: cancelChange}))
-        await expect(startCheckout(family, owner, "max", true)).rejects.toMatchObject({statusCode: 409})
+        await expect(startCheckout(family, owner, "max", 0)).rejects.toMatchObject({statusCode: 409})
         expect(calls).toEqual([])
     })
 

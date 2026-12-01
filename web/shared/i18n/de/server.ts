@@ -57,6 +57,7 @@ const server: Messages["server"] = {
         billingNotConfigured: "Die Abrechnung ist noch nicht eingerichtet",
         checkoutFailed: "Paddle hat keinen Bezahllink zurückgegeben",
         paymentDeclined: "Die Zahlung wurde abgelehnt. Aktualisiere deine Zahlungsmethode in der Abrechnung und versuche es erneut.",
+        chargeChanged: "Der Betrag für diesen Wechsel hat sich geändert, deshalb wurde nichts geändert. Wähle den Tarif erneut, um den neuen Betrag zu sehen.",
         planAlreadyActive: "Deine Familie hat diesen Tarif bereits abonniert",
         planChangeBlocked: "Reaktiviere dein Abo oder begleiche die offene Zahlung, bevor du den Tarif wechselst",
         noBillingAccount: "Diese Familie hat noch kein Abrechnungskonto",

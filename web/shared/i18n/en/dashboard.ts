@@ -437,7 +437,7 @@ export default {
         reactivated: "{plan} reactivated. Your subscription renews again.",
         changeTitle: "Switch to {plan}?",
         changeConfirmCharge: "{amount} is charged to your saved payment method now, with the unused time of your current plan already credited. {plan} then renews at {price}.",
-        changeConfirmCredit: "Nothing is charged now. The switch to {plan} is immediate, and any unused time of your current plan is credited on your next bill. {plan} then renews at {price}.",
+        changeConfirmCredit: "Nothing is charged now. The switch to {plan} is immediate, and any unused time you already paid for is credited on your next bill. {plan} then renews at {price}.",
         changeAction: "Switch to {plan}",
         planChanged: "Your family is now on {plan}.",
         manageBilling: "Manage billing",
