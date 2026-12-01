@@ -78,7 +78,7 @@ bun run build
 NODE_ENV=production bun run start   # .output/server/index.mjs
 ```
 
-Or use the `Dockerfile` (`make docker-build`, the build context is the repository root). Production requires `SDT_database_accountId`, `SDT_database_databaseId` and `SDT_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Paddle webhooks point to `<app.url>/api/webhooks/paddle` and must subscribe to the `subscription.*` events (other events are ignored). Every event makes the server read the current subscription from Paddle, so their order does not matter.
+Or use the `Dockerfile` (`make docker-build`, the build context is the repository root). Production requires `SDT_database_accountId`, `SDT_database_databaseId` and `SDT_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Paddle webhooks point to `<app.url>/api/webhooks/paddle` and must subscribe to every `subscription.…` event type (other events are ignored). Every event makes the server read the current subscription from Paddle, so their order does not matter. Set the destination's signing secret as `paddle.webhookSecret`: without it, the API key, the client-side token and a paid plan, billing stays off.
 
 Checkout runs on the `/checkout` page, where Paddle.js opens the transaction given in `_ptxn`. Set `<app.url>/checkout` as the default payment link in Paddle (Checkout settings) and get the domain approved there. Each paid plan is a Paddle product (`plans.<plan>.paddleProductId`, which maps subscriptions to plans) with a yearly EUR price (`plans.<plan>.paddlePriceId`, the one sold). Prices must include tax.
 

@@ -25,8 +25,8 @@ describe("free promo", () => {
     test("signupPromo is granted only while billing is unconfigured and before promo.endsAt", () => {
         const settings = getSettings()
         const prevEndsAt = settings.promo.endsAt
-        const prevKey = settings.paddle.apiKey
-        const prevProduct = settings.plans.max.paddleProductId
+        const prevPaddle = {...settings.paddle}
+        const prevMax = {...settings.plans.max}
         try {
             settings.promo.endsAt = "2027-01-31T23:59:59+01:00"
             settings.paddle.apiKey = ""
@@ -38,13 +38,14 @@ describe("free promo", () => {
             // Once Paddle credentials are configured, new registrations no longer get the free promo.
             settings.paddle.apiKey = "pdl_test_key"
             settings.paddle.clientToken = "test_token"
+            settings.paddle.webhookSecret = "pdl_ntfset_test"
             settings.plans.max.paddleProductId = "pro_max"
             settings.plans.max.paddlePriceId = "pri_max"
             expect(signupPromo(during)).toBeNull()
         } finally {
             settings.promo.endsAt = prevEndsAt
-            settings.paddle.apiKey = prevKey
-            settings.plans.max.paddleProductId = prevProduct
+            Object.assign(settings.paddle, prevPaddle)
+            Object.assign(settings.plans.max, prevMax)
         }
     })
 })

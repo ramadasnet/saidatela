@@ -261,10 +261,12 @@ export function requireSetting<T>(value: T, name: string): NonNullable<T> {
     return value as NonNullable<T>
 }
 
-// Whether the Paddle credentials (API key and client-side token) and at least one paid plan are configured.
+// Whether the Paddle credentials (API key, client-side token and webhook secret, without which a paid
+// subscription would never activate) and at least one paid plan are configured.
 export function isBillingConfigured(settings: Settings = getSettings()): boolean {
     const {plus, max} = settings.plans
-    return Boolean(settings.paddle.apiKey && settings.paddle.clientToken && [plus, max].some((plan) => plan.paddleProductId && plan.paddlePriceId))
+    const {apiKey, clientToken, webhookSecret} = settings.paddle
+    return Boolean(apiKey && clientToken && webhookSecret && [plus, max].some((plan) => plan.paddleProductId && plan.paddlePriceId))
 }
 
 // Public login flags shown on the login page. nuxt.config bakes them at build time as defaults;

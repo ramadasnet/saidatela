@@ -392,6 +392,8 @@ function applyToAdmin(saved: Map<string, string>): void {
     const current = getSettings()
     if (
         previous.paddle.apiKey !== current.paddle.apiKey ||
+        previous.paddle.clientToken !== current.paddle.clientToken ||
+        previous.paddle.webhookSecret !== current.paddle.webhookSecret ||
         previous.paddle.environment !== current.paddle.environment ||
         previous.plans.plus.paddlePriceId !== current.plans.plus.paddlePriceId ||
         previous.plans.max.paddlePriceId !== current.plans.max.paddlePriceId
