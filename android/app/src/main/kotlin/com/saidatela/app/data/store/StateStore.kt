@@ -193,7 +193,6 @@ class StateStore(
     }
 
     companion object {
-        // Any other stored step (such as the legacy "pin" step of the removed offline PIN) counts as done.
         const val STEP_PERMISSIONS = "permissions"
         const val STEP_DONE = "done"
 

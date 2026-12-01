@@ -67,8 +67,7 @@ public sealed class StateStore(string directory)
         });
     public void ResetProtectionRetry() => file.Update(s => s with { ProtectionRetryAt = 0, ProtectionBackoffMillis = 30_000 });
     public long? GuardianCodeCounter() => file.Read().GuardianCodeCounter;
-    // Legacy steps (the removed "pin" step) count as finished onboarding.
-    public string ReadOnboardingStep() => file.Read().OnboardingStep == StepPermissions ? StepPermissions : StepDone;
+    public string ReadOnboardingStep() => file.Read().OnboardingStep;
     public void SetOnboardingStep(string step) => file.Update(s => s with { OnboardingStep = step });
     public long LastSyncAt() => file.Read().SavedAt;
     public void Clear() => file.Clear();

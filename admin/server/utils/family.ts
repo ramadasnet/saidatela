@@ -1,7 +1,7 @@
 // Family-level helpers shared by the users, subscriptions and stats endpoints: the effective plan in SQL,
 // the support access consent of a family, and the subscription summary.
 import {iso} from "../../../web/server/data/rows"
-import {renewingStatuses} from "../../../web/server/domain/billing/creem"
+import {renewingStatuses} from "../../../web/server/domain/billing/paddle"
 import {planPriceEur} from "../../../web/server/domain/billing/prices"
 import {activeSubscriptionStatuses, effectivePlan, paidPlan, promoPlan} from "../../../web/server/domain/family/entitlement"
 import {supportAccessExpiresAt} from "../../../web/server/domain/account/preferences"
@@ -19,7 +19,7 @@ const rank = (expression: string) => `(CASE ${expression} WHEN 'max' THEN 2 WHEN
  * @returns The expression and its two parameters (now, promo plan) in order of appearance.
  */
 export function effectivePlanSql(alias = "f", now = new Date()): {sql: string; params: string[]} {
-    const paid = `(CASE WHEN ${alias}.creem_subscription_status IN (${statusList}) THEN ${alias}.plan ELSE 'free' END)`
+    const paid = `(CASE WHEN ${alias}.paddle_subscription_status IN (${statusList}) THEN ${alias}.plan ELSE 'free' END)`
     const promo = getSettings().promo.plan
     return {sql: `(CASE WHEN ${alias}.promo_ends_at > ? AND ${rank(`'${promo}'`)} > ${rank(paid)} THEN ? ELSE ${paid} END)`, params: [iso(now), promo]}
 }
@@ -43,22 +43,22 @@ export function userSupportAccess(user: Doc<UserDocument>, now = new Date()): Su
 /** Subscription state of a family as shown to admins. */
 export function subscriptionSummary(family: Doc<FamilyDocument>, owner: Pick<Doc<UserDocument>, "_id" | "email" | "displayName"> | null, now = new Date()): SubscriptionSummary {
     const paid = paidPlan(family)
-    const status = family.creemSubscriptionStatus ?? null
+    const status = family.paddleSubscriptionStatus ?? null
     return {
         familyId: family._id,
         owner: {id: owner?._id ?? family.ownerUserId, email: owner?.email ?? "", ...(owner?.displayName ? {displayName: owner.displayName} : {})},
         plan: family.plan,
         effectivePlan: effectivePlan(family, now) as PlanId,
         status,
-        ...(family.creemCustomerId ? {customerId: family.creemCustomerId} : {}),
-        ...(family.creemSubscriptionId ? {subscriptionId: family.creemSubscriptionId} : {}),
-        ...(family.creemProductId ? {productId: family.creemProductId} : {}),
+        ...(family.paddleCustomerId ? {customerId: family.paddleCustomerId} : {}),
+        ...(family.paddleSubscriptionId ? {subscriptionId: family.paddleSubscriptionId} : {}),
+        ...(family.paddleProductId ? {productId: family.paddleProductId} : {}),
         ...(family.planPeriodEnd ? {periodEnd: iso(family.planPeriodEnd)} : {}),
         ...(family.promoEndsAt ? {promoEndsAt: iso(family.promoEndsAt)} : {}),
         promoActive: promoPlan(family, now) !== null,
         yearlyEur: paid === "free" ? 0 : planPriceEur(paid, getSettings().plans[paid].priceEur),
-        canCancel: Boolean(family.creemSubscriptionId && status && renewingStatuses.has(status)),
-        canReactivate: Boolean(family.creemSubscriptionId && status === "scheduled_cancel"),
+        canCancel: Boolean(family.paddleSubscriptionId && status && renewingStatuses.has(status)),
+        canReactivate: Boolean(family.paddleSubscriptionId && status === "scheduled_cancel"),
         createdAt: iso(family.createdAt),
         updatedAt: iso(family.updatedAt)
     }

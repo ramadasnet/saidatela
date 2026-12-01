@@ -55,9 +55,14 @@ export interface PlanLimits {
 }
 
 // Public plans payload returned by GET /api/plans: live prices, billing availability and active signup promo.
+// Answer of POST /api/billing/checkout: the checkout to open, the cost of a plan change to confirm, or the applied change.
+export type CheckoutResponse = {url: string} | {change: {dueNow: number; currency: string}} | {changed: true}
+
 export interface PlansResponse {
     plans: Record<PlanId, PlanLimits>
     billingConfigured: boolean
+    // Public Paddle.js configuration of the checkout page.
+    paddle?: {clientToken: string; environment: "sandbox" | "production"}
     promo: {plan: Exclude<PlanId, "free">; endsAt: string} | null
 }
 

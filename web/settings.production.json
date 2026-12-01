@@ -17,7 +17,7 @@
     "database": {
         "localPath": ""
     },
-    "creem": {
-        "server": "prod"
+    "paddle": {
+        "environment": "production"
     }
 }

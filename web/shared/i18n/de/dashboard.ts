@@ -402,7 +402,7 @@ const dashboard: Messages["dashboard"] = {
     family: {
         title: "Familie & Tarif",
         eyebrow: "Familie",
-        checkoutSuccess: "Danke! Dein Abo wird aktiviert; der Tarif ändert sich, sobald Creem die Zahlung bestätigt.",
+        checkoutSuccess: "Danke! Dein Abo wird aktiviert; der Tarif ändert sich, sobald Paddle die Zahlung bestätigt.",
         settings: "Einstellungen",
         familyName: "Familienname",
         timezone: "Zeitzone",
@@ -424,11 +424,9 @@ const dashboard: Messages["dashboard"] = {
             active: "Aktiv",
             trialing: "Im Testzeitraum",
             past_due: "Zahlung überfällig",
-            unpaid: "Unbezahlt",
             paused: "Pausiert",
             scheduled_cancel: "Herabstufung geplant",
-            canceled: "Gekündigt",
-            expired: "Abgelaufen"
+            canceled: "Gekündigt"
         },
         downgrade: "Auf {free} herabstufen",
         downgradeTitle: "Auf {free} herabstufen?",
@@ -438,6 +436,11 @@ const dashboard: Messages["dashboard"] = {
         downgradePendingNoDate: "Du hast auf {free} herabgestuft. {plan} bleibt bis zum Ende des bezahlten Zeitraums aktiv, danach wechselt deine Familie zu {free}.",
         reactivate: "{plan} reaktivieren",
         reactivated: "{plan} reaktiviert. Dein Abo verlängert sich wieder.",
+        changeTitle: "Zu {plan} wechseln?",
+        changeConfirmCharge: "{amount} werden jetzt von deiner hinterlegten Zahlungsmethode abgebucht. Die ungenutzte Zeit deines aktuellen Tarifs ist bereits angerechnet. {plan} verlängert sich danach für {price}.",
+        changeConfirmCredit: "Jetzt wird nichts abgebucht. Der Wechsel zu {plan} gilt sofort, und bereits bezahlte, ungenutzte Zeit wird auf der nächsten Rechnung gutgeschrieben. {plan} verlängert sich danach für {price}.",
+        changeAction: "Zu {plan} wechseln",
+        planChanged: "Deine Familie nutzt jetzt {plan}.",
         manageBilling: "Abrechnung verwalten",
         subscribeTo: "{plan} abonnieren · {price}",
         upgradeTo: "Upgrade auf {plan} · {price}",

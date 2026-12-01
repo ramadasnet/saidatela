@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Subscription of one family: stored state next to the live Creem subscription, billing actions and the
+ * Subscription of one family: stored state next to the live Paddle subscription, billing actions and the
  * complimentary promo editor. Every mutation answers the refreshed SubscriptionDetail.
  */
 import {ArrowLeft, ArrowRight, Ban, CalendarClock, RefreshCw, RotateCcw, TriangleAlert} from "lucide-vue-next"
@@ -24,7 +24,7 @@ async function mutate(key: string, path: string, success: string, options: {meth
     return !!result
 }
 
-const sync = () => mutate("sync", "/sync", "Synced from Creem.")
+const sync = () => mutate("sync", "/sync", "Synced from Paddle.")
 async function cancel() {
     const end = subscription.value?.periodEnd
     const ok = await confirm({
@@ -91,9 +91,9 @@ const money = (cents?: number, currency?: string) => (cents == null ? "—" : fo
         </div>
 
         <NoticeBar :notice="notice" />
-        <p v-if="!data.billingConfigured" class="notice warning"><TriangleAlert :size="18" aria-hidden="true" /><span>Creem billing is not configured, so live data and billing actions are unavailable.</span></p>
-        <p v-if="data.creemError" class="notice warning">
-            <TriangleAlert :size="18" aria-hidden="true" /><span>Creem could not be reached: {{ data.creemError }}. The stored state is shown.</span>
+        <p v-if="!data.billingConfigured" class="notice warning"><TriangleAlert :size="18" aria-hidden="true" /><span>Paddle billing is not configured, so live data and billing actions are unavailable.</span></p>
+        <p v-if="data.paddleError" class="notice warning">
+            <TriangleAlert :size="18" aria-hidden="true" /><span>Paddle could not be reached: {{ data.paddleError }}. The stored state is shown.</span>
         </p>
 
         <div class="grid two">
@@ -124,39 +124,39 @@ const money = (cents?: number, currency?: string) => (cents == null ? "—" : fo
                 </dl>
             </section>
 
-            <section class="card" aria-labelledby="creem-title">
+            <section class="card" aria-labelledby="paddle-title">
                 <div class="card-heading">
-                    <h2 id="creem-title">Live in Creem</h2>
+                    <h2 id="paddle-title">Live in Paddle</h2>
                 </div>
-                <dl v-if="data.creem" class="details">
+                <dl v-if="data.paddle" class="details">
                     <dt>Status</dt>
-                    <dd><StatusBadge :status="data.creem.status" /></dd>
+                    <dd><StatusBadge :status="data.paddle.status" /></dd>
                     <dt>Product</dt>
                     <dd>
-                        {{ data.creem.productName || "—" }}<span v-if="data.creem.productId" class="mono secondary">{{ data.creem.productId }}</span>
+                        {{ data.paddle.productName || "—" }}<span v-if="data.paddle.productId" class="mono secondary">{{ data.paddle.productId }}</span>
                     </dd>
                     <dt>Amount</dt>
-                    <dd class="num">{{ money(data.creem.amountCents, data.creem.currency) }}</dd>
+                    <dd class="num">{{ money(data.paddle.amountCents, data.paddle.currency) }}</dd>
                     <dt>Current period</dt>
-                    <dd><DateLabel :value="data.creem.currentPeriodStart" date-only /> → <DateLabel :value="data.creem.currentPeriodEnd" date-only /></dd>
+                    <dd><DateLabel :value="data.paddle.currentPeriodStart" date-only /> → <DateLabel :value="data.paddle.currentPeriodEnd" date-only /></dd>
                     <dt>Canceled</dt>
-                    <dd><DateLabel :value="data.creem.canceledAt" /></dd>
+                    <dd><DateLabel :value="data.paddle.canceledAt" /></dd>
                     <dt>Created</dt>
-                    <dd><DateLabel :value="data.creem.createdAt" /></dd>
+                    <dd><DateLabel :value="data.paddle.createdAt" /></dd>
                     <dt>Id</dt>
-                    <dd class="mono">{{ data.creem.id }}</dd>
+                    <dd class="mono">{{ data.paddle.id }}</dd>
                 </dl>
-                <p v-else class="muted small">{{ !data.billingConfigured ? "Billing is not configured." : data.creemError ? "Unavailable right now." : "This family has no Creem subscription." }}</p>
+                <p v-else class="muted small">{{ !data.billingConfigured ? "Billing is not configured." : data.paddleError ? "Unavailable right now." : "This family has no Paddle subscription." }}</p>
             </section>
         </div>
 
         <div class="grid two lower">
             <section class="card" aria-labelledby="billing-title">
                 <div class="card-heading"><h2 id="billing-title">Billing actions</h2></div>
-                <p class="muted small">Changes are applied in Creem and recorded in the audit log.</p>
+                <p class="muted small">Changes are applied in Paddle and recorded in the audit log.</p>
                 <div class="action-list">
                     <button type="button" class="button" :disabled="!!busy || !data.billingConfigured || !subscription.subscriptionId" @click="sync">
-                        <RefreshCw :size="16" aria-hidden="true" />{{ busy === "sync" ? "Syncing…" : "Sync from Creem" }}
+                        <RefreshCw :size="16" aria-hidden="true" />{{ busy === "sync" ? "Syncing…" : "Sync from Paddle" }}
                     </button>
                     <button v-if="subscription.canCancel" type="button" class="button danger" :disabled="!!busy || !data.billingConfigured" @click="cancel">
                         <Ban :size="16" aria-hidden="true" />{{ busy === "cancel" ? "Cancelling…" : "Cancel at period end" }}

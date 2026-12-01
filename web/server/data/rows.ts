@@ -137,11 +137,11 @@ export interface FamilyRow {
     owner_user_id: string
     timezone: string
     plan: PlanId
-    creem_customer_id: string | null
-    creem_subscription_id: string | null
-    creem_subscription_status: string | null
-    creem_product_id: string | null
-    creem_replaced_subscription_id: string | null
+    paddle_customer_id: string | null
+    paddle_subscription_id: string | null
+    paddle_subscription_status: string | null
+    paddle_product_id: string | null
+    paddle_subscription_updated_at: string | null
     plan_period_end: string | null
     promo_ends_at: string | null
     promo_expired_at: string | null
@@ -162,20 +162,20 @@ export function familyFromRow(row: FamilyRow): Doc<FamilyDocument> {
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at)
     }
-    if (row.creem_customer_id) {
-        family.creemCustomerId = row.creem_customer_id
+    if (row.paddle_customer_id) {
+        family.paddleCustomerId = row.paddle_customer_id
     }
-    if (row.creem_subscription_id) {
-        family.creemSubscriptionId = row.creem_subscription_id
+    if (row.paddle_subscription_id) {
+        family.paddleSubscriptionId = row.paddle_subscription_id
     }
-    if (row.creem_subscription_status) {
-        family.creemSubscriptionStatus = row.creem_subscription_status
+    if (row.paddle_subscription_status) {
+        family.paddleSubscriptionStatus = row.paddle_subscription_status
     }
-    if (row.creem_product_id) {
-        family.creemProductId = row.creem_product_id
+    if (row.paddle_product_id) {
+        family.paddleProductId = row.paddle_product_id
     }
-    if (row.creem_replaced_subscription_id) {
-        family.creemReplacedSubscriptionId = row.creem_replaced_subscription_id
+    if (row.paddle_subscription_updated_at) {
+        family.paddleSubscriptionUpdatedAt = row.paddle_subscription_updated_at
     }
     const planPeriodEnd = dateOrUndefined(row.plan_period_end)
     if (planPeriodEnd) {
@@ -531,7 +531,7 @@ export function deviceFromRow(row: DeviceRow): Doc<DeviceDocument> {
 export function deviceInsert(device: Doc<DeviceDocument>): {columns: string; params: (string | number | null)[]} {
     return {
         columns:
-            "id, family_id, child_id, name, platform, model, os_version, app_version, status, pairing_code_hash, pairing_code_expires_at, token_hash, push_token, push_provider, protection, pin_configured, last_seen_at, last_heartbeat, last_location, last_auto_location_at, location_requested_at, last_ssid, apps, apps_synced_at, paired_at, allow_all_apps_until, created_at, updated_at",
+            "id, family_id, child_id, name, platform, model, os_version, app_version, status, pairing_code_hash, pairing_code_expires_at, token_hash, push_token, push_provider, protection, last_seen_at, last_heartbeat, last_location, last_auto_location_at, location_requested_at, last_ssid, apps, apps_synced_at, paired_at, allow_all_apps_until, created_at, updated_at",
         params: [
             device._id,
             device.familyId,
@@ -548,8 +548,6 @@ export function deviceInsert(device: Doc<DeviceDocument>): {columns: string; par
             device.pushToken ?? null,
             device.pushProvider ?? null,
             protectionToJson(device.protection),
-            // pin_configured: legacy column (the offline PIN was replaced by guardian codes).
-            0,
             device.lastSeenAt ? iso(device.lastSeenAt) : null,
             device.lastHeartbeat ? heartbeatToJson(device.lastHeartbeat) : null,
             device.lastLocation ? locationToJson(device.lastLocation) : null,

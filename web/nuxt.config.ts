@@ -5,7 +5,7 @@ import {getSettings, isBillingConfigured, loginFlags} from "./server/utils/setti
 const settings = getSettings()
 const appHost = new URL(settings.app.url).hostname
 
-// Only expose the plan attributes the browser needs (limits and prices, never Creem identifiers).
+// Only expose the plan attributes the browser needs (limits and prices, never Paddle identifiers).
 const publicPlans = Object.fromEntries(
     Object.entries(settings.plans).map(([id, plan]) => [
         id,
@@ -52,6 +52,7 @@ export default defineNuxtConfig({
             appName: settings.app.name,
             siteUrl: settings.app.url,
             supportEmail: settings.app.supportEmail,
+            operator: settings.app.operator,
             supportChatUrl: settings.app.ragpulseProjectId ? `${settings.app.ragpulseUrl}/chat/${encodeURIComponent(settings.app.ragpulseProjectId)}` : "",
             downloads: settings.app.downloads,
             mapboxToken: settings.mapbox.token,

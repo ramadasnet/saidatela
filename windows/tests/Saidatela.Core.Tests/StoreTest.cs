@@ -145,7 +145,7 @@ public class StoreTest : IDisposable
     public void EmptyCorruptAndUnlinkStores()
     {
         Assert.Null(State.Read());
-        State.SetOnboardingStep("pin");
+        State.SetOnboardingStep(StateStore.StepDone);
         Assert.Equal(StateStore.StepDone, State.ReadOnboardingStep());
         State.ApplyLocalProtection(Pause, Report, 7);
         Queue.SetLastSsid("Home");

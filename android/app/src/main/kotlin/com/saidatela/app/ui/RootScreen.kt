@@ -68,7 +68,7 @@ fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: ()
 
         step == null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 
-        // Any other step (done, or the legacy PIN step) shows home.
+        // Any other step shows home.
         step == StateStore.STEP_PERMISSIONS -> PermissionsScreen(onDone = {
             AppGraph.settingsGuard.revokeGrace()
             scope.launch { AppGraph.stateStore.setOnboardingStep(StateStore.STEP_DONE) }

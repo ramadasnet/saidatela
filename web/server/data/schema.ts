@@ -10,11 +10,11 @@ export const schemaStatements = [
         owner_user_id TEXT NOT NULL,
         timezone TEXT NOT NULL,
         plan TEXT NOT NULL,
-        creem_customer_id TEXT UNIQUE,
-        creem_subscription_id TEXT UNIQUE,
-        creem_subscription_status TEXT,
-        creem_product_id TEXT,
-        creem_replaced_subscription_id TEXT,
+        paddle_customer_id TEXT UNIQUE,
+        paddle_subscription_id TEXT UNIQUE,
+        paddle_subscription_status TEXT,
+        paddle_product_id TEXT,
+        paddle_subscription_updated_at TEXT,
         plan_period_end TEXT,
         promo_ends_at TEXT,
         promo_expired_at TEXT,
@@ -104,7 +104,6 @@ export const schemaStatements = [
         push_token TEXT,
         push_provider TEXT,
         protection TEXT NOT NULL,
-        pin_configured INTEGER NOT NULL,
         last_seen_at TEXT,
         last_heartbeat TEXT,
         last_location TEXT,
@@ -161,8 +160,6 @@ export const schemaStatements = [
     )`,
     `CREATE INDEX IF NOT EXISTS device_commands_pending ON device_commands (device_id, acked_at, created_at)`,
     `CREATE INDEX IF NOT EXISTS device_commands_created ON device_commands (created_at)`,
-    // Online deactivation codes were replaced by guardian codes that devices verify offline.
-    `DROP TABLE IF EXISTS deactivation_codes`,
     `CREATE TABLE IF NOT EXISTS time_requests (
         id TEXT PRIMARY KEY,
         family_id TEXT NOT NULL,
@@ -213,6 +210,7 @@ export const schemaStatements = [
         type TEXT NOT NULL,
         title TEXT NOT NULL,
         message TEXT NOT NULL,
+        i18n TEXT,
         child_id TEXT,
         device_id TEXT,
         created_at TEXT NOT NULL,
@@ -292,18 +290,3 @@ export const schemaStatements = [
     )`,
     `CREATE INDEX IF NOT EXISTS ai_recommendations_family ON ai_recommendations (family_id)`
 ]
-
-// Columns added after a table was first created. CREATE TABLE IF NOT EXISTS skips existing tables, so these are added when missing.
-export const addedColumns = [
-    {table: "children", column: "age", definition: "INTEGER"},
-    {table: "devices", column: "last_auto_location_at", definition: "TEXT"},
-    {table: "families", column: "promo_ends_at", definition: "TEXT"},
-    {table: "families", column: "promo_expired_at", definition: "TEXT"},
-    {table: "families", column: "promo_expiry_claimed_at", definition: "TEXT"},
-    {table: "families", column: "creem_replaced_subscription_id", definition: "TEXT"},
-    {table: "families", column: "ai_advice_enabled", definition: "INTEGER NOT NULL DEFAULT 0"},
-    {table: "families", column: "ai_advice_pending_since", definition: "TEXT"},
-    {table: "login_tokens", column: "timezone", definition: "TEXT"},
-    {table: "oauth_transactions", column: "timezone", definition: "TEXT"},
-    {table: "notifications", column: "i18n", definition: "TEXT"}
-] as const

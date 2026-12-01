@@ -295,7 +295,7 @@ const site: Messages["site"] = {
         eyebrow: "Preise",
         titleLead: "Einfache Jahrespläne,",
         titleEmphasis: "keine Überraschungen.",
-        intro: "Starte kostenlos mit einem Kind und einem Gerät. Upgrade, wenn die Familie wächst. Bezahlpläne werden jährlich über Creem abgerechnet und sind jederzeit kündbar.",
+        intro: "Starte kostenlos mit einem Kind und einem Gerät. Upgrade, wenn die Familie wächst. Bezahlpläne werden jährlich über Paddle abgerechnet und sind jederzeit kündbar.",
         promo: "{plan} ist für alle Familien kostenlos bis {date}",
         promoTail: "Keine Zahlung nötig, einfach registrieren.",
         mostFamilies: "Beliebteste Wahl",
@@ -325,6 +325,20 @@ const site: Messages["site"] = {
         crossPlatform: "Android, iOS, macOS, Windows",
         core: "Bildschirmzeit, App-Regeln, Ferienmodus",
         location: "Standortabfragen und Aktivitätsverlauf"
+    },
+    checkout: {
+        title: "Bezahlen",
+        opening: "Die sichere Bezahlseite von Paddle wird geöffnet...",
+        failed: "Die Bezahlseite konnte nicht geöffnet werden. Prüfe, ob dein Browser Paddle blockiert, und versuche es erneut.",
+        back: "Zurück zu den Preisen"
+    },
+    legal: {
+        navigation: "Rechtliches",
+        terms: "AGB",
+        privacy: "Datenschutzerklärung",
+        impressum: "Impressum",
+        updated: "Gültig ab {date}",
+        failed: "Diese Seite konnte nicht geladen werden."
     },
     downloads: {
         seoTitle: "Downloads",

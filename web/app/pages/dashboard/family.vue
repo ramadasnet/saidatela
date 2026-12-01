@@ -29,6 +29,7 @@ const {form: settings, dirty: settingsDirty, saved: settingsSaved} = useFormSync
 const inviteEmail = ref("")
 const inviteLink = ref("")
 const {busy, error, success, run} = useApiAction()
+const startCheckout = useCheckout(run)
 // Full IANA list when the browser supports it, otherwise the configurable fallback shortlist.
 const timezones = (typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : config.public.timezoneFallbacks) as string[]
 
@@ -64,7 +65,7 @@ async function removeMember(id: string, email: string) {
     await refresh()
 }
 
-// Creem subscription status in words; unknown statuses are shown as they come.
+// Paddle subscription status in words; unknown statuses are shown as they come.
 function statusLabel(status: string): string {
     const key = `dashboard.family.statuses.${status}` as MessageKey
     const label = t(key)
@@ -73,12 +74,12 @@ function statusLabel(status: string): string {
 
 // Colour of the subscription status dot: renewing, needs attention, or ended.
 function statusTone(status: string): string {
-    return ["active", "trialing"].includes(status) ? "good" : ["canceled", "expired"].includes(status) ? "ended" : "warn"
+    return ["active", "trialing"].includes(status) ? "good" : status === "canceled" ? "ended" : "warn"
 }
 
 // Label of the period end date, which means something else for each status.
 function periodEndLabel(status: string): string {
-    return t(status === "scheduled_cancel" ? "dashboard.family.endsOn" : ["canceled", "expired", "unpaid"].includes(status) ? "dashboard.family.endedOn" : "dashboard.family.renewsOn")
+    return t(status === "scheduled_cancel" ? "dashboard.family.endsOn" : status === "canceled" ? "dashboard.family.endedOn" : "dashboard.family.renewsOn")
 }
 
 const periodEnd = computed(() => (family.value?.planPeriodEnd ? dateTime(family.value.planPeriodEnd, {dateStyle: "long"}) : ""))
@@ -95,12 +96,9 @@ function checkoutLabel(id: PlanId, plan: PlanLimits): string {
 }
 
 async function checkout(plan: PlanId) {
-    if (!billingConfigured.value) {
-        return
-    }
-    const result = await run(() => $fetch<{url: string}>("/api/billing/checkout", {method: "POST", body: {plan}}))
-    if (result?.url) {
-        window.location.href = result.url
+    if (billingConfigured.value && plan !== "free" && (await startCheckout(plan, plans.value[plan]))) {
+        await refresh()
+        success.value = t("dashboard.family.planChanged", {plan: plans.value[plan].name})
     }
 }
 
@@ -231,8 +229,7 @@ async function portal() {
                     ><small>{{ t("dashboard.family.parents") }}</small>
                 </div>
                 <div class="stat">
-                    <strong>{{ family.limits.devicesPerChild }}</strong
-                    ><small>{{ t("dashboard.family.devicesPerChild") }}</small>
+                    <strong>{{ family.limits.devicesPerChild }}</strong><small>{{ t("dashboard.family.devicesPerChild") }}</small>
                 </div>
             </div>
             <div v-if="family.subscriptionStatus" class="subscription">
@@ -268,7 +265,7 @@ async function portal() {
             </p>
             <div v-if="auth.user?.isOwner" class="form-actions">
                 <template v-for="(plan, id) in plans" :key="id">
-                    <button v-if="id !== 'free' && (id !== family.plan || family.promoEndsAt)" class="button button-primary" type="button" :disabled="busy || !billingConfigured" @click="checkout(id as PlanId)">
+                    <button v-if="id !== 'free' && id !== family.paidPlan" class="button button-primary" type="button" :disabled="busy || !billingConfigured" @click="checkout(id as PlanId)">
                         {{ checkoutLabel(id as PlanId, plan) }}
                     </button>
                 </template>

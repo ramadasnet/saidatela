@@ -20,7 +20,7 @@ const byCreation = <T extends {createdAt: Date; _id: string}>(a: T, b: T) => a.c
 interface UserListRow extends UserRow {
     owner_user_id: string | null
     plan: PlanId | null
-    creem_subscription_status: string | null
+    paddle_subscription_status: string | null
     promo_ends_at: string | null
     children: number
     devices: number
@@ -58,7 +58,7 @@ export async function listUsers(event: H3Event): Promise<UserList> {
     const from = `FROM users u LEFT JOIN families f ON f.id = u.family_id`
     const [rows, total] = await Promise.all([
         query<UserListRow>(
-            `SELECT u.*, f.owner_user_id, f.plan, f.creem_subscription_status, f.promo_ends_at,
+            `SELECT u.*, f.owner_user_id, f.plan, f.paddle_subscription_status, f.promo_ends_at,
                 (SELECT COUNT(*) FROM children c WHERE c.family_id = u.family_id) AS children,
                 (SELECT COUNT(*) FROM devices d WHERE d.family_id = u.family_id) AS devices,
                 ${supportAccessSql("u.family_id")} AS support
@@ -69,7 +69,7 @@ export async function listUsers(event: H3Event): Promise<UserList> {
     ])
     const items = rows.rows.map((row): UserListItem => {
         const user = userFromRow(row)
-        const plan = row.plan ? (effectivePlan({plan: row.plan, creemSubscriptionStatus: row.creem_subscription_status ?? undefined, promoEndsAt: row.promo_ends_at ? new Date(row.promo_ends_at) : undefined}) as PlanId) : "free"
+        const plan = row.plan ? (effectivePlan({plan: row.plan, paddleSubscriptionStatus: row.paddle_subscription_status ?? undefined, promoEndsAt: row.promo_ends_at ? new Date(row.promo_ends_at) : undefined}) as PlanId) : "free"
         return {
             id: user._id,
             email: user.email,

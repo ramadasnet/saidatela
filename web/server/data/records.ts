@@ -197,24 +197,24 @@ export async function getFamily(id: string): Promise<Doc<FamilyDocument> | null>
     return row ? familyFromRow(row) : null
 }
 
-export async function findFamilyByCreemCustomer(customerId: string): Promise<Doc<FamilyDocument> | null> {
-    const row = await one<FamilyRow>(`SELECT * FROM families WHERE creem_customer_id = ?`, [customerId])
+export async function findFamilyByPaddleCustomer(customerId: string): Promise<Doc<FamilyDocument> | null> {
+    const row = await one<FamilyRow>(`SELECT * FROM families WHERE paddle_customer_id = ?`, [customerId])
     return row ? familyFromRow(row) : null
 }
 
 export async function insertFamily(family: Doc<FamilyDocument>): Promise<void> {
     await execute(
-        `INSERT INTO families (id, name, owner_user_id, timezone, plan, creem_customer_id, creem_subscription_id, creem_subscription_status, creem_product_id, plan_period_end, promo_ends_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO families (id, name, owner_user_id, timezone, plan, paddle_customer_id, paddle_subscription_id, paddle_subscription_status, paddle_product_id, plan_period_end, promo_ends_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
             family._id,
             family.name,
             family.ownerUserId,
             family.timezone,
             family.plan,
-            family.creemCustomerId ?? null,
-            family.creemSubscriptionId ?? null,
-            family.creemSubscriptionStatus ?? null,
-            family.creemProductId ?? null,
+            family.paddleCustomerId ?? null,
+            family.paddleSubscriptionId ?? null,
+            family.paddleSubscriptionStatus ?? null,
+            family.paddleProductId ?? null,
             family.planPeriodEnd ? iso(family.planPeriodEnd) : null,
             family.promoEndsAt ? iso(family.promoEndsAt) : null,
             iso(family.createdAt),
@@ -227,19 +227,19 @@ export interface FamilyPatch {
     name?: string
     timezone?: string
     plan?: PlanId
-    creemCustomerId?: string | null
-    creemSubscriptionId?: string | null
-    creemSubscriptionStatus?: string | null
-    creemProductId?: string | null
-    creemReplacedSubscriptionId?: string | null
+    paddleCustomerId?: string | null
+    paddleSubscriptionId?: string | null
+    paddleSubscriptionStatus?: string | null
+    paddleProductId?: string | null
+    paddleSubscriptionUpdatedAt?: string | null
     planPeriodEnd?: Date | null
     updatedAt?: Date
 }
 
-// `ifSubscriptionId` makes the write conditional on the family still having that Creem subscription
-// (null for none), so a writer working from an outdated copy cannot overwrite a newer subscription.
+// `ifSubscription` makes the write conditional on the family still having that version of the Paddle
+// subscription (nulls for none), so a writer working from an outdated copy cannot overwrite a newer one.
 // Returns whether the family was updated.
-export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptionId?: string | null): Promise<boolean> {
+export async function updateFamily(id: string, patch: FamilyPatch, ifSubscription?: {id: string | null; updatedAt: string | null}): Promise<boolean> {
     const columns: string[] = []
     const params: SqlValue[] = []
     const add = (column: string, value: SqlValue | undefined) => {
@@ -252,11 +252,11 @@ export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptio
     add("name", patch.name)
     add("timezone", patch.timezone)
     add("plan", patch.plan)
-    add("creem_customer_id", patch.creemCustomerId)
-    add("creem_subscription_id", patch.creemSubscriptionId)
-    add("creem_subscription_status", patch.creemSubscriptionStatus)
-    add("creem_product_id", patch.creemProductId)
-    add("creem_replaced_subscription_id", patch.creemReplacedSubscriptionId)
+    add("paddle_customer_id", patch.paddleCustomerId)
+    add("paddle_subscription_id", patch.paddleSubscriptionId)
+    add("paddle_subscription_status", patch.paddleSubscriptionStatus)
+    add("paddle_product_id", patch.paddleProductId)
+    add("paddle_subscription_updated_at", patch.paddleSubscriptionUpdatedAt)
     if (patch.planPeriodEnd !== undefined) {
         add("plan_period_end", patch.planPeriodEnd ? iso(patch.planPeriodEnd) : null)
     }
@@ -268,9 +268,9 @@ export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptio
     }
     params.push(id)
     let where = "id = ?"
-    if (ifSubscriptionId !== undefined) {
-        where += " AND creem_subscription_id IS ?"
-        params.push(ifSubscriptionId)
+    if (ifSubscription) {
+        where += " AND paddle_subscription_id IS ? AND paddle_subscription_updated_at IS ?"
+        params.push(ifSubscription.id, ifSubscription.updatedAt)
     }
     return (await execute(`UPDATE families SET ${columns.join(", ")} WHERE ${where}`, params)) > 0
 }
@@ -689,7 +689,7 @@ export async function clearSchedulesIfUnentitled(familyId: string, plans: readon
     const checks = ["id = ?"]
     const params = [iso(now), familyId, familyId]
     if (plans.length && statuses.length) {
-        checks.push(`(creem_subscription_status IS NULL OR creem_subscription_status NOT IN (${placeholders(statuses)}) OR plan NOT IN (${placeholders(plans)}))`)
+        checks.push(`(paddle_subscription_status IS NULL OR paddle_subscription_status NOT IN (${placeholders(statuses)}) OR plan NOT IN (${placeholders(plans)}))`)
         params.push(...statuses, ...plans)
     }
     if (promoGrantsSchedules || claim) {
@@ -1158,7 +1158,7 @@ export async function insertWebhookEvent(eventId: string, processedAt: Date): Pr
     await execute(`INSERT INTO webhook_events (id, event_id, processed_at) VALUES (?, ?, ?)`, [createId(), eventId, iso(processedAt)])
 }
 
-// Forget a webhook event whose processing failed, so Creem's redelivery is processed again.
+// Forget a webhook event whose processing failed, so Paddle's redelivery is processed again.
 export async function deleteWebhookEvent(eventId: string): Promise<void> {
     await execute(`DELETE FROM webhook_events WHERE event_id = ?`, [eventId])
 }

@@ -5,7 +5,7 @@ import path from "node:path"
 import {createError, readValidatedBody, type H3Event} from "h3"
 import setmeup from "setmeup"
 import {z} from "zod"
-import {refreshPlanPrices, resetCreem} from "../../../web/server/domain/billing/creem"
+import {refreshPlanPrices, resetPaddle} from "../../../web/server/domain/billing/paddle"
 import {infisicalLoadedKeysEnv} from "../../../web/server/utils/infisical"
 import {hashSecret} from "../../../web/server/utils/codes"
 import logger from "../../../web/server/utils/logger"
@@ -31,7 +31,7 @@ interface GroupDefinition {
 }
 
 const planFields = (plan: "free" | "plus" | "max"): FieldDefinition[] => [
-    {key: `plans.${plan}.priceEur`, label: "Yearly price (EUR)", type: "number", hint: plan === "free" ? undefined : "Fallback only: the live Creem product price wins once loaded"},
+    {key: `plans.${plan}.priceEur`, label: "Yearly price (EUR)", type: "number", hint: plan === "free" ? undefined : "Fallback only: the live Paddle price wins once loaded"},
     {key: `plans.${plan}.parents`, label: "Guardians", type: "number"},
     {key: `plans.${plan}.children`, label: "Children", type: "number"},
     {key: `plans.${plan}.devicesPerChild`, label: "Devices per child", type: "number"},
@@ -40,7 +40,12 @@ const planFields = (plan: "free" | "plus" | "max"): FieldDefinition[] => [
     {key: `plans.${plan}.autoLocation`, label: "Automatic location", type: "boolean"},
     {key: `plans.${plan}.aiAdvice`, label: "AI advice", type: "boolean"},
     {key: `plans.${plan}.mcp`, label: "MCP access", type: "boolean"},
-    ...(plan === "free" ? [] : [{key: `plans.${plan}.creemProductId`, label: "Creem product ID", hint: "prod_..."}])
+    ...(plan === "free"
+        ? []
+        : [
+              {key: `plans.${plan}.paddleProductId`, label: "Paddle product ID", hint: "pro_..."},
+              {key: `plans.${plan}.paddlePriceId`, label: "Paddle yearly price ID", hint: "pri_..."}
+          ])
 ]
 
 // Curated, important keys only. Bootstrap values (database credentials, the session secret, the admin allow list) stay
@@ -49,22 +54,21 @@ const groups: GroupDefinition[] = [
     {
         id: "billing",
         label: "Billing",
-        description: "Creem (merchant of record) credentials and the Plus to Max upgrade discount.",
+        description: "Paddle (merchant of record) credentials.",
         fields: [
-            {key: "creem.apiKey", label: "API key", secret: true},
-            {key: "creem.webhookSecret", label: "Webhook signing secret", secret: true},
-            {key: "creem.server", label: "Environment", type: "select", options: ["test", "prod"]},
-            {key: "creem.upgradeFeePercent", label: "Upgrade fee (percentage points)", type: "number"},
-            {key: "creem.upgradeDiscountDays", label: "Upgrade discount validity (days)", type: "number"}
+            {key: "paddle.apiKey", label: "API key", secret: true},
+            {key: "paddle.clientToken", label: "Client-side token"},
+            {key: "paddle.webhookSecret", label: "Webhook signing secret", secret: true},
+            {key: "paddle.environment", label: "Environment", type: "select", options: ["sandbox", "production"]}
         ]
     },
     {id: "plan-free", label: "Free plan", description: "Limits of the Free plan.", fields: planFields("free")},
-    {id: "plan-plus", label: "Plus plan", description: "Limits, fallback price and Creem product of the Plus plan.", fields: planFields("plus")},
-    {id: "plan-max", label: "Max plan", description: "Limits, fallback price and Creem product of the Max plan.", fields: planFields("max")},
+    {id: "plan-plus", label: "Plus plan", description: "Limits, fallback price and Paddle product of the Plus plan.", fields: planFields("plus")},
+    {id: "plan-max", label: "Max plan", description: "Limits, fallback price and Paddle product of the Max plan.", fields: planFields("max")},
     {
         id: "promo",
         label: "Promotion",
-        description: "Plan given for free to families that sign up while Creem billing is not configured.",
+        description: "Plan given for free to families that sign up while Paddle billing is not configured.",
         fields: [
             {key: "promo.plan", label: "Promo plan", type: "select", options: ["plus", "max"]},
             {key: "promo.endsAt", label: "Promo ends at", type: "datetime", hint: "ISO instant with offset, e.g. 2027-01-31T23:59:59+01:00. Empty disables the signup promo"}
@@ -387,12 +391,14 @@ function applyToAdmin(saved: Map<string, string>): void {
     resetSettings()
     const current = getSettings()
     if (
-        previous.creem.apiKey !== current.creem.apiKey ||
-        previous.creem.server !== current.creem.server ||
-        previous.plans.plus.creemProductId !== current.plans.plus.creemProductId ||
-        previous.plans.max.creemProductId !== current.plans.max.creemProductId
+        previous.paddle.apiKey !== current.paddle.apiKey ||
+        previous.paddle.clientToken !== current.paddle.clientToken ||
+        previous.paddle.webhookSecret !== current.paddle.webhookSecret ||
+        previous.paddle.environment !== current.paddle.environment ||
+        previous.plans.plus.paddlePriceId !== current.plans.plus.paddlePriceId ||
+        previous.plans.max.paddlePriceId !== current.plans.max.paddlePriceId
     ) {
-        resetCreem()
+        resetPaddle()
         refreshPlanPrices().catch((error: unknown) => logger.warn("Billing.prices", "Could not refresh the plan prices", error))
     }
 }
