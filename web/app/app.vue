@@ -13,6 +13,8 @@ import {locales} from "~~/shared/i18n"
 const {locale, t} = useI18n()
 const config = useRuntimeConfig()
 const route = useRoute()
+// Stores the visitor country during server rendering for every layout, so client navigation keeps it.
+useImpressum()
 
 // Every language of a public page, so search engines can index and offer each one.
 const alternates = computed(() => {

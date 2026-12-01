@@ -334,7 +334,8 @@ const site: Messages["site"] = {
         terms: "Termos e Condições",
         privacy: "Política de Privacidade",
         impressum: "Impressum",
-        updated: "Em vigor desde {date}"
+        updated: "Em vigor desde {date}",
+        failed: "Não foi possível carregar esta página."
     },
     downloads: {
         seoTitle: "Downloads",

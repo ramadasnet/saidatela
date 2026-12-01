@@ -6,7 +6,7 @@ import {legalLoaders} from "~~/shared/legal"
 const props = defineProps<{document: LegalDocumentId}>()
 const {locale, dateTime, t} = useI18n()
 const config = useRuntimeConfig()
-const {data} = await useAsyncData(
+const {data, error, refresh} = await useAsyncData(
     () => `legal-${props.document}-${locale.value}`,
     async () => (await legalLoaders[locale.value]())[props.document]
 )
@@ -33,6 +33,12 @@ useSeoMeta({title: () => data.value?.title ?? ""})
                 <p v-else>{{ fill(block) }}</p>
             </template>
         </section>
+    </div>
+    <div v-else-if="error" class="shell page-shell">
+        <div class="alert alert-error alert-row" role="alert">
+            {{ t("site.legal.failed") }}
+            <button class="button button-small" type="button" @click="refresh()">{{ t("dashboard.actions.retry") }}</button>
+        </div>
     </div>
 </template>
 

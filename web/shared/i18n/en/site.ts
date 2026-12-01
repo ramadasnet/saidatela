@@ -331,7 +331,8 @@ export default {
         terms: "Terms and Conditions",
         privacy: "Privacy Policy",
         impressum: "Impressum",
-        updated: "Effective as of {date}"
+        updated: "Effective as of {date}",
+        failed: "This page could not be loaded."
     },
     downloads: {
         seoTitle: "Downloads",

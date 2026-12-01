@@ -337,7 +337,8 @@ const site: Messages["site"] = {
         terms: "AGB",
         privacy: "Datenschutzerklärung",
         impressum: "Impressum",
-        updated: "Gültig ab {date}"
+        updated: "Gültig ab {date}",
+        failed: "Diese Seite konnte nicht geladen werden."
     },
     downloads: {
         seoTitle: "Downloads",
