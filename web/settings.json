@@ -1,6 +1,5 @@
 {
-    // Default settings shared by every environment. Override per environment in
-    // settings.development.json / settings.production.json, secrets in settings.secret.json,
+    // Production defaults. Override for development in settings.development.json, keep secrets in settings.secret.json,
     // or any key via environment variables using the SDT_ prefix, for example
     // SDT_database_apiToken or SDT_auth_google_clientId.
     "admin": {
@@ -15,7 +14,7 @@
         // Days a parent's consent to let support view their family data lasts before it lapses by itself.
         "supportAccessDays": 30,
         // Admin site origin. Empty derives it from app.url (dev.example.com -> dev-admin.example.com, localhost -> port 3011).
-        "url": ""
+        "url": "https://admin.saidatela.com"
     },
     "ai": {
         // Weeks without a parent applying any pending advice until the family's AI advice toggle is turned off.
@@ -29,6 +28,7 @@
         // Model identifier sent to the AI provider. Empty uses "openrouter/free" (OpenRouter's free models router)
         // when baseUrl is OpenRouter; any other provider needs an explicit model.
         "model": "",
+        "openRouterDefaultModel": "openrouter/free",
         // Past days of screen time and important timeline events included in the recommendation prompt.
         "lookbackDays": 14,
         // HTTP timeout for the AI provider request in milliseconds.
@@ -60,7 +60,8 @@
         "ragpulseProjectId": "uBO89GSWnpQ4klcs",
         "ragpulseUrl": "https://chat.ragpulse.dev",
         "supportEmail": "info@saidatela.com",
-        "url": "http://localhost:3010"
+        "timezoneFallbacks": ["UTC", "Europe/Berlin", "Europe/Lisbon", "America/New_York"],
+        "url": "https://saidatela.com"
     },
     "auth": {
         // Sign in with Apple: clientId is the Services ID, privateKey the .p8 key contents or a path to the file.
@@ -102,14 +103,14 @@
         // Client-side token used by Paddle.js on the /checkout page (public).
         "clientToken": "",
         // "sandbox" or "production".
-        "environment": "sandbox",
+        "environment": "production",
         "webhookSecret": ""
     },
     "database": {
         "accountId": "",
         "apiToken": "",
         "databaseId": "",
-        "localPath": "data/saidatela.sqlite",
+        "localPath": "",
         "purgeIntervalMinutes": 60
     },
     "devices": {
@@ -123,6 +124,9 @@
         "offlineAfterMinutes": 20,
         "pairingCodeMinutes": 30,
         "usageRetentionDays": 400
+    },
+    "devtools": {
+        "enabled": false
     },
     "firebase": {
         // Firebase project used for Cloud Messaging (FCM HTTP v1).
@@ -147,9 +151,9 @@
         "secret": ""
     },
     "logging": {
-        "json": false,
+        "json": true,
         "level": "info",
-        "timestamp": true
+        "timestamp": false
     },
     "mail": {
         "from": "Saidatela <no-reply@saidatela.com>",
@@ -161,6 +165,7 @@
         "user": "api_token"
     },
     "mapbox": {
+        "defaultCenter": [13.405, 52.52],
         "style": "mapbox://styles/mapbox/streets-v12",
         "token": ""
     },
@@ -174,6 +179,8 @@
             "locationSchedules": false,
             "mcp": false,
             "name": "Free",
+            "paddlePriceId": "",
+            "paddleProductId": "",
             "parents": 1,
             "priceEur": 0
         },

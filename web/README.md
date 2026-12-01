@@ -13,13 +13,21 @@ Nuxt 4 application running on Bun: public website, parents dashboard, parent API
 
 Nothing is hard coded. SetMeUp loads, in order:
 
-1. `settings.json` - defaults for every environment.
-2. `settings.<env>.json` - `settings.development.json` / `settings.production.json`, where `env` is `APP_ENV` if set, otherwise `NODE_ENV`.
+1. `settings.json` - production defaults, with credentials left empty.
+2. `settings.development.json` - development-only overrides (local SQLite, sandbox billing, debug logs, the dev site URL). SetMeUp selects an environment file by `APP_ENV` if set, otherwise `NODE_ENV`.
 3. `settings.local.json` - optional, gitignored, personal overrides.
 4. `settings.secret.json` - gitignored credentials, see `settings.secret.example.json`.
 5. Environment variables prefixed with `SDT_`, one underscore per level: `SDT_database_localPath`, `SDT_database_apiToken`, `SDT_auth_google_clientId`, `SDT_paddle_apiKey`, `SDT_plans_plus_paddleProductId`.
 
 The tree is validated with a zod schema in `server/utils/settings.ts` at startup. Set `SDT_SETTINGS_DIR` when the settings files do not live in the working directory. Public values needed by the browser (app name, prices, Mapbox token, login providers) are derived from the same settings in `nuxt.config.ts`.
+
+| Previous override                   | SetMeUp override                                                 |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| `NUXT_DEVTOOLS`                     | `SDT_devtools_enabled`                                           |
+| `NUXT_PUBLIC_MAPBOX_DEFAULT_CENTER` | `SDT_mapbox_defaultCenter` (comma-separated longitude, latitude) |
+| `NUXT_PUBLIC_TIMEZONE_FALLBACKS`    | `SDT_app_timezoneFallbacks` (comma-separated IANA zone names)    |
+
+Set these overrides before running the dev server or building the Nuxt app. Relative `database.localPath` values resolve against the settings directory so web and admin share the same development database.
 
 At runtime, `CLOUDFLARE_API_TOKEN` can supply a missing `SDT_database_apiToken` when both D1 IDs are set, or a missing `SDT_mail_password` when the default Cloudflare SMTP transport is unchanged. An explicit nonempty feature credential takes precedence. Give the runtime token only the D1 and/or Email Sending permissions it needs.
 
@@ -42,6 +50,8 @@ Key groups:
 | `paddle`, `firebase`, `mapbox` | Third party credentials (`paddle.environment` is `sandbox` or `production`, `paddle.clientToken` is public and used by the checkout page)                                                                                                                                                                                                                     |
 
 ### Secrets from Infisical
+
+The uppercase `SDT_INFISICAL_*` names configure the startup connection, not application settings.
 
 Instead of putting every secret in `settings.secret.json`, the app can load them from Infisical when it starts. Create a machine identity with Universal Auth and read access to the project environment, then set only `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID` (plus `SDT_INFISICAL_ENVIRONMENT` if it is not `prod`) in the environment. Store the other variables in Infisical with the same `SDT_` prefixed names.
 

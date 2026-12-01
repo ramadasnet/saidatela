@@ -15,6 +15,6 @@ ENV NODE_ENV=production
 COPY --from=build /app/web/.output ./.output
 COPY --from=build /app/web/server/preload.ts ./server/preload.ts
 COPY --from=build /app/web/server/utils/infisical.ts ./server/utils/infisical.ts
-COPY web/settings.json web/settings.production.json ./
+COPY web/settings.json ./
 EXPOSE 3000
 CMD ["bun", "--preload", "./server/preload.ts", ".output/server/index.mjs"]

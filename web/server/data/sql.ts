@@ -5,6 +5,7 @@ import path from "node:path"
 import {Database} from "bun:sqlite"
 import logger from "../utils/logger"
 import {getSettings, MissingSettingError, type Settings} from "../utils/settings"
+import {resolveSettingsDir} from "../utils/settings-files"
 import {schemaStatements} from "./schema"
 
 export type SqlValue = string | number | null
@@ -93,7 +94,7 @@ async function connect(): Promise<void> {
     } else if (isProductionEnvironment()) {
         throw new MissingSettingError("database.accountId, database.databaseId and database.apiToken")
     } else if (database.localPath) {
-        const file = path.isAbsolute(database.localPath) ? database.localPath : path.resolve(process.cwd(), database.localPath)
+        const file = path.resolve(resolveSettingsDir(), database.localPath)
         mkdirSync(path.dirname(file), {recursive: true})
         local = new Database(file, {create: true})
         local.exec("PRAGMA journal_mode = WAL")

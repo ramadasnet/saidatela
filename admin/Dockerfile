@@ -19,6 +19,6 @@ COPY --from=build /app/admin/.output ./.output
 COPY --from=build /app/admin/server/preload.ts ./server/preload.ts
 COPY --from=build /app/admin/server/utils/infisical.ts ./server/utils/infisical.ts
 COPY --from=build /app/web/server/utils/infisical.ts /app/web/server/utils/infisical.ts
-COPY web/settings.json web/settings.production.json /app/web/
+COPY web/settings.json /app/web/
 EXPOSE 3000
 CMD ["bun", "--preload", "./server/preload.ts", ".output/server/index.mjs"]

@@ -17,6 +17,19 @@ describe("parseSettings", () => {
         expect(settings.plans.max.priceEur).toBe(59)
         expect(settings.plans.free.customSchedules).toBe(false)
         expect(settings.screenTime.extraTimePresets).toEqual([10, 20, 30, 45, 60])
+        expect(settings.app.url).toBe("https://saidatela.com")
+        expect(settings.admin.url).toBe("https://admin.saidatela.com")
+        expect(settings.database.localPath).toBe("")
+        expect(settings.security).toEqual({checkOrigin: true, sessionSecret: ""})
+        expect(settings.paddle.environment).toBe("production")
+        expect(settings.logging).toEqual({json: true, level: "info", timestamp: false})
+    })
+
+    test("the development file opts into local SQLite and sandbox billing", () => {
+        const dev = loadJson("settings.development.json")
+        expect(dev.database).toEqual({localPath: "data/saidatela.sqlite"})
+        expect(dev.paddle).toEqual({environment: "sandbox"})
+        expect(dev.logging).toEqual({json: false, level: "debug", timestamp: true})
     })
 
     test("coerces string values coming from environment variables", () => {
@@ -53,6 +66,29 @@ describe("parseSettings", () => {
         expect(getSettings().screenTime.extraTimePresets).toEqual([20, 40])
         delete process.env.SDT_screenTime_extraTimePresets
         resetSettings()
+    })
+
+    test("SetMeUp loads nested overrides for browser configuration", () => {
+        const overrides = {
+            SDT_devtools_enabled: "true",
+            SDT_mapbox_defaultCenter: "-9.14,38.73",
+            SDT_app_timezoneFallbacks: "UTC, Europe/Lisbon"
+        }
+        const previous = Object.fromEntries(Object.keys(overrides).map((key) => [key, process.env[key]]))
+        try {
+            Object.assign(process.env, overrides)
+            resetSettings()
+            const settings = getSettings()
+            expect(settings.devtools.enabled).toBe(true)
+            expect(settings.mapbox.defaultCenter).toEqual([-9.14, 38.73])
+            expect(settings.app.timezoneFallbacks).toEqual(["UTC", "Europe/Lisbon"])
+        } finally {
+            for (const [key, value] of Object.entries(previous)) {
+                if (value === undefined) delete process.env[key]
+                else process.env[key] = value
+            }
+            resetSettings()
+        }
     })
 })
 

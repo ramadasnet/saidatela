@@ -1,13 +1,13 @@
 // Settings editor backed by Infisical. Each editable key maps to the `SDT_<path>` secret the web app loads at startup.
 // Values are validated before they are written. Saved values take effect after restart.
-import path from "node:path"
 import {createError, readValidatedBody, type H3Event} from "h3"
 import setmeup from "setmeup"
 import {z} from "zod"
 import {infisicalLoadedKeysEnv} from "../../../web/server/utils/infisical"
 import {hashSecret} from "../../../web/server/utils/codes"
 import logger from "../../../web/server/utils/logger"
-import {resolveSettingsDir, settingsSchema} from "../../../web/server/utils/settings"
+import {settingsSchema} from "../../../web/server/utils/settings"
+import {loadSettingsFiles} from "../../../web/server/utils/settings-files"
 import type {SettingField, SettingGroup, SettingsResponse, SettingsUpdateResponse, SettingType} from "../../shared/contracts"
 import {deleteInfisicalSecret, infisicalConnection, readInfisicalSecrets, upsertInfisicalSecrets} from "./infisical"
 import {audited} from "./store"
@@ -219,11 +219,8 @@ function deploymentValue(key: string): string | undefined {
  * A separate SetMeUp instance keeps the cached application settings untouched.
  */
 function composeSettings(stored: Map<string, string>): Record<string, unknown> {
-    const dir = resolveSettingsDir()
-    const env = process.env.APP_ENV || process.env.NODE_ENV || "development"
     const instance = setmeup.newInstance()
-    instance.readOnly = true
-    instance.load(["settings.json", `settings.${env}.json`, "settings.local.json", "settings.secret.json"].map((file) => path.join(dir, file)))
+    loadSettingsFiles(instance)
     const files = structuredClone(instance.settings) as Record<string, unknown>
     instance.loadFromEnv("SDT")
     const tree = structuredClone(instance.settings) as Record<string, unknown>

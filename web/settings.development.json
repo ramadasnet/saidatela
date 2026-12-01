@@ -3,11 +3,19 @@
     "app": {
         "url": "https://dev.saidatela.com"
     },
+    "admin": {
+        "url": ""
+    },
     "logging": {
-        "level": "debug"
+        "json": false,
+        "level": "debug",
+        "timestamp": true
     },
     "database": {
         "localPath": "data/saidatela.sqlite"
+    },
+    "paddle": {
+        "environment": "sandbox"
     },
     "security": {
         "sessionSecret": "development-only-secret-change-me",

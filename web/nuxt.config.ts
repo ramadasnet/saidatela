@@ -4,6 +4,7 @@ import {getSettings, isBillingConfigured, loginFlags} from "./server/utils/setti
 
 const settings = getSettings()
 const appHost = new URL(settings.app.url).hostname
+const [longitude, latitude] = settings.mapbox.defaultCenter
 
 // Only expose the plan attributes the browser needs (limits and prices, never Paddle identifiers).
 const publicPlans = Object.fromEntries(
@@ -28,7 +29,11 @@ export default defineNuxtConfig({
     compatibilityDate: "2025-07-15",
     css: ["~/assets/css/main.css"],
     // DevTools instruments the whole app; keep it opt-in so idle `nuxt dev` stays lean.
-    devtools: {enabled: process.env.NUXT_DEVTOOLS === "true"},
+    devtools: {enabled: settings.devtools.enabled},
+    appConfig: {
+        mapboxDefaultCenter: {longitude, latitude},
+        timezoneFallbacks: settings.app.timezoneFallbacks
+    },
     modules: ["@pinia/nuxt"],
     sourcemap: {
         server: false
@@ -57,11 +62,6 @@ export default defineNuxtConfig({
             downloads: settings.app.downloads,
             mapboxToken: settings.mapbox.token,
             mapboxStyle: settings.mapbox.style,
-            // Environment specific UI defaults; overridable per deployment with NUXT_PUBLIC_MAPBOX_DEFAULT_CENTER
-            // and NUXT_PUBLIC_TIMEZONE_FALLBACKS without a rebuild (promoting them to SetMeUp keys needs the
-            // settings schema in server/utils/settings.ts).
-            mapboxDefaultCenter: [13.405, 52.52],
-            timezoneFallbacks: ["UTC", "Europe/Berlin", "Europe/Lisbon", "America/New_York"],
             plans: publicPlans,
             billingConfigured: isBillingConfigured(settings),
             promo: settings.promo,

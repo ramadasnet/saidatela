@@ -7,6 +7,7 @@ import type {DeviceSummary} from "~~/shared/types/api"
 
 const props = defineProps<{devices: DeviceSummary[]; colors: Record<string, string>; names: Record<string, string>}>()
 const config = useRuntimeConfig()
+const {mapboxDefaultCenter} = useAppConfig()
 const auth = useAuthStore()
 const {t, dateTime, locale} = useI18n()
 const measurementSystem = computed(() => auth.user?.measurementSystem ?? defaultMeasurementSystem)
@@ -71,7 +72,7 @@ onMounted(() => {
         return
     }
     mapboxgl.accessToken = config.public.mapboxToken
-    const [longitude, latitude] = config.public.mapboxDefaultCenter as [number, number]
+    const {longitude, latitude} = mapboxDefaultCenter
     map = new mapboxgl.Map({container: container.value, style: config.public.mapboxStyle, center: [longitude, latitude], zoom: 3})
     map.addControl(new mapboxgl.NavigationControl())
     scale = new mapboxgl.ScaleControl({unit: measurementSystem.value})

@@ -1,11 +1,9 @@
 // Load, validate and cache application settings with SetMeUp.
 // Files are loaded from the settings directory (settings.json, settings.NODE_ENV.json, settings.secret.json)
 // and any key can be overridden with SDT_ prefixed environment variables.
-import path from "node:path"
 import setmeup from "setmeup"
 import {z} from "zod"
-
-const envPrefix = "SDT"
+import {loadSettingsFiles} from "./settings-files"
 
 // Environment variables always arrive as strings, so every leaf accepts coercion.
 const bool = z.preprocess((value) => (value === "true" ? true : value === "false" ? false : value), z.boolean())
@@ -29,13 +27,13 @@ const planSchema = z.object({
     children: int.min(1),
     devicesPerChild: int.min(1),
     customSchedules: bool,
-    locationSchedules: bool.default(false),
-    autoLocation: bool.default(false),
-    aiAdvice: bool.default(false),
+    locationSchedules: bool,
+    autoLocation: bool,
+    aiAdvice: bool,
     mcp: bool,
     priceEur: z.coerce.number().min(0),
-    paddleProductId: str.default(""),
-    paddlePriceId: str.default("")
+    paddleProductId: str,
+    paddlePriceId: str
 })
 
 // One rate limit bucket: at most `maxAttempts` requests per key within `windowSeconds`.
@@ -75,6 +73,7 @@ export const settingsSchema = z.object({
             baseUrl: str.pipe(z.url()),
             apiKey: str,
             model: str,
+            openRouterDefaultModel: str,
             lookbackDays: int.min(1).max(365),
             // Weekly advice: family-local weekday and time, and the weeks of inactivity that turn it off.
             adviceWeekday: z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]),
@@ -82,13 +81,14 @@ export const settingsSchema = z.object({
             adviceInactiveWeeks: int.min(1),
             timeoutMs: int.min(1000).max(120000)
         })
-        .transform((ai) => ({...ai, model: ai.model.trim() || (new URL(ai.baseUrl).hostname === "openrouter.ai" ? "openrouter/free" : "")})),
+        .transform((ai) => ({...ai, model: ai.model.trim() || (new URL(ai.baseUrl).hostname === "openrouter.ai" ? ai.openRouterDefaultModel : "")})),
     app: z.object({
         name: str,
         url: z.url().transform((value) => new URL(value).origin),
         // Shown on the legal pages.
         operator: z.object({businessId: str, city: str, legalForm: str, name: str, street: str}),
         supportEmail: str,
+        timezoneFallbacks: z.preprocess((value) => (typeof value === "string" ? value.split(",").map((zone) => zone.trim()) : value), z.array(z.string().min(1))),
         ragpulseUrl: z.url().transform((value) => new URL(value).origin),
         ragpulseProjectId: str,
         downloads: z.object({
@@ -104,7 +104,7 @@ export const settingsSchema = z.object({
         level: z.enum(["debug", "info", "warn", "error"])
     }),
     database: z.object({
-        // SQLite file used outside production when remote D1 credentials are absent. Relative paths resolve from the working directory.
+        // SQLite file used outside production when remote D1 credentials are absent. Relative paths resolve from the settings directory.
         localPath: str,
         accountId: str,
         databaseId: str,
@@ -112,6 +112,7 @@ export const settingsSchema = z.object({
         // How often expired rows are deleted. Reads already ignore them; this only bounds storage.
         purgeIntervalMinutes: int.min(1)
     }),
+    devtools: z.object({enabled: bool}),
     auth: z.object({
         sessionCookie: str.pipe(z.string().min(1)),
         sessionDays: int.min(1),
@@ -193,7 +194,7 @@ export const settingsSchema = z.object({
         apiKey: str,
         clientToken: str,
         webhookSecret: str,
-        environment: z.enum(["sandbox", "production"]).default("sandbox")
+        environment: z.enum(["sandbox", "production"])
     }),
     firebase: z.object({
         projectId: str,
@@ -201,6 +202,7 @@ export const settingsSchema = z.object({
     }),
     google: z.object({geocoding: z.object({apiKey: str})}),
     mapbox: z.object({
+        defaultCenter: z.preprocess((value) => (typeof value === "string" ? value.split(",") : value), z.tuple([z.coerce.number().min(-180).max(180), z.coerce.number().min(-90).max(90)])),
         token: str,
         style: str
     })
@@ -208,11 +210,6 @@ export const settingsSchema = z.object({
 
 export type Settings = z.infer<typeof settingsSchema>
 export type PlanSettings = Settings["plans"][keyof Settings["plans"]]
-
-// Directory containing the settings files (defaults to the process working directory).
-export function resolveSettingsDir(): string {
-    return process.env.SDT_SETTINGS_DIR ? path.resolve(process.env.SDT_SETTINGS_DIR) : process.cwd()
-}
 
 // Validate a raw settings object (exported for tests).
 export function parseSettings(raw: unknown): Settings {
@@ -226,12 +223,8 @@ export function getSettings(): Settings {
     if (cached) {
         return cached
     }
-    const dir = resolveSettingsDir()
-    const env = process.env.APP_ENV || process.env.NODE_ENV || "development"
-    // Never write encrypted secrets back to disk from the application process.
-    setmeup.readOnly = true
-    setmeup.load([path.join(dir, "settings.json"), path.join(dir, `settings.${env}.json`), path.join(dir, "settings.local.json"), path.join(dir, "settings.secret.json")])
-    setmeup.loadFromEnv(envPrefix)
+    loadSettingsFiles(setmeup)
+    setmeup.loadFromEnv("SDT")
     const settings = parseSettings(setmeup.settings)
     const cloudflareToken = process.env.CLOUDFLARE_API_TOKEN?.trim()
     if (cloudflareToken) {

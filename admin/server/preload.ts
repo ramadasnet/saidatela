@@ -8,11 +8,6 @@ import {captureInfisicalConnection} from "./utils/infisical"
 
 const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web")
 process.env.SDT_SETTINGS_DIR ||= webDir
-// The local SQLite path in the settings is relative to the web app; share its database in development.
-if ((process.env.APP_ENV || process.env.NODE_ENV) !== "production") {
-    process.env.SDT_database_localPath ||= path.join(webDir, "data/saidatela.sqlite")
-}
-
 captureInfisicalConnection()
 if (!process.env[infisicalLoadedKeysEnv]) {
     const loadedKeys = await loadInfisicalSecrets()

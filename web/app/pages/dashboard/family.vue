@@ -14,6 +14,7 @@ useSeoMeta({title: () => t("dashboard.family.title")})
 const auth = useAuthStore()
 const route = useRoute()
 const config = useRuntimeConfig()
+const {timezoneFallbacks} = useAppConfig()
 // Live plan data and billing availability resolved on the server; baked config is the fallback.
 const {data: plansData} = await useFetch<PlansResponse>("/api/plans", {
     default: () => ({
@@ -31,7 +32,7 @@ const inviteLink = ref("")
 const {busy, error, success, run} = useApiAction()
 const startCheckout = useCheckout(run)
 // Full IANA list when the browser supports it, otherwise the configurable fallback shortlist.
-const timezones = (typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : config.public.timezoneFallbacks) as string[]
+const timezones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : timezoneFallbacks
 
 async function saveSettings() {
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
