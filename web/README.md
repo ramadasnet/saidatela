@@ -21,6 +21,8 @@ Nothing is hard coded. SetMeUp loads, in order:
 
 The tree is validated with a zod schema in `server/utils/settings.ts` at startup. Set `SDT_SETTINGS_DIR` when the settings files do not live in the working directory. Public values needed by the browser (app name, prices, Mapbox token, login providers) are derived from the same settings in `nuxt.config.ts`.
 
+At runtime, `CLOUDFLARE_API_TOKEN` can supply a missing `SDT_database_apiToken` when both D1 IDs are set, or a missing `SDT_mail_password` when the default Cloudflare SMTP transport is unchanged. An explicit nonempty feature credential takes precedence. Give the runtime token only the D1 and/or Email Sending permissions it needs.
+
 Key groups:
 
 | Group                          | Purpose                                                                                                                                                                                                                                                                                                                                                       |
@@ -99,6 +101,8 @@ The workflow needs these repository secrets (Settings > Secrets and variables > 
 - `CLOUDFLARE_API_TOKEN`: API token that can deploy Workers and Containers and manage the `saidatela.com` zone routes (the "Edit Cloudflare Workers" template plus Containers edit).
 - `CLOUDFLARE_ACCOUNT_ID`.
 - `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID`: stored as Worker secrets and passed to the container, which loads every other secret from Infisical on startup. Any other Worker secret starting with `SDT_` is passed to the container as well.
+
+To use the fallback in the Cloudflare Container, set `CLOUDFLARE_API_TOKEN` in Infisical or as a Worker secret. Use a separate runtime credential, not the GitHub Actions deploy token of the same name.
 
 The same tag also publishes public multi-arch (`linux/amd64`, `linux/arm64`) images of the web app and the admin site to the GitHub Container Registry, tagged with the version and `latest`: `ghcr.io/ramadasnet/saidatela-web` (`web/Dockerfile`) and `ghcr.io/ramadasnet/saidatela-admin` (`admin/Dockerfile`). They only need the workflow `GITHUB_TOKEN`. Both listen on port 3000 and run with the production settings, so pass the Infisical credentials (or the `SDT_` settings directly) at runtime, for example `docker run -p 3000:3000 -e SDT_INFISICAL_CLIENT_ID=... -e SDT_INFISICAL_CLIENT_SECRET=... -e SDT_INFISICAL_PROJECT_ID=... ghcr.io/ramadasnet/saidatela-admin`. New GHCR packages are private, so set each package to public once in its package settings after its first push.
 

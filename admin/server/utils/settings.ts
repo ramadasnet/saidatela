@@ -1,16 +1,14 @@
 // Settings editor backed by Infisical. Each editable key maps to the `SDT_<path>` secret the web app loads at startup.
-// Values are validated against the web settings schema before they are written, secrets never leave the server, and
-// the admin applies saved values to itself right away (the web app on its next start).
+// Values are validated before they are written. Saved values take effect after restart.
 import path from "node:path"
 import {createError, readValidatedBody, type H3Event} from "h3"
 import setmeup from "setmeup"
 import {z} from "zod"
-import {refreshPlanPrices, resetPaddle} from "../../../web/server/domain/billing/paddle"
 import {infisicalLoadedKeysEnv} from "../../../web/server/utils/infisical"
 import {hashSecret} from "../../../web/server/utils/codes"
 import logger from "../../../web/server/utils/logger"
-import {getSettings, resetSettings, resolveSettingsDir, settingsSchema} from "../../../web/server/utils/settings"
-import type {SettingField, SettingGroup, SettingsResponse, SettingType} from "../../shared/contracts"
+import {resolveSettingsDir, settingsSchema} from "../../../web/server/utils/settings"
+import type {SettingField, SettingGroup, SettingsResponse, SettingsUpdateResponse, SettingType} from "../../shared/contracts"
 import {deleteInfisicalSecret, infisicalConnection, readInfisicalSecrets, upsertInfisicalSecrets} from "./infisical"
 import {audited} from "./store"
 
@@ -315,10 +313,10 @@ const updateSchema = z.object({
 let pending: Promise<unknown> = Promise.resolve()
 
 /**
- * Validate and save changes to Infisical (null deletes the secret), then apply them to the admin's own settings.
+ * Validate and save changes to Infisical (null deletes the secret) without changing the running settings.
  * Updates run one at a time and fail with 409 when the stored values changed since the editor loaded them.
  */
-export async function updateSettings(event: H3Event): Promise<SettingsResponse> {
+export async function updateSettings(event: H3Event): Promise<SettingsUpdateResponse> {
     if (!infisicalConnection()) {
         throw createError({statusCode: 503, statusMessage: "Infisical is not configured for the admin"})
     }
@@ -362,43 +360,8 @@ export async function updateSettings(event: H3Event): Promise<SettingsResponse> 
             }
         })
         const saved = await readInfisicalSecrets()
-        applyToAdmin(saved)
-        return view(saved)
+        return {...view(saved), restartRequired: true as const}
     })
     pending = run.catch(() => undefined)
     return run
-}
-
-// Mirror the saved values in this process's environment and reload its settings, like a restart would.
-function applyToAdmin(saved: Map<string, string>): void {
-    const previous = getSettings()
-    const loaded = infisicalLoadedKeys()
-    for (const key of fields.keys()) {
-        const name = envName(key)
-        if (deploymentValue(key) !== undefined) {
-            continue
-        }
-        const value = saved.get(name)
-        if (value === undefined) {
-            delete process.env[name]
-            loaded.delete(name)
-        } else {
-            process.env[name] = value
-            loaded.add(name)
-        }
-    }
-    process.env[infisicalLoadedKeysEnv] = JSON.stringify([...loaded])
-    resetSettings()
-    const current = getSettings()
-    if (
-        previous.paddle.apiKey !== current.paddle.apiKey ||
-        previous.paddle.clientToken !== current.paddle.clientToken ||
-        previous.paddle.webhookSecret !== current.paddle.webhookSecret ||
-        previous.paddle.environment !== current.paddle.environment ||
-        previous.plans.plus.paddlePriceId !== current.plans.plus.paddlePriceId ||
-        previous.plans.max.paddlePriceId !== current.plans.max.paddlePriceId
-    ) {
-        resetPaddle()
-        refreshPlanPrices().catch((error: unknown) => logger.warn("Billing.prices", "Could not refresh the plan prices", error))
-    }
 }

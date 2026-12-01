@@ -232,8 +232,18 @@ export function getSettings(): Settings {
     setmeup.readOnly = true
     setmeup.load([path.join(dir, "settings.json"), path.join(dir, `settings.${env}.json`), path.join(dir, "settings.local.json"), path.join(dir, "settings.secret.json")])
     setmeup.loadFromEnv(envPrefix)
-    cached = parseSettings(setmeup.settings)
-    return cached
+    const settings = parseSettings(setmeup.settings)
+    const cloudflareToken = process.env.CLOUDFLARE_API_TOKEN?.trim()
+    if (cloudflareToken) {
+        const {database, mail} = settings
+        if (!mail.password.trim() && mail.host === "smtp.mx.cloudflare.net" && mail.port === 465 && mail.secure && mail.user === "api_token") {
+            mail.password = cloudflareToken
+        }
+        if (!database.apiToken.trim() && database.accountId.trim() && database.databaseId.trim()) {
+            database.apiToken = cloudflareToken
+        }
+    }
+    return (cached = settings)
 }
 
 // Drop the cached settings so the next call reloads them (tests only).

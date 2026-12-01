@@ -1,5 +1,5 @@
 // Settings validation and environment coercion.
-import {describe, expect, test} from "bun:test"
+import {afterEach, describe, expect, test} from "bun:test"
 import {readFileSync} from "node:fs"
 import path from "node:path"
 import {getSettings, parseSettings, resetSettings} from "../server/utils/settings"
@@ -53,5 +53,52 @@ describe("parseSettings", () => {
         expect(getSettings().screenTime.extraTimePresets).toEqual([20, 40])
         delete process.env.SDT_screenTime_extraTimePresets
         resetSettings()
+    })
+})
+
+describe("Cloudflare credential fallback", () => {
+    const env = process.env
+    const keys = ["CLOUDFLARE_API_TOKEN", "SDT_mail_password", "SDT_mail_host", "SDT_mail_port", "SDT_mail_user", "SDT_mail_secure", "SDT_database_accountId", "SDT_database_databaseId", "SDT_database_apiToken"] as const
+    const original = Object.fromEntries(keys.map((key) => [key, env[key]]))
+
+    afterEach(() => {
+        for (const key of keys) {
+            const value = original[key]
+            if (value === undefined) delete env[key]
+            else env[key] = value
+        }
+        resetSettings()
+    })
+
+    function load(overrides: Partial<Record<(typeof keys)[number], string>> = {}) {
+        for (const key of keys) delete env[key]
+        Object.assign(env, {CLOUDFLARE_API_TOKEN: "test-shared-token", ...overrides})
+        resetSettings()
+        return getSettings()
+    }
+
+    test("uses the shared token for default SMTP and configured D1 when specific credentials are absent or blank", () => {
+        const ids = {SDT_database_accountId: "account-id", SDT_database_databaseId: "database-id"}
+        for (const overrides of [ids, {...ids, SDT_mail_password: "", SDT_database_apiToken: ""}, {...ids, SDT_mail_password: " ", SDT_database_apiToken: " "}]) {
+            const settings = load(overrides)
+            expect(settings.mail.password).toBe("test-shared-token")
+            expect(settings.database.apiToken).toBe("test-shared-token")
+            expect(env.SDT_mail_password).toBe("SDT_mail_password" in overrides ? overrides.SDT_mail_password : undefined)
+            expect(env.SDT_database_apiToken).toBe("SDT_database_apiToken" in overrides ? overrides.SDT_database_apiToken : undefined)
+        }
+    })
+
+    test("keeps nonempty feature credentials ahead of the shared token", () => {
+        const settings = load({SDT_mail_password: "specific-smtp", SDT_database_accountId: "account-id", SDT_database_databaseId: "database-id", SDT_database_apiToken: "specific-d1"})
+        expect(settings.mail.password).toBe("specific-smtp")
+        expect(settings.database.apiToken).toBe("specific-d1")
+    })
+
+    test("does not send the shared token to a changed SMTP transport or configure D1 without both IDs", () => {
+        for (const override of [{SDT_mail_host: "smtp.example.com"}, {SDT_mail_port: "587"}, {SDT_mail_user: "custom"}, {SDT_mail_secure: "false"}, {SDT_mail_host: ""}]) {
+            expect(load(override).mail.password).toBe("")
+        }
+        expect(load().database.apiToken).toBe("")
+        expect(load({SDT_database_accountId: "account-id"}).database.apiToken).toBe("")
     })
 })
