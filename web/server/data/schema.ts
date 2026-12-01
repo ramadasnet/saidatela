@@ -302,6 +302,7 @@ export const addedColumns = [
     {table: "families", column: "promo_expiry_claimed_at", definition: "TEXT"},
     {table: "families", column: "ai_advice_enabled", definition: "INTEGER NOT NULL DEFAULT 0"},
     {table: "families", column: "ai_advice_pending_since", definition: "TEXT"},
+    {table: "families", column: "paddle_subscription_updated_at", definition: "TEXT"},
     {table: "login_tokens", column: "timezone", definition: "TEXT"},
     {table: "oauth_transactions", column: "timezone", definition: "TEXT"},
     {table: "notifications", column: "i18n", definition: "TEXT"}
