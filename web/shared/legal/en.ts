@@ -139,7 +139,7 @@ export default {
                         "Timeline: app installs and blocks, names of Wi-Fi networks and VPNs, protection pauses, requests for more time, extra time and bonuses.",
                         "Location: position, accuracy, time and, when available, an address."
                     ],
-                    "A location is collected when a guardian asks for it. On Plus and Max, devices can also report it automatically while moving. Privacy mode, set per child, turns automatic location off and reduces the timeline to pairing, protection and extra time. Location schedules are checked against the area you define.",
+                    "A location is collected when a guardian asks for it. On Plus and Max, devices can also report it automatically while moving. Privacy mode, set per child, turns automatic location off and reduces the timeline to pairing, device removal, protection and extra time. Location schedules are checked against the area you define.",
                     "We do not record messages, calls, photos, keystrokes or screen content. On Android, the accessibility service is used to recognize and block apps. The local VPN is used only to apply the NextDNS profile you configure, and the camera only to scan the pairing code."
                 ]
             },
@@ -168,7 +168,7 @@ export default {
                     [
                         "Cloudflare: hosting, database, downloads, email delivery, protection against attacks, and the country of your IP address. The servers are hosted in the European Union.",
                         "Google: Firebase Cloud Messaging wakes a child device so that it syncs, with only a short hint in the message. Google Maps Platform can turn coordinates into an address. Google Fonts delivers the fonts of the website and receives your IP address.",
-                        "OpenRouter: AI advice, only if you turn it on. OpenRouter and the model provider it routes to receive the child's age, device names, rules, apps, usage and recent timeline events, but not the child's name or location.",
+                        "OpenRouter: AI advice, only if you turn it on. OpenRouter and the model provider it routes to receive the child's age, your family's timezone, each device's name, platform, protection status and missing permissions, rules, apps, usage and recent timeline events, but not the child's name or location.",
                         "Paddle.com: sale and payment of subscriptions, as Merchant of Record and as an independent controller for the purchase. Your email address, name and the family identifier are passed on when you start a checkout."
                     ],
                     "Other services receive data only when you use the feature that depends on them:",

@@ -139,7 +139,7 @@ export default {
                         "Verlauf: installierte und gesperrte Apps, Namen von WLANs und VPNs, Schutzpausen, Anfragen nach mehr Zeit, Zusatzzeit und Boni.",
                         "Standort: Position, Genauigkeit, Zeitpunkt und, wenn verfügbar, eine Adresse."
                     ],
-                    "Ein Standort wird erfasst, wenn eine sorgeberechtigte Person ihn abfragt. Mit Plus und Max können Geräte ihn während der Bewegung auch automatisch melden. Der Privatsphäre-Modus je Kind schaltet den automatischen Standort aus und beschränkt den Verlauf auf Kopplung, Schutz und Zusatzzeit. Standortbasierte Zeitpläne werden mit dem von dir festgelegten Bereich abgeglichen.",
+                    "Ein Standort wird erfasst, wenn eine sorgeberechtigte Person ihn abfragt. Mit Plus und Max können Geräte ihn während der Bewegung auch automatisch melden. Der Privatsphäre-Modus je Kind schaltet den automatischen Standort aus und beschränkt den Verlauf auf Kopplung, Entfernen von Geräten, Schutz und Zusatzzeit. Standortbasierte Zeitpläne werden mit dem von dir festgelegten Bereich abgeglichen.",
                     "Wir erfassen keine Nachrichten, Anrufe, Fotos, Tastatureingaben oder Bildschirminhalte. Unter Android dient der Bedienungshilfen-Dienst dazu, Apps zu erkennen und zu sperren. Das lokale VPN wendet nur das von dir eingerichtete NextDNS-Profil an, und die Kamera liest nur den Kopplungscode."
                 ]
             },
@@ -168,7 +168,7 @@ export default {
                     [
                         "Cloudflare: Hosting, Datenbank, Downloads, E-Mail-Versand, Schutz vor Angriffen und das Land deiner IP-Adresse. Die Server stehen in der Europäischen Union.",
                         "Google: Firebase Cloud Messaging weckt ein Kindergerät zum Abgleich, die Nachricht enthält nur einen kurzen Hinweis. Google Maps Platform kann Koordinaten in eine Adresse umwandeln. Google Fonts liefert die Schriften der Website und erhält dabei deine IP-Adresse.",
-                        "OpenRouter: KI-Empfehlungen, nur wenn du sie einschaltest. OpenRouter und der von dort genutzte Modellanbieter erhalten Alter des Kindes, Gerätenamen, Regeln, Apps, Nutzung und letzte Ereignisse, aber weder Namen noch Standort des Kindes.",
+                        "OpenRouter: KI-Empfehlungen, nur wenn du sie einschaltest. OpenRouter und der von dort genutzte Modellanbieter erhalten Alter des Kindes, Zeitzone der Familie, je Gerät Name, Plattform, Schutzstatus und fehlende Berechtigungen, Regeln, Apps, Nutzung und letzte Ereignisse, aber weder Namen noch Standort des Kindes.",
                         "Paddle.com: Verkauf und Zahlung der Abos, als Merchant of Record und für den Kauf als eigener Verantwortlicher. Beim Start einer Zahlung werden E-Mail-Adresse, Name und Familienkennung übermittelt."
                     ],
                     "Andere Dienste erhalten Daten nur, wenn du die jeweilige Funktion nutzt:",

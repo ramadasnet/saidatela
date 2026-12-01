@@ -139,7 +139,7 @@ export default {
                         "Linha do tempo: instalações e bloqueios de aplicativos, nomes de redes Wi-Fi e VPNs, pausas da proteção, pedidos de mais tempo, tempo extra e bônus.",
                         "Localização: posição, precisão, horário e, quando disponível, um endereço."
                     ],
-                    "A localização é coletada quando um responsável a solicita. No Plus e no Max, os dispositivos também podem informá-la automaticamente em movimento. O modo de privacidade, por criança, desativa a localização automática e limita a linha do tempo a pareamento, proteção e tempo extra. Horários por localização são verificados com a área que você define.",
+                    "A localização é coletada quando um responsável a solicita. No Plus e no Max, os dispositivos também podem informá-la automaticamente em movimento. O modo de privacidade, por criança, desativa a localização automática e limita a linha do tempo a pareamento, remoção de dispositivos, proteção e tempo extra. Horários por localização são verificados com a área que você define.",
                     "Não registramos mensagens, chamadas, fotos, digitação nem o conteúdo da tela. No Android, o serviço de acessibilidade é usado para reconhecer e bloquear aplicativos. A VPN local serve apenas para aplicar o perfil NextDNS que você configurar, e a câmera apenas para ler o código de pareamento."
                 ]
             },
@@ -168,7 +168,7 @@ export default {
                     [
                         "Cloudflare: hospedagem, banco de dados, downloads, envio de emails, proteção contra ataques e o país do seu endereço IP. Os servidores ficam na União Europeia.",
                         "Google: o Firebase Cloud Messaging avisa o dispositivo da criança para sincronizar, com apenas um aviso curto na mensagem. O Google Maps Platform pode converter coordenadas em endereço. O Google Fonts fornece as fontes do site e recebe o seu endereço IP.",
-                        "OpenRouter: conselhos de IA, somente se você ativar. A OpenRouter e o provedor do modelo utilizado recebem a idade da criança, nomes dos dispositivos, regras, aplicativos, uso e eventos recentes, mas não o nome nem a localização da criança.",
+                        "OpenRouter: conselhos de IA, somente se você ativar. A OpenRouter e o provedor do modelo utilizado recebem a idade da criança, o fuso horário da família, o nome, a plataforma, o estado da proteção e as permissões ausentes de cada dispositivo, regras, aplicativos, uso e eventos recentes, mas não o nome nem a localização da criança.",
                         "Paddle.com: venda e pagamento das assinaturas, como Merchant of Record e controladora independente da compra. Seu email, nome e o identificador da família são enviados quando você inicia um pagamento."
                     ],
                     "Outros serviços recebem dados somente quando você usa o recurso que depende deles:",
