@@ -55,7 +55,7 @@ const server: Messages["server"] = {
         requestAlreadyDenied: "Este pedido já foi recusado",
         requestExpired: "Este pedido expirou",
         billingNotConfigured: "A cobrança ainda não está configurada",
-        checkoutFailed: "A Paddle não retornou um link de pagamento",
+        checkoutFailed: "A Stripe não retornou um link de pagamento",
         paymentDeclined: "O pagamento foi recusado. Atualize sua forma de pagamento na área de cobrança e tente novamente.",
         chargeChanged: "O valor desta mudança foi alterado, por isso nada mudou. Escolha o plano novamente para ver o novo valor.",
         planAlreadyActive: "Sua família já assina este plano",

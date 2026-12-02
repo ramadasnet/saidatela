@@ -53,7 +53,7 @@ export default {
         requestAlreadyDenied: "This request was already denied",
         requestExpired: "This request has expired",
         billingNotConfigured: "Billing is not configured yet",
-        checkoutFailed: "Paddle did not return a checkout link",
+        checkoutFailed: "Stripe did not return a checkout link",
         paymentDeclined: "The payment was declined. Update your payment method under Manage billing and try again.",
         chargeChanged: "The amount of this switch has changed, so nothing was changed. Choose the plan again to see the new amount.",
         planAlreadyActive: "Your family is already subscribed to this plan",

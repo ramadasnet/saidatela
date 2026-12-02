@@ -4,7 +4,7 @@ import type {LegalTexts} from "."
 export default {
     terms: {
         title: "Termos e Condições",
-        updated: "2026-12-01",
+        updated: "2026-12-02",
         intro: 'Estes Termos regem o uso do {app}, disponível em {url}, incluindo o painel dos responsáveis, os aplicativos infantis para Android, iOS, Windows e macOS e as interfaces para assistentes de IA (em conjunto, o "Serviço"). O Serviço é operado por {name}, {street}, {city}, Alemanha ("nós"). Ao criar uma conta ou parear um dispositivo, você concorda com estes Termos. Se não concordar, não use o Serviço.',
         sections: [
             {
@@ -57,18 +57,18 @@ export default {
             {
                 title: "7. Assinaturas e pagamento",
                 blocks: [
-                    "Nosso processo de compra é conduzido pelo nosso revendedor online Paddle.com. A Paddle.com é a Merchant of Record (vendedora responsável) de todos os nossos pedidos. A Paddle presta atendimento sobre pagamentos e cuida das devoluções. A compra também está sujeita aos Termos do Comprador da Paddle, exibidos no pagamento. Nunca recebemos nem guardamos os dados completos do seu cartão ou banco.",
+                    "As assinaturas são vendidas pelo Stripe Managed Payments: a Stripe é a Merchant of Record (vendedora responsável) de todos os nossos pedidos, e a página de pagamento mostra a compra como vendida pelo Link, o serviço de pagamento da Stripe. A Stripe recebe o pagamento, emite as faturas, cuida dos impostos e reembolsos e presta atendimento sobre pagamentos. A compra também está sujeita aos termos exibidos no pagamento. Nunca recebemos nem guardamos os dados completos do seu cartão ou banco.",
                     "Os planos pagos são cobrados anualmente, de forma antecipada, e renovados por mais um ano até o cancelamento. O preço, com os impostos aplicáveis, é exibido antes do pagamento.",
                     "Ao fazer upgrade, você paga na hora a diferença proporcional, depois de mostrarmos o valor. Ao mudar de Max para Plus, a mudança é imediata e o valor não usado vira crédito na próxima cobrança.",
-                    "O titular pode cancelar a qualquer momento na página da família ou no portal do cliente da Paddle. O plano fica ativo até o fim do período pago e não é renovado.",
+                    "O titular pode cancelar a qualquer momento na página da família, no portal do cliente da Stripe ou em link.com. O plano fica ativo até o fim do período pago e não é renovado.",
                     "Podemos mudar os preços de períodos futuros. Avisaremos por email com antecedência razoável antes da renovação, para que você possa cancelar."
                 ]
             },
             {
                 title: "8. Direito de arrependimento e reembolsos",
                 blocks: [
-                    "Consumidores na União Europeia, no Espaço Econômico Europeu ou no Reino Unido podem, em geral, desistir da compra em até 14 dias sem justificativa. Consumidores no Brasil podem desistir em até 7 dias, conforme o Código de Defesa do Consumidor. Como a Paddle é a vendedora, os detalhes estão nos Termos do Comprador da Paddle. Envie o pedido à Paddle, ou a {email} e nós o encaminharemos.",
-                    "Fora desses casos, pagamentos de um período já iniciado em regra não são reembolsados, mas escreva se algo deu errado e analisaremos o seu caso. Os reembolsos são pagos pela Paddle na forma de pagamento original. Seus direitos legais, por exemplo em caso de defeito do Serviço, não são afetados."
+                    "Consumidores na União Europeia, no Espaço Econômico Europeu ou no Reino Unido podem, em geral, desistir da compra em até 14 dias sem justificativa. Consumidores no Brasil podem desistir em até 7 dias, conforme o Código de Defesa do Consumidor. Como a Stripe é a vendedora, os detalhes e as exceções estão nos termos exibidos no pagamento. Envie o pedido por link.com, ou a {email} e nós o encaminharemos.",
+                    "Fora desses casos, pagamentos de um período já iniciado em regra não são reembolsados, mas escreva se algo deu errado e analisaremos o seu caso. Os reembolsos são pagos pela Stripe na forma de pagamento original. Seus direitos legais, por exemplo em caso de defeito do Serviço, não são afetados."
                 ]
             },
             {
@@ -108,7 +108,7 @@ export default {
     },
     privacy: {
         title: "Política de Privacidade",
-        updated: "2026-12-01",
+        updated: "2026-12-02",
         intro: "O {app} trata informações sobre famílias e crianças, por isso coletamos apenas o que os recursos precisam. Não exibimos anúncios, não vendemos dados e não usamos cookies de análise ou rastreamento. Esta política explica o que tratamos quando você usa {url}, o painel dos responsáveis e os aplicativos infantis.",
         sections: [
             {
@@ -122,7 +122,7 @@ export default {
                         "Conta: email, nome e foto do provedor de login, identificador de login, idioma, unidades e horário do último acesso.",
                         "Família: nome, fuso horário, responsáveis vinculados e convites.",
                         "Login: tokens de sessão e de uso único, guardados apenas como hash.",
-                        "Assinatura: plano, status, data de renovação e os identificadores do cliente, da assinatura e do produto na Paddle. Os dados de pagamento ficam com a Paddle.",
+                        "Assinatura: plano, status, data de renovação e os identificadores do cliente, da assinatura e do produto na Stripe. Os dados de pagamento ficam com a Stripe.",
                         "Assistentes de IA conectados: nome, acesso concedido e tokens em hash.",
                         "Mensagens de suporte enviadas por email ou pelo chat de suporte."
                     ]
@@ -169,7 +169,7 @@ export default {
                         "Cloudflare: hospedagem, banco de dados, downloads, envio de emails, proteção contra ataques e o país do seu endereço IP. Os servidores ficam na União Europeia.",
                         "Google: o Firebase Cloud Messaging avisa o dispositivo da criança para sincronizar, com apenas um aviso curto na mensagem. O Google Maps Platform pode converter coordenadas em endereço. O Google Fonts fornece as fontes do site e recebe o seu endereço IP.",
                         "OpenRouter: conselhos de IA, somente se você ativar. A OpenRouter e o provedor do modelo utilizado recebem a idade da criança, o fuso horário da família, o nome, a plataforma, o estado da proteção e as permissões ausentes de cada dispositivo, regras, aplicativos, uso e eventos recentes, mas não o nome nem a localização da criança.",
-                        "Paddle.com: venda e pagamento das assinaturas, como Merchant of Record e controladora independente da compra. Seu email, nome e o identificador da família são enviados quando você inicia um pagamento."
+                        "Stripe: venda e pagamento das assinaturas pelo Managed Payments, como Merchant of Record e controladora independente da compra. Seu email, nome e o identificador da família são enviados quando você inicia um pagamento."
                     ],
                     "Outros serviços recebem dados somente quando você usa o recurso que depende deles:",
                     [
@@ -192,7 +192,7 @@ export default {
                         "Notificações: 60 dias após a leitura, 180 dias se não lidas.",
                         "Pedidos de mais tempo: um dia após expirarem. Registros de bônus: 40 dias. Comandos de dispositivos: 7 dias.",
                         "Sessões: 30 dias. Convites: 7 dias.",
-                        "Identificadores de eventos de pagamento: 90 dias. As faturas são guardadas pela Paddle conforme a lei.",
+                        "Identificadores de eventos de pagamento: 90 dias. As faturas são guardadas pela Stripe conforme a lei.",
                         "Registro de ações da equipe e logs do servidor: pelo tempo necessário para segurança e prestação de contas."
                     ],
                     "Excluir uma criança ou um dispositivo remove os dados correspondentes. Para excluir sua conta e família, escreva para {email}."
@@ -201,7 +201,7 @@ export default {
             {
                 title: "8. Cookies e armazenamento",
                 blocks: [
-                    'Usamos apenas cookies necessários: "saidatela_session" mantém o login (30 dias) e "sdt_locale" lembra o idioma (um ano). O pagamento da Paddle, o chat de suporte e o mapa podem guardar dados tecnicamente necessários quando você os usa. Os aplicativos infantis guardam no dispositivo o token e as regras mais recentes para funcionar também offline.'
+                    'Usamos apenas cookies necessários: "saidatela_session" mantém o login (30 dias) e "sdt_locale" lembra o idioma (um ano). O pagamento da Stripe, o chat de suporte e o mapa podem guardar dados tecnicamente necessários quando você os usa. Os aplicativos infantis guardam no dispositivo o token e as regras mais recentes para funcionar também offline.'
                 ]
             },
             {

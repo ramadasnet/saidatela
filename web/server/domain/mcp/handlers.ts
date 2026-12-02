@@ -8,7 +8,7 @@ import {isId} from "../../data/ids"
 import {compareAndSetChildConfig, getChild, listChildren, listDevicesByChild, listInvites, listUsersByFamily, updateDevice} from "../../data/records"
 import {assertFamilyOwner, type AuthContext} from "../auth/session"
 import {getSettings} from "../../utils/settings"
-import {createPortalSession, isBillingConfigured, startCheckout} from "../billing/paddle"
+import {createPortalSession, isBillingConfigured, startCheckout} from "../billing/stripe"
 import {createChildEntry, deleteChildEntry, grantExtraTime, updateChildEntry} from "../children/manage"
 import {childConfigPatchSchema} from "../children/config"
 import {mergeInstalledApps, serializeChild, serializeChildren} from "../children/serialize"
@@ -459,7 +459,7 @@ async function deviceReactivate(event: H3Event, context: AuthContext, args: z.in
 
 // --- Billing (owner only) ---
 
-// Paddle checkout link for a paid plan.
+// Stripe Checkout link for a paid plan.
 async function checkoutLink(context: AuthContext, args: z.infer<typeof checkoutSchema>): Promise<string> {
     assertFamilyOwner(context)
     if (!isBillingConfigured()) {
@@ -471,7 +471,7 @@ async function checkoutLink(context: AuthContext, args: z.infer<typeof checkoutS
     return `Checkout link for the ${args.plan === "plus" ? "Plus" : "Max"} plan: ${url}`
 }
 
-// Paddle customer portal link.
+// Stripe customer portal link.
 async function portalLink(context: AuthContext): Promise<string> {
     assertFamilyOwner(context)
     if (!isBillingConfigured()) {

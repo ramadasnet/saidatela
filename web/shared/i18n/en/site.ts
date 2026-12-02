@@ -289,7 +289,7 @@ export default {
         eyebrow: "Pricing",
         titleLead: "Simple yearly plans,",
         titleEmphasis: "no surprises.",
-        intro: "Start free with one child and one device. Upgrade when the family grows. Paid plans are billed yearly through Paddle and can be cancelled at any time.",
+        intro: "Start free with one child and one device. Upgrade when the family grows. Paid plans are billed yearly through Stripe and can be cancelled at any time.",
         promo: "{plan} is free for every family until {date}",
         promoTail: "No payment needed, just sign up.",
         mostFamilies: "Most families",
@@ -319,12 +319,6 @@ export default {
         crossPlatform: "Android, iOS, macOS, Windows",
         core: "Screen time, app policies, holiday mode",
         location: "Location requests and activity timeline"
-    },
-    checkout: {
-        title: "Checkout",
-        opening: "Opening the secure Paddle checkout...",
-        failed: "The checkout could not be opened. Check that nothing blocks Paddle in your browser and try again.",
-        back: "Back to pricing"
     },
     legal: {
         navigation: "Legal",
