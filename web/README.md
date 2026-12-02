@@ -64,7 +64,7 @@ Instead of putting every secret in `settings.secret.json`, the app can load them
 | `SDT_INFISICAL_SECRET_PATH`   | Infisical folder path that holds the secrets.                                                   | `/`                                            |
 | `SDT_INFISICAL_SITE_URL`      | Infisical instance URL, for the EU cloud or a self-hosted instance.                             | `https://app.infisical.com`                    |
 
-The dev server, production start and the Docker image preload `server/preload.ts` before settings are read. Builds, typechecks and tests do not contact Infisical. Variables that already have a value in the environment are kept, so locally exported `SDT_` variables win over Infisical. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the app to apply it.
+The dev server, production start and the Docker image use SetMeUp's `loadFromInfisical` before settings are read. Builds and typechecks do not contact Infisical. Keep the `SDT_` prefix on secret names: startup passes those settings and the optional `CLOUDFLARE_API_TOKEN` to the application, ignoring other vault keys. A nonempty environment variable wins over the vault, which wins over settings files. Use HTTPS for Infisical except on localhost. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the app to apply it.
 
 ## Development
 

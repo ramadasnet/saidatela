@@ -1,19 +1,14 @@
-// Load secrets from an Infisical project into the environment at process startup.
-// No logger or fetch-retry here: the preload runs outside the Nitro bundle, and a second anyhow instance would log uncaught errors twice.
-
-interface InfisicalSecret {
-    secretKey: string
-    secretValue: string
-}
+import setmeup from "setmeup"
 
 export const infisicalLoadedKeysEnv = "SDT_INFISICAL_LOADED_KEYS"
 
-/**
- * Copies the secrets of an Infisical environment into env, without replacing variables that already have a value.
- * Does nothing unless SDT_INFISICAL_CLIENT_ID is set.
- * @param env Environment to read the Infisical settings from and to write the secrets to.
- * @returns Keys of the variables that were set.
- */
+export async function preloadInfisical(): Promise<void> {
+    if (!process.env[infisicalLoadedKeysEnv] && process.env.SDT_INFISICAL_CLIENT_ID) {
+        process.env[infisicalLoadedKeysEnv] = JSON.stringify(await loadInfisicalSecrets())
+    }
+}
+
+// Keep the prefixed keys available to both the preload process and its Nuxt children.
 export async function loadInfisicalSecrets(env: Record<string, string | undefined> = process.env): Promise<string[]> {
     const {SDT_INFISICAL_CLIENT_ID: clientId, SDT_INFISICAL_CLIENT_SECRET: clientSecret, SDT_INFISICAL_PROJECT_ID: projectId} = env
     if (!clientId) {
@@ -22,36 +17,33 @@ export async function loadInfisicalSecrets(env: Record<string, string | undefine
     if (!clientSecret || !projectId) {
         throw new Error("SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID are required when SDT_INFISICAL_CLIENT_ID is set")
     }
-    const siteUrl = env.SDT_INFISICAL_SITE_URL || "https://app.infisical.com"
-
-    const login = await fetch(new URL("/api/v1/auth/universal-auth/login", siteUrl), {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({clientId, clientSecret}),
-        signal: AbortSignal.timeout(10_000)
-    })
-    if (!login.ok) {
-        throw new Error(`Infisical login failed: ${login.status} ${await login.text()}`)
-    }
-    const {accessToken} = (await login.json()) as {accessToken: string}
-
-    const query = new URLSearchParams({projectId, environment: env.SDT_INFISICAL_ENVIRONMENT || "prod", secretPath: env.SDT_INFISICAL_SECRET_PATH || "/"})
-    const response = await fetch(new URL(`/api/v4/secrets?${query}`, siteUrl), {headers: {Authorization: `Bearer ${accessToken}`}, signal: AbortSignal.timeout(10_000)})
-    if (!response.ok) {
-        throw new Error(`Infisical secrets request failed: ${response.status} ${await response.text()}`)
-    }
-    const {secrets, imports = []} = (await response.json()) as {secrets: InfisicalSecret[]; imports?: {secrets: InfisicalSecret[]}[]}
-
-    // Secrets defined in the path itself come last, so they win over imported ones.
-    const values = new Map([...imports.flatMap((item) => item.secrets), ...secrets].map((secret) => [secret.secretKey, secret.secretValue]))
+    const loaded = (await setmeup.newInstance().loadFromInfisical({
+        clientId,
+        clientSecret,
+        projectId,
+        environment: env.SDT_INFISICAL_ENVIRONMENT || "prod",
+        secretPath: env.SDT_INFISICAL_SECRET_PATH || "/",
+        siteUrl: env.SDT_INFISICAL_SITE_URL || "https://app.infisical.com"
+    })) as {SDT?: unknown; CLOUDFLARE?: {API?: {TOKEN?: unknown}}} | null
     const loadedKeys: string[] = []
-    for (const [key, value] of values) {
-        if (!env[key]) {
-            env[key] = value
+    function apply(key: string, value: unknown): void {
+        if (value === undefined || key.startsWith("SDT_INFISICAL_") || key === "SDT_SETTINGS_DIR") {
+            return
+        }
+        if (value && typeof value === "object" && !Array.isArray(value)) {
+            for (const [child, entry] of Object.entries(value)) apply(`${key}_${child}`, entry)
+        } else if (!env[key]) {
+            env[key] = String(value)
             loadedKeys.push(key)
         }
     }
+    if (loaded?.SDT && typeof loaded.SDT === "object" && !Array.isArray(loaded.SDT)) {
+        apply("SDT", loaded.SDT)
+    }
+    const token = loaded?.CLOUDFLARE?.API?.TOKEN
+    if (typeof token === "string" || typeof token === "number" || typeof token === "boolean") {
+        apply("CLOUDFLARE_API_TOKEN", token)
+    }
     delete env.SDT_INFISICAL_CLIENT_SECRET
-
     return loadedKeys
 }

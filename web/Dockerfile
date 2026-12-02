@@ -8,13 +8,13 @@ RUN bun install --frozen-lockfile --ignore-scripts
 COPY web ./web
 WORKDIR /app/web
 RUN bun run nuxt prepare && bun run build
+RUN bun build --target=bun ./server/preload.ts --outfile=./server/preload.mjs
 
 FROM oven/bun:1-slim
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/web/.output ./.output
-COPY --from=build /app/web/server/preload.ts ./server/preload.ts
-COPY --from=build /app/web/server/utils/infisical.ts ./server/utils/infisical.ts
+COPY --from=build /app/web/server/preload.mjs ./server/preload.mjs
 COPY web/settings.json ./
 EXPOSE 3000
-CMD ["bun", "--preload", "./server/preload.ts", ".output/server/index.mjs"]
+CMD ["bun", "--preload", "./server/preload.mjs", ".output/server/index.mjs"]
