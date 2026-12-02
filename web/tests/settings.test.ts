@@ -18,6 +18,8 @@ describe("parseSettings", () => {
         expect(settings.plans.free.customSchedules).toBe(false)
         expect(settings.screenTime.extraTimePresets).toEqual([10, 20, 30, 45, 60])
         expect(settings.app.url).toBe("https://saidatela.com")
+        expect(settings.app.support.email).toBe("info@saidatela.com")
+        expect(settings.mail.from).toBe("Saidatela <info@saidatela.com>")
         expect(settings.admin.url).toBe("https://admin.saidatela.com")
         expect(settings.database.sqlite.path).toBe("")
         expect(settings.security).toEqual({checkOrigin: true, sessionSecret: ""})

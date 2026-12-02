@@ -153,7 +153,7 @@
         "timestamp": false
     },
     "mail": {
-        "from": "Saidatela <no-reply@saidatela.com>",
+        "from": "Saidatela <info@saidatela.com>",
         // Cloudflare Email Service SMTP: set only the password (a Cloudflare API token with email sending permission).
         "host": "smtp.mx.cloudflare.net",
         "password": "",
