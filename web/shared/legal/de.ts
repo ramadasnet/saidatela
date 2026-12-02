@@ -57,7 +57,7 @@ export default {
             {
                 title: "7. Abos und Zahlung",
                 blocks: [
-                    "Die Abos werden über Stripe Managed Payments verkauft: Stripe ist Merchant of Record (Vertragspartner des Kaufs) für alle unsere Bestellungen, und die Bezahlseite weist den Kauf als über Link, den Bezahldienst von Stripe, verkauft aus. Stripe zieht die Zahlung ein, stellt die Rechnungen aus, kümmert sich um Steuern und Erstattungen und übernimmt den Kundendienst zu Zahlungen. Für den Kauf gelten zusätzlich die Bedingungen, die beim Bezahlen angezeigt werden. Deine vollständigen Karten- oder Bankdaten erhalten und speichern wir nie.",
+                    "Die Abos werden über Stripe Managed Payments verkauft: Stripe ist Merchant of Record für alle unsere Bestellungen, und die Bezahlseite weist den Kauf als über Link, den Bezahldienst von Stripe, verkauft aus. Stripe zieht die Zahlung ein, stellt die Rechnungen aus, kümmert sich um Steuern und Erstattungen und übernimmt den Kundendienst zu Zahlungen. Für den Kauf gelten zusätzlich die Bedingungen, die beim Bezahlen angezeigt werden. Deine vollständigen Karten- oder Bankdaten erhalten und speichern wir nie.",
                     "Bezahltarife werden jährlich im Voraus abgerechnet und verlängern sich um ein weiteres Jahr, bis sie gekündigt werden. Zwingende gesetzliche Kündigungsrechte bleiben unberührt. Der Preis einschließlich der anfallenden Steuern wird vor der Zahlung angezeigt.",
                     "Bei einem Upgrade zahlst du sofort die anteilige Differenz, nachdem wir dir den Betrag angezeigt haben. Beim Wechsel von Max zu Plus gilt die Änderung sofort, und der ungenutzte Wert wird auf der nächsten Rechnung gutgeschrieben.",
                     "Der Inhaber kann jederzeit auf der Familienseite, im Kundenportal von Stripe oder auf link.com kündigen. Der Tarif bleibt dann bis zum Ende des bezahlten Zeitraums aktiv und verlängert sich nicht.",
@@ -67,7 +67,7 @@ export default {
             {
                 title: "8. Widerrufsrecht und Erstattungen",
                 blocks: [
-                    "Als Verbraucher in der Europäischen Union, im Europäischen Wirtschaftsraum oder im Vereinigten Königreich kannst du einen Kauf in der Regel innerhalb von 14 Tagen ohne Angabe von Gründen widerrufen. Da Stripe der Verkäufer ist, stehen die Einzelheiten und die Ausnahmen in den Bedingungen, die beim Bezahlen angezeigt werden. Du kannst den Widerruf über link.com erklären oder an {email} senden, dann leiten wir ihn weiter.",
+                    "Als Verbraucher in der Europäischen Union, im Europäischen Wirtschaftsraum oder im Vereinigten Königreich kannst du einen Kauf in der Regel innerhalb von 14 Tagen ohne Angabe von Gründen widerrufen. Da Stripe Merchant of Record ist, stehen die Einzelheiten und die Ausnahmen in den Bedingungen, die beim Bezahlen angezeigt werden. Du kannst den Widerruf über link.com erklären oder an {email} senden, dann leiten wir ihn weiter.",
                     "Darüber hinaus werden Zahlungen für einen bereits begonnenen Zeitraum in der Regel nicht erstattet. Schreib uns aber, wenn etwas schiefgelaufen ist, und wir sehen uns deinen Fall an. Erstattungen zahlt Stripe über die ursprüngliche Zahlungsmethode aus. Deine gesetzlichen Rechte, etwa bei Mängeln des Dienstes, bleiben unberührt."
                 ]
             },

@@ -57,7 +57,7 @@ export default {
             {
                 title: "7. Assinaturas e pagamento",
                 blocks: [
-                    "As assinaturas são vendidas pelo Stripe Managed Payments: a Stripe é a Merchant of Record (vendedora responsável) de todos os nossos pedidos, e a página de pagamento mostra a compra como vendida pelo Link, o serviço de pagamento da Stripe. A Stripe recebe o pagamento, emite as faturas, cuida dos impostos e reembolsos e presta atendimento sobre pagamentos. A compra também está sujeita aos termos exibidos no pagamento. Nunca recebemos nem guardamos os dados completos do seu cartão ou banco.",
+                    "As assinaturas são vendidas pelo Stripe Managed Payments: a Stripe é a Merchant of Record de todos os nossos pedidos, e a página de pagamento mostra a compra como vendida pelo Link, o serviço de pagamento da Stripe. A Stripe recebe o pagamento, emite as faturas, cuida dos impostos e reembolsos e presta atendimento sobre pagamentos. A compra também está sujeita aos termos exibidos no pagamento. Nunca recebemos nem guardamos os dados completos do seu cartão ou banco.",
                     "Os planos pagos são cobrados anualmente, de forma antecipada, e renovados por mais um ano até o cancelamento. O preço, com os impostos aplicáveis, é exibido antes do pagamento.",
                     "Ao fazer upgrade, você paga na hora a diferença proporcional, depois de mostrarmos o valor. Ao mudar de Max para Plus, a mudança é imediata e o valor não usado vira crédito na próxima cobrança.",
                     "O titular pode cancelar a qualquer momento na página da família, no portal do cliente da Stripe ou em link.com. O plano fica ativo até o fim do período pago e não é renovado.",
@@ -67,7 +67,7 @@ export default {
             {
                 title: "8. Direito de arrependimento e reembolsos",
                 blocks: [
-                    "Consumidores na União Europeia, no Espaço Econômico Europeu ou no Reino Unido podem, em geral, desistir da compra em até 14 dias sem justificativa. Consumidores no Brasil podem desistir em até 7 dias, conforme o Código de Defesa do Consumidor. Como a Stripe é a vendedora, os detalhes e as exceções estão nos termos exibidos no pagamento. Envie o pedido por link.com, ou a {email} e nós o encaminharemos.",
+                    "Consumidores na União Europeia, no Espaço Econômico Europeu ou no Reino Unido podem, em geral, desistir da compra em até 14 dias sem justificativa. Consumidores no Brasil podem desistir em até 7 dias, conforme o Código de Defesa do Consumidor. Como a Stripe é a Merchant of Record, os detalhes e as exceções estão nos termos exibidos no pagamento. Envie o pedido por link.com, ou a {email} e nós o encaminharemos.",
                     "Fora desses casos, pagamentos de um período já iniciado em regra não são reembolsados, mas escreva se algo deu errado e analisaremos o seu caso. Os reembolsos são pagos pela Stripe na forma de pagamento original. Seus direitos legais, por exemplo em caso de defeito do Serviço, não são afetados."
                 ]
             },

@@ -67,7 +67,7 @@ export default {
             {
                 title: "8. Right of withdrawal and refunds",
                 blocks: [
-                    "If you are a consumer in the European Union, the European Economic Area or the United Kingdom, you can generally withdraw from a purchase within 14 days without giving a reason. As Stripe is the seller, the details and the exceptions are part of the terms shown during checkout. You can send your request through link.com, or to {email} and we will forward it.",
+                    "If you are a consumer in the European Union, the European Economic Area or the United Kingdom, you can generally withdraw from a purchase within 14 days without giving a reason. As Stripe is the Merchant of Record, the details and the exceptions are part of the terms shown during checkout. You can send your request through link.com, or to {email} and we will forward it.",
                     "Outside that right, payments for a period that has already started are not refunded as a rule, but please write to us if something went wrong and we will look at your case. Refunds are paid by Stripe to the original payment method. Your statutory rights, for example when the Service is defective, remain unaffected."
                 ]
             },
