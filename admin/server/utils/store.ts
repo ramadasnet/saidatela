@@ -4,7 +4,7 @@ import {createError, getQuery, getRouterParam, type H3Event} from "h3"
 import {createId, isId, canonicalId} from "../../../web/server/data/ids"
 import {iso, jsonParse, jsonText} from "../../../web/server/data/rows"
 import {ensureSchema, execute, one, query} from "../../../web/server/data/sql"
-import {renewingStatuses} from "../../../web/server/domain/billing/paddle"
+import {renewingStatuses} from "../../../web/server/domain/billing/stripe"
 import logger from "../../../web/server/utils/logger"
 import type {AdminIdentity, AuditEntry, AuditList} from "../../shared/contracts"
 
@@ -47,7 +47,7 @@ const statements = [
         SELECT RAISE(ABORT, '${deletionBlockedByMembers}')
             WHERE EXISTS (SELECT 1 FROM users WHERE family_id = ${ownerFamily} AND id <> OLD.id);
         SELECT RAISE(ABORT, '${deletionBlockedByBilling}')
-            WHERE EXISTS (SELECT 1 FROM families WHERE id = ${ownerFamily} AND paddle_subscription_status IN (${[...renewingStatuses].map((status) => `'${status}'`).join(", ")}));
+            WHERE EXISTS (SELECT 1 FROM families WHERE id = ${ownerFamily} AND stripe_subscription_status IN (${[...renewingStatuses].map((status) => `'${status}'`).join(", ")}));
         DELETE FROM mcp_connections WHERE user_id = OLD.id;
         DELETE FROM oauth_authorizations WHERE user_id = OLD.id;
         DELETE FROM sessions WHERE user_id = OLD.id;

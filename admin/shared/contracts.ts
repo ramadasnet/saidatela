@@ -162,7 +162,7 @@ export interface UserDeleteRequest {
 export interface SubscriptionSummary {
     familyId: string
     owner: {id: string; email: string; displayName?: string}
-    // Stored plan (from Paddle) and the effective one (raised by a running promo).
+    // Stored plan (from Stripe) and the effective one (raised by a running promo).
     plan: PlanId
     effectivePlan: PlanId
     status: string | null
@@ -182,12 +182,12 @@ export interface SubscriptionSummary {
 }
 
 // GET /api/subscriptions?page=&search=&status=&plan=
-//   status: "paying" (active subscription) | "scheduled_cancel" | "past_due" | "ended" (canceled, paused) | "promo" | "none" (never subscribed)
+//   status: "paying" (active subscription) | "scheduled_cancel" | "past_due" | "ended" (canceled, incomplete_expired, unpaid, paused) | "promo" | "none" (never subscribed)
 //   plan: effective plan
 export type SubscriptionList = Page<SubscriptionSummary>
 
-// Live subscription details fetched from Paddle; null when the family has no subscription or Paddle is not configured.
-export interface PaddleSubscriptionView {
+// Live subscription details fetched from Stripe; null when the family has no subscription or Stripe is not configured.
+export interface StripeSubscriptionView {
     id: string
     status: string
     productId?: string
@@ -203,14 +203,14 @@ export interface PaddleSubscriptionView {
 // GET /api/subscriptions/:familyId and every subscription mutation.
 export interface SubscriptionDetail {
     subscription: SubscriptionSummary
-    paddle: PaddleSubscriptionView | null
-    // Set when Paddle could not be reached; the stored state is still shown.
-    paddleError?: string
+    stripe: StripeSubscriptionView | null
+    // Set when Stripe could not be reached; the stored state is still shown.
+    stripeError?: string
     billingConfigured: boolean
     promoPlan: PlanId
 }
 
-// POST /api/subscriptions/:familyId/sync        re-applies the live Paddle subscription to the family
+// POST /api/subscriptions/:familyId/sync        re-applies the live Stripe subscription to the family
 // POST /api/subscriptions/:familyId/cancel      cancels at the end of the paid period
 // POST /api/subscriptions/:familyId/reactivate  undoes a scheduled cancellation
 // PATCH /api/subscriptions/:familyId/promo      body PromoUpdate: grants, extends or ends the complimentary promo plan
@@ -224,7 +224,7 @@ export interface PromoUpdate {
 export type SettingType = "string" | "text" | "number" | "boolean" | "list" | "select" | "url" | "email" | "datetime"
 
 export interface SettingField {
-    // Dotted settings path, e.g. "paddle.apiKey"; the Infisical secret is `env`.
+    // Dotted settings path, e.g. "stripe.secretKey"; the Infisical secret is `env`.
     key: string
     env: string
     label: string

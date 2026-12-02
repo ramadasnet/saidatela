@@ -8,6 +8,8 @@ const tones: Record<string, string> = {
     trialing: "info",
     promo: "info",
     pending: "warn",
+    incomplete: "warn",
+    incomplete_expired: "outline",
     scheduled_cancel: "warn",
     past_due: "bad",
     unpaid: "bad",

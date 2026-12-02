@@ -81,7 +81,7 @@ beforeAll(async () => {
     await closeDatabase()
     await ensureAdminSchema()
 
-    await insertFamily({_id: familyId, name: "Testfamily Alpha", ownerUserId: ownerId, timezone: "UTC", plan: "max", paddleSubscriptionStatus: "active", createdAt: now, updatedAt: now})
+    await insertFamily({_id: familyId, name: "Testfamily Alpha", ownerUserId: ownerId, timezone: "UTC", plan: "max", stripeSubscriptionStatus: "active", createdAt: now, updatedAt: now})
     await insertUser({_id: ownerId, email: "owner@example.com", familyId, providers: [], createdAt: now, updatedAt: now})
     await insertUser({_id: memberId, email: "member@example.com", familyId, providers: [], createdAt: now, updatedAt: now})
     const childId = createId()
@@ -101,7 +101,7 @@ beforeAll(async () => {
         updatedAt: now
     })
     // Single-owner family with a renewing status but no subscription id, for the deletion guard.
-    await insertFamily({_id: otherFamilyId, name: "Other", ownerUserId: otherOwnerId, timezone: "UTC", plan: "plus", paddleSubscriptionStatus: "active", createdAt: now, updatedAt: now})
+    await insertFamily({_id: otherFamilyId, name: "Other", ownerUserId: otherOwnerId, timezone: "UTC", plan: "plus", stripeSubscriptionStatus: "active", createdAt: now, updatedAt: now})
     await insertUser({_id: otherOwnerId, email: "other@example.com", familyId: otherFamilyId, providers: [], createdAt: now, updatedAt: now})
 
     server = createServer((req, res) => {
@@ -179,7 +179,7 @@ describe("deleteUserAccount", () => {
     })
 
     test("rolls back a failed owner deletion and can retry without orphaning a parent", async () => {
-        await updateFamily(otherFamilyId, {paddleSubscriptionStatus: "canceled", updatedAt: now})
+        await updateFamily(otherFamilyId, {stripeSubscriptionStatus: "canceled", updatedAt: now})
         await execute(`CREATE TRIGGER test_abort_user_delete BEFORE DELETE ON users WHEN OLD.email = 'other@example.com' BEGIN SELECT RAISE(ABORT, 'test delete failed'); END`)
         const remove = () => fetch(`${baseUrl}/delete/${otherOwnerId}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({confirmEmail: "other@example.com"})})
         try {
