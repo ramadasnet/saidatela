@@ -35,7 +35,7 @@ describe("Infisical secrets", () => {
             Response.json({
                 secrets: [
                     secret("SDT_security_sessionSecret", "direct"),
-                    secret("SDT_database_apiToken", "d1-token-infisical"),
+                    secret("SDT_database_d1_apiToken", "d1-token-infisical"),
                     secret("SDT_mail_password", "smtp-password"),
                     secret("CLOUDFLARE_API_TOKEN", "cloudflare-token"),
                     secret("APP_ENV", "unexpected"),
@@ -45,13 +45,13 @@ describe("Infisical secrets", () => {
                 imports: [{secrets: [secret("SDT_security_sessionSecret", "imported"), secret("SDT_paddle_apiKey", "imported")]}]
             })
         )
-        const env: Record<string, string | undefined> = {...settings, SDT_INFISICAL_ENVIRONMENT: "staging", SDT_database_apiToken: "d1-token-local", SDT_mail_password: ""}
+        const env: Record<string, string | undefined> = {...settings, SDT_INFISICAL_ENVIRONMENT: "staging", SDT_database_d1_apiToken: "d1-token-local", SDT_mail_password: ""}
 
         expect((await loadInfisicalSecrets(env)).sort()).toEqual(["CLOUDFLARE_API_TOKEN", "SDT_mail_password", "SDT_paddle_apiKey", "SDT_security_sessionSecret"])
 
         expect(env.SDT_security_sessionSecret).toBe("direct")
         expect(env.SDT_paddle_apiKey).toBe("imported")
-        expect(env.SDT_database_apiToken).toBe("d1-token-local")
+        expect(env.SDT_database_d1_apiToken).toBe("d1-token-local")
         expect(env.SDT_mail_password).toBe("smtp-password")
         expect(env.CLOUDFLARE_API_TOKEN).toBe("cloudflare-token")
         expect(env.APP_ENV).toBeUndefined()

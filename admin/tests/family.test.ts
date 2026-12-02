@@ -6,7 +6,7 @@ import {familySupportAccess} from "../../web/server/domain/account/preferences"
 import {userSupportAccess} from "../server/utils/family"
 
 const now = new Date("2026-01-31T00:00:00Z")
-const ms = getSettings().admin.supportAccessDays * 24 * 60 * 60 * 1000
+const ms = getSettings().admin.supportAccess.days * 24 * 60 * 60 * 1000
 
 function member(id: string, grantedAt?: string): Doc<UserDocument> {
     return {

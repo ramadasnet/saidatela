@@ -6,7 +6,7 @@ import {getSettings, requireSetting} from "./settings"
 const codeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 // Create a random human friendly code of the configured length.
-export function generateShortCode(length = getSettings().devices.codeLength): string {
+export function generateShortCode(length = getSettings().devices.pairing.codeLength): string {
     let code = ""
     for (let i = 0; i < length; i++) {
         code += codeAlphabet[randomInt(codeAlphabet.length)]

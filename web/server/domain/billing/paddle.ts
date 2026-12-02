@@ -56,7 +56,7 @@ export async function refreshPlanPrices(): Promise<void> {
     const generation = priceGeneration
     await Promise.all(
         (["plus", "max"] as const).map(async (plan) => {
-            const priceId = plans[plan].paddlePriceId
+            const priceId = plans[plan].paddle.priceId
             if (!priceId) {
                 return
             }
@@ -82,7 +82,7 @@ export async function refreshPlanPrices(): Promise<void> {
 // keeps its plan when a new price replaces the one it was bought with.
 export function planForProduct(productId: string | undefined): PaidPlan | null {
     const plans = getSettings().plans
-    return (["plus", "max"] as const).find((plan) => productId && plans[plan].paddleProductId === productId) ?? null
+    return (["plus", "max"] as const).find((plan) => productId && plans[plan].paddle.productId === productId) ?? null
 }
 
 // Product of a subscription that maps to a plan, if any.
@@ -130,7 +130,7 @@ async function openSubscription(family: Doc<FamilyDocument>): Promise<Subscripti
  */
 export async function startCheckout(family: Doc<FamilyDocument>, owner: UserDocument, plan: PaidPlan, approved?: number): Promise<CheckoutResponse> {
     const settings = getSettings()
-    const priceId = requireSetting(settings.plans[plan].paddlePriceId, `plans.${plan}.paddlePriceId`)
+    const priceId = requireSetting(settings.plans[plan].paddle.priceId, `plans.${plan}.paddle.priceId`)
     const current = await openSubscription(family)
     if (current) {
         return changePlan(family, current, plan, priceId, approved)

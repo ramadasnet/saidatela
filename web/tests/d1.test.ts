@@ -67,10 +67,10 @@ const config: ChildConfig = {
 
 beforeAll(async () => {
     delete process.env.APP_ENV
-    process.env.SDT_database_localPath = path.join(dir, "test.sqlite")
-    process.env.SDT_database_accountId = ""
-    process.env.SDT_database_databaseId = ""
-    process.env.SDT_database_apiToken = ""
+    process.env.SDT_database_sqlite_path = path.join(dir, "test.sqlite")
+    process.env.SDT_database_d1_accountId = ""
+    process.env.SDT_database_d1_databaseId = ""
+    process.env.SDT_database_d1_apiToken = ""
     resetSettings()
     await closeDatabase()
 })
@@ -97,7 +97,7 @@ describe("D1 constraints", () => {
         await insertFamily(other)
         await insertUser(owner)
         await insertUser(member)
-        const days = getSettings().admin.supportAccessDays
+        const days = getSettings().admin.supportAccess.days
         await expect(setSupportAccess(owner, family._id, days + 1, now)).rejects.toMatchObject({statusCode: 409})
         await setSupportAccess(owner, family._id, days, now)
         expect((await serializeAccount(member, family, [])).supportAccess?.grantedAt).toBe(now.toISOString())
@@ -294,18 +294,18 @@ describe("D1 constraints", () => {
     test("production does not create a local database file", async () => {
         const file = path.join(dir, "prod.sqlite")
         process.env.APP_ENV = "production"
-        process.env.SDT_database_localPath = file
-        process.env.SDT_database_accountId = ""
-        process.env.SDT_database_databaseId = ""
-        process.env.SDT_database_apiToken = ""
+        process.env.SDT_database_sqlite_path = file
+        process.env.SDT_database_d1_accountId = ""
+        process.env.SDT_database_d1_databaseId = ""
+        process.env.SDT_database_d1_apiToken = ""
         resetSettings()
         await closeDatabase()
         try {
-            await expect(pingDatabase()).rejects.toThrow("database.accountId")
+            await expect(pingDatabase()).rejects.toThrow("database.d1.accountId")
             expect(existsSync(file)).toBe(false)
         } finally {
             delete process.env.APP_ENV
-            process.env.SDT_database_localPath = path.join(dir, "test.sqlite")
+            process.env.SDT_database_sqlite_path = path.join(dir, "test.sqlite")
             resetSettings()
             await closeDatabase()
         }

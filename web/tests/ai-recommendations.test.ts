@@ -29,15 +29,15 @@ function makeResponse(payload: unknown, status = 200): Response {
 
 beforeAll(async () => {
     delete process.env.APP_ENV
-    process.env.SDT_database_localPath = path.join(dir, "test.sqlite")
-    process.env.SDT_database_accountId = ""
-    process.env.SDT_database_databaseId = ""
-    process.env.SDT_database_apiToken = ""
+    process.env.SDT_database_sqlite_path = path.join(dir, "test.sqlite")
+    process.env.SDT_database_d1_accountId = ""
+    process.env.SDT_database_d1_databaseId = ""
+    process.env.SDT_database_d1_apiToken = ""
     process.env.SDT_promo_endsAt = ""
-    process.env.SDT_ai_apiKey = "test-openrouter-key"
-    process.env.SDT_ai_baseUrl = "https://openrouter.ai/api/v1"
-    process.env.SDT_ai_model = "google/gemini-2.5-flash"
-    process.env.SDT_ai_lookbackDays = "7"
+    process.env.SDT_ai_provider_apiKey = "test-openrouter-key"
+    process.env.SDT_ai_provider_baseUrl = "https://openrouter.ai/api/v1"
+    process.env.SDT_ai_provider_model = "google/gemini-2.5-flash"
+    process.env.SDT_ai_advice_lookbackDays = "7"
     resetSettings()
     await closeDatabase()
 })
@@ -50,10 +50,10 @@ afterAll(async () => {
         process.env.APP_ENV = previousAppEnv
     }
     delete process.env.SDT_promo_endsAt
-    delete process.env.SDT_ai_apiKey
-    delete process.env.SDT_ai_baseUrl
-    delete process.env.SDT_ai_model
-    delete process.env.SDT_ai_lookbackDays
+    delete process.env.SDT_ai_provider_apiKey
+    delete process.env.SDT_ai_provider_baseUrl
+    delete process.env.SDT_ai_provider_model
+    delete process.env.SDT_ai_advice_lookbackDays
     resetSettings()
     rmSync(dir, {recursive: true, force: true})
 })
@@ -400,8 +400,8 @@ describe("AI recommendations", () => {
     })
 
     test("works with any OpenAI-compatible provider and retries without response_format on 400", async () => {
-        const previousBaseUrl = getSettings().ai.baseUrl
-        getSettings().ai.baseUrl = "https://api.example-llm.test/v1/"
+        const previousBaseUrl = getSettings().ai.provider.baseUrl
+        getSettings().ai.provider.baseUrl = "https://api.example-llm.test/v1/"
         const seenBodies: Record<string, unknown>[] = []
         const seenHeaders: Record<string, string>[] = []
         try {
@@ -421,7 +421,7 @@ describe("AI recommendations", () => {
             expect(seenHeaders[0]!["HTTP-Referer"]).toBeUndefined()
             expect(result.provider).toBe("api.example-llm.test")
         } finally {
-            getSettings().ai.baseUrl = previousBaseUrl
+            getSettings().ai.provider.baseUrl = previousBaseUrl
         }
     })
 })

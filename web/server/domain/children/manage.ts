@@ -31,7 +31,7 @@ export async function createChildEntry(context: AuthContext, input: {name: strin
         name: input.name,
         ...(input.age !== undefined ? {age: input.age} : {}),
         color: input.color,
-        config: defaultChildConfig(screenTime.defaultDailyLimitMinutes, screenTime.defaultWindow),
+        config: defaultChildConfig(screenTime.defaults.dailyLimitMinutes, screenTime.defaults.window),
         createdAt: now,
         updatedAt: now
     }

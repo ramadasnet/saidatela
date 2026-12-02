@@ -56,9 +56,9 @@ export default defineNuxtConfig({
         public: {
             appName: settings.app.name,
             siteUrl: settings.app.url,
-            supportEmail: settings.app.supportEmail,
+            supportEmail: settings.app.support.email,
             operator: settings.app.operator,
-            supportChatUrl: settings.app.ragpulseProjectId ? `${settings.app.ragpulseUrl}/chat/${encodeURIComponent(settings.app.ragpulseProjectId)}` : "",
+            supportChatUrl: settings.app.support.ragpulse.projectId ? `${settings.app.support.ragpulse.url}/chat/${encodeURIComponent(settings.app.support.ragpulse.projectId)}` : "",
             downloads: settings.app.downloads,
             mapboxToken: settings.mapbox.token,
             mapboxStyle: settings.mapbox.style,
@@ -66,8 +66,8 @@ export default defineNuxtConfig({
             billingConfigured: isBillingConfigured(settings),
             promo: settings.promo,
             extraTimePresets: settings.screenTime.extraTimePresets,
-            screenTimeDefaults: {dailyLimitMinutes: settings.screenTime.defaultDailyLimitMinutes, window: settings.screenTime.defaultWindow},
-            offlineAfterMinutes: settings.devices.offlineAfterMinutes,
+            screenTimeDefaults: {dailyLimitMinutes: settings.screenTime.defaults.dailyLimitMinutes, window: settings.screenTime.defaults.window},
+            offlineAfterMinutes: settings.devices.heartbeat.offlineAfterMinutes,
             // Defaults only: the login page asks /api/auth/providers instead, because secrets
             // loaded into the environment at runtime (Infisical) are invisible to this build
             // time evaluation.

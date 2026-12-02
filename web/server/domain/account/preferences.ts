@@ -31,7 +31,7 @@ export async function serializeAccount(user: Doc<UserDocument>, family: Doc<Fami
         locale: user.preferences?.locale,
         measurementSystem: user.preferences?.measurementSystem ?? defaultMeasurementSystem,
         supportAccess: supportAccess ? {grantedAt: supportAccess.grantedAt, expiresAt: supportAccess.expiresAt} : null,
-        supportAccessDays: getSettings().admin.supportAccessDays
+        supportAccessDays: getSettings().admin.supportAccess.days
     }
 }
 
@@ -62,7 +62,7 @@ export function familySupportAccess(members: Doc<UserDocument>[], now = new Date
 
 // Freeze the expiry at grant time; a parent can revoke every grant for their family.
 export async function setSupportAccess(user: Doc<UserDocument>, familyId: string, days: number | null, now = new Date()): Promise<void> {
-    if (familyId !== user.familyId || (days !== null && days !== getSettings().admin.supportAccessDays)) {
+    if (familyId !== user.familyId || (days !== null && days !== getSettings().admin.supportAccess.days)) {
         throw localizedError(409, "server.errors.supportConsentChanged")
     }
     const expiresAt = days === null ? null : new Date(now.getTime() + days * 24 * 60 * 60 * 1000)

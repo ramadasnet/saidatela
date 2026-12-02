@@ -13,14 +13,16 @@ import type {SettingsUpdateResponse} from "../shared/contracts"
 
 test("settings save persists to Infisical but leaves the running settings unchanged", async () => {
     const key = "SDT_mail_host"
+    const aiKey = "SDT_ai_provider_baseUrl"
     const dir = mkdtempSync(path.join(tmpdir(), "saidatela-admin-settings-"))
     const previous = {
         [key]: process.env[key],
         [infisicalLoadedKeysEnv]: process.env[infisicalLoadedKeysEnv],
-        SDT_database_localPath: process.env.SDT_database_localPath,
+        SDT_database_sqlite_path: process.env.SDT_database_sqlite_path,
         SDT_security_sessionSecret: process.env.SDT_security_sessionSecret
     }
     let storedHost = "smtp.startup.example"
+    let storedBaseUrl = "https://openrouter.ai/api/v1"
     const vault = Bun.serve({
         hostname: "127.0.0.1",
         port: 0,
@@ -30,9 +32,17 @@ test("settings save persists to Infisical but leaves the running settings unchan
             if (path === "/api/v4/secrets/batch" && request.method === "PATCH") {
                 const {secrets} = (await request.json()) as {secrets: {secretKey: string; secretValue: string}[]}
                 storedHost = secrets.find(({secretKey}) => secretKey === key)!.secretValue
+                storedBaseUrl = secrets.find(({secretKey}) => secretKey === aiKey)!.secretValue
                 return Response.json({})
             }
-            if (path === "/api/v4/secrets" && request.method === "GET") return Response.json({secrets: [{secretKey: key, secretValue: storedHost}]})
+            if (path === "/api/v4/secrets" && request.method === "GET") {
+                return Response.json({
+                    secrets: [
+                        {secretKey: key, secretValue: storedHost},
+                        {secretKey: aiKey, secretValue: storedBaseUrl}
+                    ]
+                })
+            }
             return new Response(null, {status: 404})
         }
     })
@@ -40,7 +50,7 @@ test("settings save persists to Infisical but leaves the running settings unchan
     try {
         process.env[key] = storedHost
         process.env[infisicalLoadedKeysEnv] = JSON.stringify([key])
-        process.env.SDT_database_localPath = path.join(dir, "test.sqlite")
+        process.env.SDT_database_sqlite_path = path.join(dir, "test.sqlite")
         process.env.SDT_security_sessionSecret = "test-session-secret"
         resetSettings()
         captureInfisicalConnection({
@@ -62,13 +72,15 @@ test("settings save persists to Infisical but leaves the running settings unchan
             new Request("http://localhost/api/settings", {
                 method: "PATCH",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({revision, changes: {"mail.host": "smtp.saved.example"}})
+                body: JSON.stringify({revision, changes: {"mail.host": "smtp.saved.example", "ai.provider.baseUrl": "https://provider.example.test/v1"}})
             })
         )
         expect(response.status).toBe(200)
         const result = (await response.json()) as SettingsUpdateResponse
         expect(storedHost).toBe("smtp.saved.example")
+        expect(storedBaseUrl).toBe("https://provider.example.test/v1")
         expect(result.groups.flatMap(({fields}) => fields).find(({key}) => key === "mail.host")?.value).toBe(storedHost)
+        expect(result.groups.flatMap(({fields}) => fields).find(({key}) => key === "ai.provider.baseUrl")?.value).toBe(storedBaseUrl)
         expect(process.env[key]).toBe("smtp.startup.example")
         expect(getSettings()).toBe(startupSettings)
         expect(result.restartRequired).toBe(true)

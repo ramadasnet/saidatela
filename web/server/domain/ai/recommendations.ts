@@ -115,7 +115,7 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 // Whether the AI provider credentials and model are configured.
 export function isAiConfigured(): boolean {
-    const {baseUrl, apiKey, model} = getSettings().ai
+    const {baseUrl, apiKey, model} = getSettings().ai.provider
     return Boolean(baseUrl && apiKey && model)
 }
 
@@ -437,7 +437,7 @@ export function buildRecommendationMessages(input: {
 // Call any OpenAI-compatible chat completions endpoint (defaults to OpenRouter).
 export async function requestChatCompletion(messages: ChatMessage[], fetchImpl: FetchLike = fetch): Promise<{content: string; provider: string; model: string}> {
     const settings = getSettings()
-    const {baseUrl, apiKey, model, timeoutMs} = settings.ai
+    const {baseUrl, apiKey, model, timeoutMs} = settings.ai.provider
     if (!baseUrl || !apiKey || !model) {
         throw localizedError(503, "server.errors.aiNotConfigured")
     }
@@ -503,7 +503,7 @@ export async function listFamilyRecommendations(family: Doc<FamilyDocument>): Pr
 // Run the AI advisor for a child and store the result, replacing the previous one.
 export async function generateChildRecommendation(family: Doc<FamilyDocument>, child: Doc<ChildDocument>, childAge: number, options: {locale: Locale; now: Date; fetchImpl?: FetchLike}): Promise<Doc<AiRecommendationDocument>> {
     const {locale, now} = options
-    const lookbackDays = getSettings().ai.lookbackDays
+    const lookbackDays = getSettings().ai.advice.lookbackDays
     const today = localDate(now, family.timezone)
     const fromDate = addDays(today, -(lookbackDays - 1))
     const since = new Date(now.getTime() - lookbackDays * 24 * 60 * 60 * 1000)

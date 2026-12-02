@@ -84,7 +84,7 @@ export async function statistics(now = new Date()): Promise<Stats> {
                 ...activeSubscriptionStatuses,
                 ...activeSubscriptionStatuses,
                 ...activeSubscriptionStatuses,
-                ago(settings.devices.offlineAfterMinutes * 60 * 1000),
+                ago(settings.devices.heartbeat.offlineAfterMinutes * 60 * 1000),
                 instant,
                 instant
             ]

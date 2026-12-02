@@ -118,7 +118,7 @@ export async function finishAdminLogin(event: H3Event): Promise<void> {
     // Rotate: a session cookie from before the sign-in never survives it.
     await endAdminSession(event)
     const token = generateOpaqueToken(32)
-    const hours = getSettings().admin.sessionHours
+    const hours = getSettings().admin.session.hours
     await insertAdminSession(hashSecret(token), {email, name: profile.name?.trim() || email}, new Date(Date.now() + hours * 60 * 60 * 1000))
     setCookie(event, sessionCookie(), token, {...cookieOptions(), maxAge: hours * 60 * 60})
     logger.info("Admin.login", email, "Signed in")

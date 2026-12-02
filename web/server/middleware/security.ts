@@ -19,7 +19,7 @@ const onRoute = (path: string, routes: string[]) => routes.some((route) => path.
 export default defineEventHandler((event) => {
     const settings = getSettings()
     const path = getRequestURL(event).pathname
-    const supportFrame = settings.app.ragpulseProjectId ? settings.app.ragpulseUrl : ""
+    const supportFrame = settings.app.support.ragpulse.projectId ? settings.app.support.ragpulse.url : ""
     setResponseHeaders(event, {
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "X-Content-Type-Options": "nosniff",

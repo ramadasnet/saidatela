@@ -18,7 +18,7 @@ const {getSettings, resetSettings} = await import("../server/utils/settings")
 
 const dir = mkdtempSync(path.join(tmpdir(), "saidatela-billing-"))
 const previousAppEnv = process.env.APP_ENV
-const previousLocalPath = process.env.SDT_database_localPath
+const previousLocalPath = process.env.SDT_database_sqlite_path
 const periodEnd = "2027-06-01T00:00:00.000Z"
 const owner = {_id: createId(), email: "parent@example.com", displayName: "Parent"} as Parameters<typeof startCheckout>[1]
 
@@ -77,17 +77,17 @@ function stubSubscriptions(current: () => unknown, updated?: unknown) {
 
 beforeAll(async () => {
     delete process.env.APP_ENV
-    process.env.SDT_database_localPath = path.join(dir, "test.sqlite")
-    process.env.SDT_database_accountId = ""
-    process.env.SDT_database_databaseId = ""
-    process.env.SDT_database_apiToken = ""
+    process.env.SDT_database_sqlite_path = path.join(dir, "test.sqlite")
+    process.env.SDT_database_d1_accountId = ""
+    process.env.SDT_database_d1_databaseId = ""
+    process.env.SDT_database_d1_apiToken = ""
     resetSettings()
     await closeDatabase()
     const settings = getSettings()
     // Fixed ids and credentials so billing reads as configured without any network calls.
     Object.assign(settings.paddle, {apiKey: "pdl_sdbx_test", clientToken: "test_token", webhookSecret: "pdl_ntfset_test", environment: "sandbox"})
-    Object.assign(settings.plans.plus, {paddleProductId: "pro_plus", paddlePriceId: "pri_plus"})
-    Object.assign(settings.plans.max, {paddleProductId: "pro_max", paddlePriceId: "pri_max"})
+    Object.assign(settings.plans.plus.paddle, {productId: "pro_plus", priceId: "pri_plus"})
+    Object.assign(settings.plans.max.paddle, {productId: "pro_max", priceId: "pri_max"})
     settings.security.sessionSecret = "billing-test-secret"
     // The free promo would lift every plan, so these tests run with it switched off.
     settings.promo.endsAt = ""
@@ -97,7 +97,7 @@ afterAll(async () => {
     await closeDatabase()
     for (const [key, value] of [
         ["APP_ENV", previousAppEnv],
-        ["SDT_database_localPath", previousLocalPath]
+        ["SDT_database_sqlite_path", previousLocalPath]
     ] as const) {
         if (value === undefined) {
             delete process.env[key]
@@ -123,9 +123,9 @@ describe("configuration and prices", () => {
         expect(isBillingConfigured(settings)).toBe(true)
         expect(isBillingConfigured({...settings, paddle: {...settings.paddle, apiKey: ""}})).toBe(false)
         expect(isBillingConfigured({...settings, paddle: {...settings.paddle, clientToken: ""}})).toBe(false)
-        settings.plans.plus.paddlePriceId = ""
+        settings.plans.plus.paddle.priceId = ""
         expect(isBillingConfigured(settings)).toBe(true)
-        settings.plans.max.paddleProductId = ""
+        settings.plans.max.paddle.productId = ""
         expect(isBillingConfigured(settings)).toBe(false)
     })
 

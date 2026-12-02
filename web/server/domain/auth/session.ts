@@ -22,7 +22,7 @@ export async function issueSession(userId: string): Promise<{token: string; expi
     const settings = getSettings().auth
     const token = generateOpaqueToken(32)
     const now = new Date()
-    const expiresAt = new Date(now.getTime() + settings.sessionDays * 24 * 60 * 60 * 1000)
+    const expiresAt = new Date(now.getTime() + settings.session.days * 24 * 60 * 60 * 1000)
     await insertSession({_id: createId(), userId, tokenHash: hashSecret(token), createdAt: now, expiresAt})
     logger.info("Session.create", `User ${userId}`, "Dashboard session")
     return {token, expiresAt}
@@ -32,10 +32,10 @@ export async function issueSession(userId: string): Promise<{token: string; expi
 export async function createSession(event: H3Event, userId: string): Promise<void> {
     const settings = getSettings().auth
     const {token} = await issueSession(userId)
-    const durationSeconds = settings.sessionDays * 24 * 60 * 60
+    const durationSeconds = settings.session.days * 24 * 60 * 60
     await setLastLogin(userId, new Date())
     await syncLocale(event, userId)
-    setCookie(event, settings.sessionCookie, token, {
+    setCookie(event, settings.session.cookie, token, {
         httpOnly: true,
         secure: getSettings().app.url.startsWith("https://"),
         sameSite: "lax",
@@ -66,7 +66,7 @@ async function syncLocale(event: H3Event, userId: string): Promise<void> {
 
 // Load the session behind the dashboard cookie. Unknown and expired tokens are cleared from the cookie.
 async function loadSession(event: H3Event): Promise<Doc<UserDocument> | null> {
-    const cookieName = getSettings().auth.sessionCookie
+    const cookieName = getSettings().auth.session.cookie
     const token = getCookie(event, cookieName)
     if (!token || !getSettings().security.sessionSecret) {
         return null
@@ -115,7 +115,7 @@ export async function requireOwner(event: H3Event): Promise<AuthContext> {
 
 // Remove the current session record and clear the browser cookie.
 export async function destroySession(event: H3Event): Promise<void> {
-    const cookieName = getSettings().auth.sessionCookie
+    const cookieName = getSettings().auth.session.cookie
     const token = getCookie(event, cookieName)
     if (token) {
         const deleted = await deleteSessionByTokenHash(hashSecret(token))

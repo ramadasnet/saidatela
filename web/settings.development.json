@@ -12,7 +12,7 @@
         "timestamp": true
     },
     "database": {
-        "localPath": "data/saidatela.sqlite"
+        "sqlite": {"path": "data/saidatela.sqlite"}
     },
     "paddle": {
         "environment": "sandbox"

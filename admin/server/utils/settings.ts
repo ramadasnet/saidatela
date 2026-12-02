@@ -41,8 +41,8 @@ const planFields = (plan: "free" | "plus" | "max"): FieldDefinition[] => [
     ...(plan === "free"
         ? []
         : [
-              {key: `plans.${plan}.paddleProductId`, label: "Paddle product ID", hint: "pro_..."},
-              {key: `plans.${plan}.paddlePriceId`, label: "Paddle yearly price ID", hint: "pri_..."}
+              {key: `plans.${plan}.paddle.productId`, label: "Paddle product ID", hint: "pro_..."},
+              {key: `plans.${plan}.paddle.priceId`, label: "Paddle yearly price ID", hint: "pri_..."}
           ])
 ]
 
@@ -85,7 +85,7 @@ const groups: GroupDefinition[] = [
             {key: "auth.apple.teamId", label: "Apple team ID"},
             {key: "auth.apple.keyId", label: "Apple key ID"},
             {key: "auth.apple.privateKey", label: "Apple private key", secret: true, type: "text", hint: "Contents of the .p8 file"},
-            {key: "auth.sessionDays", label: "Session lifetime (days)", type: "number"},
+            {key: "auth.session.days", label: "Session lifetime (days)", type: "number"},
             {key: "auth.magicLinkMinutes", label: "Magic link lifetime (minutes)", type: "number"},
             {key: "auth.inviteDays", label: "Invite lifetime (days)", type: "number"}
         ]
@@ -108,14 +108,14 @@ const groups: GroupDefinition[] = [
         label: "AI advisor",
         description: "OpenAI-compatible provider of the child recommendations.",
         fields: [
-            {key: "ai.baseUrl", label: "Base URL", type: "url"},
-            {key: "ai.apiKey", label: "API key", secret: true},
-            {key: "ai.model", label: "Model"},
-            {key: "ai.lookbackDays", label: "Lookback (days)", type: "number"},
-            {key: "ai.adviceWeekday", label: "Advice weekday", type: "select", options: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]},
-            {key: "ai.adviceTime", label: "Advice time", hint: "HH:MM up to 23:00, in the family timezone"},
-            {key: "ai.adviceInactiveWeeks", label: "Turn off after inactivity (weeks)", type: "number"},
-            {key: "ai.timeoutMs", label: "Timeout (ms)", type: "number"}
+            {key: "ai.provider.baseUrl", label: "Base URL", type: "url"},
+            {key: "ai.provider.apiKey", label: "API key", secret: true},
+            {key: "ai.provider.model", label: "Model"},
+            {key: "ai.advice.lookbackDays", label: "Lookback (days)", type: "number"},
+            {key: "ai.advice.weekday", label: "Advice weekday", type: "select", options: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]},
+            {key: "ai.advice.time", label: "Advice time", hint: "HH:MM up to 23:00, in the family timezone"},
+            {key: "ai.advice.inactiveWeeks", label: "Turn off after inactivity (weeks)", type: "number"},
+            {key: "ai.provider.timeoutMs", label: "Timeout (ms)", type: "number"}
         ]
     },
     {
@@ -135,9 +135,9 @@ const groups: GroupDefinition[] = [
         label: "Application",
         description: "Support contacts and child app downloads.",
         fields: [
-            {key: "app.supportEmail", label: "Support email", type: "email"},
-            {key: "app.ragpulseUrl", label: "RAGPulse chat URL", type: "url"},
-            {key: "app.ragpulseProjectId", label: "RAGPulse project ID", hint: "Empty shows the support email instead of the chat"},
+            {key: "app.support.email", label: "Support email", type: "email"},
+            {key: "app.support.ragpulse.url", label: "RAGPulse chat URL", type: "url"},
+            {key: "app.support.ragpulse.projectId", label: "RAGPulse project ID", hint: "Empty shows the support email instead of the chat"},
             {key: "app.downloads.android", label: "Android download", type: "url", hint: "APK file"},
             {key: "app.downloads.ios", label: "iOS download", type: "url", hint: "TestFlight or App Store link"},
             {key: "app.downloads.macos", label: "macOS download", type: "url"},
@@ -149,13 +149,13 @@ const groups: GroupDefinition[] = [
         label: "Devices and screen time",
         description: "Device cadence and retention, and the screen time defaults of new children.",
         fields: [
-            {key: "devices.heartbeatSeconds", label: "Heartbeat (seconds)", type: "number"},
-            {key: "devices.idleHeartbeatMinutes", label: "Idle heartbeat (minutes)", type: "number"},
-            {key: "devices.offlineAfterMinutes", label: "Offline after (minutes)", type: "number"},
-            {key: "devices.pairingCodeMinutes", label: "Pairing code lifetime (minutes)", type: "number"},
-            {key: "devices.eventsRetentionDays", label: "Timeline retention (days)", type: "number"},
-            {key: "devices.usageRetentionDays", label: "Usage retention (days)", type: "number"},
-            {key: "screenTime.defaultDailyLimitMinutes", label: "Default daily limit (minutes)", type: "number"},
+            {key: "devices.heartbeat.activeSeconds", label: "Heartbeat (seconds)", type: "number"},
+            {key: "devices.heartbeat.idleMinutes", label: "Idle heartbeat (minutes)", type: "number"},
+            {key: "devices.heartbeat.offlineAfterMinutes", label: "Offline after (minutes)", type: "number"},
+            {key: "devices.pairing.codeMinutes", label: "Pairing code lifetime (minutes)", type: "number"},
+            {key: "devices.retention.eventsDays", label: "Timeline retention (days)", type: "number"},
+            {key: "devices.retention.usageDays", label: "Usage retention (days)", type: "number"},
+            {key: "screenTime.defaults.dailyLimitMinutes", label: "Default daily limit (minutes)", type: "number"},
             {key: "screenTime.extraTimePresets", label: "Extra time presets (minutes)", type: "list"},
             {key: "screenTime.reactivatePresets", label: "Protection pause presets (minutes)", type: "list"},
             {key: "screenTime.timeRequestExpiryMinutes", label: "Time request expiry (minutes)", type: "number"}
@@ -171,8 +171,8 @@ const groups: GroupDefinition[] = [
             {key: "jobs.schedules.aiAdvice", label: "aiAdvice schedule", hint: "Cron expression (UTC), hourly so every family timezone gets its advice on time; empty disables. Run make cron-deploy after changing it"},
             {key: "rateLimit.enabled", label: "Rate limiting", type: "boolean"},
             {key: "logging.level", label: "Log level", type: "select", options: ["debug", "info", "warn", "error"]},
-            {key: "admin.sessionHours", label: "Admin session (hours)", type: "number"},
-            {key: "admin.supportAccessDays", label: "Support access consent (days)", type: "number", hint: "How long a parent's consent lasts"}
+            {key: "admin.session.hours", label: "Admin session (hours)", type: "number"},
+            {key: "admin.supportAccess.days", label: "Support access consent (days)", type: "number", hint: "How long a parent's consent lasts"}
         ]
     }
 ]

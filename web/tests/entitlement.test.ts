@@ -30,7 +30,7 @@ describe("free promo", () => {
         try {
             settings.promo.endsAt = "2027-01-31T23:59:59+01:00"
             settings.paddle.apiKey = ""
-            settings.plans.max.paddleProductId = ""
+            settings.plans.max.paddle.productId = ""
             const during = new Date("2027-01-31T22:00:00Z")
             const after = new Date("2027-01-31T23:00:00Z")
             expect(signupPromo(during)).toEqual({plan: "max", endsAt: "2027-01-31T23:59:59+01:00"})
@@ -39,8 +39,8 @@ describe("free promo", () => {
             settings.paddle.apiKey = "pdl_test_key"
             settings.paddle.clientToken = "test_token"
             settings.paddle.webhookSecret = "pdl_ntfset_test"
-            settings.plans.max.paddleProductId = "pro_max"
-            settings.plans.max.paddlePriceId = "pri_max"
+            settings.plans.max.paddle.productId = "pro_max"
+            settings.plans.max.paddle.priceId = "pri_max"
             expect(signupPromo(during)).toBeNull()
         } finally {
             settings.promo.endsAt = prevEndsAt
