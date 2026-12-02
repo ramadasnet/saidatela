@@ -14,9 +14,6 @@
     "database": {
         "sqlite": {"path": "data/saidatela.sqlite"}
     },
-    "paddle": {
-        "environment": "sandbox"
-    },
     "security": {
         "sessionSecret": "development-only-secret-change-me",
         "checkOrigin": false

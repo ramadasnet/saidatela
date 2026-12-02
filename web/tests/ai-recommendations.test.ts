@@ -80,7 +80,7 @@ async function seedFamilyAndChild(plan: "free" | "plus" | "max", subscriptionSta
         ownerUserId: userId,
         timezone: "UTC",
         plan,
-        ...(subscriptionStatus ? {paddleSubscriptionStatus: subscriptionStatus} : {}),
+        ...(subscriptionStatus ? {stripeSubscriptionStatus: subscriptionStatus} : {}),
         createdAt: now,
         updatedAt: now
     }
@@ -185,7 +185,7 @@ describe("AI recommendations", () => {
 
         // Nothing is listed once the plan is lost, and turning it off deletes the advice.
         expect((await listFamilyRecommendations((await getFamily(familyId))!)).length).toBe(1)
-        expect(await listFamilyRecommendations({...(await getFamily(familyId))!, paddleSubscriptionStatus: "canceled"})).toEqual([])
+        expect(await listFamilyRecommendations({...(await getFamily(familyId))!, stripeSubscriptionStatus: "canceled"})).toEqual([])
         await updateFamilyDetails(context, {aiAdvice: false})
         expect(await getAiRecommendation(child._id)).toBeNull()
         await setAiAdvice(ageless.context.family._id, false, new Date())
@@ -378,7 +378,7 @@ describe("AI recommendations", () => {
         // Advice replaced by a newer one can no longer be applied, nor can any advice off the Max plan.
         await generateChildRecommendation(context.family, child, 9, {locale: "en", now: new Date(), fetchImpl: fakeFetch})
         await expect(applyRecommendationAction(mockEvent, context, child, limitId)).rejects.toMatchObject({statusCode: 404})
-        const lapsed = {...context, family: {...context.family, paddleSubscriptionStatus: "canceled"}}
+        const lapsed = {...context, family: {...context.family, stripeSubscriptionStatus: "canceled"}}
         await expect(applyRecommendationAction(mockEvent, lapsed, child, limitId)).rejects.toMatchObject({statusCode: 403})
         await setAiAdvice(context.family._id, false, new Date())
     })

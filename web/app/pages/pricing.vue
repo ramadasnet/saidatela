@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Subscription page: plan comparison and Paddle checkout.
+// Subscription page: plan comparison and Stripe Checkout.
 import {Check, Minus} from "lucide-vue-next"
 import {isPlanAtLeast, planFeatureList, planIds} from "~~/shared/plans"
 import type {FamilySummary, PlanLimits, PlansResponse} from "~~/shared/types/api"

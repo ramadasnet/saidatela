@@ -16,9 +16,9 @@ import {planPriceEur} from "../billing/prices"
 export const activeSubscriptionStatuses = ["active", "trialing", "past_due", "scheduled_cancel"] as const
 const activeStatuses = new Set<string>(activeSubscriptionStatuses)
 
-type PlanSubject = Pick<FamilyDocument, "plan" | "paddleSubscriptionStatus" | "promoEndsAt">
+type PlanSubject = Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus" | "promoEndsAt">
 
-// Active signup promo offered to new families while Paddle billing is not configured, otherwise null.
+// Active signup promo offered to new families while billing is not configured, otherwise null.
 export function signupPromo(now = new Date()): {plan: Exclude<PlanId, "free">; endsAt: string} | null {
     const {plan, endsAt} = getSettings().promo
     if (!endsAt || isBillingConfigured() || now.getTime() >= Date.parse(endsAt)) {
@@ -32,14 +32,14 @@ export function promoPlan(family: Pick<FamilyDocument, "promoEndsAt">, now = new
     return family.promoEndsAt && now.getTime() < family.promoEndsAt.getTime() ? getSettings().promo.plan : null
 }
 
-// Whether a Paddle subscription status still grants its paid plan.
+// Whether a Stripe subscription status still grants its paid plan.
 export function isActiveSubscriptionStatus(status: string | null | undefined): boolean {
     return Boolean(status && activeStatuses.has(status))
 }
 
-// Paid plan: paid plans require an active Paddle subscription.
-export function paidPlan(family: Pick<FamilyDocument, "plan" | "paddleSubscriptionStatus">): PlanId {
-    return isActiveSubscriptionStatus(family.paddleSubscriptionStatus) ? family.plan : "free"
+// Paid plan: paid plans require an active Stripe subscription.
+export function paidPlan(family: Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus">): PlanId {
+    return isActiveSubscriptionStatus(family.stripeSubscriptionStatus) ? family.plan : "free"
 }
 
 // Effective plan: the paid plan, raised to the family's promo plan while it runs.
@@ -49,7 +49,7 @@ export function effectivePlan(family: PlanSubject, now = new Date()): PlanId {
     return promo && !isPlanAtLeast(paid, promo) ? promo : paid
 }
 
-// Public limits payload for one plan, with the live Paddle price when it was loaded.
+// Public limits payload for one plan, with the live Stripe price when it was loaded.
 function limitsForPlan(id: PlanId): PlanLimits {
     const plan = getSettings().plans[id]
     return {

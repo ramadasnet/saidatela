@@ -32,7 +32,7 @@ const planSchema = z.object({
     aiAdvice: bool,
     mcp: bool,
     priceEur: z.coerce.number().min(0),
-    paddle: z.object({productId: str, priceId: str})
+    stripe: z.object({productId: str, priceId: str})
 })
 
 // One rate limit bucket: at most `maxAttempts` requests per key within `windowSeconds`.
@@ -180,12 +180,10 @@ export const settingsSchema = z.object({
         secret: str,
         schedules: z.record(z.string(), str)
     }),
-    // Paddle (merchant of record): API key, client-side token of the checkout page, webhook secret and environment.
-    paddle: z.object({
-        apiKey: str,
-        clientToken: str,
-        webhookSecret: str,
-        environment: z.enum(["sandbox", "production"])
+    // Stripe with Managed Payments (merchant of record): secret API key (test or live) and webhook signing secret.
+    stripe: z.object({
+        secretKey: str,
+        webhookSecret: str
     }),
     firebase: z.object({
         projectId: str,
@@ -256,12 +254,12 @@ export function requireSetting<T>(value: T, name: string): NonNullable<T> {
     return value as NonNullable<T>
 }
 
-// Whether the Paddle credentials (API key, client-side token and webhook secret, without which a paid
-// subscription would never activate) and at least one paid plan are configured.
+// Whether the Stripe credentials (secret key and webhook secret, without which a paid subscription
+// would never activate) and at least one paid plan are configured.
 export function isBillingConfigured(settings: Settings = getSettings()): boolean {
     const {plus, max} = settings.plans
-    const {apiKey, clientToken, webhookSecret} = settings.paddle
-    return Boolean(apiKey && clientToken && webhookSecret && [plus, max].some((plan) => plan.paddle.productId && plan.paddle.priceId))
+    const {secretKey, webhookSecret} = settings.stripe
+    return Boolean(secretKey && webhookSecret && [plus, max].some((plan) => plan.stripe.productId && plan.stripe.priceId))
 }
 
 // Public login flags shown on the login page. nuxt.config bakes them at build time as defaults;

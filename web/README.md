@@ -7,7 +7,7 @@ Nuxt 4 application running on Bun: public website, parents dashboard, parent API
 - TypeScript, Nuxt 4, Vue 3, Pinia, running with Bun (Nitro `bun` preset).
 - Cloudflare D1 (SQLite). Local development uses a SQLite file; production uses the D1 HTTP API when account, database and API token are set.
 - Logging with [anyhow](https://github.com/igoramadas/anyhow), settings with [setmeup](https://github.com/igoramadas/setmeup).
-- Paddle (merchant of record) for yearly subscriptions, Firebase Cloud Messaging (HTTP v1) for push hints to devices, Mapbox GL for the device map.
+- Stripe with Managed Payments (merchant of record) for yearly subscriptions, Firebase Cloud Messaging (HTTP v1) for push hints to devices, Mapbox GL for the device map.
 
 ## Settings
 
@@ -17,7 +17,7 @@ Nothing is hard coded. SetMeUp loads, in order:
 2. `settings.development.json` - development-only overrides (local SQLite, sandbox billing, debug logs, the dev site URL). SetMeUp selects an environment file by `APP_ENV` if set, otherwise `NODE_ENV`.
 3. `settings.local.json` - optional, gitignored, personal overrides.
 4. `settings.secret.json` - gitignored credentials, see `settings.secret.example.json`.
-5. Environment variables prefixed with `SDT_`, one underscore per level: `SDT_database_sqlite_path`, `SDT_database_d1_apiToken`, `SDT_auth_google_clientId`, `SDT_paddle_apiKey`, `SDT_plans_plus_paddle_productId`.
+5. Environment variables prefixed with `SDT_`, one underscore per level: `SDT_database_sqlite_path`, `SDT_database_d1_apiToken`, `SDT_auth_google_clientId`, `SDT_stripe_secretKey`, `SDT_plans_plus_stripe_productId`.
 
 The tree is validated with a zod schema in `server/utils/settings.ts` at startup. Set `SDT_SETTINGS_DIR` when the settings files do not live in the working directory. Public values needed by the browser (app name, prices, Mapbox token, login providers) are derived from the same settings in `nuxt.config.ts`.
 
@@ -53,14 +53,12 @@ The tree is validated with a zod schema in `server/utils/settings.ts` at startup
 | `SDT_devices_offlineAfterMinutes`         | `SDT_devices_heartbeat_offlineAfterMinutes`                      |
 | `SDT_devices_eventsRetentionDays`         | `SDT_devices_retention_eventsDays`                               |
 | `SDT_devices_usageRetentionDays`          | `SDT_devices_retention_usageDays`                                |
-| `SDT_plans_<plan>_paddleProductId`        | `SDT_plans_<plan>_paddle_productId`                              |
-| `SDT_plans_<plan>_paddlePriceId`          | `SDT_plans_<plan>_paddle_priceId`                                |
 | `SDT_screenTime_defaultDailyLimitMinutes` | `SDT_screenTime_defaults_dailyLimitMinutes`                      |
 | `SDT_screenTime_defaultWindow`            | `SDT_screenTime_defaults_window`                                 |
 | `SDT_screenTime_defaultWindow_start`      | `SDT_screenTime_defaults_window_start`                           |
 | `SDT_screenTime_defaultWindow_end`        | `SDT_screenTime_defaults_window_end`                             |
 
-Replace old keys in the deployment environment and in Infisical before restarting web and admin; there are no compatibility aliases. In the plan names above, use `free`, `plus`, or `max` for `<plan>` (only paid plans use Paddle). Apply the same hierarchy to JSON overrides in `settings.local.json` and `settings.secret.json`. Supply settings used by Nuxt before running the dev server or building the app. Relative `database.sqlite.path` values resolve against the settings directory so web and admin share the same development database.
+Replace old keys in the deployment environment and in Infisical before restarting web and admin; there are no compatibility aliases. In the plan names above, use `free`, `plus`, or `max` for `<plan>` (only paid plans use Stripe). Apply the same hierarchy to JSON overrides in `settings.local.json` and `settings.secret.json`. Supply settings used by Nuxt before running the dev server or building the app. Relative `database.sqlite.path` values resolve against the settings directory so web and admin share the same development database.
 
 At runtime, `CLOUDFLARE_API_TOKEN` can supply a missing `SDT_database_d1_apiToken` when both D1 IDs are set, or a missing `SDT_mail_password` when the default Cloudflare SMTP transport is unchanged. An explicit nonempty feature credential takes precedence. Give the runtime token only the D1 and/or Email Sending permissions it needs.
 
@@ -77,10 +75,10 @@ Key groups:
 | `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention                                                                                                                                  |
 | `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                                                                                                                                          |
 | `admin`                        | Admin site: `url` origin (empty derives it from `app.url`), `allowedEmails`, `google` OAuth client (falls back to `auth.google`), `session.hours`, and `supportAccess.days` for the parent's support consent |
-| `plans`                        | Limits and prices for Free, Plus and Max. Paid plans use `paddle.productId` and `paddle.priceId`; shown prices are loaded from Paddle at startup                                                             |
+| `plans`                        | Limits and prices for Free, Plus and Max. Paid plans use `stripe.productId` and `stripe.priceId`; shown prices are loaded from Stripe at startup                                                             |
 | `promo`                        | Plan given for free to every family until `endsAt` (empty disables it)                                                                                                                                       |
 | `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                                                                                                                                                  |
-| `paddle`, `firebase`, `mapbox` | Third party credentials (`paddle.environment` is `sandbox` or `production`, `paddle.clientToken` is public and used by the checkout page)                                                                    |
+| `stripe`, `firebase`, `mapbox` | Third party credentials (`stripe.secretKey` decides between test and live mode)                                                                                                                              |
 
 ### Secrets from Infisical
 
@@ -121,13 +119,13 @@ bun run build
 NODE_ENV=production bun run start   # .output/server/index.mjs
 ```
 
-Or use the `Dockerfile` (`make docker-build`, the build context is the repository root). Production requires `SDT_database_d1_accountId`, `SDT_database_d1_databaseId` and a D1 API token: `SDT_database_d1_apiToken` (or the same key in `settings.secret.json`), or `CLOUDFLARE_API_TOKEN` as a runtime fallback when that key is empty. It does not fall back to the local SQLite file. Paddle webhooks point to `<app.url>/api/webhooks/paddle` and must subscribe to every `subscription.…` event type (other events are ignored). Every event makes the server read the current subscription from Paddle, so their order does not matter. Set the destination's signing secret as `paddle.webhookSecret`: without it, the API key, the client-side token and a paid plan, billing stays off.
+Or use the `Dockerfile` (`make docker-build`, the build context is the repository root). Production requires `SDT_database_d1_accountId`, `SDT_database_d1_databaseId` and a D1 API token: `SDT_database_d1_apiToken` (or the same key in `settings.secret.json`), or `CLOUDFLARE_API_TOKEN` as a runtime fallback when that key is empty. It does not fall back to the local SQLite file. Stripe webhooks point to `<app.url>/api/webhooks/stripe` and must send `checkout.session.completed` and every `customer.subscription.…` event type (other events are ignored). Every event makes the server read the current subscription from Stripe, so their order does not matter. Set the endpoint's signing secret as `stripe.webhookSecret`: without it, the secret key and a paid plan, billing stays off.
 
-Checkout runs on the `/checkout` page, where Paddle.js opens the transaction given in `_ptxn`. Set `<app.url>/checkout` as the default payment link in Paddle (Checkout settings) and get the domain approved there. Each paid plan is a Paddle product (`plans.<plan>.paddle.productId`, which maps subscriptions to plans) with a yearly EUR price (`plans.<plan>.paddle.priceId`, the one sold). Prices must include tax.
+Checkout is a Stripe-hosted Checkout Session with Managed Payments enabled (Stripe is the merchant of record and handles taxes), so Managed Payments must be activated on the Stripe account. Each paid plan is a Stripe product (`plans.<plan>.stripe.productId`, which maps subscriptions to plans) with a Managed Payments eligible tax code and a yearly EUR price (`plans.<plan>.stripe.priceId`, the one sold). Prices must include tax (`tax_behavior` inclusive). The customer portal must be enabled in the Stripe Dashboard for `POST /api/billing/portal`.
 
-Switching plans changes the running subscription, prorated by Paddle. `POST /api/billing/checkout` first answers what the change costs and applies it only when called again with that amount as `approved`; if the change costs more by then, it is refused. An upgrade to Max is charged right away, a switch to Plus is credited on the next bill. Changes are refused while a payment is due or a cancellation is scheduled.
+Switching plans changes the running subscription, prorated by Stripe. `POST /api/billing/checkout` first answers what the change costs and applies it only when called again with that amount as `approved`; if the change costs more by then, it is refused. An upgrade to Max is charged right away, a switch to Plus is credited on the next bill. Changes are refused while a payment is due or a cancellation is scheduled.
 
-The owner downgrades to Free from the family page: the Paddle subscription is cancelled at the end of the paid period (`scheduled_cancel`), so the family keeps its plan until then and moves to Free when Paddle sends `subscription.canceled`. Until that day the family page shows the scheduled downgrade with a button to reactivate the subscription (which removes the scheduled change).
+The owner downgrades to Free from the family page: the Stripe subscription is set to cancel at the end of the paid period (`scheduled_cancel`), so the family keeps its plan until then and moves to Free when Stripe sends `customer.subscription.deleted`. Until that day the family page shows the scheduled downgrade with a button to reactivate the subscription (which removes the scheduled cancellation).
 
 ## Legal pages
 
@@ -217,7 +215,7 @@ All routes require the parent session unless noted. The dashboard sends it as a 
 | `POST /api/children/:id/extra-time` · `GET /api/children/:id/usage` · `GET /api/children/:id/events` · `POST /api/children/:id/devices`                                     | Screen time, history, timeline, device registration                                                                                                                                                                                                                      |
 | `GET /api/devices` · `GET/PATCH/DELETE /api/devices/:id` · `POST /api/devices/:id/{pairing-code,locate,unlock-code,reactivate}`                                             | Devices                                                                                                                                                                                                                                                                  |
 | `GET /api/notifications` · `POST /api/notifications/read`                                                                                                                   | Dashboard notifications, newest first (`limit`, `before` for paging); `read` marks all or the given `ids`. The bell shows up to 3 unread ones, `/dashboard/notifications` lists all. Read ones are deleted 60 days after being read, unread ones 180 days after creation |
-| `GET /api/plans` · `POST /api/billing/checkout` · `POST /api/billing/portal` · `POST /api/billing/downgrade` · `POST /api/billing/reactivate` · `POST /api/webhooks/paddle` | Plans and billing; downgrade schedules the Paddle cancellation at the period end, reactivate undoes it                                                                                                                                                                   |
+| `GET /api/plans` · `POST /api/billing/checkout` · `POST /api/billing/portal` · `POST /api/billing/downgrade` · `POST /api/billing/reactivate` · `POST /api/webhooks/stripe` | Plans and billing; downgrade schedules the Stripe cancellation at the period end, reactivate undoes it                                                                                                                                                                   |
 | `GET /api/health` · `GET /api/ready`                                                                                                                                        | Probes                                                                                                                                                                                                                                                                   |
 
 `POST /api/mcp` is a stateless MCP server (JSON-RPC over POST) whose tools mirror the whole parent API: `get_family`, `update_family`, `invite_parent`, `cancel_invite`, `remove_parent`, `list_children`, `get_child`, `create_child`, `update_child`, `delete_child`, `update_child_config`, `grant_extra_time`, `get_timeline`, `list_notifications`, `mark_notifications_read`, `list_time_requests`, `approve_time_request`, `deny_time_request`, `list_devices`, `get_device`, `add_device`, `update_device`, `delete_device`, `new_pairing_code`, `locate_device`, `get_guardian_code`, `reactivate_device`, `get_checkout_link` and `get_billing_portal_link`, plus the screen time answers `get_screen_time` and `get_app_usage` and the rule shortcuts `block_app` and `allow_all_apps`. Children, devices, parents and invites are identified by the names and emails the parent uses; owner-only actions (invites, removing parents, billing) fail for other parents. It needs the Max plan (`plans.*.mcp`).

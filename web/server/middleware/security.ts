@@ -24,7 +24,7 @@ export default defineEventHandler((event) => {
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "DENY",
-        "Content-Security-Policy": `frame-ancestors 'none'; frame-src 'self' https://buy.paddle.com https://sandbox-buy.paddle.com ${supportFrame}`
+        "Content-Security-Policy": `frame-ancestors 'none'; frame-src 'self' ${supportFrame}`
     })
     if (
         onRoute(path, corsRoutes) &&

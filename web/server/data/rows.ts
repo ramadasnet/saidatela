@@ -137,11 +137,11 @@ export interface FamilyRow {
     owner_user_id: string
     timezone: string
     plan: PlanId
-    paddle_customer_id: string | null
-    paddle_subscription_id: string | null
-    paddle_subscription_status: string | null
-    paddle_product_id: string | null
-    paddle_subscription_updated_at: string | null
+    stripe_customer_id: string | null
+    stripe_subscription_id: string | null
+    stripe_subscription_status: string | null
+    stripe_product_id: string | null
+    stripe_subscription_read_at: string | null
     plan_period_end: string | null
     promo_ends_at: string | null
     promo_expired_at: string | null
@@ -162,20 +162,20 @@ export function familyFromRow(row: FamilyRow): Doc<FamilyDocument> {
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at)
     }
-    if (row.paddle_customer_id) {
-        family.paddleCustomerId = row.paddle_customer_id
+    if (row.stripe_customer_id) {
+        family.stripeCustomerId = row.stripe_customer_id
     }
-    if (row.paddle_subscription_id) {
-        family.paddleSubscriptionId = row.paddle_subscription_id
+    if (row.stripe_subscription_id) {
+        family.stripeSubscriptionId = row.stripe_subscription_id
     }
-    if (row.paddle_subscription_status) {
-        family.paddleSubscriptionStatus = row.paddle_subscription_status
+    if (row.stripe_subscription_status) {
+        family.stripeSubscriptionStatus = row.stripe_subscription_status
     }
-    if (row.paddle_product_id) {
-        family.paddleProductId = row.paddle_product_id
+    if (row.stripe_product_id) {
+        family.stripeProductId = row.stripe_product_id
     }
-    if (row.paddle_subscription_updated_at) {
-        family.paddleSubscriptionUpdatedAt = row.paddle_subscription_updated_at
+    if (row.stripe_subscription_read_at) {
+        family.stripeSubscriptionReadAt = row.stripe_subscription_read_at
     }
     const planPeriodEnd = dateOrUndefined(row.plan_period_end)
     if (planPeriodEnd) {

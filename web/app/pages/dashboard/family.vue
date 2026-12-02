@@ -66,7 +66,7 @@ async function removeMember(id: string, email: string) {
     await refresh()
 }
 
-// Paddle subscription status in words; unknown statuses are shown as they come.
+// Stripe subscription status in words; unknown statuses are shown as they come.
 function statusLabel(status: string): string {
     const key = `dashboard.family.statuses.${status}` as MessageKey
     const label = t(key)
