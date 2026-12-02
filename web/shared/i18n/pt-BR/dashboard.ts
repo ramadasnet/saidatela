@@ -425,7 +425,7 @@ const dashboard: Messages["dashboard"] = {
             active: "Ativa",
             trialing: "Em período de teste",
             past_due: "Pagamento atrasado",
-            unpaid: "Não pago",
+            unpaid: "Não paga",
             incomplete: "Pagamento pendente",
             incomplete_expired: "Pagamento não concluído",
             paused: "Pausada",

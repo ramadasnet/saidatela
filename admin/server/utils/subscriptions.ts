@@ -5,7 +5,7 @@ import {z} from "zod"
 import {familyFromRow, iso, type FamilyRow} from "../../../web/server/data/rows"
 import {execute, one, query, type SqlValue} from "../../../web/server/data/sql"
 import {getFamily, getUser, listActiveDevicesByFamily} from "../../../web/server/data/records"
-import {applySubscription, getStripe, reactivateSubscription, scheduleDowngrade, subscriptionStatus} from "../../../web/server/domain/billing/stripe"
+import {applySubscription, getStripe, planItem, reactivateSubscription, scheduleDowngrade, subscriptionStatus} from "../../../web/server/domain/billing/stripe"
 import {enqueueCommand} from "../../../web/server/domain/devices/commands"
 import {activeSubscriptionStatuses, effectivePlan} from "../../../web/server/domain/family/entitlement"
 import {expirePromo} from "../../../web/server/domain/jobs/promo-expiry"
@@ -84,7 +84,7 @@ async function loadFamily(id: string): Promise<Doc<FamilyDocument>> {
 async function fetchStripeSubscription(id: string) {
     const readAt = new Date().toISOString()
     const subscription = await getStripe().subscriptions.retrieve(id, {expand: ["items.data.price.product"]})
-    const item = subscription.items.data[0]
+    const item = planItem(subscription) ?? subscription.items.data[0]
     const product = item?.price.product ?? ""
     const time = (seconds: number) => new Date(seconds * 1000).toISOString()
     const view: StripeSubscriptionView = {

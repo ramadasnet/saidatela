@@ -4,7 +4,7 @@ import type {CheckoutResponse} from "~~/shared/types/api"
 import type {Doc, FamilyDocument, PlanId, UserDocument} from "~~/shared/types/domain"
 import {isPlanAtLeast} from "~~/shared/plans"
 import {isId} from "../../data/ids"
-import {deleteWebhookEvent, findFamilyByStripeCustomer, getFamily, insertWebhookEvent, updateFamily} from "../../data/records"
+import {claimStripeCustomer, findFamilyByStripeCustomer, getFamily, hasWebhookEvent, insertWebhookEvent, updateFamily} from "../../data/records"
 import {isUniqueViolation} from "../../data/sql"
 import {localizedError} from "../../utils/i18n"
 import logger from "../../utils/logger"
@@ -100,7 +100,7 @@ export function planForProduct(productId: string | undefined): PaidPlan | null {
 }
 
 // Subscription item whose product maps to a plan, if any.
-function planItem(subscription: StripeSubscription): StripeSubscription["items"]["data"][number] | undefined {
+export function planItem<Item extends StripeSubscription["items"]["data"][number]>(subscription: {items: {data: Item[]}}): Item | undefined {
     return subscription.items.data.find((item) => planForProduct(idOf(item.price.product)))
 }
 
@@ -115,8 +115,8 @@ async function customerIdFor(family: Doc<FamilyDocument>, owner: UserDocument): 
         return family.stripeCustomerId
     }
     const customer = await getStripe().customers.create({email: owner.email, name: owner.displayName, metadata: {familyId: family._id}})
-    await updateFamily(family._id, {stripeCustomerId: customer.id, updatedAt: new Date()})
-    return customer.id
+    // A concurrent checkout can have stored a customer meanwhile, possibly paid already: that one stays.
+    return claimStripeCustomer(family._id, customer.id, new Date())
 }
 
 // Read the live subscription, with the time the read started (see applySubscription).
@@ -354,7 +354,8 @@ function eventSubscriptionId(event: Stripe.Event): string | null {
     return null
 }
 
-// Verify and process a webhook event exactly once: one whose processing fails is released for redelivery.
+// Verify and process a webhook event. It is recorded only once processed, so a delivery that overlaps a
+// failing one does the work itself instead of acknowledging it unprocessed; applySubscription tolerates both.
 export async function handleWebhook(rawBody: string, signature: string): Promise<void> {
     const secret = requireSetting(getSettings().stripe.webhookSecret, "stripe.webhookSecret")
     let event: Stripe.Event
@@ -369,22 +370,19 @@ export async function handleWebhook(rawBody: string, signature: string): Promise
         logger.debug("Billing.webhook", `Event ${event.id}`, `Ignored type ${event.type}`)
         return
     }
+    if (await hasWebhookEvent(event.id)) {
+        logger.info("Billing.webhook", `Event ${event.id}`, "Already processed")
+        return
+    }
+    // Stripe does not deliver events in order, so the current subscription is applied instead of the copy in the event.
+    const {subscription, readAt} = await readSubscription(subscriptionId)
+    await applySubscription(subscription, readAt)
     try {
         await insertWebhookEvent(event.id, new Date())
     } catch (error) {
-        if (isUniqueViolation(error)) {
-            logger.info("Billing.webhook", `Event ${event.id}`, "Already processed")
-            return
+        // An overlapping delivery of the same event recorded it first.
+        if (!isUniqueViolation(error)) {
+            throw error
         }
-        throw error
-    }
-    try {
-        // Stripe does not deliver events in order, so the current subscription is applied instead of the copy in the event.
-        const {subscription, readAt} = await readSubscription(subscriptionId)
-        await applySubscription(subscription, readAt)
-    } catch (error) {
-        // Forget the event so that Stripe's redelivery is processed again instead of skipped as a duplicate.
-        await deleteWebhookEvent(event.id).catch((deleteError) => logger.error("Billing.webhook", `Event ${event.id}`, "Could not release the failed event", deleteError))
-        throw error
     }
 }

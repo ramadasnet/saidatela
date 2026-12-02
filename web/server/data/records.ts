@@ -202,6 +202,12 @@ export async function findFamilyByStripeCustomer(customerId: string): Promise<Do
     return row ? familyFromRow(row) : null
 }
 
+// Store the family's first Stripe customer and return the one that is stored.
+export async function claimStripeCustomer(familyId: string, customerId: string, now: Date): Promise<string> {
+    await execute(`UPDATE families SET stripe_customer_id = ?, updated_at = ? WHERE id = ? AND stripe_customer_id IS NULL`, [customerId, iso(now), familyId])
+    return (await getFamily(familyId))?.stripeCustomerId ?? customerId
+}
+
 export async function insertFamily(family: Doc<FamilyDocument>): Promise<void> {
     await execute(
         `INSERT INTO families (id, name, owner_user_id, timezone, plan, stripe_customer_id, stripe_subscription_id, stripe_subscription_status, stripe_product_id, plan_period_end, promo_ends_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -1158,9 +1164,8 @@ export async function insertWebhookEvent(eventId: string, processedAt: Date): Pr
     await execute(`INSERT INTO webhook_events (id, event_id, processed_at) VALUES (?, ?, ?)`, [createId(), eventId, iso(processedAt)])
 }
 
-// Forget a webhook event whose processing failed, so Stripe's redelivery is processed again.
-export async function deleteWebhookEvent(eventId: string): Promise<void> {
-    await execute(`DELETE FROM webhook_events WHERE event_id = ?`, [eventId])
+export async function hasWebhookEvent(eventId: string): Promise<boolean> {
+    return Boolean(await one<IdRow>(`SELECT id FROM webhook_events WHERE event_id = ?`, [eventId]))
 }
 
 // ---- AI recommendations ----
