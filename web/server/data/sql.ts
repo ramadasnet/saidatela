@@ -5,6 +5,7 @@ import path from "node:path"
 import {Database} from "bun:sqlite"
 import logger from "../utils/logger"
 import {getSettings, MissingSettingError, type Settings} from "../utils/settings"
+import {resolveSettingsDir} from "../utils/settings-files"
 import {schemaStatements} from "./schema"
 
 export type SqlValue = string | number | null
@@ -57,13 +58,12 @@ function asUniqueViolation(error: unknown): never {
     throw error
 }
 
-function remoteSettings(database: Settings["database"]): RemoteD1 | null {
-    const {accountId, databaseId, apiToken} = database
+function remoteSettings({accountId, databaseId, apiToken}: Settings["database"]["d1"]): RemoteD1 | null {
     if (!accountId && !databaseId && !apiToken) {
         return null
     }
     if (!accountId || !databaseId || !apiToken) {
-        throw new MissingSettingError("database.accountId, database.databaseId and database.apiToken")
+        throw new MissingSettingError("database.d1.accountId, database.d1.databaseId and database.d1.apiToken")
     }
     return {accountId, databaseId, apiToken}
 }
@@ -76,7 +76,7 @@ export function isProductionEnvironment(): boolean {
 // True when a local file or remote D1 credentials are configured.
 export function isDatabaseConfigured(): boolean {
     const database = getSettings().database
-    return Boolean(database.localPath || database.accountId || database.databaseId || database.apiToken)
+    return Boolean(database.sqlite.path || database.d1.accountId || database.d1.databaseId || database.d1.apiToken)
 }
 
 // SELECT and RETURNING produce rows. Other statements only report how many rows changed.
@@ -86,20 +86,20 @@ function statementReadsRows(statement: string): boolean {
 
 async function connect(): Promise<void> {
     const database = getSettings().database
-    const remoteConfig = remoteSettings(database)
+    const remoteConfig = remoteSettings(database.d1)
     if (remoteConfig) {
         remote = remoteConfig
         logger.info("Database.connect", `D1 database ${remoteConfig.databaseId}`)
     } else if (isProductionEnvironment()) {
-        throw new MissingSettingError("database.accountId, database.databaseId and database.apiToken")
-    } else if (database.localPath) {
-        const file = path.isAbsolute(database.localPath) ? database.localPath : path.resolve(process.cwd(), database.localPath)
+        throw new MissingSettingError("database.d1.accountId, database.d1.databaseId and database.d1.apiToken")
+    } else if (database.sqlite.path) {
+        const file = path.resolve(resolveSettingsDir(), database.sqlite.path)
         mkdirSync(path.dirname(file), {recursive: true})
         local = new Database(file, {create: true})
         local.exec("PRAGMA journal_mode = WAL")
         logger.info("Database.connect", `SQLite ${file}`)
     } else {
-        throw new MissingSettingError("database.localPath")
+        throw new MissingSettingError("database.sqlite.path")
     }
     for (const statement of schemaStatements) {
         await run(statement)
@@ -277,7 +277,7 @@ export async function pingDatabase(): Promise<void> {
 // Delete rows that have passed their retention window. SQLite has no TTL indexes; reads also ignore expired rows.
 export async function purgeExpired(now = new Date()): Promise<void> {
     const day = 24 * 60 * 60 * 1000
-    const retention = getSettings().devices
+    const retention = getSettings().devices.retention
     const instant = now.toISOString()
     const ago = (days: number) => new Date(now.getTime() - days * day).toISOString()
     await execute(`DELETE FROM sessions WHERE expires_at <= ?`, [instant])
@@ -288,9 +288,9 @@ export async function purgeExpired(now = new Date()): Promise<void> {
     // Longer than any bonus period (a calendar month).
     await execute(`DELETE FROM bonus_uses WHERE created_at <= ?`, [ago(40)])
     await execute(`DELETE FROM device_commands WHERE created_at <= ?`, [ago(7)])
-    await execute(`DELETE FROM events WHERE at <= ?`, [ago(retention.eventsRetentionDays)])
-    await execute(`DELETE FROM usage_days WHERE updated_at <= ?`, [ago(retention.usageRetentionDays)])
-    await execute(`DELETE FROM app_usage WHERE updated_at <= ?`, [ago(retention.usageRetentionDays)])
+    await execute(`DELETE FROM events WHERE at <= ?`, [ago(retention.eventsDays)])
+    await execute(`DELETE FROM usage_days WHERE updated_at <= ?`, [ago(retention.usageDays)])
+    await execute(`DELETE FROM app_usage WHERE updated_at <= ?`, [ago(retention.usageDays)])
     // Read notifications go 60 days after being read; unread ones get 180 days from creation to be seen.
     await execute(`DELETE FROM notifications WHERE read_at <= ?`, [ago(60)])
     await execute(`DELETE FROM notifications WHERE read_at IS NULL AND created_at <= ?`, [ago(180)])

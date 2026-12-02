@@ -73,10 +73,10 @@ async function detail(id: string): Promise<unknown> {
 
 beforeAll(async () => {
     delete process.env.APP_ENV
-    process.env.SDT_database_localPath = path.join(dir, "test.sqlite")
-    process.env.SDT_database_accountId = ""
-    process.env.SDT_database_databaseId = ""
-    process.env.SDT_database_apiToken = ""
+    process.env.SDT_database_sqlite_path = path.join(dir, "test.sqlite")
+    process.env.SDT_database_d1_accountId = ""
+    process.env.SDT_database_d1_databaseId = ""
+    process.env.SDT_database_d1_apiToken = ""
     resetSettings()
     await closeDatabase()
     await ensureAdminSchema()

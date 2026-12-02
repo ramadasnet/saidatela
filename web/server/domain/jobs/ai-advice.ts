@@ -14,7 +14,7 @@ import {addNotification} from "../notifications/notify"
  * @returns How many recommendations were generated.
  */
 export async function generateWeeklyAdvice(now = new Date(), fetchImpl?: FetchLike): Promise<number> {
-    const {adviceWeekday, adviceTime, adviceInactiveWeeks} = getSettings().ai
+    const {weekday, time, inactiveWeeks} = getSettings().ai.advice
     const configured = isAiConfigured()
     let count = 0
     let failed = 0
@@ -32,11 +32,11 @@ export async function generateWeeklyAdvice(now = new Date(), fetchImpl?: FetchLi
                 continue
             }
             const local = localParts(now, family.timezone)
-            if (local.weekday !== adviceWeekday || local.clock < adviceTime) {
+            if (local.weekday !== weekday || local.clock < time) {
                 continue
             }
             const pendingSince = family.aiAdvicePendingSince
-            if (pendingSince && local.date >= addDays(localDate(pendingSince, family.timezone), adviceInactiveWeeks * 7)) {
+            if (pendingSince && local.date >= addDays(localDate(pendingSince, family.timezone), inactiveWeeks * 7)) {
                 // Notify first, deduped, so a failure of either step is retried by the next run without a second notice.
                 await addNotification(
                     familyId,
@@ -44,7 +44,7 @@ export async function generateWeeklyAdvice(now = new Date(), fetchImpl?: FetchLi
                         type: "ai_advice_disabled",
                         title: "server.notifications.aiAdviceDisabled.title",
                         message: "server.notifications.aiAdviceDisabled.message",
-                        params: {weeks: adviceInactiveWeeks}
+                        params: {weeks: inactiveWeeks}
                     },
                     `ai-advice-disabled:${familyId}:${pendingSince.toISOString()}`
                 )
@@ -55,7 +55,7 @@ export async function generateWeeklyAdvice(now = new Date(), fetchImpl?: FetchLi
             if (!configured) {
                 continue
             }
-            const dueAt = zonedLocalToUtc(local.date, adviceTime, family.timezone)
+            const dueAt = zonedLocalToUtc(local.date, time, family.timezone)
             const owner = await getUser(family.ownerUserId)
             const locale = preferredLocale(owner?.preferences?.locale)
             for (const childId of (await listChildIds(familyId)).slice(0, limits.children)) {

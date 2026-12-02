@@ -28,7 +28,7 @@ export async function pairingQr(code: string): Promise<string> {
 export async function issuePairingCode(deviceId: string): Promise<PairingInfo> {
     const settings = getSettings().devices
     const code = generateShortCode()
-    const expiresAt = new Date(Date.now() + settings.pairingCodeMinutes * 60 * 1000)
+    const expiresAt = new Date(Date.now() + settings.pairing.codeMinutes * 60 * 1000)
     await updateDevice(deviceId, {pairingCodeHash: hashSecret(code), pairingCodeExpiresAt: expiresAt, updatedAt: new Date()})
     logger.info("Pairing.issue", `Device ${deviceId}`, `Expires ${expiresAt.toISOString()}`)
     return {code, qr: await pairingQr(code), expiresAt: expiresAt.toISOString()}

@@ -4,7 +4,7 @@
  * changed fields with the revision. A change of "" clears a value, null reverts it to the deployment/default value.
  */
 import {Info, LockKeyhole, Pencil, RefreshCw, TriangleAlert, Undo2} from "lucide-vue-next"
-import type {SettingField, SettingsResponse, SettingsUpdate} from "../../shared/contracts"
+import type {SettingField, SettingsResponse, SettingsUpdate, SettingsUpdateResponse} from "../../shared/contracts"
 
 useHead({title: "Settings · Saidatela Admin"})
 const {$api} = useNuxtApp()
@@ -86,9 +86,11 @@ async function save() {
     const count = changeCount.value
     try {
         const body: SettingsUpdate = {revision: data.value.revision, changes: changes.value}
-        data.value = await $api<SettingsResponse>("/api/settings", {method: "PATCH", body})
+        const result = await $api<SettingsUpdateResponse>("/api/settings", {method: "PATCH", body})
+        data.value = result
         stopEdit()
-        saved.value = `Saved ${count} change${count === 1 ? "" : "s"}. They apply after the web app restarts or is redeployed.`
+        const restart = result.restartRequired ? " Restart required: restart the web and admin apps to apply the changes." : ""
+        saved.value = `Saved ${count} change${count === 1 ? "" : "s"}.${restart}`
     } catch (failure) {
         const code = errorStatus(failure)
         if (code === 409) stale.value = true
@@ -128,7 +130,7 @@ async function reload() {
     <template v-if="data">
         <p class="notice">
             <LockKeyhole :size="18" aria-hidden="true" />
-            <span>Settings are stored in Infisical. The web app and the cron Worker read them at startup, so changes apply after the web app restarts or is redeployed (cron schedules need <span class="mono">make cron-deploy</span>).</span>
+            <span>This editor shows settings stored in Infisical. Saved changes apply only after the web and admin apps restart. Cron schedule changes still need <span class="mono">make cron-deploy</span>.</span>
         </p>
         <p v-if="!data.available" class="notice warning"><TriangleAlert :size="18" aria-hidden="true" /><span>Infisical is not configured for the admin, so settings are read-only. Values below come from the deployment and settings files.</span></p>
 

@@ -13,33 +13,78 @@ Nuxt 4 application running on Bun: public website, parents dashboard, parent API
 
 Nothing is hard coded. SetMeUp loads, in order:
 
-1. `settings.json` - defaults for every environment.
-2. `settings.<env>.json` - `settings.development.json` / `settings.production.json`, where `env` is `APP_ENV` if set, otherwise `NODE_ENV`.
+1. `settings.json` - production defaults, with credentials left empty.
+2. `settings.development.json` - development-only overrides (local SQLite, sandbox billing, debug logs, the dev site URL). SetMeUp selects an environment file by `APP_ENV` if set, otherwise `NODE_ENV`.
 3. `settings.local.json` - optional, gitignored, personal overrides.
 4. `settings.secret.json` - gitignored credentials, see `settings.secret.example.json`.
-5. Environment variables prefixed with `SDT_`, one underscore per level: `SDT_database_localPath`, `SDT_database_apiToken`, `SDT_auth_google_clientId`, `SDT_paddle_apiKey`, `SDT_plans_plus_paddleProductId`.
+5. Environment variables prefixed with `SDT_`, one underscore per level: `SDT_database_sqlite_path`, `SDT_database_d1_apiToken`, `SDT_auth_google_clientId`, `SDT_paddle_apiKey`, `SDT_plans_plus_paddle_productId`.
 
 The tree is validated with a zod schema in `server/utils/settings.ts` at startup. Set `SDT_SETTINGS_DIR` when the settings files do not live in the working directory. Public values needed by the browser (app name, prices, Mapbox token, login providers) are derived from the same settings in `nuxt.config.ts`.
 
+| Previous override                         | SetMeUp override                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| `NUXT_DEVTOOLS`                           | `SDT_devtools_enabled`                                           |
+| `NUXT_PUBLIC_MAPBOX_DEFAULT_CENTER`       | `SDT_mapbox_defaultCenter` (comma-separated longitude, latitude) |
+| `NUXT_PUBLIC_TIMEZONE_FALLBACKS`          | `SDT_app_timezoneFallbacks` (comma-separated IANA zone names)    |
+| `SDT_ai_baseUrl`                          | `SDT_ai_provider_baseUrl`                                        |
+| `SDT_ai_apiKey`                           | `SDT_ai_provider_apiKey`                                         |
+| `SDT_ai_model`                            | `SDT_ai_provider_model`                                          |
+| `SDT_ai_timeoutMs`                        | `SDT_ai_provider_timeoutMs`                                      |
+| `SDT_ai_openRouterDefaultModel`           | `SDT_ai_openrouter_defaultModel`                                 |
+| `SDT_ai_lookbackDays`                     | `SDT_ai_advice_lookbackDays`                                     |
+| `SDT_ai_adviceWeekday`                    | `SDT_ai_advice_weekday`                                          |
+| `SDT_ai_adviceTime`                       | `SDT_ai_advice_time`                                             |
+| `SDT_ai_adviceInactiveWeeks`              | `SDT_ai_advice_inactiveWeeks`                                    |
+| `SDT_app_supportEmail`                    | `SDT_app_support_email`                                          |
+| `SDT_app_ragpulseUrl`                     | `SDT_app_support_ragpulse_url`                                   |
+| `SDT_app_ragpulseProjectId`               | `SDT_app_support_ragpulse_projectId`                             |
+| `SDT_database_accountId`                  | `SDT_database_d1_accountId`                                      |
+| `SDT_database_databaseId`                 | `SDT_database_d1_databaseId`                                     |
+| `SDT_database_apiToken`                   | `SDT_database_d1_apiToken`                                       |
+| `SDT_database_localPath`                  | `SDT_database_sqlite_path`                                       |
+| `SDT_admin_sessionHours`                  | `SDT_admin_session_hours`                                        |
+| `SDT_admin_supportAccessDays`             | `SDT_admin_supportAccess_days`                                   |
+| `SDT_auth_sessionCookie`                  | `SDT_auth_session_cookie`                                        |
+| `SDT_auth_sessionDays`                    | `SDT_auth_session_days`                                          |
+| `SDT_devices_codeLength`                  | `SDT_devices_pairing_codeLength`                                 |
+| `SDT_devices_pairingCodeMinutes`          | `SDT_devices_pairing_codeMinutes`                                |
+| `SDT_devices_heartbeatSeconds`            | `SDT_devices_heartbeat_activeSeconds`                            |
+| `SDT_devices_idleHeartbeatMinutes`        | `SDT_devices_heartbeat_idleMinutes`                              |
+| `SDT_devices_offlineAfterMinutes`         | `SDT_devices_heartbeat_offlineAfterMinutes`                      |
+| `SDT_devices_eventsRetentionDays`         | `SDT_devices_retention_eventsDays`                               |
+| `SDT_devices_usageRetentionDays`          | `SDT_devices_retention_usageDays`                                |
+| `SDT_plans_<plan>_paddleProductId`        | `SDT_plans_<plan>_paddle_productId`                              |
+| `SDT_plans_<plan>_paddlePriceId`          | `SDT_plans_<plan>_paddle_priceId`                                |
+| `SDT_screenTime_defaultDailyLimitMinutes` | `SDT_screenTime_defaults_dailyLimitMinutes`                      |
+| `SDT_screenTime_defaultWindow`            | `SDT_screenTime_defaults_window`                                 |
+| `SDT_screenTime_defaultWindow_start`      | `SDT_screenTime_defaults_window_start`                           |
+| `SDT_screenTime_defaultWindow_end`        | `SDT_screenTime_defaults_window_end`                             |
+
+Replace old keys in the deployment environment and in Infisical before restarting web and admin; there are no compatibility aliases. In the plan names above, use `free`, `plus`, or `max` for `<plan>` (only paid plans use Paddle). Apply the same hierarchy to JSON overrides in `settings.local.json` and `settings.secret.json`. Supply settings used by Nuxt before running the dev server or building the app. Relative `database.sqlite.path` values resolve against the settings directory so web and admin share the same development database.
+
+At runtime, `CLOUDFLARE_API_TOKEN` can supply a missing `SDT_database_d1_apiToken` when both D1 IDs are set, or a missing `SDT_mail_password` when the default Cloudflare SMTP transport is unchanged. An explicit nonempty feature credential takes precedence. Give the runtime token only the D1 and/or Email Sending permissions it needs.
+
 Key groups:
 
-| Group                          | Purpose                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ai`                           | OpenAI-compatible provider (`baseUrl`, defaults to OpenRouter), `apiKey`, `model` (empty uses `openrouter/free` on OpenRouter, required for other providers), `lookbackDays` for usage/timeline context, weekly advice schedule in the family timezone (`adviceWeekday`, `adviceTime`), `adviceInactiveWeeks` until it is turned off, and request `timeoutMs` |
-| `app`                          | Name, public URL, support email, RAGPulse support chat (`ragpulseUrl`, `ragpulseProjectId`), download links                                                                                                                                                                                                                                                   |
-| `database`                     | Local SQLite path (development), D1 account id, database id and API token, purge interval                                                                                                                                                                                                                                                                     |
-| `auth`                         | Session cookie, magic link and invite lifetimes, Google, Microsoft and Apple OAuth clients                                                                                                                                                                                                                                                                    |
-| `security.sessionSecret`       | HMAC secret for sessions, pairing codes, guardian codes and magic links (required)                                                                                                                                                                                                                                                                            |
-| `mail`                         | SMTP for magic links, invitations and time request emails (Cloudflare by default, only `password` is required)                                                                                                                                                                                                                                                |
-| `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention                                                                                                                                                                                                                                                                                   |
-| `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                                                                                                                                                                                                                                                                                           |
-| `admin`                        | Admin site: `url` origin (empty derives it from `app.url`), `allowedEmails` (staff Google accounts allowed in), `google` OAuth client (falls back to `auth.google`), `sessionHours`, and `supportAccessDays`, how long a parent's support access consent lasts                                                                                                |
-| `plans`                        | Limits (including custom and location schedules, `aiAdvice` and `mcp`) and prices for Free, Plus and Max, plus the Paddle product and price ids (the shown prices are loaded live from Paddle at startup)                                                                                                                                                     |
-| `promo`                        | Plan given for free to every family until `endsAt` (empty disables it)                                                                                                                                                                                                                                                                                        |
-| `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                                                                                                                                                                                                                                                                                                   |
-| `paddle`, `firebase`, `mapbox` | Third party credentials (`paddle.environment` is `sandbox` or `production`, `paddle.clientToken` is public and used by the checkout page)                                                                                                                                                                                                                     |
+| Group                          | Purpose                                                                                                                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ai`                           | `provider` settings for an OpenAI-compatible endpoint, `openrouter.defaultModel` for the OpenRouter fallback, and `advice` settings for the lookback, weekly schedule and inactivity cutoff                  |
+| `app`                          | Name, public URL, `support.email`, `support.ragpulse` chat URL and project ID, and download links                                                                                                            |
+| `database`                     | Development SQLite path (`sqlite.path`), remote `d1` credentials and purge interval                                                                                                                          |
+| `auth`                         | `session` cookie and lifetime, magic link and invite lifetimes, Google, Microsoft and Apple OAuth clients                                                                                                    |
+| `security.sessionSecret`       | HMAC secret for sessions, pairing codes, guardian codes and magic links (required)                                                                                                                           |
+| `mail`                         | SMTP for magic links, invitations and time request emails (Cloudflare by default, only `password` is required)                                                                                               |
+| `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention                                                                                                                                  |
+| `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                                                                                                                                          |
+| `admin`                        | Admin site: `url` origin (empty derives it from `app.url`), `allowedEmails`, `google` OAuth client (falls back to `auth.google`), `session.hours`, and `supportAccess.days` for the parent's support consent |
+| `plans`                        | Limits and prices for Free, Plus and Max. Paid plans use `paddle.productId` and `paddle.priceId`; shown prices are loaded from Paddle at startup                                                             |
+| `promo`                        | Plan given for free to every family until `endsAt` (empty disables it)                                                                                                                                       |
+| `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                                                                                                                                                  |
+| `paddle`, `firebase`, `mapbox` | Third party credentials (`paddle.environment` is `sandbox` or `production`, `paddle.clientToken` is public and used by the checkout page)                                                                    |
 
 ### Secrets from Infisical
+
+The uppercase `SDT_INFISICAL_*` names configure the startup connection, not application settings.
 
 Instead of putting every secret in `settings.secret.json`, the app can load them from Infisical when it starts. Create a machine identity with Universal Auth and read access to the project environment, then set only `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID` (plus `SDT_INFISICAL_ENVIRONMENT` if it is not `prod`) in the environment. Store the other variables in Infisical with the same `SDT_` prefixed names.
 
@@ -52,13 +97,13 @@ Instead of putting every secret in `settings.secret.json`, the app can load them
 | `SDT_INFISICAL_SECRET_PATH`   | Infisical folder path that holds the secrets.                                                   | `/`                                            |
 | `SDT_INFISICAL_SITE_URL`      | Infisical instance URL, for the EU cloud or a self-hosted instance.                             | `https://app.infisical.com`                    |
 
-The dev server, production start and the Docker image preload `server/preload.ts` before settings are read. Builds, typechecks and tests do not contact Infisical. Variables that already have a value in the environment are kept, so locally exported `SDT_` variables win over Infisical. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the app to apply it.
+The dev server, production start and the Docker image use SetMeUp's `loadFromInfisical` before settings are read. Builds and typechecks do not contact Infisical. Keep the `SDT_` prefix on secret names: startup passes those settings and the optional `CLOUDFLARE_API_TOKEN` to the application, ignoring other vault keys. A nonempty environment variable wins over the vault, which wins over settings files. Use HTTPS for Infisical except on localhost. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the app to apply it.
 
 ## Development
 
 ```bash
 bun install
-# SQLite at data/saidatela.sqlite, or set SDT_database_accountId, SDT_database_databaseId and SDT_database_apiToken
+# SQLite at data/saidatela.sqlite, or set SDT_database_d1_accountId, SDT_database_d1_databaseId and SDT_database_d1_apiToken
 bun run dev            # http://localhost:3010
 make dev               # same, plus the Cloudflare Tunnel for app.url
 bun run typecheck
@@ -76,9 +121,9 @@ bun run build
 NODE_ENV=production bun run start   # .output/server/index.mjs
 ```
 
-Or use the `Dockerfile` (`make docker-build`, the build context is the repository root). Production requires `SDT_database_accountId`, `SDT_database_databaseId` and `SDT_database_apiToken` (or the same keys in `settings.secret.json`). It does not fall back to the local SQLite file. Paddle webhooks point to `<app.url>/api/webhooks/paddle` and must subscribe to every `subscription.…` event type (other events are ignored). Every event makes the server read the current subscription from Paddle, so their order does not matter. Set the destination's signing secret as `paddle.webhookSecret`: without it, the API key, the client-side token and a paid plan, billing stays off.
+Or use the `Dockerfile` (`make docker-build`, the build context is the repository root). Production requires `SDT_database_d1_accountId`, `SDT_database_d1_databaseId` and a D1 API token: `SDT_database_d1_apiToken` (or the same key in `settings.secret.json`), or `CLOUDFLARE_API_TOKEN` as a runtime fallback when that key is empty. It does not fall back to the local SQLite file. Paddle webhooks point to `<app.url>/api/webhooks/paddle` and must subscribe to every `subscription.…` event type (other events are ignored). Every event makes the server read the current subscription from Paddle, so their order does not matter. Set the destination's signing secret as `paddle.webhookSecret`: without it, the API key, the client-side token and a paid plan, billing stays off.
 
-Checkout runs on the `/checkout` page, where Paddle.js opens the transaction given in `_ptxn`. Set `<app.url>/checkout` as the default payment link in Paddle (Checkout settings) and get the domain approved there. Each paid plan is a Paddle product (`plans.<plan>.paddleProductId`, which maps subscriptions to plans) with a yearly EUR price (`plans.<plan>.paddlePriceId`, the one sold). Prices must include tax.
+Checkout runs on the `/checkout` page, where Paddle.js opens the transaction given in `_ptxn`. Set `<app.url>/checkout` as the default payment link in Paddle (Checkout settings) and get the domain approved there. Each paid plan is a Paddle product (`plans.<plan>.paddle.productId`, which maps subscriptions to plans) with a yearly EUR price (`plans.<plan>.paddle.priceId`, the one sold). Prices must include tax.
 
 Switching plans changes the running subscription, prorated by Paddle. `POST /api/billing/checkout` first answers what the change costs and applies it only when called again with that amount as `approved`; if the change costs more by then, it is refused. An upgrade to Max is charged right away, a switch to Plus is credited on the next bill. Changes are refused while a payment is due or a cancellation is scheduled.
 
@@ -86,7 +131,7 @@ The owner downgrades to Free from the family page: the Paddle subscription is ca
 
 ## Legal pages
 
-`/terms`, `/privacy` and `/impressum` are written per language in `shared/legal` and filled in with `app.operator`, `app.url` and `app.supportEmail`. Change `app.operator` (and review the texts) when self-hosting. These values are fixed at build time: rebuild after changing them, or override them on a running build or published image with `NUXT_PUBLIC_OPERATOR_NAME`, `NUXT_PUBLIC_OPERATOR_STREET`, `NUXT_PUBLIC_OPERATOR_CITY`, `NUXT_PUBLIC_OPERATOR_LEGAL_FORM`, `NUXT_PUBLIC_OPERATOR_BUSINESS_ID`, `NUXT_PUBLIC_SITE_URL` and `NUXT_PUBLIC_SUPPORT_EMAIL`. The Impressum and its footer link exist only for visitors from Germany and Austria, based on the `CF-IPCountry` header that the Cloudflare Worker sets from the visitor IP. Update the texts when data handling, retention or providers change.
+`/terms`, `/privacy` and `/impressum` are written per language in `shared/legal` and filled in with `app.operator`, `app.url` and `app.support.email`. Change `app.operator` (and review the texts) when self-hosting. These values are fixed at build time: rebuild after changing them, or override them on a running build or published image with `NUXT_PUBLIC_OPERATOR_NAME`, `NUXT_PUBLIC_OPERATOR_STREET`, `NUXT_PUBLIC_OPERATOR_CITY`, `NUXT_PUBLIC_OPERATOR_LEGAL_FORM`, `NUXT_PUBLIC_OPERATOR_BUSINESS_ID`, `NUXT_PUBLIC_SITE_URL` and `NUXT_PUBLIC_SUPPORT_EMAIL`. The Impressum and its footer link exist only for visitors from Germany and Austria, based on the `CF-IPCountry` header that the Cloudflare Worker sets from the visitor IP. Update the texts when data handling, retention or providers change.
 
 ## Deployment
 
@@ -100,13 +145,15 @@ The workflow needs these repository secrets (Settings > Secrets and variables > 
 - `CLOUDFLARE_ACCOUNT_ID`.
 - `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID`: stored as Worker secrets and passed to the container, which loads every other secret from Infisical on startup. Any other Worker secret starting with `SDT_` is passed to the container as well.
 
+To use the fallback in the Cloudflare Container, set `CLOUDFLARE_API_TOKEN` in Infisical or as a Worker secret. Use a separate runtime credential, not the GitHub Actions deploy token of the same name.
+
 The same tag also publishes public multi-arch (`linux/amd64`, `linux/arm64`) images of the web app and the admin site to the GitHub Container Registry, tagged with the version and `latest`: `ghcr.io/ramadasnet/saidatela-web` (`web/Dockerfile`) and `ghcr.io/ramadasnet/saidatela-admin` (`admin/Dockerfile`). They only need the workflow `GITHUB_TOKEN`. Both listen on port 3000 and run with the production settings, so pass the Infisical credentials (or the `SDT_` settings directly) at runtime, for example `docker run -p 3000:3000 -e SDT_INFISICAL_CLIENT_ID=... -e SDT_INFISICAL_CLIENT_SECRET=... -e SDT_INFISICAL_PROJECT_ID=... ghcr.io/ramadasnet/saidatela-admin`. New GHCR packages are private, so set each package to public once in its package settings after its first push.
 
 The Worker sets `X-Forwarded-For` to the visitor IP and `CF-IPCountry` to its country, and starts the container with `SDT_rateLimit_trustProxy=true`, so only the Cloudflare container trusts it for rate limiting; direct Bun or Docker deployments keep `rateLimit.trustProxy` off unless they sit behind a proxy that overwrites the header. Download links for the `/downloads` page are set in `app.downloads` (`ios` TestFlight invite, `android` APK, `windows` installer, `macos` app); they are public values, so they live in `settings.json` (the Android, Windows and macOS links point at `https://downloads.saidatela.com/`, a Cloudflare R2 bucket), or be set at runtime with `SDT_app_downloads_<platform>` (the page reads them from `GET /api/downloads`).
 
 ## Admin site
 
-The staff admin site lives in [`../admin/`](../admin) (`@saidatela/admin`, dev port 3011): a separate Nuxt app that reuses this app's server code and settings, with Google sign-in restricted to the `admin.allowedEmails` staff list. Family data (children, devices, events, the family name) is redacted unless a parent of the family has an active support access consent (`supportAccessDays`), and every consented view and mutation is written to the admin audit log. It is not deployed to Cloudflare: each `v*` tag publishes the `ghcr.io/ramadasnet/saidatela-admin` image (see [Deployment](#deployment)), which runs on its own server at `admin.url` (`admin.saidatela.com`). Behind a reverse proxy that overwrites `X-Forwarded-For`, set `SDT_rateLimit_trustProxy=true` so rate limiting sees the visitor IP.
+The staff admin site lives in [`../admin/`](../admin) (`@saidatela/admin`, dev port 3011): a separate Nuxt app that reuses this app's server code and settings, with Google sign-in restricted to the `admin.allowedEmails` staff list. Family data (children, devices, events, the family name) is redacted unless a parent of the family has an active support access consent (`admin.supportAccess.days`), and every consented view and mutation is written to the admin audit log. It is not deployed to Cloudflare: each `v*` tag publishes the `ghcr.io/ramadasnet/saidatela-admin` image (see [Deployment](#deployment)), which runs on its own server at `admin.url` (`admin.saidatela.com`). Behind a reverse proxy that overwrites `X-Forwarded-For`, set `SDT_rateLimit_trustProxy=true` so rate limiting sees the visitor IP.
 
 Before the first tagged deploy of the admin site:
 
@@ -123,10 +170,10 @@ A Cloudflare Worker (`cron/`) has one cron trigger per distinct expression in `j
 - Run a job by hand: `curl -X POST <app.url>/api/jobs -H "Authorization: Bearer <jobs.secret>" -H "Content-Type: application/json" -d '{"job": "promoExpiry"}'`.
 - Add a job: write it in `server/domain/jobs/`, register it in `server/domain/jobs/index.ts` and give it a schedule.
 
-| Job           | Purpose                                                                                                                                                                                                                                                                                                                           |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `aiAdvice`    | Hourly. Generates the weekly AI advice of opted-in families from `ai.adviceTime` on `ai.adviceWeekday` in their timezone, retrying failed children during that day. Turns the toggle off for plans without `aiAdvice`, and (with a notification) after `ai.adviceInactiveWeeks` since the first suggested change nobody acted on. |
-| `promoExpiry` | After `promo.endsAt`, moves families without a subscription back to Free: prunes schedules, syncs devices and notifies the parents once. A family is retried when that work fails, and a subscription saved before the prune keeps its schedules.                                                                                 |
+| Job           | Purpose                                                                                                                                                                                                                                                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `aiAdvice`    | Hourly. Generates the weekly AI advice of opted-in families from `ai.advice.time` on `ai.advice.weekday` in their timezone, retrying failed children during that day. Turns the toggle off for plans without `aiAdvice`, and (with a notification) after `ai.advice.inactiveWeeks` since the first suggested change nobody acted on. |
+| `promoExpiry` | After `promo.endsAt`, moves families without a subscription back to Free: prunes schedules, syncs devices and notifies the parents once. A family is retried when that work fails, and a subscription saved before the prune keeps its schedules.                                                                                    |
 
 Plan limits are also enforced on read: devices beyond the plan (first children and first paired devices, earliest created) receive a state that restricts nothing.
 

@@ -13,7 +13,7 @@ export async function serializeFamily(family: Doc<FamilyDocument>): Promise<Fami
     const [members, invites, children, unprotectedDevices] = await Promise.all([listUsersByFamily(family._id), listInvites(family._id, now), countChildren(family._id), countUnprotectedDevices(family)])
     const plan = effectivePlan(family, now)
     const paid = paidPlan(family)
-    const {adviceWeekday, adviceTime} = getSettings().ai
+    const {weekday, time} = getSettings().ai.advice
     return {
         id: family._id,
         name: family.name,
@@ -24,7 +24,7 @@ export async function serializeFamily(family: Doc<FamilyDocument>): Promise<Fami
         subscriptionStatus: family.paddleSubscriptionStatus,
         planPeriodEnd: family.planPeriodEnd?.toISOString(),
         promoEndsAt: plan !== paid && family.promoEndsAt ? family.promoEndsAt.toISOString() : undefined,
-        aiAdvice: {enabled: isAiAdviceActive(family), weekday: adviceWeekday, time: adviceTime},
+        aiAdvice: {enabled: isAiAdviceActive(family), weekday, time},
         members: members.map((member) => ({id: member._id, email: member.email, displayName: member.displayName, avatarUrl: member.avatarUrl, isOwner: family.ownerUserId === member._id})),
         invites: invites.map((invite) => ({id: invite._id, email: invite.email, expiresAt: invite.expiresAt.toISOString()})),
         usage: {children, parents: members.length, unprotectedDevices}

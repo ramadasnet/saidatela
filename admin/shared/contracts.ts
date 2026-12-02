@@ -259,11 +259,15 @@ export interface SettingsResponse {
     groups: SettingGroup[]
 }
 
-// PATCH /api/settings → SettingsResponse. A null change deletes the secret from Infisical (back to the deployment or
+// PATCH /api/settings → SettingsUpdateResponse. A null change deletes the secret from Infisical (back to the deployment or
 // default value). Validation failures answer 400 with data.fields: Record<key, message>.
 export interface SettingsUpdate {
     revision: string | null
     changes: Record<string, string | null>
+}
+
+export interface SettingsUpdateResponse extends SettingsResponse {
+    restartRequired: true
 }
 
 // ---- Apps (child apps per platform) ----

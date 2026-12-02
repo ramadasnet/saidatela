@@ -1,16 +1,14 @@
 // Settings editor backed by Infisical. Each editable key maps to the `SDT_<path>` secret the web app loads at startup.
-// Values are validated against the web settings schema before they are written, secrets never leave the server, and
-// the admin applies saved values to itself right away (the web app on its next start).
-import path from "node:path"
+// Values are validated before they are written. Saved values take effect after restart.
 import {createError, readValidatedBody, type H3Event} from "h3"
 import setmeup from "setmeup"
 import {z} from "zod"
-import {refreshPlanPrices, resetPaddle} from "../../../web/server/domain/billing/paddle"
 import {infisicalLoadedKeysEnv} from "../../../web/server/utils/infisical"
 import {hashSecret} from "../../../web/server/utils/codes"
 import logger from "../../../web/server/utils/logger"
-import {getSettings, resetSettings, resolveSettingsDir, settingsSchema} from "../../../web/server/utils/settings"
-import type {SettingField, SettingGroup, SettingsResponse, SettingType} from "../../shared/contracts"
+import {settingsSchema} from "../../../web/server/utils/settings"
+import {loadSettingsFiles} from "../../../web/server/utils/settings-files"
+import type {SettingField, SettingGroup, SettingsResponse, SettingsUpdateResponse, SettingType} from "../../shared/contracts"
 import {deleteInfisicalSecret, infisicalConnection, readInfisicalSecrets, upsertInfisicalSecrets} from "./infisical"
 import {audited} from "./store"
 
@@ -43,8 +41,8 @@ const planFields = (plan: "free" | "plus" | "max"): FieldDefinition[] => [
     ...(plan === "free"
         ? []
         : [
-              {key: `plans.${plan}.paddleProductId`, label: "Paddle product ID", hint: "pro_..."},
-              {key: `plans.${plan}.paddlePriceId`, label: "Paddle yearly price ID", hint: "pri_..."}
+              {key: `plans.${plan}.paddle.productId`, label: "Paddle product ID", hint: "pro_..."},
+              {key: `plans.${plan}.paddle.priceId`, label: "Paddle yearly price ID", hint: "pri_..."}
           ])
 ]
 
@@ -87,7 +85,7 @@ const groups: GroupDefinition[] = [
             {key: "auth.apple.teamId", label: "Apple team ID"},
             {key: "auth.apple.keyId", label: "Apple key ID"},
             {key: "auth.apple.privateKey", label: "Apple private key", secret: true, type: "text", hint: "Contents of the .p8 file"},
-            {key: "auth.sessionDays", label: "Session lifetime (days)", type: "number"},
+            {key: "auth.session.days", label: "Session lifetime (days)", type: "number"},
             {key: "auth.magicLinkMinutes", label: "Magic link lifetime (minutes)", type: "number"},
             {key: "auth.inviteDays", label: "Invite lifetime (days)", type: "number"}
         ]
@@ -110,14 +108,14 @@ const groups: GroupDefinition[] = [
         label: "AI advisor",
         description: "OpenAI-compatible provider of the child recommendations.",
         fields: [
-            {key: "ai.baseUrl", label: "Base URL", type: "url"},
-            {key: "ai.apiKey", label: "API key", secret: true},
-            {key: "ai.model", label: "Model"},
-            {key: "ai.lookbackDays", label: "Lookback (days)", type: "number"},
-            {key: "ai.adviceWeekday", label: "Advice weekday", type: "select", options: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]},
-            {key: "ai.adviceTime", label: "Advice time", hint: "HH:MM up to 23:00, in the family timezone"},
-            {key: "ai.adviceInactiveWeeks", label: "Turn off after inactivity (weeks)", type: "number"},
-            {key: "ai.timeoutMs", label: "Timeout (ms)", type: "number"}
+            {key: "ai.provider.baseUrl", label: "Base URL", type: "url"},
+            {key: "ai.provider.apiKey", label: "API key", secret: true},
+            {key: "ai.provider.model", label: "Model"},
+            {key: "ai.advice.lookbackDays", label: "Lookback (days)", type: "number"},
+            {key: "ai.advice.weekday", label: "Advice weekday", type: "select", options: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]},
+            {key: "ai.advice.time", label: "Advice time", hint: "HH:MM up to 23:00, in the family timezone"},
+            {key: "ai.advice.inactiveWeeks", label: "Turn off after inactivity (weeks)", type: "number"},
+            {key: "ai.provider.timeoutMs", label: "Timeout (ms)", type: "number"}
         ]
     },
     {
@@ -137,9 +135,9 @@ const groups: GroupDefinition[] = [
         label: "Application",
         description: "Support contacts and child app downloads.",
         fields: [
-            {key: "app.supportEmail", label: "Support email", type: "email"},
-            {key: "app.ragpulseUrl", label: "RAGPulse chat URL", type: "url"},
-            {key: "app.ragpulseProjectId", label: "RAGPulse project ID", hint: "Empty shows the support email instead of the chat"},
+            {key: "app.support.email", label: "Support email", type: "email"},
+            {key: "app.support.ragpulse.url", label: "RAGPulse chat URL", type: "url"},
+            {key: "app.support.ragpulse.projectId", label: "RAGPulse project ID", hint: "Empty shows the support email instead of the chat"},
             {key: "app.downloads.android", label: "Android download", type: "url", hint: "APK file"},
             {key: "app.downloads.ios", label: "iOS download", type: "url", hint: "TestFlight or App Store link"},
             {key: "app.downloads.macos", label: "macOS download", type: "url"},
@@ -151,13 +149,13 @@ const groups: GroupDefinition[] = [
         label: "Devices and screen time",
         description: "Device cadence and retention, and the screen time defaults of new children.",
         fields: [
-            {key: "devices.heartbeatSeconds", label: "Heartbeat (seconds)", type: "number"},
-            {key: "devices.idleHeartbeatMinutes", label: "Idle heartbeat (minutes)", type: "number"},
-            {key: "devices.offlineAfterMinutes", label: "Offline after (minutes)", type: "number"},
-            {key: "devices.pairingCodeMinutes", label: "Pairing code lifetime (minutes)", type: "number"},
-            {key: "devices.eventsRetentionDays", label: "Timeline retention (days)", type: "number"},
-            {key: "devices.usageRetentionDays", label: "Usage retention (days)", type: "number"},
-            {key: "screenTime.defaultDailyLimitMinutes", label: "Default daily limit (minutes)", type: "number"},
+            {key: "devices.heartbeat.activeSeconds", label: "Heartbeat (seconds)", type: "number"},
+            {key: "devices.heartbeat.idleMinutes", label: "Idle heartbeat (minutes)", type: "number"},
+            {key: "devices.heartbeat.offlineAfterMinutes", label: "Offline after (minutes)", type: "number"},
+            {key: "devices.pairing.codeMinutes", label: "Pairing code lifetime (minutes)", type: "number"},
+            {key: "devices.retention.eventsDays", label: "Timeline retention (days)", type: "number"},
+            {key: "devices.retention.usageDays", label: "Usage retention (days)", type: "number"},
+            {key: "screenTime.defaults.dailyLimitMinutes", label: "Default daily limit (minutes)", type: "number"},
             {key: "screenTime.extraTimePresets", label: "Extra time presets (minutes)", type: "list"},
             {key: "screenTime.reactivatePresets", label: "Protection pause presets (minutes)", type: "list"},
             {key: "screenTime.timeRequestExpiryMinutes", label: "Time request expiry (minutes)", type: "number"}
@@ -173,8 +171,8 @@ const groups: GroupDefinition[] = [
             {key: "jobs.schedules.aiAdvice", label: "aiAdvice schedule", hint: "Cron expression (UTC), hourly so every family timezone gets its advice on time; empty disables. Run make cron-deploy after changing it"},
             {key: "rateLimit.enabled", label: "Rate limiting", type: "boolean"},
             {key: "logging.level", label: "Log level", type: "select", options: ["debug", "info", "warn", "error"]},
-            {key: "admin.sessionHours", label: "Admin session (hours)", type: "number"},
-            {key: "admin.supportAccessDays", label: "Support access consent (days)", type: "number", hint: "How long a parent's consent lasts"}
+            {key: "admin.session.hours", label: "Admin session (hours)", type: "number"},
+            {key: "admin.supportAccess.days", label: "Support access consent (days)", type: "number", hint: "How long a parent's consent lasts"}
         ]
     }
 ]
@@ -221,11 +219,8 @@ function deploymentValue(key: string): string | undefined {
  * A separate SetMeUp instance keeps the cached application settings untouched.
  */
 function composeSettings(stored: Map<string, string>): Record<string, unknown> {
-    const dir = resolveSettingsDir()
-    const env = process.env.APP_ENV || process.env.NODE_ENV || "development"
     const instance = setmeup.newInstance()
-    instance.readOnly = true
-    instance.load(["settings.json", `settings.${env}.json`, "settings.local.json", "settings.secret.json"].map((file) => path.join(dir, file)))
+    loadSettingsFiles(instance)
     const files = structuredClone(instance.settings) as Record<string, unknown>
     instance.loadFromEnv("SDT")
     const tree = structuredClone(instance.settings) as Record<string, unknown>
@@ -315,10 +310,10 @@ const updateSchema = z.object({
 let pending: Promise<unknown> = Promise.resolve()
 
 /**
- * Validate and save changes to Infisical (null deletes the secret), then apply them to the admin's own settings.
+ * Validate and save changes to Infisical (null deletes the secret) without changing the running settings.
  * Updates run one at a time and fail with 409 when the stored values changed since the editor loaded them.
  */
-export async function updateSettings(event: H3Event): Promise<SettingsResponse> {
+export async function updateSettings(event: H3Event): Promise<SettingsUpdateResponse> {
     if (!infisicalConnection()) {
         throw createError({statusCode: 503, statusMessage: "Infisical is not configured for the admin"})
     }
@@ -362,43 +357,8 @@ export async function updateSettings(event: H3Event): Promise<SettingsResponse> 
             }
         })
         const saved = await readInfisicalSecrets()
-        applyToAdmin(saved)
-        return view(saved)
+        return {...view(saved), restartRequired: true as const}
     })
     pending = run.catch(() => undefined)
     return run
-}
-
-// Mirror the saved values in this process's environment and reload its settings, like a restart would.
-function applyToAdmin(saved: Map<string, string>): void {
-    const previous = getSettings()
-    const loaded = infisicalLoadedKeys()
-    for (const key of fields.keys()) {
-        const name = envName(key)
-        if (deploymentValue(key) !== undefined) {
-            continue
-        }
-        const value = saved.get(name)
-        if (value === undefined) {
-            delete process.env[name]
-            loaded.delete(name)
-        } else {
-            process.env[name] = value
-            loaded.add(name)
-        }
-    }
-    process.env[infisicalLoadedKeysEnv] = JSON.stringify([...loaded])
-    resetSettings()
-    const current = getSettings()
-    if (
-        previous.paddle.apiKey !== current.paddle.apiKey ||
-        previous.paddle.clientToken !== current.paddle.clientToken ||
-        previous.paddle.webhookSecret !== current.paddle.webhookSecret ||
-        previous.paddle.environment !== current.paddle.environment ||
-        previous.plans.plus.paddlePriceId !== current.plans.plus.paddlePriceId ||
-        previous.plans.max.paddlePriceId !== current.plans.max.paddlePriceId
-    ) {
-        resetPaddle()
-        refreshPlanPrices().catch((error: unknown) => logger.warn("Billing.prices", "Could not refresh the plan prices", error))
-    }
 }

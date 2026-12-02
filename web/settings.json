@@ -1,8 +1,7 @@
 {
-    // Default settings shared by every environment. Override per environment in
-    // settings.development.json / settings.production.json, secrets in settings.secret.json,
+    // Production defaults. Override for development in settings.development.json, keep secrets in settings.secret.json,
     // or any key via environment variables using the SDT_ prefix, for example
-    // SDT_database_apiToken or SDT_auth_google_clientId.
+    // SDT_database_d1_apiToken or SDT_auth_google_clientId.
     "admin": {
         // Google accounts allowed to sign in to the admin site (comma-separated in SDT_admin_allowedEmails). Empty denies everyone.
         "allowedEmails": [],
@@ -11,28 +10,33 @@
             "clientId": "",
             "clientSecret": ""
         },
-        "sessionHours": 8,
+        "session": {"hours": 8},
         // Days a parent's consent to let support view their family data lasts before it lapses by itself.
-        "supportAccessDays": 30,
+        "supportAccess": {"days": 30},
         // Admin site origin. Empty derives it from app.url (dev.example.com -> dev-admin.example.com, localhost -> port 3011).
-        "url": ""
+        "url": "https://admin.saidatela.com"
     },
     "ai": {
-        // Weeks without a parent applying any pending advice until the family's AI advice toggle is turned off.
-        "adviceInactiveWeeks": 8,
-        // Family-local weekday and time from which the weekly advice is generated. The job is hourly, so use 23:00 at the latest.
-        "adviceTime": "06:00",
-        "adviceWeekday": "mon",
-        // OpenAI-compatible chat completions base URL (defaults to OpenRouter).
-        "baseUrl": "https://openrouter.ai/api/v1",
-        "apiKey": "",
-        // Model identifier sent to the AI provider. Empty uses "openrouter/free" (OpenRouter's free models router)
-        // when baseUrl is OpenRouter; any other provider needs an explicit model.
-        "model": "",
-        // Past days of screen time and important timeline events included in the recommendation prompt.
-        "lookbackDays": 14,
-        // HTTP timeout for the AI provider request in milliseconds.
-        "timeoutMs": 30000
+        "advice": {
+            // Weeks without a parent applying any pending advice until the family's AI advice toggle is turned off.
+            "inactiveWeeks": 8,
+            // Family-local weekday and time for weekly advice. The job is hourly, so use 23:00 at the latest.
+            "time": "06:00",
+            "weekday": "mon",
+            // Past days of screen time and important timeline events included in the recommendation prompt.
+            "lookbackDays": 14
+        },
+        "openrouter": {
+            "defaultModel": "openrouter/free"
+        },
+        "provider": {
+            // OpenAI-compatible chat completions base URL.
+            "baseUrl": "https://openrouter.ai/api/v1",
+            "apiKey": "",
+            // Empty uses ai.openrouter.defaultModel for OpenRouter; other providers need an explicit model.
+            "model": "",
+            "timeoutMs": 30000
+        }
     },
     "app": {
         // Child app downloads listed on the /downloads page (empty shows "coming soon").
@@ -56,11 +60,13 @@
             "name": "Igor Ramadas Leite Nogueira",
             "street": "Straße 18 16"
         },
-        // RAGPulse support chat rendered on the support page: chat instance URL and project ID (empty shows the support email instead).
-        "ragpulseProjectId": "uBO89GSWnpQ4klcs",
-        "ragpulseUrl": "https://chat.ragpulse.dev",
-        "supportEmail": "info@saidatela.com",
-        "url": "http://localhost:3010"
+        "support": {
+            "email": "info@saidatela.com",
+            // An empty project ID shows the support email instead of the chat.
+            "ragpulse": {"projectId": "uBO89GSWnpQ4klcs", "url": "https://chat.ragpulse.dev"}
+        },
+        "timezoneFallbacks": ["UTC", "Europe/Berlin", "Europe/Lisbon", "America/New_York"],
+        "url": "https://saidatela.com"
     },
     "auth": {
         // Sign in with Apple: clientId is the Services ID, privateKey the .p8 key contents or a path to the file.
@@ -93,36 +99,31 @@
             "clientId": "",
             "clientSecret": ""
         },
-        "sessionCookie": "saidatela_session",
-        "sessionDays": 30
+        "session": {"cookie": "saidatela_session", "days": 30}
     },
-    // Paddle (merchant of record): each paid plan is a product with a yearly price, set in plans.<plan>.paddleProductId and paddlePriceId.
+    // Paddle (merchant of record): paid plans use plans.<plan>.paddle.productId and plans.<plan>.paddle.priceId.
     "paddle": {
         "apiKey": "",
         // Client-side token used by Paddle.js on the /checkout page (public).
         "clientToken": "",
         // "sandbox" or "production".
-        "environment": "sandbox",
+        "environment": "production",
         "webhookSecret": ""
     },
     "database": {
-        "accountId": "",
-        "apiToken": "",
-        "databaseId": "",
-        "localPath": "data/saidatela.sqlite",
+        "d1": {"accountId": "", "apiToken": "", "databaseId": ""},
+        "sqlite": {"path": ""},
         "purgeIntervalMinutes": 60
     },
     "devices": {
-        "codeLength": 10,
-        "eventsRetentionDays": 180,
+        "pairing": {"codeLength": 10, "codeMinutes": 30},
         // Guardian codes: 8 digits, a new one every minute, accepted 3 minutes before and after (clock drift).
         "guardianCode": {"digits": 8, "periodSeconds": 60, "toleranceSteps": 3},
-        "heartbeatSeconds": 60,
-        "idleHeartbeatMinutes": 15,
-        // A device is shown as offline after this many minutes without a heartbeat.
-        "offlineAfterMinutes": 20,
-        "pairingCodeMinutes": 30,
-        "usageRetentionDays": 400
+        "heartbeat": {"activeSeconds": 60, "idleMinutes": 15, "offlineAfterMinutes": 20},
+        "retention": {"eventsDays": 180, "usageDays": 400}
+    },
+    "devtools": {
+        "enabled": false
     },
     "firebase": {
         // Firebase project used for Cloud Messaging (FCM HTTP v1).
@@ -139,7 +140,7 @@
         // Cron expression (UTC) per job. `make cron-deploy` turns the distinct expressions into the Worker's
         // cron triggers, and each trigger runs the jobs listed with the same expression. Empty disables a job.
         "schedules": {
-            // Hourly, so the weekly advice (ai.adviceWeekday and ai.adviceTime) follows each family's timezone.
+            // Hourly, so the weekly advice (ai.advice.weekday and ai.advice.time) follows each family's timezone.
             "aiAdvice": "0 * * * *",
             "promoExpiry": "0 * * * *"
         },
@@ -147,12 +148,12 @@
         "secret": ""
     },
     "logging": {
-        "json": false,
+        "json": true,
         "level": "info",
-        "timestamp": true
+        "timestamp": false
     },
     "mail": {
-        "from": "Saidatela <no-reply@saidatela.com>",
+        "from": "Saidatela <info@saidatela.com>",
         // Cloudflare Email Service SMTP: set only the password (a Cloudflare API token with email sending permission).
         "host": "smtp.mx.cloudflare.net",
         "password": "",
@@ -161,6 +162,7 @@
         "user": "api_token"
     },
     "mapbox": {
+        "defaultCenter": [13.405, 52.52],
         "style": "mapbox://styles/mapbox/streets-v12",
         "token": ""
     },
@@ -174,6 +176,7 @@
             "locationSchedules": false,
             "mcp": false,
             "name": "Free",
+            "paddle": {"priceId": "", "productId": ""},
             "parents": 1,
             "priceEur": 0
         },
@@ -181,8 +184,7 @@
             "aiAdvice": true,
             "autoLocation": true,
             "children": 10,
-            "paddlePriceId": "",
-            "paddleProductId": "",
+            "paddle": {"priceId": "", "productId": ""},
             "customSchedules": true,
             "devicesPerChild": 10,
             "locationSchedules": true,
@@ -195,8 +197,7 @@
             "aiAdvice": false,
             "autoLocation": true,
             "children": 2,
-            "paddlePriceId": "",
-            "paddleProductId": "",
+            "paddle": {"priceId": "", "productId": ""},
             "customSchedules": true,
             "devicesPerChild": 2,
             "locationSchedules": false,
@@ -230,8 +231,7 @@
         "trustProxy": false
     },
     "screenTime": {
-        "defaultDailyLimitMinutes": 120,
-        "defaultWindow": {"end": "21:00", "start": "08:00"},
+        "defaults": {"dailyLimitMinutes": 120, "window": {"end": "21:00", "start": "08:00"}},
         "extraTimePresets": [10, 20, 30, 45, 60],
         // Minutes after which a protection paused with a guardian code resumes by itself (mandatory).
         "reactivatePresets": [10, 60, 1440],

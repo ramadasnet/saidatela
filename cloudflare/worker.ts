@@ -15,8 +15,8 @@ export class Saidatela extends Container<Env> {
 
     constructor(ctx: DurableObjectState<{}>, env: Env) {
         super(ctx, env)
-        // Worker secrets prefixed with SDT_ (Infisical credentials or direct setting overrides) are passed to the app.
-        const settings = Object.entries(env).filter((entry): entry is [string, string] => entry[0].startsWith("SDT_") && typeof entry[1] === "string")
+        // Pass SDT_ settings and the optional runtime Cloudflare token to the app.
+        const settings = Object.entries(env).filter((entry): entry is [string, string] => (entry[0].startsWith("SDT_") || entry[0] === "CLOUDFLARE_API_TOKEN") && typeof entry[1] === "string")
         // Only this container trusts X-Forwarded-For, which the Worker below always overwrites with the visitor IP.
         // Direct Bun or Docker deployments keep the default (false), so callers cannot spoof their IP there.
         this.envVars = {...Object.fromEntries(settings), APP_ENV: "production", NODE_ENV: "production", SDT_rateLimit_trustProxy: "true"}

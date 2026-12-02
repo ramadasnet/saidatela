@@ -1,0 +1,98 @@
+import {expect, test} from "bun:test"
+import {createApp, eventHandler, toWebHandler} from "h3"
+import {mkdtempSync, rmSync} from "node:fs"
+import {tmpdir} from "node:os"
+import path from "node:path"
+import {closeDatabase} from "../../web/server/data/sql"
+import {infisicalLoadedKeysEnv} from "../../web/server/utils/infisical"
+import {getSettings, resetSettings} from "../../web/server/utils/settings"
+import {captureInfisicalConnection} from "../server/utils/infisical"
+import {getSettingsView, updateSettings} from "../server/utils/settings"
+import {ensureAdminSchema} from "../server/utils/store"
+import type {SettingsUpdateResponse} from "../shared/contracts"
+
+test("settings save persists to Infisical but leaves the running settings unchanged", async () => {
+    const key = "SDT_mail_host"
+    const aiKey = "SDT_ai_provider_baseUrl"
+    const dir = mkdtempSync(path.join(tmpdir(), "saidatela-admin-settings-"))
+    const previous = {
+        [key]: process.env[key],
+        [infisicalLoadedKeysEnv]: process.env[infisicalLoadedKeysEnv],
+        SDT_database_sqlite_path: process.env.SDT_database_sqlite_path,
+        SDT_security_sessionSecret: process.env.SDT_security_sessionSecret
+    }
+    let storedHost = "smtp.startup.example"
+    let storedBaseUrl = "https://openrouter.ai/api/v1"
+    const vault = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        async fetch(request) {
+            const path = new URL(request.url).pathname
+            if (path === "/api/v1/auth/universal-auth/login") return Response.json({accessToken: "test-token"})
+            if (path === "/api/v4/secrets/batch" && request.method === "PATCH") {
+                const {secrets} = (await request.json()) as {secrets: {secretKey: string; secretValue: string}[]}
+                storedHost = secrets.find(({secretKey}) => secretKey === key)!.secretValue
+                storedBaseUrl = secrets.find(({secretKey}) => secretKey === aiKey)!.secretValue
+                return Response.json({})
+            }
+            if (path === "/api/v4/secrets" && request.method === "GET") {
+                return Response.json({
+                    secrets: [
+                        {secretKey: key, secretValue: storedHost},
+                        {secretKey: aiKey, secretValue: storedBaseUrl}
+                    ]
+                })
+            }
+            return new Response(null, {status: 404})
+        }
+    })
+
+    try {
+        process.env[key] = storedHost
+        process.env[infisicalLoadedKeysEnv] = JSON.stringify([key])
+        process.env.SDT_database_sqlite_path = path.join(dir, "test.sqlite")
+        process.env.SDT_security_sessionSecret = "test-session-secret"
+        resetSettings()
+        captureInfisicalConnection({
+            SDT_INFISICAL_CLIENT_ID: "test-id",
+            SDT_INFISICAL_CLIENT_SECRET: "test-secret",
+            SDT_INFISICAL_PROJECT_ID: "test-project",
+            SDT_INFISICAL_SITE_URL: vault.url.origin
+        })
+        await ensureAdminSchema()
+        const startupSettings = getSettings()
+        const {revision} = await getSettingsView()
+        const app = createApp().use(
+            eventHandler((event) => {
+                event.context.admin = {email: "admin@example.test", name: "Test Admin"}
+                return updateSettings(event)
+            })
+        )
+        const response = await toWebHandler(app)(
+            new Request("http://localhost/api/settings", {
+                method: "PATCH",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({revision, changes: {"mail.host": "smtp.saved.example", "ai.provider.baseUrl": "https://provider.example.test/v1"}})
+            })
+        )
+        expect(response.status).toBe(200)
+        const result = (await response.json()) as SettingsUpdateResponse
+        expect(storedHost).toBe("smtp.saved.example")
+        expect(storedBaseUrl).toBe("https://provider.example.test/v1")
+        expect(result.groups.flatMap(({fields}) => fields).find(({key}) => key === "mail.host")?.value).toBe(storedHost)
+        expect(result.groups.flatMap(({fields}) => fields).find(({key}) => key === "ai.provider.baseUrl")?.value).toBe(storedBaseUrl)
+        expect(process.env[key]).toBe("smtp.startup.example")
+        expect(getSettings()).toBe(startupSettings)
+        expect(result.restartRequired).toBe(true)
+    } finally {
+        vault.stop(true)
+        captureInfisicalConnection({})
+        await closeDatabase()
+        rmSync(dir, {recursive: true, force: true})
+        for (const [name, value] of Object.entries(previous)) {
+            if (value === undefined) delete process.env[name]
+            else process.env[name] = value
+        }
+        resetSettings()
+    }
+})

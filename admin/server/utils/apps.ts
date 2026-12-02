@@ -55,7 +55,7 @@ function versions(rows: VersionRow[], platform: Platform): AppVersionCount[] {
 /** Per-platform overview of the child apps. */
 export async function appsOverview(now = new Date()): Promise<AppsResponse> {
     const settings = getSettings()
-    const onlineSince = iso(new Date(now.getTime() - settings.devices.offlineAfterMinutes * 60 * 1000))
+    const onlineSince = iso(new Date(now.getTime() - settings.devices.heartbeat.offlineAfterMinutes * 60 * 1000))
     const [summary, appVersions, osVersions, models] = await Promise.all([
         query<PlatformRow>(
             `SELECT platform, COUNT(*) AS total,
@@ -95,5 +95,5 @@ export async function appsOverview(now = new Date()): Promise<AppsResponse> {
             ...(row?.last_paired_at ? {lastPairedAt: row.last_paired_at} : {})
         }
     })
-    return {platforms: views, push: {configured: isPushConfigured(), projectId: settings.firebase.projectId}, offlineAfterMinutes: settings.devices.offlineAfterMinutes, measuredAt: iso(now)}
+    return {platforms: views, push: {configured: isPushConfigured(), projectId: settings.firebase.projectId}, offlineAfterMinutes: settings.devices.heartbeat.offlineAfterMinutes, measuredAt: iso(now)}
 }

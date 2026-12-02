@@ -1,5 +1,4 @@
-// Read and write the secrets of the Infisical environment the web app loads at startup (REST API v4).
-// Kept free of settings imports: server/preload.ts calls captureInfisicalConnection before settings are read.
+// Manage the editor's raw Infisical secrets without merging edits into the running settings.
 
 export interface InfisicalConnection {
     clientId: string
@@ -80,7 +79,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
  */
 export async function readInfisicalSecrets(): Promise<Map<string, string>> {
     const connection = requireConnection()
-    const query = new URLSearchParams({projectId: connection.projectId, environment: connection.environment, secretPath: connection.secretPath})
+    const query = new URLSearchParams({projectId: connection.projectId, environment: connection.environment, secretPath: connection.secretPath, expandSecretReferences: "true", includeImports: "true"})
     const {secrets, imports = []} = await request<{secrets: InfisicalSecret[]; imports?: {secrets: InfisicalSecret[]}[]}>("GET", `/api/v4/secrets?${query}`)
     return new Map([...imports.flatMap((item) => item.secrets), ...secrets].map((secret) => [secret.secretKey, secret.secretValue]))
 }

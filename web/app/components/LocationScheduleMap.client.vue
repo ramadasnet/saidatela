@@ -7,6 +7,7 @@ const props = defineProps<{center: [number, number] | null; radius: number}>()
 const emit = defineEmits<{center: [value: [number, number]]; radius: [value: number]}>()
 const {t} = useI18n()
 const config = useRuntimeConfig()
+const {mapboxDefaultCenter} = useAppConfig()
 const container = ref<HTMLDivElement>()
 const ready = ref(false)
 const unavailable = ref(false)
@@ -48,7 +49,7 @@ onMounted(() => {
         accessToken: config.public.mapboxToken,
         container: container.value,
         style: config.public.mapboxStyle,
-        center: props.center ?? (config.public.mapboxDefaultCenter as [number, number]),
+        center: props.center ?? [mapboxDefaultCenter.longitude, mapboxDefaultCenter.latitude],
         zoom: props.center ? 14 : 11
     })
     map.addControl(new mapboxgl.NavigationControl())

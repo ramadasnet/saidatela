@@ -23,7 +23,7 @@ export function isDeviceOnline(device: Pick<DeviceDocument, "lastSeenAt" | "stat
     if (device.status !== "active" || !device.lastSeenAt) {
         return false
     }
-    return now.getTime() - device.lastSeenAt.getTime() < getSettings().devices.offlineAfterMinutes * 60 * 1000
+    return now.getTime() - device.lastSeenAt.getTime() < getSettings().devices.heartbeat.offlineAfterMinutes * 60 * 1000
 }
 
 // Serialize a device document. Pairing info is only included right after a code was issued.

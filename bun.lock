@@ -15,7 +15,7 @@
         "h3": "^1.15.11",
         "lucide-vue-next": "^1.0.0",
         "nuxt": "^4.6.4",
-        "setmeup": "^1.9.5",
+        "setmeup": "^2.1.1",
         "vue": "^3.5.46",
         "vue-router": "^5.5.1",
         "zod": "^4.6.7",
@@ -28,7 +28,7 @@
     },
     "web": {
       "name": "@saidatela/web",
-      "version": "26.491.12251",
+      "version": "26.492.11324",
       "dependencies": {
         "@paddle/paddle-node-sdk": "^3.12.0",
         "@pinia/nuxt": "^1.0.3",
@@ -39,7 +39,7 @@
         "nuxt": "^4.7.0",
         "pinia": "^4.1.0",
         "qrcode": "^1.5.4",
-        "setmeup": "^1.9.5",
+        "setmeup": "^2.1.1",
         "vue": "^3.5.46",
         "vue-router": "^5.5.3",
         "zod": "^4.6.7",
@@ -968,7 +968,7 @@
 
     "set-blocking": ["set-blocking@2.0.0", "", {}, "sha512-KiKBS8AnWGEyLzofFfmvKwpdPzqiy16LvQfK3yv/fVH7Bj13/wl3JSR1J+rfgRE9q7xUJK4qvgS8raSOeLUehw=="],
 
-    "setmeup": ["setmeup@1.9.5", "", { "dependencies": { "eventemitter3": "^5.0.1" }, "peerDependencies": { "anyhow": "^3.3.0" }, "bin": { "setmeup": "lib/cli.js" } }, "sha512-GYO7xyTXdHnBSYVha2z+tJWYaxaxnGGH1r8Z4KV9NpQ6SQVeDJi7BIfkDhd7+OTdL2k1OwKz8TdlfgpR197e0Q=="],
+    "setmeup": ["setmeup@2.1.1", "", { "dependencies": { "eventemitter3": "^5.0.4" }, "peerDependencies": { "anyhow": "^3.3.0 || ^4.0.0" }, "bin": { "setmeup": "lib/cli.js" } }, "sha512-Oyfa6Mcp0C8zrSYyeOPfi0YdF8huqpOxlRvvj1qu8uo+8XvY2nDMFf8a1Y+SOekk4jnv47yjXUcFf0v49JW40Q=="],
 
     "setprototypeof": ["setprototypeof@1.2.0", "", {}, "sha512-E5LDX7Wrp85Kil5bhZv46j8jOeboKq5JMmYM3gVGdGH8xFpPWXUMsNrlODCrkoxMEeNi/XZIwuRvY4XNwYMJpw=="],
 

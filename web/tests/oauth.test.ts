@@ -22,10 +22,10 @@ const dir = mkdtempSync(path.join(tmpdir(), "saidatela-oauth-"))
 
 beforeAll(async () => {
     delete process.env.APP_ENV
-    process.env.SDT_database_localPath = path.join(dir, "test.sqlite")
-    process.env.SDT_database_accountId = ""
-    process.env.SDT_database_databaseId = ""
-    process.env.SDT_database_apiToken = ""
+    process.env.SDT_database_sqlite_path = path.join(dir, "test.sqlite")
+    process.env.SDT_database_d1_accountId = ""
+    process.env.SDT_database_d1_databaseId = ""
+    process.env.SDT_database_d1_apiToken = ""
     process.env.SDT_security_sessionSecret ??= "oauth-test-secret"
     // The promo grants Max to everyone while it runs; these tests need the stored plan to apply.
     process.env.SDT_promo_endsAt = ""
