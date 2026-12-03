@@ -1,6 +1,6 @@
-// Downgrade to Free at the end of the paid period by scheduling the Paddle cancellation.
+// Downgrade to Free at the end of the paid period by scheduling the Stripe cancellation.
 import {requireOwner} from "../../domain/auth/session"
-import {scheduleDowngrade} from "../../domain/billing/paddle"
+import {scheduleDowngrade} from "../../domain/billing/stripe"
 import {serializeFamily} from "../../domain/family/serialize"
 import {getFamily} from "../../data/records"
 

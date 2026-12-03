@@ -6,7 +6,7 @@ const settings = getSettings()
 const appHost = new URL(settings.app.url).hostname
 const [longitude, latitude] = settings.mapbox.defaultCenter
 
-// Only expose the plan attributes the browser needs (limits and prices, never Paddle identifiers).
+// Only expose the plan attributes the browser needs (limits and prices, never Stripe identifiers).
 const publicPlans = Object.fromEntries(
     Object.entries(settings.plans).map(([id, plan]) => [
         id,

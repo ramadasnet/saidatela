@@ -66,7 +66,7 @@ async function removeMember(id: string, email: string) {
     await refresh()
 }
 
-// Paddle subscription status in words; unknown statuses are shown as they come.
+// Stripe subscription status in words; unknown statuses are shown as they come.
 function statusLabel(status: string): string {
     const key = `dashboard.family.statuses.${status}` as MessageKey
     const label = t(key)
@@ -75,12 +75,12 @@ function statusLabel(status: string): string {
 
 // Colour of the subscription status dot: renewing, needs attention, or ended.
 function statusTone(status: string): string {
-    return ["active", "trialing"].includes(status) ? "good" : status === "canceled" ? "ended" : "warn"
+    return ["active", "trialing"].includes(status) ? "good" : ["canceled", "incomplete_expired"].includes(status) ? "ended" : "warn"
 }
 
 // Label of the period end date, which means something else for each status.
 function periodEndLabel(status: string): string {
-    return t(status === "scheduled_cancel" ? "dashboard.family.endsOn" : status === "canceled" ? "dashboard.family.endedOn" : "dashboard.family.renewsOn")
+    return t(status === "scheduled_cancel" ? "dashboard.family.endsOn" : ["canceled", "incomplete_expired"].includes(status) ? "dashboard.family.endedOn" : "dashboard.family.renewsOn")
 }
 
 const periodEnd = computed(() => (family.value?.planPeriodEnd ? dateTime(family.value.planPeriodEnd, {dateStyle: "long"}) : ""))

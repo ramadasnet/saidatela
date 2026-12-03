@@ -4,7 +4,7 @@ import type {LegalTexts} from "."
 export default {
     terms: {
         title: "Terms and Conditions",
-        updated: "2026-12-01",
+        updated: "2026-12-02",
         intro: 'These Terms govern your use of {app}, available at {url}, including the guardian dashboard, the child apps for Android, iOS, Windows and macOS, and the interfaces for AI assistants (together, the "Service"). The Service is operated by {name}, {street}, {city}, Germany ("we", "us"). By creating an account or pairing a device you agree to these Terms. If you do not agree, please do not use the Service.',
         sections: [
             {
@@ -57,18 +57,18 @@ export default {
             {
                 title: "7. Subscriptions and payment",
                 blocks: [
-                    "Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle provides customer service for payments and handles returns. The purchase is also subject to Paddle's Buyer Terms, shown during checkout. We never receive or store your full card or bank details.",
+                    "Subscriptions are sold through Stripe Managed Payments: Stripe is the Merchant of Record for all our orders, and the checkout shows the purchase as sold through Link, Stripe's payment service. Stripe takes the payment, issues the invoices, handles taxes and refunds, and provides customer service for payments. The purchase is also subject to the terms shown during checkout. We never receive or store your full card or bank details.",
                     "Paid plans are billed yearly in advance and renew for another year until cancelled. The price, including applicable taxes, is shown before you pay.",
                     "When you upgrade, you pay the prorated difference right away, after we show you the amount. When you switch from Max to Plus, the change is immediate and the unused value is credited on your next bill.",
-                    "The owner can cancel at any time on the Family page or in the Paddle customer portal. The plan then stays active until the end of the paid period and does not renew.",
+                    "The owner can cancel at any time on the Family page, in the Stripe customer portal or at link.com. The plan then stays active until the end of the paid period and does not renew.",
                     "We may change prices for future billing periods. We will tell you by email in reasonable time before the renewal, so that you can cancel first."
                 ]
             },
             {
                 title: "8. Right of withdrawal and refunds",
                 blocks: [
-                    "If you are a consumer in the European Union, the European Economic Area or the United Kingdom, you can generally withdraw from a purchase within 14 days without giving a reason. As Paddle is the seller, the details, the exceptions and the withdrawal form are part of Paddle's Buyer Terms. You can send your request to Paddle, or to {email} and we will forward it.",
-                    "Outside that right, payments for a period that has already started are not refunded as a rule, but please write to us if something went wrong and we will look at your case. Refunds are paid by Paddle to the original payment method. Your statutory rights, for example when the Service is defective, remain unaffected."
+                    "If you are a consumer in the European Union, the European Economic Area or the United Kingdom, you can generally withdraw from a purchase within 14 days without giving a reason. As Stripe is the Merchant of Record, the details and the exceptions are part of the terms shown during checkout. You can send your request through link.com, or to {email} and we will forward it.",
+                    "Outside that right, payments for a period that has already started are not refunded as a rule, but please write to us if something went wrong and we will look at your case. Refunds are paid by Stripe to the original payment method. Your statutory rights, for example when the Service is defective, remain unaffected."
                 ]
             },
             {
@@ -108,7 +108,7 @@ export default {
     },
     privacy: {
         title: "Privacy Policy",
-        updated: "2026-12-01",
+        updated: "2026-12-02",
         intro: "{app} handles information about families and children, so we collect only what the features need. We show no ads, sell no data, and use no analytics or tracking cookies. This policy explains what we process when you use {url}, the guardian dashboard and the child apps.",
         sections: [
             {
@@ -122,7 +122,7 @@ export default {
                         "Account: email address, name and picture from the sign-in provider, sign-in identifier, language, units and time of the last login.",
                         "Family: name, timezone, linked guardians and invitations.",
                         "Sign-in: session and one-time tokens, stored only as hashes.",
-                        "Subscription: plan, status, renewal date and the identifiers of the customer, subscription and product at Paddle. Payment details stay with Paddle.",
+                        "Subscription: plan, status, renewal date and the identifiers of the customer, subscription and product at Stripe. Payment details stay with Stripe.",
                         "AI assistants you connect: their name, granted access and hashed tokens.",
                         "Support messages you send by email or in the support chat."
                     ]
@@ -169,7 +169,7 @@ export default {
                         "Cloudflare: hosting, database, downloads, email delivery, protection against attacks, and the country of your IP address. The servers are hosted in the European Union.",
                         "Google: Firebase Cloud Messaging wakes a child device so that it syncs, with only a short hint in the message. Google Maps Platform can turn coordinates into an address. Google Fonts delivers the fonts of the website and receives your IP address.",
                         "OpenRouter: AI advice, only if you turn it on. OpenRouter and the model provider it routes to receive the child's age, your family's timezone, each device's name, platform, protection status and missing permissions, rules, apps, usage and recent timeline events, but not the child's name or location.",
-                        "Paddle.com: sale and payment of subscriptions, as Merchant of Record and as an independent controller for the purchase. Your email address, name and the family identifier are passed on when you start a checkout."
+                        "Stripe: sale and payment of subscriptions through Managed Payments, as Merchant of Record and as an independent controller for the purchase. Your email address, name and the family identifier are passed on when you start a checkout."
                     ],
                     "Other services receive data only when you use the feature that depends on them:",
                     [
@@ -192,7 +192,7 @@ export default {
                         "Notifications: 60 days after being read, 180 days if unread.",
                         "Requests for more time: one day after they expire. Bonus records: 40 days. Device commands: 7 days.",
                         "Sessions: 30 days. Invitations: 7 days.",
-                        "Payment event identifiers: 90 days. Invoices are kept by Paddle as required by law.",
+                        "Payment event identifiers: 90 days. Invoices are kept by Stripe as required by law.",
                         "Audit log of staff actions and server logs: as long as needed for security and accountability."
                     ],
                     "Deleting a child or device removes its data. To delete your account and family, write to {email}."
@@ -201,7 +201,7 @@ export default {
             {
                 title: "8. Cookies and storage",
                 blocks: [
-                    'We set only necessary cookies: "saidatela_session" keeps you signed in (30 days) and "sdt_locale" remembers your language (one year). The Paddle checkout, the support chat and the map may store technically necessary data when you use them. Child apps store the device token and the latest rules on the device so that they also work offline.'
+                    'We set only necessary cookies: "saidatela_session" keeps you signed in (30 days) and "sdt_locale" remembers your language (one year). The Stripe checkout, the support chat and the map may store technically necessary data when you use them. Child apps store the device token and the latest rules on the device so that they also work offline.'
                 ]
             },
             {

@@ -403,7 +403,7 @@ const dashboard: Messages["dashboard"] = {
     family: {
         title: "Família e plano",
         eyebrow: "Família",
-        checkoutSuccess: "Obrigado! Sua assinatura está sendo ativada; o plano é atualizado assim que a Paddle confirmar o pagamento.",
+        checkoutSuccess: "Obrigado! Sua assinatura está sendo ativada; o plano é atualizado assim que a Stripe confirmar o pagamento.",
         settings: "Configurações",
         familyName: "Nome da família",
         timezone: "Fuso horário",
@@ -425,6 +425,9 @@ const dashboard: Messages["dashboard"] = {
             active: "Ativa",
             trialing: "Em período de teste",
             past_due: "Pagamento atrasado",
+            unpaid: "Não paga",
+            incomplete: "Pagamento pendente",
+            incomplete_expired: "Pagamento não concluído",
             paused: "Pausada",
             scheduled_cancel: "Rebaixamento agendado",
             canceled: "Cancelada"

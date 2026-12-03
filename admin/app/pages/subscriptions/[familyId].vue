@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Subscription of one family: stored state next to the live Paddle subscription, billing actions and the
+ * Subscription of one family: stored state next to the live Stripe subscription, billing actions and the
  * complimentary promo editor. Every mutation answers the refreshed SubscriptionDetail.
  */
 import {ArrowLeft, ArrowRight, Ban, CalendarClock, RefreshCw, RotateCcw, TriangleAlert} from "lucide-vue-next"
@@ -24,7 +24,7 @@ async function mutate(key: string, path: string, success: string, options: {meth
     return !!result
 }
 
-const sync = () => mutate("sync", "/sync", "Synced from Paddle.")
+const sync = () => mutate("sync", "/sync", "Synced from Stripe.")
 async function cancel() {
     const end = subscription.value?.periodEnd
     const ok = await confirm({
@@ -91,9 +91,9 @@ const money = (cents?: number, currency?: string) => (cents == null ? "—" : fo
         </div>
 
         <NoticeBar :notice="notice" />
-        <p v-if="!data.billingConfigured" class="notice warning"><TriangleAlert :size="18" aria-hidden="true" /><span>Paddle billing is not configured, so live data and billing actions are unavailable.</span></p>
-        <p v-if="data.paddleError" class="notice warning">
-            <TriangleAlert :size="18" aria-hidden="true" /><span>Paddle could not be reached: {{ data.paddleError }}. The stored state is shown.</span>
+        <p v-if="!data.billingConfigured" class="notice warning"><TriangleAlert :size="18" aria-hidden="true" /><span>Stripe billing is not configured, so live data and billing actions are unavailable.</span></p>
+        <p v-if="data.stripeError" class="notice warning">
+            <TriangleAlert :size="18" aria-hidden="true" /><span>Stripe could not be reached: {{ data.stripeError }}. The stored state is shown.</span>
         </p>
 
         <div class="grid two">
@@ -124,39 +124,39 @@ const money = (cents?: number, currency?: string) => (cents == null ? "—" : fo
                 </dl>
             </section>
 
-            <section class="card" aria-labelledby="paddle-title">
+            <section class="card" aria-labelledby="stripe-title">
                 <div class="card-heading">
-                    <h2 id="paddle-title">Live in Paddle</h2>
+                    <h2 id="stripe-title">Live in Stripe</h2>
                 </div>
-                <dl v-if="data.paddle" class="details">
+                <dl v-if="data.stripe" class="details">
                     <dt>Status</dt>
-                    <dd><StatusBadge :status="data.paddle.status" /></dd>
+                    <dd><StatusBadge :status="data.stripe.status" /></dd>
                     <dt>Product</dt>
                     <dd>
-                        {{ data.paddle.productName || "—" }}<span v-if="data.paddle.productId" class="mono secondary">{{ data.paddle.productId }}</span>
+                        {{ data.stripe.productName || "—" }}<span v-if="data.stripe.productId" class="mono secondary">{{ data.stripe.productId }}</span>
                     </dd>
                     <dt>Amount</dt>
-                    <dd class="num">{{ money(data.paddle.amountCents, data.paddle.currency) }}</dd>
+                    <dd class="num">{{ money(data.stripe.amountCents, data.stripe.currency) }}</dd>
                     <dt>Current period</dt>
-                    <dd><DateLabel :value="data.paddle.currentPeriodStart" date-only /> → <DateLabel :value="data.paddle.currentPeriodEnd" date-only /></dd>
+                    <dd><DateLabel :value="data.stripe.currentPeriodStart" date-only /> → <DateLabel :value="data.stripe.currentPeriodEnd" date-only /></dd>
                     <dt>Canceled</dt>
-                    <dd><DateLabel :value="data.paddle.canceledAt" /></dd>
+                    <dd><DateLabel :value="data.stripe.canceledAt" /></dd>
                     <dt>Created</dt>
-                    <dd><DateLabel :value="data.paddle.createdAt" /></dd>
+                    <dd><DateLabel :value="data.stripe.createdAt" /></dd>
                     <dt>Id</dt>
-                    <dd class="mono">{{ data.paddle.id }}</dd>
+                    <dd class="mono">{{ data.stripe.id }}</dd>
                 </dl>
-                <p v-else class="muted small">{{ !data.billingConfigured ? "Billing is not configured." : data.paddleError ? "Unavailable right now." : "This family has no Paddle subscription." }}</p>
+                <p v-else class="muted small">{{ !data.billingConfigured ? "Billing is not configured." : data.stripeError ? "Unavailable right now." : "This family has no Stripe subscription." }}</p>
             </section>
         </div>
 
         <div class="grid two lower">
             <section class="card" aria-labelledby="billing-title">
                 <div class="card-heading"><h2 id="billing-title">Billing actions</h2></div>
-                <p class="muted small">Changes are applied in Paddle and recorded in the audit log.</p>
+                <p class="muted small">Changes are applied in Stripe and recorded in the audit log.</p>
                 <div class="action-list">
                     <button type="button" class="button" :disabled="!!busy || !data.billingConfigured || !subscription.subscriptionId" @click="sync">
-                        <RefreshCw :size="16" aria-hidden="true" />{{ busy === "sync" ? "Syncing…" : "Sync from Paddle" }}
+                        <RefreshCw :size="16" aria-hidden="true" />{{ busy === "sync" ? "Syncing…" : "Sync from Stripe" }}
                     </button>
                     <button v-if="subscription.canCancel" type="button" class="button danger" :disabled="!!busy || !data.billingConfigured" @click="cancel">
                         <Ban :size="16" aria-hidden="true" />{{ busy === "cancel" ? "Cancelling…" : "Cancel at period end" }}

@@ -197,24 +197,30 @@ export async function getFamily(id: string): Promise<Doc<FamilyDocument> | null>
     return row ? familyFromRow(row) : null
 }
 
-export async function findFamilyByPaddleCustomer(customerId: string): Promise<Doc<FamilyDocument> | null> {
-    const row = await one<FamilyRow>(`SELECT * FROM families WHERE paddle_customer_id = ?`, [customerId])
+export async function findFamilyByStripeCustomer(customerId: string): Promise<Doc<FamilyDocument> | null> {
+    const row = await one<FamilyRow>(`SELECT * FROM families WHERE stripe_customer_id = ?`, [customerId])
     return row ? familyFromRow(row) : null
+}
+
+// Store the family's first Stripe customer and return the one that is stored.
+export async function claimStripeCustomer(familyId: string, customerId: string, now: Date): Promise<string> {
+    await execute(`UPDATE families SET stripe_customer_id = ?, updated_at = ? WHERE id = ? AND stripe_customer_id IS NULL`, [customerId, iso(now), familyId])
+    return (await getFamily(familyId))?.stripeCustomerId ?? customerId
 }
 
 export async function insertFamily(family: Doc<FamilyDocument>): Promise<void> {
     await execute(
-        `INSERT INTO families (id, name, owner_user_id, timezone, plan, paddle_customer_id, paddle_subscription_id, paddle_subscription_status, paddle_product_id, plan_period_end, promo_ends_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO families (id, name, owner_user_id, timezone, plan, stripe_customer_id, stripe_subscription_id, stripe_subscription_status, stripe_product_id, plan_period_end, promo_ends_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
             family._id,
             family.name,
             family.ownerUserId,
             family.timezone,
             family.plan,
-            family.paddleCustomerId ?? null,
-            family.paddleSubscriptionId ?? null,
-            family.paddleSubscriptionStatus ?? null,
-            family.paddleProductId ?? null,
+            family.stripeCustomerId ?? null,
+            family.stripeSubscriptionId ?? null,
+            family.stripeSubscriptionStatus ?? null,
+            family.stripeProductId ?? null,
             family.planPeriodEnd ? iso(family.planPeriodEnd) : null,
             family.promoEndsAt ? iso(family.promoEndsAt) : null,
             iso(family.createdAt),
@@ -227,19 +233,19 @@ export interface FamilyPatch {
     name?: string
     timezone?: string
     plan?: PlanId
-    paddleCustomerId?: string | null
-    paddleSubscriptionId?: string | null
-    paddleSubscriptionStatus?: string | null
-    paddleProductId?: string | null
-    paddleSubscriptionUpdatedAt?: string | null
+    stripeCustomerId?: string | null
+    stripeSubscriptionId?: string | null
+    stripeSubscriptionStatus?: string | null
+    stripeProductId?: string | null
+    stripeSubscriptionReadAt?: string | null
     planPeriodEnd?: Date | null
     updatedAt?: Date
 }
 
-// `ifSubscription` makes the write conditional on the family still having that version of the Paddle
+// `ifSubscription` makes the write conditional on the family still having that version of the Stripe
 // subscription (nulls for none), so a writer working from an outdated copy cannot overwrite a newer one.
 // Returns whether the family was updated.
-export async function updateFamily(id: string, patch: FamilyPatch, ifSubscription?: {id: string | null; updatedAt: string | null}): Promise<boolean> {
+export async function updateFamily(id: string, patch: FamilyPatch, ifSubscription?: {id: string | null; readAt: string | null}): Promise<boolean> {
     const columns: string[] = []
     const params: SqlValue[] = []
     const add = (column: string, value: SqlValue | undefined) => {
@@ -252,11 +258,11 @@ export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptio
     add("name", patch.name)
     add("timezone", patch.timezone)
     add("plan", patch.plan)
-    add("paddle_customer_id", patch.paddleCustomerId)
-    add("paddle_subscription_id", patch.paddleSubscriptionId)
-    add("paddle_subscription_status", patch.paddleSubscriptionStatus)
-    add("paddle_product_id", patch.paddleProductId)
-    add("paddle_subscription_updated_at", patch.paddleSubscriptionUpdatedAt)
+    add("stripe_customer_id", patch.stripeCustomerId)
+    add("stripe_subscription_id", patch.stripeSubscriptionId)
+    add("stripe_subscription_status", patch.stripeSubscriptionStatus)
+    add("stripe_product_id", patch.stripeProductId)
+    add("stripe_subscription_read_at", patch.stripeSubscriptionReadAt)
     if (patch.planPeriodEnd !== undefined) {
         add("plan_period_end", patch.planPeriodEnd ? iso(patch.planPeriodEnd) : null)
     }
@@ -269,8 +275,8 @@ export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptio
     params.push(id)
     let where = "id = ?"
     if (ifSubscription) {
-        where += " AND paddle_subscription_id IS ? AND paddle_subscription_updated_at IS ?"
-        params.push(ifSubscription.id, ifSubscription.updatedAt)
+        where += " AND stripe_subscription_id IS ? AND stripe_subscription_read_at IS ?"
+        params.push(ifSubscription.id, ifSubscription.readAt)
     }
     return (await execute(`UPDATE families SET ${columns.join(", ")} WHERE ${where}`, params)) > 0
 }
@@ -689,7 +695,7 @@ export async function clearSchedulesIfUnentitled(familyId: string, plans: readon
     const checks = ["id = ?"]
     const params = [iso(now), familyId, familyId]
     if (plans.length && statuses.length) {
-        checks.push(`(paddle_subscription_status IS NULL OR paddle_subscription_status NOT IN (${placeholders(statuses)}) OR plan NOT IN (${placeholders(plans)}))`)
+        checks.push(`(stripe_subscription_status IS NULL OR stripe_subscription_status NOT IN (${placeholders(statuses)}) OR plan NOT IN (${placeholders(plans)}))`)
         params.push(...statuses, ...plans)
     }
     if (promoGrantsSchedules || claim) {
@@ -1158,9 +1164,8 @@ export async function insertWebhookEvent(eventId: string, processedAt: Date): Pr
     await execute(`INSERT INTO webhook_events (id, event_id, processed_at) VALUES (?, ?, ?)`, [createId(), eventId, iso(processedAt)])
 }
 
-// Forget a webhook event whose processing failed, so Paddle's redelivery is processed again.
-export async function deleteWebhookEvent(eventId: string): Promise<void> {
-    await execute(`DELETE FROM webhook_events WHERE event_id = ?`, [eventId])
+export async function hasWebhookEvent(eventId: string): Promise<boolean> {
+    return Boolean(await one<IdRow>(`SELECT id FROM webhook_events WHERE event_id = ?`, [eventId]))
 }
 
 // ---- AI recommendations ----

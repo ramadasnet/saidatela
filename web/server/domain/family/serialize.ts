@@ -21,7 +21,7 @@ export async function serializeFamily(family: Doc<FamilyDocument>): Promise<Fami
         plan,
         paidPlan: paid,
         limits,
-        subscriptionStatus: family.paddleSubscriptionStatus,
+        subscriptionStatus: family.stripeSubscriptionStatus,
         planPeriodEnd: family.planPeriodEnd?.toISOString(),
         promoEndsAt: plan !== paid && family.promoEndsAt ? family.promoEndsAt.toISOString() : undefined,
         aiAdvice: {enabled: isAiAdviceActive(family), weekday, time},

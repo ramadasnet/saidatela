@@ -23,14 +23,13 @@ describe("parseSettings", () => {
         expect(settings.admin.url).toBe("https://admin.saidatela.com")
         expect(settings.database.sqlite.path).toBe("")
         expect(settings.security).toEqual({checkOrigin: true, sessionSecret: ""})
-        expect(settings.paddle.environment).toBe("production")
+        expect(settings.stripe).toEqual({secretKey: "", webhookSecret: ""})
         expect(settings.logging).toEqual({json: true, level: "info", timestamp: false})
     })
 
-    test("the development file opts into local SQLite and sandbox billing", () => {
+    test("the development file opts into local SQLite", () => {
         const dev = loadJson("settings.development.json")
         expect(dev.database).toEqual({sqlite: {path: "data/saidatela.sqlite"}})
-        expect(dev.paddle).toEqual({environment: "sandbox"})
         expect(dev.logging).toEqual({json: false, level: "debug", timestamp: true})
     })
 

@@ -402,7 +402,7 @@ const dashboard: Messages["dashboard"] = {
     family: {
         title: "Familie & Tarif",
         eyebrow: "Familie",
-        checkoutSuccess: "Danke! Dein Abo wird aktiviert; der Tarif ändert sich, sobald Paddle die Zahlung bestätigt.",
+        checkoutSuccess: "Danke! Dein Abo wird aktiviert; der Tarif ändert sich, sobald Stripe die Zahlung bestätigt.",
         settings: "Einstellungen",
         familyName: "Familienname",
         timezone: "Zeitzone",
@@ -424,6 +424,9 @@ const dashboard: Messages["dashboard"] = {
             active: "Aktiv",
             trialing: "Im Testzeitraum",
             past_due: "Zahlung überfällig",
+            unpaid: "Unbezahlt",
+            incomplete: "Zahlung ausstehend",
+            incomplete_expired: "Zahlung nicht abgeschlossen",
             paused: "Pausiert",
             scheduled_cancel: "Herabstufung geplant",
             canceled: "Gekündigt"

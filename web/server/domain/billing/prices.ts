@@ -1,16 +1,16 @@
-// Live plan prices loaded from the Paddle products at startup (see refreshPlanPrices). The
+// Live plan prices loaded from the Stripe products at startup (see refreshPlanPrices). The
 // priceEur values in settings stay the fallback for products that could not be fetched or are
 // not priced in EUR. Kept free of imports from the rest of billing so entitlement can read it.
 import type {PlanId} from "~~/shared/types/domain"
 
 const prices = new Map<PlanId, number>()
 
-// The plan's yearly price in EUR: the live Paddle price when loaded, otherwise `fallback`.
+// The plan's yearly price in EUR: the live Stripe price when loaded, otherwise `fallback`.
 export function planPriceEur(plan: PlanId, fallback: number): number {
     return prices.get(plan) ?? fallback
 }
 
-// Record a live price (Paddle cents already converted to EUR).
+// Record a live price (Stripe cents already converted to EUR).
 export function setPlanPriceEur(plan: PlanId, priceEur: number): void {
     prices.set(plan, priceEur)
 }

@@ -1,11 +1,11 @@
-// Family subscriptions for admins: stored Paddle state, the live Paddle subscription, and support actions that reuse the
+// Family subscriptions for admins: stored Stripe state, the live Stripe subscription, and support actions that reuse the
 // web app's billing flows (sync, scheduled cancellation, reactivation) plus the per-family complimentary promo.
 import {createError, getQuery, readValidatedBody, type H3Event} from "h3"
 import {z} from "zod"
 import {familyFromRow, iso, type FamilyRow} from "../../../web/server/data/rows"
 import {execute, one, query, type SqlValue} from "../../../web/server/data/sql"
 import {getFamily, getUser, listActiveDevicesByFamily} from "../../../web/server/data/records"
-import {applySubscription, getPaddle, reactivateSubscription, scheduleDowngrade, subscriptionStatus} from "../../../web/server/domain/billing/paddle"
+import {applySubscription, getStripe, planItem, reactivateSubscription, scheduleDowngrade, subscriptionStatus} from "../../../web/server/domain/billing/stripe"
 import {enqueueCommand} from "../../../web/server/domain/devices/commands"
 import {activeSubscriptionStatuses, effectivePlan} from "../../../web/server/domain/family/entitlement"
 import {expirePromo} from "../../../web/server/domain/jobs/promo-expiry"
@@ -13,11 +13,11 @@ import {addNotification} from "../../../web/server/domain/notifications/notify"
 import logger from "../../../web/server/utils/logger"
 import {getSettings, isBillingConfigured} from "../../../web/server/utils/settings"
 import type {Doc, FamilyDocument} from "~~/shared/types/domain"
-import type {PaddleSubscriptionView, PlanId, SubscriptionDetail, SubscriptionList} from "../../shared/contracts"
+import type {StripeSubscriptionView, PlanId, SubscriptionDetail, SubscriptionList} from "../../shared/contracts"
 import {effectivePlanSql, subscriptionSummary} from "./family"
 import {audited, likeEscape, pageQuery, pageSize, textQuery} from "./store"
 
-const endedStatuses = ["canceled", "paused"]
+const endedStatuses = ["canceled", "incomplete_expired", "unpaid", "paused"]
 const inList = (values: readonly string[]) => values.map(() => "?").join(", ")
 const maxPromoYears = 5
 
@@ -35,23 +35,23 @@ export async function listSubscriptions(event: H3Event): Promise<SubscriptionLis
     const where: string[] = []
     const values: SqlValue[] = []
     if (search) {
-        where.push(`(f.id = ? OR f.paddle_customer_id = ? OR f.paddle_subscription_id = ? OR lower(o.email) LIKE ? ESCAPE '\\')`)
+        where.push(`(f.id = ? OR f.stripe_customer_id = ? OR f.stripe_subscription_id = ? OR lower(o.email) LIKE ? ESCAPE '\\')`)
         values.push(search.toLowerCase(), search, search, `%${likeEscape(search.toLowerCase())}%`)
     }
     if (status === "paying") {
-        where.push(`f.paddle_subscription_status IN (${inList(activeSubscriptionStatuses)})`)
+        where.push(`f.stripe_subscription_status IN (${inList(activeSubscriptionStatuses)})`)
         values.push(...activeSubscriptionStatuses)
     } else if (status === "scheduled_cancel" || status === "past_due") {
-        where.push(`f.paddle_subscription_status = ?`)
+        where.push(`f.stripe_subscription_status = ?`)
         values.push(status)
     } else if (status === "ended") {
-        where.push(`f.paddle_subscription_status IN (${inList(endedStatuses)})`)
+        where.push(`f.stripe_subscription_status IN (${inList(endedStatuses)})`)
         values.push(...endedStatuses)
     } else if (status === "promo") {
         where.push(`f.promo_ends_at > ?`)
         values.push(iso(now))
     } else if (status === "none") {
-        where.push(`f.paddle_subscription_id IS NULL`)
+        where.push(`f.stripe_subscription_id IS NULL`)
     }
     if (typeof plan === "string" && ["free", "plus", "max"].includes(plan)) {
         const expression = effectivePlanSql("f", now)
@@ -80,19 +80,30 @@ async function loadFamily(id: string): Promise<Doc<FamilyDocument>> {
     return family
 }
 
-// Live subscription from Paddle, mapped to the fields admins compare with the stored state.
-async function fetchPaddleSubscription(id: string) {
-    const subscription = await getPaddle().subscriptions.get(id)
-    const item = subscription.items[0]
-    const view: PaddleSubscriptionView = {
+// Live subscription from Stripe, mapped to the fields admins compare with the stored state, with the time the read started.
+async function fetchStripeSubscription(id: string) {
+    const readAt = new Date().toISOString()
+    const subscription = await getStripe().subscriptions.retrieve(id, {expand: ["items.data.price.product"]})
+    const item = planItem(subscription) ?? subscription.items.data[0]
+    const product = item?.price.product ?? ""
+    const time = (seconds: number) => new Date(seconds * 1000).toISOString()
+    const view: StripeSubscriptionView = {
         id: subscription.id,
         status: subscriptionStatus(subscription),
-        ...(item ? {productId: item.product.id, productName: item.product.name, amountCents: Number(item.price.unitPrice.amount), currency: item.price.unitPrice.currencyCode} : {}),
-        ...(subscription.currentBillingPeriod ? {currentPeriodStart: subscription.currentBillingPeriod.startsAt, currentPeriodEnd: subscription.currentBillingPeriod.endsAt} : {}),
-        ...(subscription.canceledAt ? {canceledAt: subscription.canceledAt} : {}),
-        createdAt: subscription.createdAt
+        ...(item
+            ? {
+                  productId: typeof product === "string" ? product : product.id,
+                  ...(typeof product === "object" && "name" in product ? {productName: product.name} : {}),
+                  ...(item.price.unit_amount === null ? {} : {amountCents: item.price.unit_amount}),
+                  currency: item.price.currency.toUpperCase(),
+                  currentPeriodStart: time(item.current_period_start),
+                  currentPeriodEnd: time(item.current_period_end)
+              }
+            : {}),
+        ...(subscription.canceled_at ? {canceledAt: time(subscription.canceled_at)} : {}),
+        createdAt: time(subscription.created)
     }
-    return {subscription, view}
+    return {subscription, view, readAt}
 }
 
 /** Stored and live state of one family subscription. */
@@ -100,36 +111,36 @@ export async function getSubscriptionDetail(familyId: string): Promise<Subscript
     const family = await loadFamily(familyId)
     const owner = await getUser(family.ownerUserId)
     const billingConfigured = isBillingConfigured()
-    let paddle: PaddleSubscriptionView | null = null
-    let paddleError: string | undefined
-    if (billingConfigured && family.paddleSubscriptionId) {
+    let stripe: StripeSubscriptionView | null = null
+    let stripeError: string | undefined
+    if (billingConfigured && family.stripeSubscriptionId) {
         try {
-            paddle = (await fetchPaddleSubscription(family.paddleSubscriptionId)).view
+            stripe = (await fetchStripeSubscription(family.stripeSubscriptionId)).view
         } catch (error) {
-            logger.warn("Admin.subscription", `Family ${family._id}`, "Paddle subscription could not be loaded", error)
-            paddleError = "Paddle could not be reached or does not know this subscription"
+            logger.warn("Admin.subscription", `Family ${family._id}`, "Stripe subscription could not be loaded", error)
+            stripeError = "Stripe could not be reached or does not know this subscription"
         }
     }
-    return {subscription: subscriptionSummary(family, owner), paddle, ...(paddleError ? {paddleError} : {}), billingConfigured, promoPlan: getSettings().promo.plan}
+    return {subscription: subscriptionSummary(family, owner), stripe, ...(stripeError ? {stripeError} : {}), billingConfigured, promoPlan: getSettings().promo.plan}
 }
 
 function requireSubscription(family: Doc<FamilyDocument>): string {
     if (!isBillingConfigured()) {
-        throw createError({statusCode: 503, statusMessage: "Paddle billing is not configured"})
+        throw createError({statusCode: 503, statusMessage: "Stripe billing is not configured"})
     }
-    if (!family.paddleSubscriptionId) {
-        throw createError({statusCode: 409, statusMessage: "This family has no Paddle subscription"})
+    if (!family.stripeSubscriptionId) {
+        throw createError({statusCode: 409, statusMessage: "This family has no Stripe subscription"})
     }
-    return family.paddleSubscriptionId
+    return family.stripeSubscriptionId
 }
 
-/** Apply the live Paddle subscription to the family, like a webhook would (repairs missed webhooks). */
+/** Apply the live Stripe subscription to the family, like a webhook would (repairs missed webhooks). */
 export async function syncSubscription(event: H3Event, familyId: string): Promise<SubscriptionDetail> {
     const family = await loadFamily(familyId)
     const subscriptionId = requireSubscription(family)
     await audited(event, "subscription.sync", family._id, {subscriptionId}, async () => {
-        const {subscription} = await fetchPaddleSubscription(subscriptionId)
-        await applySubscription(subscription, family._id)
+        const {subscription, readAt} = await fetchStripeSubscription(subscriptionId)
+        await applySubscription(subscription, readAt, family._id)
     })
     return getSubscriptionDetail(familyId)
 }

@@ -29,7 +29,7 @@ interface GroupDefinition {
 }
 
 const planFields = (plan: "free" | "plus" | "max"): FieldDefinition[] => [
-    {key: `plans.${plan}.priceEur`, label: "Yearly price (EUR)", type: "number", hint: plan === "free" ? undefined : "Fallback only: the live Paddle price wins once loaded"},
+    {key: `plans.${plan}.priceEur`, label: "Yearly price (EUR)", type: "number", hint: plan === "free" ? undefined : "Fallback only: the live Stripe price wins once loaded"},
     {key: `plans.${plan}.parents`, label: "Guardians", type: "number"},
     {key: `plans.${plan}.children`, label: "Children", type: "number"},
     {key: `plans.${plan}.devicesPerChild`, label: "Devices per child", type: "number"},
@@ -41,8 +41,8 @@ const planFields = (plan: "free" | "plus" | "max"): FieldDefinition[] => [
     ...(plan === "free"
         ? []
         : [
-              {key: `plans.${plan}.paddle.productId`, label: "Paddle product ID", hint: "pro_..."},
-              {key: `plans.${plan}.paddle.priceId`, label: "Paddle yearly price ID", hint: "pri_..."}
+              {key: `plans.${plan}.stripe.productId`, label: "Stripe product ID", hint: "prod_..."},
+              {key: `plans.${plan}.stripe.priceId`, label: "Stripe yearly price ID", hint: "price_..."}
           ])
 ]
 
@@ -52,21 +52,19 @@ const groups: GroupDefinition[] = [
     {
         id: "billing",
         label: "Billing",
-        description: "Paddle (merchant of record) credentials.",
+        description: "Stripe Managed Payments (merchant of record) credentials. The secret key decides between test and live mode.",
         fields: [
-            {key: "paddle.apiKey", label: "API key", secret: true},
-            {key: "paddle.clientToken", label: "Client-side token"},
-            {key: "paddle.webhookSecret", label: "Webhook signing secret", secret: true},
-            {key: "paddle.environment", label: "Environment", type: "select", options: ["sandbox", "production"]}
+            {key: "stripe.secretKey", label: "Secret key", secret: true, hint: "sk_live_... or sk_test_..."},
+            {key: "stripe.webhookSecret", label: "Webhook signing secret", secret: true, hint: "whsec_..."}
         ]
     },
     {id: "plan-free", label: "Free plan", description: "Limits of the Free plan.", fields: planFields("free")},
-    {id: "plan-plus", label: "Plus plan", description: "Limits, fallback price and Paddle product of the Plus plan.", fields: planFields("plus")},
-    {id: "plan-max", label: "Max plan", description: "Limits, fallback price and Paddle product of the Max plan.", fields: planFields("max")},
+    {id: "plan-plus", label: "Plus plan", description: "Limits, fallback price and Stripe product of the Plus plan.", fields: planFields("plus")},
+    {id: "plan-max", label: "Max plan", description: "Limits, fallback price and Stripe product of the Max plan.", fields: planFields("max")},
     {
         id: "promo",
         label: "Promotion",
-        description: "Plan given for free to families that sign up while Paddle billing is not configured.",
+        description: "Plan given for free to families that sign up while Stripe billing is not configured.",
         fields: [
             {key: "promo.plan", label: "Promo plan", type: "select", options: ["plus", "max"]},
             {key: "promo.endsAt", label: "Promo ends at", type: "datetime", hint: "ISO instant with offset, e.g. 2027-01-31T23:59:59+01:00. Empty disables the signup promo"}

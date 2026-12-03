@@ -4,7 +4,7 @@ import type {LegalTexts} from "."
 export default {
     terms: {
         title: "Allgemeine Geschäftsbedingungen",
-        updated: "2026-12-01",
+        updated: "2026-12-02",
         intro: "Diese Bedingungen regeln die Nutzung von {app} unter {url}, einschließlich des Eltern-Dashboards, der Kinder-Apps für Android, iOS, Windows und macOS und der Schnittstellen für KI-Assistenten (zusammen der „Dienst“). Anbieter ist {name}, {street}, {city}, Deutschland („wir“, „uns“). Mit dem Anlegen eines Kontos oder dem Koppeln eines Geräts stimmst du diesen Bedingungen zu. Wenn du nicht einverstanden bist, nutze den Dienst bitte nicht.",
         sections: [
             {
@@ -57,18 +57,18 @@ export default {
             {
                 title: "7. Abos und Zahlung",
                 blocks: [
-                    "Unser Bestellprozess wird von unserem Online-Wiederverkäufer Paddle.com durchgeführt. Paddle.com ist Merchant of Record (Vertragspartner des Kaufs) für alle unsere Bestellungen. Paddle übernimmt den Kundendienst zu Zahlungen und bearbeitet Rückgaben. Für den Kauf gelten zusätzlich die Käuferbedingungen von Paddle, die beim Bezahlen angezeigt werden. Deine vollständigen Karten- oder Bankdaten erhalten und speichern wir nie.",
+                    "Die Abos werden über Stripe Managed Payments verkauft: Stripe ist Merchant of Record für alle unsere Bestellungen, und die Bezahlseite weist den Kauf als über Link, den Bezahldienst von Stripe, verkauft aus. Stripe zieht die Zahlung ein, stellt die Rechnungen aus, kümmert sich um Steuern und Erstattungen und übernimmt den Kundendienst zu Zahlungen. Für den Kauf gelten zusätzlich die Bedingungen, die beim Bezahlen angezeigt werden. Deine vollständigen Karten- oder Bankdaten erhalten und speichern wir nie.",
                     "Bezahltarife werden jährlich im Voraus abgerechnet und verlängern sich um ein weiteres Jahr, bis sie gekündigt werden. Zwingende gesetzliche Kündigungsrechte bleiben unberührt. Der Preis einschließlich der anfallenden Steuern wird vor der Zahlung angezeigt.",
                     "Bei einem Upgrade zahlst du sofort die anteilige Differenz, nachdem wir dir den Betrag angezeigt haben. Beim Wechsel von Max zu Plus gilt die Änderung sofort, und der ungenutzte Wert wird auf der nächsten Rechnung gutgeschrieben.",
-                    "Der Inhaber kann jederzeit auf der Familienseite oder im Kundenportal von Paddle kündigen. Der Tarif bleibt dann bis zum Ende des bezahlten Zeitraums aktiv und verlängert sich nicht.",
+                    "Der Inhaber kann jederzeit auf der Familienseite, im Kundenportal von Stripe oder auf link.com kündigen. Der Tarif bleibt dann bis zum Ende des bezahlten Zeitraums aktiv und verlängert sich nicht.",
                     "Wir können Preise für künftige Abrechnungszeiträume ändern. Wir informieren dich rechtzeitig vor der Verlängerung per E-Mail, damit du vorher kündigen kannst."
                 ]
             },
             {
                 title: "8. Widerrufsrecht und Erstattungen",
                 blocks: [
-                    "Als Verbraucher in der Europäischen Union, im Europäischen Wirtschaftsraum oder im Vereinigten Königreich kannst du einen Kauf in der Regel innerhalb von 14 Tagen ohne Angabe von Gründen widerrufen. Da Paddle der Verkäufer ist, stehen die Einzelheiten, die Ausnahmen und das Widerrufsformular in den Käuferbedingungen von Paddle. Du kannst den Widerruf an Paddle senden oder an {email}, dann leiten wir ihn weiter.",
-                    "Darüber hinaus werden Zahlungen für einen bereits begonnenen Zeitraum in der Regel nicht erstattet. Schreib uns aber, wenn etwas schiefgelaufen ist, und wir sehen uns deinen Fall an. Erstattungen zahlt Paddle über die ursprüngliche Zahlungsmethode aus. Deine gesetzlichen Rechte, etwa bei Mängeln des Dienstes, bleiben unberührt."
+                    "Als Verbraucher in der Europäischen Union, im Europäischen Wirtschaftsraum oder im Vereinigten Königreich kannst du einen Kauf in der Regel innerhalb von 14 Tagen ohne Angabe von Gründen widerrufen. Da Stripe Merchant of Record ist, stehen die Einzelheiten und die Ausnahmen in den Bedingungen, die beim Bezahlen angezeigt werden. Du kannst den Widerruf über link.com erklären oder an {email} senden, dann leiten wir ihn weiter.",
+                    "Darüber hinaus werden Zahlungen für einen bereits begonnenen Zeitraum in der Regel nicht erstattet. Schreib uns aber, wenn etwas schiefgelaufen ist, und wir sehen uns deinen Fall an. Erstattungen zahlt Stripe über die ursprüngliche Zahlungsmethode aus. Deine gesetzlichen Rechte, etwa bei Mängeln des Dienstes, bleiben unberührt."
                 ]
             },
             {
@@ -108,7 +108,7 @@ export default {
     },
     privacy: {
         title: "Datenschutzerklärung",
-        updated: "2026-12-01",
+        updated: "2026-12-02",
         intro: "{app} verarbeitet Informationen über Familien und Kinder. Deshalb erheben wir nur, was die Funktionen brauchen. Wir zeigen keine Werbung, verkaufen keine Daten und verwenden keine Analyse- oder Tracking-Cookies. Diese Erklärung beschreibt, was wir verarbeiten, wenn du {url}, das Eltern-Dashboard und die Kinder-Apps nutzt.",
         sections: [
             {
@@ -122,7 +122,7 @@ export default {
                         "Konto: E-Mail-Adresse, Name und Bild vom Anmeldedienst, Anmeldekennung, Sprache, Einheiten und Zeitpunkt der letzten Anmeldung.",
                         "Familie: Name, Zeitzone, verbundene Sorgeberechtigte und Einladungen.",
                         "Anmeldung: Sitzungs- und Einmal-Token, gespeichert nur als Hash.",
-                        "Abo: Tarif, Status, Verlängerungsdatum und die Kennungen von Kunde, Abo und Produkt bei Paddle. Zahlungsdaten bleiben bei Paddle.",
+                        "Abo: Tarif, Status, Verlängerungsdatum und die Kennungen von Kunde, Abo und Produkt bei Stripe. Zahlungsdaten bleiben bei Stripe.",
                         "Verbundene KI-Assistenten: Name, erteilter Zugriff und gehashte Token.",
                         "Support-Nachrichten, die du per E-Mail oder im Support-Chat sendest."
                     ]
@@ -169,7 +169,7 @@ export default {
                         "Cloudflare: Hosting, Datenbank, Downloads, E-Mail-Versand, Schutz vor Angriffen und das Land deiner IP-Adresse. Die Server stehen in der Europäischen Union.",
                         "Google: Firebase Cloud Messaging weckt ein Kindergerät zum Abgleich, die Nachricht enthält nur einen kurzen Hinweis. Google Maps Platform kann Koordinaten in eine Adresse umwandeln. Google Fonts liefert die Schriften der Website und erhält dabei deine IP-Adresse.",
                         "OpenRouter: KI-Empfehlungen, nur wenn du sie einschaltest. OpenRouter und der von dort genutzte Modellanbieter erhalten Alter des Kindes, Zeitzone der Familie, je Gerät Name, Plattform, Schutzstatus und fehlende Berechtigungen, Regeln, Apps, Nutzung und letzte Ereignisse, aber weder Namen noch Standort des Kindes.",
-                        "Paddle.com: Verkauf und Zahlung der Abos, als Merchant of Record und für den Kauf als eigener Verantwortlicher. Beim Start einer Zahlung werden E-Mail-Adresse, Name und Familienkennung übermittelt."
+                        "Stripe: Verkauf und Zahlung der Abos über Managed Payments, als Merchant of Record und für den Kauf als eigener Verantwortlicher. Beim Start einer Zahlung werden E-Mail-Adresse, Name und Familienkennung übermittelt."
                     ],
                     "Andere Dienste erhalten Daten nur, wenn du die jeweilige Funktion nutzt:",
                     [
@@ -192,7 +192,7 @@ export default {
                         "Benachrichtigungen: 60 Tage nach dem Lesen, ungelesen 180 Tage.",
                         "Anfragen nach mehr Zeit: einen Tag nach Ablauf. Bonus-Einträge: 40 Tage. Gerätebefehle: 7 Tage.",
                         "Sitzungen: 30 Tage. Einladungen: 7 Tage.",
-                        "Kennungen von Zahlungsereignissen: 90 Tage. Rechnungen bewahrt Paddle nach den gesetzlichen Vorgaben auf.",
+                        "Kennungen von Zahlungsereignissen: 90 Tage. Rechnungen bewahrt Stripe nach den gesetzlichen Vorgaben auf.",
                         "Protokoll der Team-Aktionen und Server-Protokolle: solange für Sicherheit und Nachvollziehbarkeit nötig."
                     ],
                     "Beim Löschen eines Kindes oder Geräts werden dessen Daten entfernt. Um Konto und Familie zu löschen, schreib an {email}."
@@ -201,7 +201,7 @@ export default {
             {
                 title: "8. Cookies und Speicher",
                 blocks: [
-                    "Wir setzen nur notwendige Cookies: „saidatela_session“ hält dich angemeldet (30 Tage) und „sdt_locale“ merkt sich deine Sprache (ein Jahr). Die Bezahlseite von Paddle, der Support-Chat und die Karte können technisch notwendige Daten speichern, wenn du sie nutzt. Kinder-Apps speichern das Geräte-Token und die letzten Regeln auf dem Gerät, damit sie auch offline funktionieren."
+                    "Wir setzen nur notwendige Cookies: „saidatela_session“ hält dich angemeldet (30 Tage) und „sdt_locale“ merkt sich deine Sprache (ein Jahr). Die Bezahlseite von Stripe, der Support-Chat und die Karte können technisch notwendige Daten speichern, wenn du sie nutzt. Kinder-Apps speichern das Geräte-Token und die letzten Regeln auf dem Gerät, damit sie auch offline funktionieren."
                 ]
             },
             {

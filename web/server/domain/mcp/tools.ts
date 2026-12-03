@@ -392,7 +392,7 @@ export const mcpTools: McpToolDefinition[] = [
     },
     {
         name: "get_billing_portal_link",
-        description: "Create a Paddle customer portal link to manage or cancel the family subscription. Only the family owner can open it; requires an existing billing account.",
+        description: "Create a Stripe customer portal link to manage or cancel the family subscription. Only the family owner can open it; requires an existing billing account.",
         inputSchema: {...objectSchema, properties: {}},
         annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false}
     }

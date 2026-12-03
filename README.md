@@ -6,7 +6,7 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 
 | Folder                                     | What it is                                                                                                           |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| [`web/`](web/README.md)                    | Nuxt 4 + Bun web app: landing, features, pricing, support, parents dashboard, parent API, device API, Paddle billing |
+| [`web/`](web/README.md)                    | Nuxt 4 + Bun web app: landing, features, pricing, support, parents dashboard, parent API, device API, Stripe billing |
 | [`android/`](android/README.md)            | Kotlin + Jetpack Compose child app (Device Admin, Accessibility Service, local DNS VPN for NextDNS)                  |
 | [`windows/`](windows/README.md)            | Native Windows child app (Windows service, desktop agent and local DNS forwarder for NextDNS)                        |
 | [`ios/`](ios/README.md)                    | Swift + SwiftUI child app built on the Screen Time API (FamilyControls, ManagedSettings, DeviceActivity)             |
@@ -30,7 +30,7 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 - Plus and Max include battery-friendly automatic location updates when the device moves, at most once every five minutes, shown on the timeline.
 - Geocoded street addresses from free on-device geocoding, with Mapbox and Google reverse-geocoding fallback. Location requests shown on a map, and a timeline of app installs, Wi-Fi networks, VPNs, protection pauses, extra time and time bonuses.
 - Guardian codes (time based, like 2FA) from the dashboard to pause protection, verified offline on the device, with mandatory auto reactivation after 10 minutes, 1 hour or 24 hours and a dashboard notification.
-- Plans: Free (1 parent, 1 child, 1 device, no custom schedules or automatic location), Plus (2 parents, 2 children, 2 devices per child, 39 EUR/year), Max (3 parents, 10 children, 10 devices per child, location-based schedules, weekly AI advice, MCP server for AI assistants, 59 EUR/year), billed through Paddle (merchant of record).
+- Plans: Free (1 parent, 1 child, 1 device, no custom schedules or automatic location), Plus (2 parents, 2 children, 2 devices per child, 39 EUR/year), Max (3 parents, 10 children, 10 devices per child, location-based schedules, weekly AI advice, MCP server for AI assistants, 59 EUR/year), billed through Stripe Managed Payments (merchant of record).
 - Support access consent: staff of the admin site only see a family's children, devices and locations while a parent has turned on time-limited support access in the account settings.
 - Available in English, Brazilian Portuguese and German: website, dashboard, emails, notifications and all child apps. See [web/README.md](web/README.md#translations) to add a language.
 

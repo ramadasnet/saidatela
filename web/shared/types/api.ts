@@ -61,8 +61,6 @@ export type CheckoutResponse = {url: string} | {change: {dueNow: number; currenc
 export interface PlansResponse {
     plans: Record<PlanId, PlanLimits>
     billingConfigured: boolean
-    // Public Paddle.js configuration of the checkout page.
-    paddle?: {clientToken: string; environment: "sandbox" | "production"}
     promo: {plan: Exclude<PlanId, "free">; endsAt: string} | null
 }
 

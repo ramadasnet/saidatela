@@ -160,12 +160,12 @@ export interface FamilyDocument {
     ownerUserId: string
     timezone: string
     plan: PlanId
-    paddleCustomerId?: string
-    paddleSubscriptionId?: string
-    paddleSubscriptionStatus?: string
-    paddleProductId?: string
-    // `updatedAt` of the Paddle subscription copy last applied.
-    paddleSubscriptionUpdatedAt?: string
+    stripeCustomerId?: string
+    stripeSubscriptionId?: string
+    stripeSubscriptionStatus?: string
+    stripeProductId?: string
+    // When the Stripe subscription copy last applied was read (Stripe subscriptions carry no update time).
+    stripeSubscriptionReadAt?: string
     planPeriodEnd?: Date
     // Instant until which this family receives the free promo plan, granted on signup while billing is unset.
     promoEndsAt?: Date

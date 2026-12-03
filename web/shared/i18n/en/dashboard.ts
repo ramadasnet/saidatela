@@ -401,7 +401,7 @@ export default {
     family: {
         title: "Family & plan",
         eyebrow: "Family",
-        checkoutSuccess: "Thank you! Your subscription is being activated; the plan updates as soon as Paddle confirms the payment.",
+        checkoutSuccess: "Thank you! Your subscription is being activated; the plan updates as soon as Stripe confirms the payment.",
         settings: "Settings",
         familyName: "Family name",
         timezone: "Timezone",
@@ -423,6 +423,9 @@ export default {
             active: "Active",
             trialing: "In trial",
             past_due: "Payment overdue",
+            unpaid: "Unpaid",
+            incomplete: "Payment pending",
+            incomplete_expired: "Payment not completed",
             paused: "Paused",
             scheduled_cancel: "Downgrade scheduled",
             canceled: "Canceled"

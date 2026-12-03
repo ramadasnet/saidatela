@@ -139,7 +139,7 @@ describe("D1 constraints", () => {
 
     test("only Max can write location schedules, and only entitled mobile devices receive them", async () => {
         const now = new Date()
-        const family = {_id: createId(), name: "Family", ownerUserId: createId(), timezone: "UTC", plan: "max" as const, paddleSubscriptionStatus: "active", createdAt: now, updatedAt: now}
+        const family = {_id: createId(), name: "Family", ownerUserId: createId(), timezone: "UTC", plan: "max" as const, stripeSubscriptionStatus: "active", createdAt: now, updatedAt: now}
         const child = {_id: createId(), familyId: family._id, name: "Ada", color: "#2f5bea", config, createdAt: now, updatedAt: now}
         const user = {_id: family.ownerUserId, email: "guardian@example.com", familyId: family._id, providers: [], createdAt: now, updatedAt: now}
         const device = {
@@ -339,12 +339,12 @@ describe("D1 constraints", () => {
         expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now, true)).toBe(1)
         expect((await getChild(childId))?.config.schedules).toEqual([])
         await updateChild(childId, {config: scheduled, updatedAt: now})
-        await updateFamily(familyId, {plan: "plus", paddleSubscriptionStatus: "active", updatedAt: now})
+        await updateFamily(familyId, {plan: "plus", stripeSubscriptionStatus: "active", updatedAt: now})
         expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now, true)).toBe(0)
         expect((await getChild(childId))?.config.schedules).toHaveLength(1)
-        await updateFamily(familyId, {paddleSubscriptionStatus: "scheduled_cancel", updatedAt: now})
+        await updateFamily(familyId, {stripeSubscriptionStatus: "scheduled_cancel", updatedAt: now})
         expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now, true)).toBe(0)
-        await updateFamily(familyId, {paddleSubscriptionStatus: "canceled", updatedAt: now})
+        await updateFamily(familyId, {stripeSubscriptionStatus: "canceled", updatedAt: now})
         expect(await clearSchedulesIfUnentitled(familyId, plans, statuses, now, true)).toBe(1)
         expect((await getChild(childId))?.config.schedules).toEqual([])
 

@@ -101,13 +101,10 @@
         },
         "session": {"cookie": "saidatela_session", "days": 30}
     },
-    // Paddle (merchant of record): paid plans use plans.<plan>.paddle.productId and plans.<plan>.paddle.priceId.
-    "paddle": {
-        "apiKey": "",
-        // Client-side token used by Paddle.js on the /checkout page (public).
-        "clientToken": "",
-        // "sandbox" or "production".
-        "environment": "production",
+    // Stripe with Managed Payments (merchant of record): paid plans use plans.<plan>.stripe.productId and plans.<plan>.stripe.priceId.
+    // The secret key decides between test and live mode.
+    "stripe": {
+        "secretKey": "",
         "webhookSecret": ""
     },
     "database": {
@@ -176,7 +173,7 @@
             "locationSchedules": false,
             "mcp": false,
             "name": "Free",
-            "paddle": {"priceId": "", "productId": ""},
+            "stripe": {"priceId": "", "productId": ""},
             "parents": 1,
             "priceEur": 0
         },
@@ -184,7 +181,7 @@
             "aiAdvice": true,
             "autoLocation": true,
             "children": 10,
-            "paddle": {"priceId": "", "productId": ""},
+            "stripe": {"priceId": "", "productId": ""},
             "customSchedules": true,
             "devicesPerChild": 10,
             "locationSchedules": true,
@@ -197,7 +194,7 @@
             "aiAdvice": false,
             "autoLocation": true,
             "children": 2,
-            "paddle": {"priceId": "", "productId": ""},
+            "stripe": {"priceId": "", "productId": ""},
             "customSchedules": true,
             "devicesPerChild": 2,
             "locationSchedules": false,
@@ -207,7 +204,7 @@
             "priceEur": 39
         }
     },
-    // Every family that registers while Paddle billing is not configured gets `plan` for free until `endsAt` (empty disables it).
+    // Every family that registers while Stripe billing is not configured gets `plan` for free until `endsAt` (empty disables it).
     // Afterwards the promoExpiry job moves those families back to their paid plan, or Free.
     "promo": {
         "endsAt": "2027-01-31T23:59:59+01:00",

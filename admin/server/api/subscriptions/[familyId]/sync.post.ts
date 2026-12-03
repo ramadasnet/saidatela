@@ -1,4 +1,4 @@
-// Re-apply the live Paddle subscription.
+// Re-apply the live Stripe subscription.
 import {defineEventHandler} from "h3"
 import {routeUuid} from "../../../utils/store"
 import {syncSubscription} from "../../../utils/subscriptions"
