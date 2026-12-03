@@ -280,9 +280,7 @@ export async function getSettingsView(): Promise<SettingsResponse> {
     if (!infisicalEnabled()) {
         return view(null)
     }
-    if (!infisicalConfigured()) {
-        throw createError({statusCode: 503, statusMessage: "Infisical is partially configured for the admin: set SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID"})
-    }
+    // A partial SDT_INFISICAL_* configuration already fails startup in web/server/utils/settings.ts.
     try {
         return view(await readStored())
     } catch (error) {

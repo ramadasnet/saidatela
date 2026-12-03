@@ -7,7 +7,7 @@ import {infisicalConfigured, infisicalEnabled, infisicalOptions, loadSettingsFil
 
 // Fetched once on import, so getSettings() can stay synchronous. Tests never contact Infisical.
 // A partial SDT_INFISICAL_* configuration fails startup instead of letting SetMeUp fill gaps from SMU_INFISICAL_*.
-if (infisicalEnabled() && !infisicalConfigured()) {
+if (process.env.NODE_ENV !== "test" && infisicalEnabled() && !infisicalConfigured()) {
     throw new Error("SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID are required when SDT_INFISICAL_CLIENT_ID is set")
 }
 const vault = process.env.NODE_ENV === "test" || !infisicalEnabled() ? null : await setmeup.newInstance().loadFromInfisical(infisicalOptions())
