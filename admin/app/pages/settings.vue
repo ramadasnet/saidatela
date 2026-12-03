@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Infisical-backed settings editor. View mode lists every field of a group with its source; edit mode sends only the
- * changed fields with the revision. A change of "" clears a value, null reverts it to the deployment/default value.
+ * changed fields with the revision. A change of "" clears a value; secrets are removed in Infisical itself.
  */
 import {Info, LockKeyhole, Pencil, RefreshCw, TriangleAlert, Undo2} from "lucide-vue-next"
 import type {SettingField, SettingsResponse, SettingsUpdate, SettingsUpdateResponse} from "../../shared/contracts"
@@ -15,7 +15,7 @@ const selected = ref("")
 const group = computed(() => data.value?.groups.find((item) => item.id === selected.value) ?? data.value?.groups[0])
 const editing = ref(false)
 const saving = ref(false)
-const changes = ref<Record<string, string | null>>({})
+const changes = ref<Record<string, string>>({})
 const fieldErrors = ref<Record<string, string>>({})
 const saveError = ref("")
 const stale = ref(false)
@@ -53,7 +53,7 @@ function stopEdit() {
 
 /** Value shown in an edit input: the pending change, else the current value (secrets always start blank). */
 function draft(field: SettingField) {
-    if (field.key in changes.value) return changes.value[field.key] ?? ""
+    if (field.key in changes.value) return changes.value[field.key]
     return field.secret ? "" : (field.value ?? "")
 }
 
@@ -67,7 +67,6 @@ function setField(field: SettingField, value: string) {
 function pending(field: SettingField) {
     if (!(field.key in changes.value)) return ""
     const value = changes.value[field.key]
-    if (value === null) return "Will revert to the default value"
     if (value === "") return field.secret ? "Will clear this secret" : "Will be saved empty"
     return field.secret ? "Will be replaced" : "Changed"
 }
@@ -178,7 +177,6 @@ async function reload() {
                             :id="`setting-${field.key}`"
                             class="select"
                             :value="draft(field)"
-                            :disabled="changes[field.key] === null"
                             :aria-invalid="!!fieldErrors[field.key]"
                             :aria-describedby="`setting-${field.key}-hint`"
                             @change="setField(field, ($event.target as HTMLSelectElement).value)"
@@ -194,7 +192,6 @@ async function reload() {
                             :placeholder="field.secret && field.configured ? 'Leave blank to keep the current value' : undefined"
                             autocomplete="off"
                             spellcheck="false"
-                            :disabled="changes[field.key] === null"
                             :aria-invalid="!!fieldErrors[field.key]"
                             :aria-describedby="`setting-${field.key}-hint`"
                             rows="4"
@@ -206,9 +203,8 @@ async function reload() {
                             class="input"
                             :type="field.secret ? 'password' : (inputTypes[field.type] ?? 'text')"
                             :value="draft(field)"
-                            :placeholder="changes[field.key] === null ? 'Default value' : field.secret ? (field.configured ? 'Leave blank to keep the current value' : 'Not configured') : undefined"
+                            :placeholder="field.secret ? (field.configured ? 'Leave blank to keep the current value' : 'Not configured') : undefined"
                             :autocomplete="field.secret ? 'new-password' : 'off'"
-                            :disabled="changes[field.key] === null"
                             :aria-invalid="!!fieldErrors[field.key]"
                             :aria-describedby="`setting-${field.key}-hint`"
                             spellcheck="false"
@@ -226,7 +222,6 @@ async function reload() {
                             </template>
                             <template v-else>
                                 <button v-if="field.secret && field.configured" type="button" class="button small" @click="changes[field.key] = ''">Clear value</button>
-                                <button v-if="field.source === 'infisical'" type="button" class="button small" @click="changes[field.key] = null">Revert to default</button>
                             </template>
                         </div>
                     </div>

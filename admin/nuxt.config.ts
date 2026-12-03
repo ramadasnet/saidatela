@@ -4,7 +4,7 @@ import {fileURLToPath} from "node:url"
 const web = fileURLToPath(new URL("../web", import.meta.url))
 const webShared = fileURLToPath(new URL("../web/shared", import.meta.url))
 
-// The web settings files are the single source of truth; this is also set by server/preload.ts at runtime.
+// The web settings files are the single source of truth; the start script and the Docker image set it at runtime.
 process.env.SDT_SETTINGS_DIR ||= web
 
 const {adminUrl} = await import("./server/utils/config")

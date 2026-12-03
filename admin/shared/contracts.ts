@@ -224,7 +224,7 @@ export interface PromoUpdate {
 export type SettingType = "string" | "text" | "number" | "boolean" | "list" | "select" | "url" | "email" | "datetime"
 
 export interface SettingField {
-    // Dotted settings path, e.g. "stripe.secretKey"; the Infisical secret is `env`.
+    // Dotted settings path, e.g. "stripe.secretKey"; the Infisical secret is `env` (e.g. "stripe_secretKey").
     key: string
     env: string
     label: string
@@ -259,11 +259,10 @@ export interface SettingsResponse {
     groups: SettingGroup[]
 }
 
-// PATCH /api/settings → SettingsUpdateResponse. A null change deletes the secret from Infisical (back to the deployment or
-// default value). Validation failures answer 400 with data.fields: Record<key, message>.
+// PATCH /api/settings → SettingsUpdateResponse. Secrets are removed in Infisical itself. Validation failures answer 400 with data.fields: Record<key, message>.
 export interface SettingsUpdate {
     revision: string | null
-    changes: Record<string, string | null>
+    changes: Record<string, string>
 }
 
 export interface SettingsUpdateResponse extends SettingsResponse {

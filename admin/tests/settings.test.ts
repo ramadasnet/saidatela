@@ -4,20 +4,20 @@ import {mkdtempSync, rmSync} from "node:fs"
 import {tmpdir} from "node:os"
 import path from "node:path"
 import {closeDatabase} from "../../web/server/data/sql"
-import {infisicalLoadedKeysEnv} from "../../web/server/utils/infisical"
 import {getSettings, resetSettings} from "../../web/server/utils/settings"
-import {captureInfisicalConnection} from "../server/utils/infisical"
 import {getSettingsView, updateSettings} from "../server/utils/settings"
 import {ensureAdminSchema} from "../server/utils/store"
 import type {SettingsUpdateResponse} from "../shared/contracts"
 
 test("settings save persists to Infisical but leaves the running settings unchanged", async () => {
-    const key = "SDT_mail_host"
-    const aiKey = "SDT_ai_provider_baseUrl"
+    const key = "mail_host"
+    const aiKey = "ai_provider_baseUrl"
     const dir = mkdtempSync(path.join(tmpdir(), "saidatela-admin-settings-"))
     const previous = {
-        [key]: process.env[key],
-        [infisicalLoadedKeysEnv]: process.env[infisicalLoadedKeysEnv],
+        SDT_INFISICAL_CLIENT_ID: process.env.SDT_INFISICAL_CLIENT_ID,
+        SDT_INFISICAL_CLIENT_SECRET: process.env.SDT_INFISICAL_CLIENT_SECRET,
+        SDT_INFISICAL_PROJECT_ID: process.env.SDT_INFISICAL_PROJECT_ID,
+        SDT_INFISICAL_SITE_URL: process.env.SDT_INFISICAL_SITE_URL,
         SDT_database_sqlite_path: process.env.SDT_database_sqlite_path,
         SDT_security_sessionSecret: process.env.SDT_security_sessionSecret
     }
@@ -48,12 +48,10 @@ test("settings save persists to Infisical but leaves the running settings unchan
     })
 
     try {
-        process.env[key] = storedHost
-        process.env[infisicalLoadedKeysEnv] = JSON.stringify([key])
         process.env.SDT_database_sqlite_path = path.join(dir, "test.sqlite")
         process.env.SDT_security_sessionSecret = "test-session-secret"
         resetSettings()
-        captureInfisicalConnection({
+        Object.assign(process.env, {
             SDT_INFISICAL_CLIENT_ID: "test-id",
             SDT_INFISICAL_CLIENT_SECRET: "test-secret",
             SDT_INFISICAL_PROJECT_ID: "test-project",
@@ -61,7 +59,9 @@ test("settings save persists to Infisical but leaves the running settings unchan
         })
         await ensureAdminSchema()
         const startupSettings = getSettings()
-        const {revision} = await getSettingsView()
+        const view = await getSettingsView()
+        expect(view.groups.flatMap(({fields}) => fields).find(({key}) => key === "mail.host")).toMatchObject({env: key, source: "infisical", value: "smtp.startup.example"})
+        const {revision} = view
         const app = createApp().use(
             eventHandler((event) => {
                 event.context.admin = {email: "admin@example.test", name: "Test Admin"}
@@ -81,12 +81,10 @@ test("settings save persists to Infisical but leaves the running settings unchan
         expect(storedBaseUrl).toBe("https://provider.example.test/v1")
         expect(result.groups.flatMap(({fields}) => fields).find(({key}) => key === "mail.host")?.value).toBe(storedHost)
         expect(result.groups.flatMap(({fields}) => fields).find(({key}) => key === "ai.provider.baseUrl")?.value).toBe(storedBaseUrl)
-        expect(process.env[key]).toBe("smtp.startup.example")
         expect(getSettings()).toBe(startupSettings)
         expect(result.restartRequired).toBe(true)
     } finally {
         vault.stop(true)
-        captureInfisicalConnection({})
         await closeDatabase()
         rmSync(dir, {recursive: true, force: true})
         for (const [name, value] of Object.entries(previous)) {

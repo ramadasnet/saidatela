@@ -23,8 +23,8 @@ function edit(view: PlatformView) {
     draft.value = view.downloadUrl
 }
 
-/** Saves the download link with the current settings revision: a URL, "" to clear it, or null for the default. */
-async function saveLink(view: PlatformView, value: string | null) {
+/** Saves the download link with the current settings revision: a URL, or "" to clear it. */
+async function saveLink(view: PlatformView, value: string) {
     const saved = await run(
         "link",
         async () => {
@@ -33,7 +33,7 @@ async function saveLink(view: PlatformView, value: string | null) {
             await $api<SettingsResponse>("/api/settings", {method: "PATCH", body})
             return true
         },
-        `${platformNames[view.platform]} download link ${value === null ? "reverted to the default" : value === "" ? "cleared" : "saved"}. It applies after the web and admin apps restart.`
+        `${platformNames[view.platform]} download link ${value === "" ? "cleared" : "saved"}. It applies after the web and admin apps restart.`
     )
     if (!saved) return
     editing.value = ""
@@ -152,7 +152,6 @@ async function saveLink(view: PlatformView, value: string | null) {
                         </label>
                         <div class="actions">
                             <button type="submit" class="button primary small" :disabled="!!busy"><Check :size="16" aria-hidden="true" />{{ busy === "link" ? "Saving…" : "Save" }}</button>
-                            <button type="button" class="button small" :disabled="!!busy" @click="saveLink(view, null)">Revert to default</button>
                             <button type="button" class="button small" :disabled="!!busy" @click="editing = ''">Cancel</button>
                         </div>
                     </form>

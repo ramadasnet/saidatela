@@ -1,9 +1,12 @@
 // Load, validate and cache application settings with SetMeUp.
-// Files are loaded from the settings directory (settings.json, settings.NODE_ENV.json, settings.secret.json)
-// and any key can be overridden with SDT_ prefixed environment variables.
+// Files are loaded from the settings directory (settings.json, settings.NODE_ENV.json, settings.secret.json),
+// then Infisical secrets (named without prefix, e.g. auth_google_clientId), then SDT_ prefixed environment variables.
 import setmeup from "setmeup"
 import {z} from "zod"
-import {loadSettingsFiles} from "./settings-files"
+import {infisicalOptions, loadSettingsFiles} from "./settings-files"
+
+// Fetched once on import, so getSettings() can stay synchronous. Tests never contact Infisical.
+const vault = process.env.NODE_ENV === "test" ? null : await setmeup.newInstance().loadFromInfisical(infisicalOptions())
 
 // Environment variables always arrive as strings, so every leaf accepts coercion.
 const bool = z.preprocess((value) => (value === "true" ? true : value === "false" ? false : value), z.boolean())
@@ -213,9 +216,12 @@ export function getSettings(): Settings {
         return cached
     }
     loadSettingsFiles(setmeup)
+    if (vault) {
+        setmeup.loadJson(vault)
+    }
     setmeup.loadFromEnv("SDT")
     const settings = parseSettings(setmeup.settings)
-    const cloudflareToken = process.env.CLOUDFLARE_API_TOKEN?.trim()
+    const cloudflareToken = cloudflareApiToken()
     if (cloudflareToken) {
         const {database, mail} = settings
         if (!mail.password.trim() && mail.host === "smtp.mx.cloudflare.net" && mail.port === 465 && mail.secure && mail.user === "api_token") {
@@ -227,6 +233,12 @@ export function getSettings(): Settings {
         }
     }
     return (cached = settings)
+}
+
+// Cloudflare token from the environment, or the CLOUDFLARE_API_TOKEN secret in Infisical.
+export function cloudflareApiToken(): string | undefined {
+    const stored = (vault as {CLOUDFLARE?: {API?: {TOKEN?: unknown}}} | null)?.CLOUDFLARE?.API?.TOKEN
+    return process.env.CLOUDFLARE_API_TOKEN?.trim() || (stored ? String(stored).trim() : undefined)
 }
 
 // Drop the cached settings so the next call reloads them (tests only).

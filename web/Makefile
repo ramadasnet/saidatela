@@ -33,7 +33,7 @@ format:
 # Run the app locally (dev server with hot reload) and the Cloudflare Tunnel for settings.app.url
 # Short TMPDIR avoids the macOS socket path limit hit by the Nuxt Vite Node IPC socket.
 dev:
-	TMPDIR=/tmp bun --preload ./server/preload.ts ./scripts/dev.mjs
+	TMPDIR=/tmp bun ./scripts/dev.mjs
 
 # Run the production build locally
 start: build
@@ -62,7 +62,7 @@ deploy-local:
 
 # Deploy the Cloudflare cron Worker with the triggers from settings jobs.schedules (APP_ENV defaults to production)
 cron-deploy:
-	APP_ENV=$${APP_ENV:-production} bun --preload ./server/preload.ts ./scripts/cron-deploy.mjs
+	APP_ENV=$${APP_ENV:-production} bun ./scripts/cron-deploy.mjs
 
 # Update dependencies (within their semver ranges) and set new version
 update:
