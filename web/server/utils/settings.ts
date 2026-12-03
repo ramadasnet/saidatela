@@ -19,12 +19,14 @@ const str = z.preprocess((value) => (value === undefined || value === null ? "" 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM")
 const intList = z.preprocess(
     (value) =>
-        typeof value === "string"
-            ? value
-                  .split(",")
-                  .map((item) => Number(item.trim()))
-                  .filter((item) => Number.isFinite(item))
-            : value,
+        typeof value === "number"
+            ? [value]
+            : typeof value === "string"
+              ? value
+                    .split(",")
+                    .map((item) => Number(item.trim()))
+                    .filter((item) => Number.isFinite(item))
+              : value,
     z.array(z.number().int().positive())
 )
 

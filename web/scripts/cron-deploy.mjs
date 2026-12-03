@@ -22,9 +22,12 @@ writeFileSync(secretsFile, JSON.stringify({JOBS_SECRET: settings.jobs.secret}), 
 const command = ["bunx", "wrangler@4", "deploy", "--config", "cron/wrangler.jsonc", "--name", name, "--var", `APP_URL:${settings.app.url}`, "--secrets-file", secretsFile, ...crons.flatMap((cron) => ["--triggers", cron])]
 console.log(`[cron] Deploying ${name} for ${settings.app.url} with triggers: ${crons.join(", ") || "none"}`)
 
-// Wrangler reads the token from the environment, so pass on the one stored in Infisical.
+// Wrangler reads the token from the environment; pass the Infisical one without leaking Infisical credentials.
 const token = cloudflareApiToken()
-const childEnv = {...process.env, ...(token ? {CLOUDFLARE_API_TOKEN: token} : {})}
+const childEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("SDT_INFISICAL_")))
+if (token) {
+    childEnv.CLOUDFLARE_API_TOKEN = token
+}
 
 try {
     process.exitCode = await Bun.spawn(command, {stdin: "inherit", stdout: "inherit", stderr: "inherit", env: childEnv}).exited

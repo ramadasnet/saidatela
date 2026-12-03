@@ -5,6 +5,10 @@ import {getSettings} from "../utils/settings"
 // Attach lifecycle logging to the Nitro application.
 export default defineNitroPlugin((nitroApp) => {
     const settings = getSettings()
+    // Infisical secrets were already loaded on import; drop the client secret in production (dev reloads modules in-process).
+    if (process.env.NODE_ENV === "production") {
+        delete process.env.SDT_INFISICAL_CLIENT_SECRET
+    }
     logger.info("Saidatela.startup", `PID ${process.pid}`, `Environment ${process.env.NODE_ENV || "development"}`, `URL ${settings.app.url}`)
     if (!settings.security.sessionSecret) {
         logger.warn("Saidatela.startup", "security.sessionSecret is not configured, authentication and device pairing are unavailable")

@@ -27,6 +27,7 @@ ingress:
 )
 console.log(`[dev] Tunnel routes https://${host} -> :${port} and https://${adminHost} -> :${adminPort}`)
 
+const tunnelEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("SDT_INFISICAL_")))
 const commands = [
     {
         name: "website",
@@ -34,7 +35,8 @@ const commands = [
     },
     {
         name: "cloudflared",
-        command: ["cloudflared", "tunnel", "--config", configFile, "run"]
+        command: ["cloudflared", "tunnel", "--config", configFile, "run"],
+        env: tunnelEnv
     }
 ]
 
@@ -51,7 +53,7 @@ function stopChildren(signal = "SIGTERM") {
 for (const entry of commands) {
     try {
         console.log(`[dev] Starting ${entry.name}`)
-        children.push({name: entry.name, process: Bun.spawn(entry.command, {stdin: "inherit", stdout: "inherit", stderr: "inherit"})})
+        children.push({name: entry.name, process: Bun.spawn(entry.command, {stdin: "inherit", stdout: "inherit", stderr: "inherit", ...(entry.env ? {env: entry.env} : {})})})
     } catch (error) {
         console.error(`[dev] Could not start ${entry.name}:`, error)
         stopChildren()

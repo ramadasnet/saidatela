@@ -199,9 +199,21 @@ function asText(value: unknown): string {
 
 type Tree = Record<string, unknown>
 
+// Map SetMeUp/Infisical failures to a concise 502 without forwarding raw upstream response bodies.
+function infisicalError(error: unknown) {
+    const raw = error instanceof Error ? error.message : ""
+    const http = raw.match(/^(Infisical (?:login|[A-Z]+ \S+) failed):\s*(\d{3})\b/)
+    const statusMessage = http ? `${http[1]} (${http[2]})` : raw.startsWith("Existing Infisical secrets") ? raw : "Infisical could not be reached"
+    return createError({statusCode: 502, statusMessage})
+}
+
 // Secrets currently stored in Infisical, as a settings tree.
 async function readStored(): Promise<Tree> {
-    return ((await setmeup.newInstance().loadFromInfisical(infisicalOptions())) ?? {}) as Tree
+    try {
+        return ((await setmeup.newInstance().loadFromInfisical(infisicalOptions())) ?? {}) as Tree
+    } catch (error) {
+        throw infisicalError(error)
+    }
 }
 
 /**
@@ -281,11 +293,7 @@ export async function getSettingsView(): Promise<SettingsResponse> {
         return view(null)
     }
     // A partial SDT_INFISICAL_* configuration already fails startup in web/server/utils/settings.ts.
-    try {
-        return view(await readStored())
-    } catch (error) {
-        throw createError({statusCode: 502, statusMessage: error instanceof Error ? error.message : "Infisical could not be reached"})
-    }
+    return view(await readStored())
 }
 
 const updateSchema = z.object({
@@ -332,7 +340,11 @@ export async function updateSettings(event: H3Event): Promise<SettingsUpdateResp
         }
         // Names only: the audit log never stores setting values.
         await audited(event, "settings.update", infisicalOptions().environment, {set: Object.keys(update.changes).map(secretName)}, async () => {
-            await setmeup.newInstance().saveToInfisical(changes, infisicalOptions())
+            try {
+                await setmeup.newInstance().saveToInfisical(changes, infisicalOptions())
+            } catch (error) {
+                throw infisicalError(error)
+            }
         })
         return {...view(await readStored()), restartRequired: true as const}
     })

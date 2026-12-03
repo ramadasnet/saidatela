@@ -66,6 +66,9 @@ describe("parseSettings", () => {
         process.env.SDT_screenTime_extraTimePresets = "20,40"
         resetSettings()
         expect(getSettings().screenTime.extraTimePresets).toEqual([20, 40])
+        process.env.SDT_screenTime_extraTimePresets = "15"
+        resetSettings()
+        expect(getSettings().screenTime.extraTimePresets).toEqual([15])
         delete process.env.SDT_screenTime_extraTimePresets
         resetSettings()
     })
