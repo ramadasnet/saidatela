@@ -84,7 +84,7 @@ Key groups:
 
 The uppercase `SDT_INFISICAL_*` names configure the startup connection, not application settings.
 
-Instead of putting every secret in `settings.secret.json`, the app can load them from Infisical when it starts. Create a machine identity with Universal Auth and read access to the project environment, then set only `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID` (plus `SDT_INFISICAL_ENVIRONMENT` if it is not `prod`) in the environment. Store the other variables in Infisical with the same `SDT_` prefixed names.
+Instead of putting every secret in `settings.secret.json`, the app can load them from Infisical when it starts. Create a machine identity with Universal Auth and read access to the project environment, then set only `SDT_INFISICAL_CLIENT_ID`, `SDT_INFISICAL_CLIENT_SECRET` and `SDT_INFISICAL_PROJECT_ID` (plus `SDT_INFISICAL_ENVIRONMENT` if it is not `prod`) in the environment. Store the settings in Infisical under SetMeUp's names: the settings path with `_` for each level and no prefix, for example `auth_google_clientId` or `ai_provider_apiKey`.
 
 | Variable                      | Description                                                                                     | Default when unset                             |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -95,7 +95,7 @@ Instead of putting every secret in `settings.secret.json`, the app can load them
 | `SDT_INFISICAL_SECRET_PATH`   | Infisical folder path that holds the secrets.                                                   | `/`                                            |
 | `SDT_INFISICAL_SITE_URL`      | Infisical instance URL, for the EU cloud or a self-hosted instance.                             | `https://app.infisical.com`                    |
 
-The dev server, production start and the Docker image use SetMeUp's `loadFromInfisical` before settings are read. Builds and typechecks do not contact Infisical. Keep the `SDT_` prefix on secret names: startup passes those settings and the optional `CLOUDFLARE_API_TOKEN` to the application, ignoring other vault keys. A nonempty environment variable wins over the vault, which wins over settings files. Use HTTPS for Infisical except on localhost. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the app to apply it.
+Settings are loaded by SetMeUp: the settings files, then `loadFromInfisical` (run once when the settings module is first imported, so also by the Nuxt config during dev, builds and typechecks when the variables are set), then the `SDT_` environment variables. A nonempty environment variable wins over the vault, which wins over settings files. A `CLOUDFLARE_API_TOKEN` secret in the vault is used like the environment variable of the same name (see above), and `make cron-deploy` passes it to wrangler. Use HTTPS for Infisical except on localhost. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the app to apply it. Tests never contact Infisical.
 
 ## Development
 
@@ -159,7 +159,7 @@ Before the first tagged deploy of the admin site:
 
 - `admin.allowedEmails` must be non-empty, or the container refuses to start.
 - The Google OAuth redirect URI `<admin.url>/api/auth/callback` must be registered on the `admin.google` client, or on the `auth.google` client when the admin has none of its own.
-- The Infisical machine identity needs write access to the project, or saving in the settings editor fails.
+- The Infisical machine identity needs write access to the project, or saving in the settings editor fails. The editor creates and updates secrets through SetMeUp; to remove one (back to the deployment or default value), delete it in Infisical.
 - The old `saidatela-admin` Worker and its `admin.saidatela.com` custom domain must be deleted manually, then DNS must point the hostname at the admin server and its reverse proxy must terminate HTTPS and forward to the container on port 3000; publishing the image does not perform that cutover.
 
 ## Scheduled jobs
