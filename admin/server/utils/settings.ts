@@ -7,7 +7,7 @@ import {z} from "zod"
 import {hashSecret} from "../../../web/server/utils/codes"
 import logger from "../../../web/server/utils/logger"
 import {settingsSchema} from "../../../web/server/utils/settings"
-import {infisicalOptions, loadSettingsFiles} from "../../../web/server/utils/settings-files"
+import {infisicalConfigured, infisicalEnabled, infisicalOptions, loadSettingsFiles} from "../../../web/server/utils/settings-files"
 import type {SettingField, SettingGroup, SettingsResponse, SettingsUpdateResponse, SettingType} from "../../shared/contracts"
 import {audited} from "./store"
 
@@ -246,8 +246,8 @@ function view(stored: Tree | null): SettingsResponse {
     const errors = validate(tree)
     return {
         available: stored !== null,
-        environment: stored ? connection.environment || "prod" : "",
-        secretPath: stored ? connection.secretPath || "/" : "",
+        environment: stored ? connection.environment : "",
+        secretPath: stored ? connection.secretPath : "",
         revision: revisionOf(values),
         groups: groups.map((group): SettingGroup => ({
             id: group.id,
@@ -277,8 +277,11 @@ function view(stored: Tree | null): SettingsResponse {
 
 /** Current editable settings. Without an Infisical connection the effective values are shown read-only. */
 export async function getSettingsView(): Promise<SettingsResponse> {
-    if (!infisicalOptions().clientId) {
+    if (!infisicalEnabled()) {
         return view(null)
+    }
+    if (!infisicalConfigured()) {
+        throw createError({statusCode: 503, statusMessage: "Infisical is partially configured for the admin: set SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID"})
     }
     try {
         return view(await readStored())
@@ -299,7 +302,7 @@ let pending: Promise<unknown> = Promise.resolve()
  * Updates run one at a time and fail with 409 when the stored values changed since the editor loaded them.
  */
 export async function updateSettings(event: H3Event): Promise<SettingsUpdateResponse> {
-    if (!infisicalOptions().clientId) {
+    if (!infisicalConfigured()) {
         throw createError({statusCode: 503, statusMessage: "Infisical is not configured for the admin"})
     }
     const update = await readValidatedBody(event, updateSchema.parse)
@@ -330,7 +333,7 @@ export async function updateSettings(event: H3Event): Promise<SettingsUpdateResp
             throw createError({statusCode: 400, statusMessage: `Invalid setting: ${Object.keys(failed).join(", ")}`, data: {fields: failed}})
         }
         // Names only: the audit log never stores setting values.
-        await audited(event, "settings.update", infisicalOptions().environment || "prod", {set: Object.keys(update.changes).map(secretName)}, async () => {
+        await audited(event, "settings.update", infisicalOptions().environment, {set: Object.keys(update.changes).map(secretName)}, async () => {
             await setmeup.newInstance().saveToInfisical(changes, infisicalOptions())
         })
         return {...view(await readStored()), restartRequired: true as const}

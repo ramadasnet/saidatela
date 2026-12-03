@@ -3,10 +3,14 @@
 // then Infisical secrets (named without prefix, e.g. auth_google_clientId), then SDT_ prefixed environment variables.
 import setmeup from "setmeup"
 import {z} from "zod"
-import {infisicalOptions, loadSettingsFiles} from "./settings-files"
+import {infisicalConfigured, infisicalEnabled, infisicalOptions, loadSettingsFiles} from "./settings-files"
 
 // Fetched once on import, so getSettings() can stay synchronous. Tests never contact Infisical.
-const vault = process.env.NODE_ENV === "test" ? null : await setmeup.newInstance().loadFromInfisical(infisicalOptions())
+// A partial SDT_INFISICAL_* configuration fails startup instead of letting SetMeUp fill gaps from SMU_INFISICAL_*.
+if (infisicalEnabled() && !infisicalConfigured()) {
+    throw new Error("SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID are required when SDT_INFISICAL_CLIENT_ID is set")
+}
+const vault = process.env.NODE_ENV === "test" || !infisicalEnabled() ? null : await setmeup.newInstance().loadFromInfisical(infisicalOptions())
 
 // Environment variables always arrive as strings, so every leaf accepts coercion.
 const bool = z.preprocess((value) => (value === "true" ? true : value === "false" ? false : value), z.boolean())

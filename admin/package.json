@@ -8,7 +8,7 @@
         "check": "bun run typecheck && bun test",
         "dev": "bun ./node_modules/.bin/nuxt dev --no-fork --host 0.0.0.0 --port 3011",
         "postinstall": "nuxt prepare",
-        "start": "SDT_SETTINGS_DIR=../web bun .output/server/index.mjs",
+        "start": "SDT_SETTINGS_DIR=\"${SDT_SETTINGS_DIR:-../web}\" bun .output/server/index.mjs",
         "test": "bun test",
         "typecheck": "nuxt typecheck"
     },
