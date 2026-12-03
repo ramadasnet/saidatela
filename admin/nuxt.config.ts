@@ -4,7 +4,7 @@ import {fileURLToPath} from "node:url"
 const web = fileURLToPath(new URL("../web", import.meta.url))
 const webShared = fileURLToPath(new URL("../web/shared", import.meta.url))
 
-// The web settings files are the single source of truth; this is also set by server/preload.ts at runtime.
+// The web settings files are the single source of truth; the start script and the Docker image set it at runtime.
 process.env.SDT_SETTINGS_DIR ||= web
 
 const {adminUrl} = await import("./server/utils/config")
@@ -22,6 +22,8 @@ export default defineNuxtConfig({
     nitro: {
         preset: "bun",
         sourceMap: false,
+        // Bun runs ES2022: server/utils/settings.ts awaits SetMeUp's loadFromInfisical at the top level.
+        esbuild: {options: {target: "es2022"}},
         alias: {"~~/shared": webShared}
     },
     app: {

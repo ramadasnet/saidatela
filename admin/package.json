@@ -6,9 +6,9 @@
     "scripts": {
         "build": "NITRO_PRESET=bun nuxt build",
         "check": "bun run typecheck && bun test",
-        "dev": "bun --preload ./server/preload.ts ./node_modules/.bin/nuxt dev --no-fork --host 0.0.0.0 --port 3011",
+        "dev": "bun ./node_modules/.bin/nuxt dev --no-fork --host 0.0.0.0 --port 3011",
         "postinstall": "nuxt prepare",
-        "start": "bun --preload ./server/preload.ts .output/server/index.mjs",
+        "start": "SDT_SETTINGS_DIR=\"${SDT_SETTINGS_DIR:-../web}\" bun .output/server/index.mjs",
         "test": "bun test",
         "typecheck": "nuxt typecheck"
     },

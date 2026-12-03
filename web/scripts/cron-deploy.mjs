@@ -3,7 +3,7 @@
 import {mkdtempSync, rmSync, writeFileSync} from "node:fs"
 import {tmpdir} from "node:os"
 import path from "node:path"
-import {getSettings} from "../server/utils/settings.ts"
+import {cloudflareApiToken, getSettings} from "../server/utils/settings.ts"
 
 const env = process.env.APP_ENV || "production"
 const settings = getSettings()
@@ -22,8 +22,15 @@ writeFileSync(secretsFile, JSON.stringify({JOBS_SECRET: settings.jobs.secret}), 
 const command = ["bunx", "wrangler@4", "deploy", "--config", "cron/wrangler.jsonc", "--name", name, "--var", `APP_URL:${settings.app.url}`, "--secrets-file", secretsFile, ...crons.flatMap((cron) => ["--triggers", cron])]
 console.log(`[cron] Deploying ${name} for ${settings.app.url} with triggers: ${crons.join(", ") || "none"}`)
 
+// Wrangler reads the token from the environment; pass the Infisical one without leaking Infisical credentials.
+const token = cloudflareApiToken()
+const childEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("SDT_INFISICAL_")))
+if (token) {
+    childEnv.CLOUDFLARE_API_TOKEN = token
+}
+
 try {
-    process.exitCode = await Bun.spawn(command, {stdin: "inherit", stdout: "inherit", stderr: "inherit"}).exited
+    process.exitCode = await Bun.spawn(command, {stdin: "inherit", stdout: "inherit", stderr: "inherit", env: childEnv}).exited
 } finally {
     rmSync(secretsDir, {recursive: true, force: true})
 }

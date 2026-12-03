@@ -1,15 +1,14 @@
-// Settings editor backed by Infisical. Each editable key maps to the `SDT_<path>` secret the web app loads at startup.
+// Settings editor backed by Infisical. Each editable key maps to the secret the web app loads at startup, named after
+// its path (`auth_google_clientId`). Reading and saving go through SetMeUp; secrets are removed in Infisical itself.
 // Values are validated before they are written. Saved values take effect after restart.
 import {createError, readValidatedBody, type H3Event} from "h3"
 import setmeup from "setmeup"
 import {z} from "zod"
-import {infisicalLoadedKeysEnv} from "../../../web/server/utils/infisical"
 import {hashSecret} from "../../../web/server/utils/codes"
 import logger from "../../../web/server/utils/logger"
 import {settingsSchema} from "../../../web/server/utils/settings"
-import {loadSettingsFiles} from "../../../web/server/utils/settings-files"
+import {infisicalConfigured, infisicalEnabled, infisicalOptions, loadSettingsFiles} from "../../../web/server/utils/settings-files"
 import type {SettingField, SettingGroup, SettingsResponse, SettingsUpdateResponse, SettingType} from "../../shared/contracts"
-import {deleteInfisicalSecret, infisicalConnection, readInfisicalSecrets, upsertInfisicalSecrets} from "./infisical"
 import {audited} from "./store"
 
 interface FieldDefinition {
@@ -176,7 +175,9 @@ const groups: GroupDefinition[] = [
 ]
 
 const fields = new Map(groups.flatMap((group) => group.fields).map((field) => [field.key, field]))
-const envName = (key: string) => `SDT_${key.replaceAll(".", "_")}`
+const secretName = (key: string) => key.replaceAll(".", "_")
+// A deployment environment variable, which the web app keeps over Infisical.
+const deploymentValue = (key: string) => process.env[`SDT_${secretName(key)}`]
 
 function getPath(tree: unknown, key: string): unknown {
     return key.split(".").reduce<unknown>((node, part) => (node && typeof node === "object" ? (node as Record<string, unknown>)[part] : undefined), tree)
@@ -196,37 +197,35 @@ function asText(value: unknown): string {
     return Array.isArray(value) ? value.join(", ") : value === undefined || value === null ? "" : String(value)
 }
 
-// Keys the preload copied from Infisical into the environment; the rest of the SDT_ variables came with the deployment.
-function infisicalLoadedKeys(): Set<string> {
-    try {
-        return new Set(JSON.parse(process.env[infisicalLoadedKeysEnv] || "[]") as string[])
-    } catch {
-        return new Set()
-    }
+type Tree = Record<string, unknown>
+
+// Map SetMeUp/Infisical failures to a concise 502 without forwarding raw upstream response bodies.
+function infisicalError(error: unknown) {
+    const raw = error instanceof Error ? error.message : ""
+    const http = raw.match(/^(Infisical (?:login|[A-Z]+ \S+) failed):\s*(\d{3})\b/)
+    const statusMessage = http ? `${http[1]} (${http[2]})` : raw.startsWith("Existing Infisical secrets") ? raw : "Infisical could not be reached"
+    return createError({statusCode: 502, statusMessage})
 }
 
-// Value from the deployment environment (not from Infisical), which the web app keeps over Infisical.
-function deploymentValue(key: string): string | undefined {
-    const name = envName(key)
-    return infisicalLoadedKeys().has(name) ? undefined : process.env[name]
+// Secrets currently stored in Infisical, as a settings tree.
+async function readStored(): Promise<Tree> {
+    try {
+        return ((await setmeup.newInstance().loadFromInfisical(infisicalOptions())) ?? {}) as Tree
+    } catch (error) {
+        throw infisicalError(error)
+    }
 }
 
 /**
- * Raw settings tree the web app would load: files and the startup environment, then for every editable key the
- * deployment variable, else the given Infisical value, else the files (stale startup Infisical values are replaced).
+ * Settings tree the web app would load: files, then the given Infisical values, then the deployment environment.
  * A separate SetMeUp instance keeps the cached application settings untouched.
  */
-function composeSettings(stored: Map<string, string>): Record<string, unknown> {
+function composeSettings(stored: Tree): Tree {
     const instance = setmeup.newInstance()
     loadSettingsFiles(instance)
-    const files = structuredClone(instance.settings) as Record<string, unknown>
+    instance.loadJson(structuredClone(stored))
     instance.loadFromEnv("SDT")
-    const tree = structuredClone(instance.settings) as Record<string, unknown>
-    for (const key of fields.keys()) {
-        const value = deploymentValue(key) ?? stored.get(envName(key))
-        setPath(tree, key, value !== undefined ? value : structuredClone(getPath(files, key)))
-    }
-    return tree
+    return structuredClone(instance.settings) as Tree
 }
 
 // Validation messages per editable key; issues outside the editable keys belong to the deployment.
@@ -247,29 +246,29 @@ function validate(tree: Record<string, unknown>): Record<string, string> {
 }
 
 // Fingerprint of the stored editable values, so concurrent editors get a 409 instead of overwriting each other.
-function revisionOf(stored: Map<string, string>): string | null {
-    const entries = [...fields.keys()].map((key) => [key, stored.get(envName(key))]).filter(([, value]) => value !== undefined)
+function revisionOf(stored: Tree): string | null {
+    const entries = [...fields.keys()].map((key) => [key, getPath(stored, key)]).filter(([, value]) => value !== undefined)
     return entries.length ? hashSecret(`admin-settings:${JSON.stringify(entries)}`) : null
 }
 
-function view(stored: Map<string, string> | null): SettingsResponse {
-    const connection = infisicalConnection()
-    const values = stored ?? new Map<string, string>()
+function view(stored: Tree | null): SettingsResponse {
+    const connection = infisicalOptions()
+    const values = stored ?? {}
     const tree = composeSettings(values)
     const errors = validate(tree)
     return {
         available: stored !== null,
-        environment: connection?.environment ?? "",
-        secretPath: connection?.secretPath ?? "",
+        environment: stored ? connection.environment : "",
+        secretPath: stored ? connection.secretPath : "",
         revision: revisionOf(values),
         groups: groups.map((group): SettingGroup => ({
             id: group.id,
             label: group.label,
             description: group.description,
             fields: group.fields.map((definition): SettingField => {
-                const env = envName(definition.key)
+                const env = secretName(definition.key)
                 const text = asText(getPath(tree, definition.key))
-                const source = deploymentValue(definition.key) !== undefined ? "environment" : values.has(env) ? "infisical" : "default"
+                const source = deploymentValue(definition.key) !== undefined ? "environment" : getPath(values, definition.key) !== undefined ? "infisical" : "default"
                 return {
                     key: definition.key,
                     env,
@@ -290,29 +289,26 @@ function view(stored: Map<string, string> | null): SettingsResponse {
 
 /** Current editable settings. Without an Infisical connection the effective values are shown read-only. */
 export async function getSettingsView(): Promise<SettingsResponse> {
-    if (!infisicalConnection()) {
+    if (!infisicalEnabled()) {
         return view(null)
     }
-    try {
-        return view(await readInfisicalSecrets())
-    } catch (error) {
-        throw createError({statusCode: 502, statusMessage: error instanceof Error ? error.message : "Infisical could not be reached"})
-    }
+    // A partial SDT_INFISICAL_* configuration already fails startup in web/server/utils/settings.ts.
+    return view(await readStored())
 }
 
 const updateSchema = z.object({
     revision: z.string().max(200).nullable(),
-    changes: z.record(z.string(), z.string().max(16_384).nullable()).refine((changes) => Object.keys(changes).length > 0, "Nothing to change")
+    changes: z.record(z.string(), z.string().max(16_384)).refine((changes) => Object.keys(changes).length > 0, "Nothing to change")
 })
 
 let pending: Promise<unknown> = Promise.resolve()
 
 /**
- * Validate and save changes to Infisical (null deletes the secret) without changing the running settings.
+ * Validate and save changes to Infisical without changing the running settings.
  * Updates run one at a time and fail with 409 when the stored values changed since the editor loaded them.
  */
 export async function updateSettings(event: H3Event): Promise<SettingsUpdateResponse> {
-    if (!infisicalConnection()) {
+    if (!infisicalConfigured()) {
         throw createError({statusCode: 503, statusMessage: "Infisical is not configured for the admin"})
     }
     const update = await readValidatedBody(event, updateSchema.parse)
@@ -321,19 +317,20 @@ export async function updateSettings(event: H3Event): Promise<SettingsUpdateResp
         throw createError({statusCode: 400, statusMessage: `Unknown settings: ${unknown.join(", ")}`})
     }
     const run = pending.then(async () => {
-        const stored = await readInfisicalSecrets()
+        const stored = await readStored()
         if (revisionOf(stored) !== update.revision) {
             throw createError({statusCode: 409, statusMessage: "Settings changed since you opened the editor. Reload and try again."})
         }
-        const next = new Map(stored)
+        const next = structuredClone(stored)
+        const changes: Tree = {}
         const invalid: Record<string, string> = {}
         for (const [key, value] of Object.entries(update.changes)) {
-            if (value === null) {
-                next.delete(envName(key))
-            } else if (fields.get(key)?.type !== "text" && value.trim() !== value) {
+            if (fields.get(key)?.type !== "text" && value.trim() !== value) {
                 invalid[key] = "Remove the leading or trailing spaces"
             } else {
-                next.set(envName(key), value)
+                // Infisical trims values (and SetMeUp refuses untrimmed ones), e.g. a pasted key with a final newline.
+                setPath(next, key, value.trim())
+                setPath(changes, key, value.trim())
             }
         }
         const errors = {...validate(composeSettings(next)), ...invalid}
@@ -341,21 +338,15 @@ export async function updateSettings(event: H3Event): Promise<SettingsUpdateResp
         if (Object.keys(failed).length) {
             throw createError({statusCode: 400, statusMessage: `Invalid setting: ${Object.keys(failed).join(", ")}`, data: {fields: failed}})
         }
-        const upserts = Object.fromEntries(
-            Object.entries(update.changes)
-                .filter((entry): entry is [string, string] => entry[1] !== null)
-                .map(([key, value]) => [envName(key), value])
-        )
-        const deletions = Object.entries(update.changes).filter(([, value]) => value === null)
-        // Names and actions only: the audit log never stores setting values.
-        await audited(event, "settings.update", infisicalConnection()!.environment, {set: Object.keys(upserts), removed: deletions.map(([key]) => envName(key))}, async () => {
-            await upsertInfisicalSecrets(upserts)
-            for (const [key] of deletions) {
-                await deleteInfisicalSecret(envName(key))
+        // Names only: the audit log never stores setting values.
+        await audited(event, "settings.update", infisicalOptions().environment, {set: Object.keys(update.changes).map(secretName)}, async () => {
+            try {
+                await setmeup.newInstance().saveToInfisical(changes, infisicalOptions())
+            } catch (error) {
+                throw infisicalError(error)
             }
         })
-        const saved = await readInfisicalSecrets()
-        return {...view(saved), restartRequired: true as const}
+        return {...view(await readStored()), restartRequired: true as const}
     })
     pending = run.catch(() => undefined)
     return run

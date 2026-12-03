@@ -1,26 +1,15 @@
 // Register startup, request-error, and shutdown logging hooks.
-import {infisicalLoadedKeysEnv} from "../utils/infisical"
 import logger from "../utils/logger"
 import {getSettings} from "../utils/settings"
 
 // Attach lifecycle logging to the Nitro application.
 export default defineNitroPlugin((nitroApp) => {
     const settings = getSettings()
-    logger.info("Saidatela.startup", `PID ${process.pid}`, `Environment ${process.env.NODE_ENV || "development"}`, `URL ${settings.app.url}`)
-    const loadedKeysJson = process.env[infisicalLoadedKeysEnv]
-    delete process.env[infisicalLoadedKeysEnv]
-    if (loadedKeysJson) {
-        try {
-            const loadedKeys: unknown = JSON.parse(loadedKeysJson)
-            if (Array.isArray(loadedKeys) && loadedKeys.every((key) => typeof key === "string")) {
-                logger.info("Infisical", `Loaded keys: ${loadedKeys.join(", ") || "(none)"}`)
-            } else {
-                logger.warn("Infisical", "Invalid loaded-key startup metadata")
-            }
-        } catch {
-            logger.warn("Infisical", "Invalid loaded-key startup metadata")
-        }
+    // Infisical secrets were already loaded on import; drop the client secret in production (dev reloads modules in-process).
+    if (process.env.NODE_ENV === "production") {
+        delete process.env.SDT_INFISICAL_CLIENT_SECRET
     }
+    logger.info("Saidatela.startup", `PID ${process.pid}`, `Environment ${process.env.NODE_ENV || "development"}`, `URL ${settings.app.url}`)
     if (!settings.security.sessionSecret) {
         logger.warn("Saidatela.startup", "security.sessionSecret is not configured, authentication and device pairing are unavailable")
     }

@@ -27,7 +27,7 @@ Parental-control platform: native child apps for Android, iOS, Windows and macOS
 
 - Settings are SetMeUp layers: production defaults in `settings.json` → development overrides in `settings.development.json` (`APP_ENV`, else `NODE_ENV`) → `settings.local.json` → `settings.secret.json`, then env vars prefixed `SDT_` (one `_` per level: `SDT_auth_google_clientId`); validated by zod in `web/server/utils/settings.ts`
 - `SDT_SETTINGS_DIR` overrides where those files load from
-- Startup loads Infisical via SetMeUp's `loadFromInfisical` with `SDT_INFISICAL_*` connection settings (preload exits the process if Infisical is unreachable); builds and typechecks don't contact Infisical
+- Infisical is loaded by SetMeUp's `loadFromInfisical` when `web/server/utils/settings.ts` is first imported (`SDT_INFISICAL_*` connection variables); vault secrets use SetMeUp's unprefixed names (`auth_google_clientId`), precedence is files → Infisical → `SDT_` env vars; startup fails if Infisical is unreachable; `bun test` never contacts it
 - Locales EN / PT-BR / DE across site, emails and child apps — translations in `web/shared/i18n`
 - Required secret: `security.sessionSecret` (sessions, pairing codes, guardian codes, magic links)
 
