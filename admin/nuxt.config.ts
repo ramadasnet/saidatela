@@ -22,6 +22,8 @@ export default defineNuxtConfig({
     nitro: {
         preset: "bun",
         sourceMap: false,
+        // Bun runs ES2022: server/utils/settings.ts awaits SetMeUp's loadFromInfisical at the top level.
+        esbuild: {options: {target: "es2022"}},
         alias: {"~~/shared": webShared}
     },
     app: {
