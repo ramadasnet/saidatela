@@ -153,6 +153,15 @@ export const settingsSchema = z.object({
         timeRequest: rateLimitBucketSchema,
         oauthClient: rateLimitBucketSchema
     }),
+    // App store review access (see review.* in settings.json).
+    review: z.object({
+        familyId: str,
+        pairingCode: str,
+        emailDomains: z.preprocess(
+            (value) => (typeof value === "string" ? value.split(",") : value),
+            z.array(z.string().trim().toLowerCase()).transform((list) => list.filter(Boolean))
+        )
+    }),
     mail: z.object({
         host: str,
         port: int.min(1).max(65535),

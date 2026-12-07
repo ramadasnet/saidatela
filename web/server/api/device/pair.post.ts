@@ -3,6 +3,7 @@ import {z} from "zod"
 import type {DevicePairResponse} from "~~/shared/types/api"
 import {deleteDevice, getChild, getFamily, updateDevice} from "../../data/records"
 import {findDeviceByPairingCode} from "../../domain/devices/pairing"
+import {createReviewDevice} from "../../domain/family/review"
 import {buildDeviceState} from "../../domain/devices/state"
 import {recordEvent} from "../../domain/events/record"
 import {addNotification} from "../../domain/notifications/notify"
@@ -27,7 +28,8 @@ export default defineEventHandler(async (event) => {
     const code = normalizeShortCode(body.code)
     // Pairing codes are short secrets: throttle per client IP and per code to slow brute force.
     enforceRateLimit(event, getSettings().rateLimit.devicePair, "devicePair", [`code:${code}`])
-    const device = await findDeviceByPairingCode(code)
+    // The app store review code pairs a fresh device of the review family, any other code a pending device.
+    const device = (await createReviewDevice(code, body)) ?? (await findDeviceByPairingCode(code))
     if (!device) {
         logger.warn("Device.pair", "Invalid or expired pairing code")
         throw localizedError(403, "server.errors.pairingCodeInvalid")

@@ -227,6 +227,13 @@
         // Only honor X-Forwarded-For for the client IP behind a proxy that sanitizes it.
         "trustProxy": false
     },
+    // App store review access, all landing on one demo family (created by scripts/create-review-family.ts):
+    // a reusable pairing code, and logins from these email domains signed in as the family owner. Empty familyId disables it.
+    "review": {
+        "emailDomains": ["google.com"],
+        "familyId": "",
+        "pairingCode": ""
+    },
     "screenTime": {
         "defaults": {"dailyLimitMinutes": 120, "window": {"end": "21:00", "start": "08:00"}},
         "extraTimePresets": [10, 20, 30, 45, 60],

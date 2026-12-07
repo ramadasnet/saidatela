@@ -8,6 +8,7 @@ import logger from "../../utils/logger"
 import {enforceRateLimit} from "../../utils/rate-limit"
 import {getSettings} from "../../utils/settings"
 import {acceptInvite} from "../family/account"
+import {reviewGuardian} from "../family/review"
 import {isMailConfigured, sendMail} from "../mail/send"
 import {magicLinkEmail} from "../mail/templates"
 import {createSession, normalizeRedirect} from "./session"
@@ -41,14 +42,14 @@ export async function requestMagicLink(event: H3Event, email: string, redirect: 
 }
 
 // Verify a magic link token and start a session. Magic links only sign in: they never create an
-// account, so an email without a user fails instead of registering.
+// account, so an email without a user fails instead of registering (reviewer domains sign in as the review family owner).
 export async function verifyMagicLink(event: H3Event, token: string): Promise<string> {
     const record = await consumeLoginToken(hashSecret(token), new Date())
     if (!record) {
         logger.warn("MagicLink.verify", "Token is invalid or expired")
         throw localizedError(400, "server.errors.loginLinkInvalid")
     }
-    const user = await findUserByEmail(record.email)
+    const user = (await findUserByEmail(record.email)) ?? (await reviewGuardian(record.email))
     if (!user) {
         logger.warn("MagicLink.verify", `No account for ${record.email}`)
         throw localizedError(400, "server.errors.loginNoAccount")

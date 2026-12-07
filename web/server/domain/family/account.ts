@@ -31,6 +31,7 @@ import {getSettings} from "../../utils/settings"
 import type {OAuthProfile} from "../auth/providers"
 import {addNotification} from "../notifications/notify"
 import {planLimits, signupPromo} from "./entitlement"
+import {reviewGuardian} from "./review"
 import {localizedError} from "../../utils/i18n"
 
 export interface LoginIdentity {
@@ -64,7 +65,8 @@ async function createFamily(ownerUserId: string, name: string, timezone: string)
     return id
 }
 
-// Find the user by provider id or email, or create a user with a brand new family in `timezone`.
+// Find the user by provider id or email, map reviewer domains to the review family owner, or create a
+// user with a brand new family in `timezone`.
 export async function findOrCreateUser(identity: LoginIdentity, timezone: string): Promise<Doc<UserDocument>> {
     const now = new Date()
     const byProvider = identity.provider ? await findUserByProvider(identity.provider.provider, identity.provider.externalId) : null
@@ -75,6 +77,11 @@ export async function findOrCreateUser(identity: LoginIdentity, timezone: string
         await updateUserProfile(existing._id, identity.displayName || existing.displayName || null, identity.avatarUrl || existing.avatarUrl || null, addProvider && identity.provider ? JSON.stringify(identity.provider) : null, now)
         logger.info("Account.login", `User ${existing._id}`, identity.provider?.provider ?? "magic-link")
         return existing
+    }
+    // App store reviewers sign in as the review family owner instead of registering.
+    const reviewer = await reviewGuardian(identity.email)
+    if (reviewer) {
+        return reviewer
     }
     const userId = createId()
     const familyName = identity.displayName ? `${identity.displayName.split(" ")[0]}'s family` : "My family"
