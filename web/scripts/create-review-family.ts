@@ -3,6 +3,7 @@
 // Usage (from web/): bun scripts/create-review-family.ts <guardian email> [child name] (asks before writing)
 // Writes to the database of the loaded settings (development by default): for production D1 run it with
 // APP_ENV=production SDT_INFISICAL_ENVIRONMENT=prod.
+import {z} from "zod"
 import {defaultChildConfig} from "../shared/screen-time"
 import {createId} from "../server/data/ids"
 import {findUserByEmail, insertChild, insertFamily, insertUser} from "../server/data/records"
@@ -11,11 +12,12 @@ import {generateShortCode} from "../server/utils/codes"
 import {getSettings} from "../server/utils/settings"
 
 const [email, childName = "Alex"] = process.argv.slice(2).map((arg) => arg.trim())
-if (!email?.includes("@")) {
+const parsedEmail = z.email().safeParse(email)
+if (!parsedEmail.success) {
     console.error("Usage: bun scripts/create-review-family.ts <guardian email> [child name]")
     process.exit(1)
 }
-const guardianEmail = email.toLowerCase()
+const guardianEmail = parsedEmail.data.toLowerCase()
 const settings = getSettings()
 const {d1, sqlite} = settings.database
 console.log(`Database: ${d1.databaseId ? `D1 ${d1.databaseId}` : `SQLite ${sqlite.path}`}`)
