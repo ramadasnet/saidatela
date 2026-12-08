@@ -1,4 +1,5 @@
 // Build script for the Saidatela Android child app module.
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -27,12 +28,12 @@ val pairScheme = envValue("SDT_PAIR_SCHEME", "saidatela")
 
 android {
     namespace = "com.saidatela.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.saidatela.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "0.0.1"
 
@@ -60,15 +61,22 @@ android {
         buildConfigField("String", "DOH_BASE_URL", quoted(envValue("SDT_DOH_BASE_URL", "https://dns.nextdns.io")))
     }
 
-    // Release signing comes from SDT_RELEASE_* environment variables (or gradle properties); without them the release APK is unsigned.
-    val releaseStoreFile = envValue("SDT_RELEASE_STORE_FILE", "")
+    // Release signing: the keystore properties file at SDT_RELEASE_PROPERTIES (storeFile, storePassword, keyAlias, keyPassword)
+    // when set, else the individual SDT_RELEASE_* values (environment or gradle properties). Without either, the release APK is unsigned.
+    val releasePropertiesFile = envValue("SDT_RELEASE_PROPERTIES", "")
+    val releaseProperties = Properties()
+    if (releasePropertiesFile.isNotEmpty()) file(releasePropertiesFile).inputStream().use { releaseProperties.load(it) }
+    fun releaseValue(key: String, name: String): String =
+        if (releasePropertiesFile.isNotEmpty()) releaseProperties.getProperty(key, "") else envValue(name, "")
+    val releaseStoreFile = releaseValue("storeFile", "SDT_RELEASE_STORE_FILE")
     signingConfigs {
         if (releaseStoreFile.isNotEmpty()) {
             create("release") {
-                storeFile = file(releaseStoreFile)
-                storePassword = envValue("SDT_RELEASE_STORE_PASSWORD", "")
-                keyAlias = envValue("SDT_RELEASE_KEY_ALIAS", "")
-                keyPassword = envValue("SDT_RELEASE_KEY_PASSWORD", "")
+                // A relative storeFile in the properties file is relative to that file.
+                storeFile = if (releasePropertiesFile.isNotEmpty()) file(releasePropertiesFile).parentFile.resolve(releaseStoreFile) else file(releaseStoreFile)
+                storePassword = releaseValue("storePassword", "SDT_RELEASE_STORE_PASSWORD")
+                keyAlias = releaseValue("keyAlias", "SDT_RELEASE_KEY_ALIAS")
+                keyPassword = releaseValue("keyPassword", "SDT_RELEASE_KEY_PASSWORD")
             }
         }
     }

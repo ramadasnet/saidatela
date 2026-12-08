@@ -202,8 +202,10 @@ class PolicyEngineTest {
         val schedule = Schedule(id = "s1", name = "Homework", days = listOf("wed"), start = "15:00", end = "17:00", action = Schedule.BLOCK_ALL)
         val expired = state(system = SystemPolicy(settingsBlocked = true, storeBlocked = true), schedules = listOf(schedule)).copy(allowAllAppsUntil = "2026-09-16T12:00:00Z")
         assertEquals(Decision.Block(BlockReason.SCHEDULE), engine.evaluate(input(expired, "com.tiktok")))
-        assertEquals(Decision.Block(BlockReason.STORE_BLOCKED), engine.evaluate(input(expired, "com.android.vending")))
-        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), engine.evaluate(input(expired, "com.android.settings")))
+        // The block_all schedule outranks the system blocks (precedence 3 before 6), so check those after it ends.
+        val afterSchedule = wednesdayAfternoon.withHour(18)
+        assertEquals(Decision.Block(BlockReason.STORE_BLOCKED), engine.evaluate(input(expired, "com.android.vending", now = afterSchedule)))
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), engine.evaluate(input(expired, "com.android.settings", now = afterSchedule)))
         assertEquals(BlockReason.SCHEDULE, engine.isDeviceBlocked(expired, wednesdayAfternoon, window))
         assertEquals(Decision.Block(BlockReason.APP_BLOCKED), engine.evaluate(input(state().copy(allowAllAppsUntil = "not-a-date"), "com.tiktok")))
     }

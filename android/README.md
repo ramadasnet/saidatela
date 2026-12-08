@@ -27,15 +27,16 @@ Enforcement approach: **Device Admin + AccessibilityService + UsageStatsManager 
 
 Requirements:
 
-- JDK 17 (Android Gradle Plugin 8.7 requires it; newer JDKs are not supported by the Gradle version used here).
-- Android SDK with platform 35 and build tools 35 (`ANDROID_HOME` or `local.properties` with `sdk.dir=...`).
+- JDK 17 (required by Android Gradle Plugin 8.13 / Gradle 8.14).
+- Android SDK with platform 36 (the app compiles against and targets API 36, as Google Play requires) (`ANDROID_HOME` or `local.properties` with `sdk.dir=...`).
 - Gradle is provided by the wrapper (`./gradlew`); no global install is needed.
 
 ```bash
 cd android
 ./gradlew :app:assembleDebug        # debug APK in app/build/outputs/apk/debug/
 ./gradlew :app:testDebugUnitTest    # JVM unit tests (PolicyEngine, TimeRules, DNS packets...)
-./gradlew :app:assembleRelease      # needs a signing configuration
+./gradlew :app:assembleRelease      # release APK, needs a signing configuration
+./gradlew :app:bundleRelease        # release AAB for Google Play, needs a signing configuration
 ```
 
 The version catalog lives in `gradle/libs.versions.toml` (Kotlin 2.1, Compose BOM, kotlinx.serialization, OkHttp, WorkManager, CameraX, ML Kit, Firebase BOM, Play Services location).
@@ -61,10 +62,10 @@ Plain HTTP (cleartext) is allowed in debug builds only (`app/src/debug/AndroidMa
 Example for a production build:
 
 ```bash
-SDT_API_BASE_URL=https://saidatela.com ./gradlew :app:assembleRelease
+SDT_API_BASE_URL=https://saidatela.com ./gradlew :app:assembleRelease :app:bundleRelease
 ```
 
-Release builds are signed only when `SDT_RELEASE_STORE_FILE`, `SDT_RELEASE_STORE_PASSWORD`, `SDT_RELEASE_KEY_ALIAS` and `SDT_RELEASE_KEY_PASSWORD` are set (environment or gradle properties); otherwise the release APK is unsigned. The keystore lives outside the repository and must never be committed or lost: every update has to be signed with the same key. `make release` builds the signed production APK into `dist/saidatela-android.apk`, ready for `https://downloads.saidatela.com/`.
+Release builds are signed with the shared Ramadas.net key. Point `SDT_RELEASE_PROPERTIES` (environment or gradle properties, for example in `~/.gradle/gradle.properties`) at its keystore properties file, which holds `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without it, the individual `SDT_RELEASE_STORE_FILE`, `SDT_RELEASE_STORE_PASSWORD`, `SDT_RELEASE_KEY_ALIAS` and `SDT_RELEASE_KEY_PASSWORD` values are used; with neither, the release APK and AAB are unsigned. The keystore lives outside the repository and must never be committed or lost: every update has to be signed with the same key. APKs signed with the previous Saidatela key can't be updated in place: uninstall the old app and install the new APK. `make release` builds the signed production APK into `dist/saidatela-android.apk` (for `https://downloads.saidatela.com/`) and the signed App Bundle into `dist/saidatela-android.aab` (for Google Play, where the signing key is the upload key). The version is `versionName` / `versionCode` in `app/build.gradle.kts` (currently `0.0.1` / `1`); bump `versionCode` for every Play upload.
 
 ### `google-services.json` (Firebase Cloud Messaging)
 
