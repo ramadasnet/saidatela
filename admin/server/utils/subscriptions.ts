@@ -39,8 +39,8 @@ export async function listSubscriptions(event: H3Event): Promise<SubscriptionLis
         values.push(search.toLowerCase(), search, search, `%${likeEscape(search.toLowerCase())}%`)
     }
     if (status === "paying") {
-        where.push(`f.stripe_subscription_status IN (${inList(activeSubscriptionStatuses)})`)
-        values.push(...activeSubscriptionStatuses)
+        where.push(`f.stripe_subscription_status IN (${inList(activeSubscriptionStatuses)}) AND f.id != ?`)
+        values.push(...activeSubscriptionStatuses, getSettings().review.familyId)
     } else if (status === "scheduled_cancel" || status === "past_due") {
         where.push(`f.stripe_subscription_status = ?`)
         values.push(status)
