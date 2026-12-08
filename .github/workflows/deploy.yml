@@ -1,5 +1,6 @@
 # Releases when a version tag (v*) is pushed, for example by `make deploy` in web/: deploys the web app to Cloudflare Containers and
-# publishes the web and admin Docker images (linux/amd64 + linux/arm64) to the GitHub Container Registry. Pushes to branches and PRs never release.
+# publishes the web and admin Docker images (linux/amd64 + linux/arm64) to the GitHub Container Registry, then redeploys the admin site
+# in Dokploy (optional: DOKPLOY_URL, DOKPLOY_API_KEY and DOKPLOY_ADMIN_APP_ID repository secrets). Pushes to branches and PRs never release.
 # The Cloudflare deploy requires the repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, SDT_INFISICAL_CLIENT_ID,
 # SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID (see web/README.md). The images only need the workflow GITHUB_TOKEN.
 name: Release
@@ -128,3 +129,31 @@ jobs:
                 - registry: ghcr.io
                   username: ${{ github.actor }}
                   password: ${{ secrets.GITHUB_TOKEN }}
+
+    # Redeploys the self-hosted admin site in Dokploy once its new image is published and the web app (which owns the database schema)
+    # is live. Skipped unless the DOKPLOY_URL and DOKPLOY_API_KEY repository secrets are set; once they are, DOKPLOY_ADMIN_APP_ID is required.
+    deploy-admin:
+        needs: [deploy, images]
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions: {}
+        env:
+            DOKPLOY_ENABLED: ${{ secrets.DOKPLOY_API_KEY != '' && secrets.DOKPLOY_URL != '' }}
+        steps:
+            - name: Redeploy in Dokploy
+              if: env.DOKPLOY_ENABLED == 'true'
+              env:
+                  DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+                  DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+                  DOKPLOY_ADMIN_APP_ID: ${{ secrets.DOKPLOY_ADMIN_APP_ID }}
+              run: |
+                  : "${DOKPLOY_ADMIN_APP_ID:?Set DOKPLOY_ADMIN_APP_ID before enabling Dokploy redeploys}"
+                  status=$(curl -sS --max-time 30 \
+                      -o /dev/null -w '%{http_code}' -X POST "$DOKPLOY_URL/api/application.deploy" \
+                      -H "x-api-key: $DOKPLOY_API_KEY" \
+                      -H "Content-Type: application/json" \
+                      -d "$(jq -cn --arg id "$DOKPLOY_ADMIN_APP_ID" '{applicationId: $id}')")
+                  case "$status" in
+                      2??) ;;
+                      *) echo "::error::Dokploy returned HTTP $status"; exit 1 ;;
+                  esac
