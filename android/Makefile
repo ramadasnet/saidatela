@@ -24,11 +24,10 @@ build:
 RELEASE_APK := app/build/outputs/apk/release/app-release.apk
 RELEASE_AAB := app/build/outputs/bundle/release/app-release.aab
 
-# Build the signed production APK (direct download) and AAB (Google Play) into dist/ (needs SDT_RELEASE_PROPERTIES or the SDT_RELEASE_* signing settings, from the environment or gradle.properties)
+# Build the signed production APK (direct download) and AAB (Google Play) into dist/ (needs SDT_RELEASE_PROPERTIES or the SDT_RELEASE_* signing settings, from the environment or gradle.properties; Gradle refuses to build an unsigned or unreadable signing setup)
 release:
-	@test -n "$${SDT_RELEASE_PROPERTIES:-$${SDT_RELEASE_STORE_FILE:-$$(grep -s -E '^SDT_RELEASE_(PROPERTIES|STORE_FILE)=.' gradle.properties $(HOME)/.gradle/gradle.properties)}}" || (echo "Set SDT_RELEASE_PROPERTIES or the SDT_RELEASE_* signing settings (environment or gradle.properties) to build a signed release" && exit 1)
 	rm -f $(RELEASE_APK) $(RELEASE_AAB)
-	SDT_API_BASE_URL=https://saidatela.com ./gradlew :app:assembleRelease :app:bundleRelease
+	SDT_API_BASE_URL=https://saidatela.com ./gradlew -PSDT_RELEASE_REQUIRE_SIGNING=true :app:assembleRelease :app:bundleRelease
 	@test -f $(RELEASE_APK) || (echo "No signed release APK was built" && exit 1)
 	mkdir -p dist
 	cp $(RELEASE_APK) dist/saidatela-android.apk

@@ -79,7 +79,8 @@ async function remove() {
         <p v-if="data.subscription.review" class="notice warning">
             <FlaskConical :size="18" aria-hidden="true" /><span
                 >App store review family. Store reviewers sign in as its owner from the review email domains and pair test devices with the review pairing code. Its Max plan is complimentary, not billed and left out of the subscription stats.
-                Deleting this user deletes the review family and turns review access off.</span
+                <template v-if="isOwner">Its owner can't be deleted while that plan is active: to turn review access off, clear the review settings (an empty review.familyId).</template
+                ><template v-else>Deleting this user only removes this parent: the review family and review access stay.</template></span
             >
         </p>
 
@@ -287,10 +288,10 @@ async function remove() {
                 >
                 <template v-else>Deleting removes this parent from the family and erases the account. The family, children and devices stay.</template>
             </p>
-            <p v-if="isOwner && (otherParents > 0 || data.subscription.canCancel)" class="notice warning">
+            <p v-if="isOwner && (otherParents > 0 || data.subscription.canCancel || data.subscription.review)" class="notice warning">
                 <span
-                    ><template v-if="otherParents > 0">{{ otherParents }} other parent{{ otherParents === 1 ? " is" : "s are" }} in this family. </template><template v-if="data.subscription.canCancel">The subscription still renews. </template>The
-                    server will refuse the deletion.</span
+                    ><template v-if="otherParents > 0">{{ otherParents }} other parent{{ otherParents === 1 ? " is" : "s are" }} in this family. </template><template v-if="data.subscription.canCancel">The subscription still renews. </template
+                    ><template v-else-if="data.subscription.review">The review family's complimentary plan counts as an active subscription and can't be cancelled here. </template>The server will refuse the deletion.</span
                 >
             </p>
             <button type="button" class="button danger" :disabled="!!busy" @click="remove"><Trash2 :size="16" aria-hidden="true" />{{ busy === "delete" ? "Deleting…" : "Delete account" }}</button>

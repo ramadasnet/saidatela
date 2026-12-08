@@ -63,23 +63,39 @@ android {
 
     // Release signing: the keystore properties file at SDT_RELEASE_PROPERTIES (storeFile, storePassword, keyAlias, keyPassword)
     // when set, else the individual SDT_RELEASE_* values (environment or gradle properties). Without either, the release APK is unsigned.
-    val releasePropertiesFile = envValue("SDT_RELEASE_PROPERTIES", "")
-    val releaseProperties = Properties()
-    if (releasePropertiesFile.isNotEmpty()) file(releasePropertiesFile).inputStream().use { releaseProperties.load(it) }
+    // The file is read through providers.fileContents so the configuration cache tracks it, and a missing file only fails
+    // release builds (checkReleaseSigning below), never debug builds or unit tests.
+    val releasePropertiesPath = envValue("SDT_RELEASE_PROPERTIES", "")
+    val releasePropertiesFile = if (releasePropertiesPath.isNotEmpty()) file(releasePropertiesPath) else null
+    val releasePropertiesText = releasePropertiesFile?.let { providers.fileContents(layout.file(provider { it })).asText.orNull }
+    val releaseProperties = Properties().apply { releasePropertiesText?.let { load(it.reader()) } }
     fun releaseValue(key: String, name: String): String =
-        if (releasePropertiesFile.isNotEmpty()) releaseProperties.getProperty(key, "") else envValue(name, "")
+        if (releasePropertiesFile != null) releaseProperties.getProperty(key, "") else envValue(name, "")
     val releaseStoreFile = releaseValue("storeFile", "SDT_RELEASE_STORE_FILE")
     signingConfigs {
         if (releaseStoreFile.isNotEmpty()) {
             create("release") {
                 // A relative storeFile in the properties file is relative to that file.
-                storeFile = if (releasePropertiesFile.isNotEmpty()) file(releasePropertiesFile).parentFile.resolve(releaseStoreFile) else file(releaseStoreFile)
+                storeFile = releasePropertiesFile?.parentFile?.resolve(releaseStoreFile) ?: file(releaseStoreFile)
                 storePassword = releaseValue("storePassword", "SDT_RELEASE_STORE_PASSWORD")
                 keyAlias = releaseValue("keyAlias", "SDT_RELEASE_KEY_ALIAS")
                 keyPassword = releaseValue("keyPassword", "SDT_RELEASE_KEY_PASSWORD")
             }
         }
     }
+    // Why a release build can't be signed, checked only when a release variant is built.
+    // SDT_RELEASE_REQUIRE_SIGNING=true (set by `make release`) also refuses an unsigned release.
+    val releaseSigningProblem = when {
+        releasePropertiesFile != null && releasePropertiesText == null -> "SDT_RELEASE_PROPERTIES points to $releasePropertiesFile, which can't be read"
+        releaseStoreFile.isEmpty() && envValue("SDT_RELEASE_REQUIRE_SIGNING", "false").toBoolean() ->
+            "Set SDT_RELEASE_PROPERTIES or the SDT_RELEASE_* signing settings (environment or gradle.properties) to build a signed release"
+        else -> null
+    }
+    val checkReleaseSigning = tasks.register("checkReleaseSigning") {
+        description = "Fails release builds whose signing settings are unusable."
+        doLast { releaseSigningProblem?.let { throw GradleException(it) } }
+    }
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseSigning) }
 
     buildTypes {
         release {
