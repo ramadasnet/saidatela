@@ -40,10 +40,16 @@ export function userSupportAccess(user: Doc<UserDocument>, now = new Date()): Su
     return expiresAt ? {grantedByUserId: user._id, grantedByEmail: user.email, grantedAt: user.preferences!.supportAccessGrantedAt!, expiresAt: iso(expiresAt)} : null
 }
 
+/** Whether a family is the app store review family (settings review.familyId). */
+export function isReviewFamily(familyId: string): boolean {
+    return familyId === getSettings().review.familyId
+}
+
 /** Subscription state of a family as shown to admins. */
 export function subscriptionSummary(family: Doc<FamilyDocument>, owner: Pick<Doc<UserDocument>, "_id" | "email" | "displayName"> | null, now = new Date()): SubscriptionSummary {
     const paid = paidPlan(family)
     const status = family.stripeSubscriptionStatus ?? null
+    const review = isReviewFamily(family._id)
     return {
         familyId: family._id,
         owner: {id: owner?._id ?? family.ownerUserId, email: owner?.email ?? "", ...(owner?.displayName ? {displayName: owner.displayName} : {})},
@@ -56,7 +62,8 @@ export function subscriptionSummary(family: Doc<FamilyDocument>, owner: Pick<Doc
         ...(family.planPeriodEnd ? {periodEnd: iso(family.planPeriodEnd)} : {}),
         ...(family.promoEndsAt ? {promoEndsAt: iso(family.promoEndsAt)} : {}),
         promoActive: promoPlan(family, now) !== null,
-        yearlyEur: paid === "free" ? 0 : planPriceEur(paid, getSettings().plans[paid].priceEur),
+        review,
+        yearlyEur: paid === "free" || review ? 0 : planPriceEur(paid, getSettings().plans[paid].priceEur),
         canCancel: Boolean(family.stripeSubscriptionId && status && renewingStatuses.has(status)),
         canReactivate: Boolean(family.stripeSubscriptionId && status === "scheduled_cancel"),
         createdAt: iso(family.createdAt),

@@ -11,7 +11,7 @@ import {familySupportAccess} from "../../../web/server/domain/account/preference
 import {defaultMeasurementSystem} from "~~/shared/measurement"
 import type {ChildDocument, DeviceDocument, Doc, FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {ChildView, DeviceView, EventView, FamilyView, PlanId, UserDetail, UserList, UserListItem} from "../../shared/contracts"
-import {effectivePlanSql, subscriptionSummary, supportAccessSql, userSupportAccess} from "./family"
+import {effectivePlanSql, isReviewFamily, subscriptionSummary, supportAccessSql, userSupportAccess} from "./family"
 import {audited, deletionBlockedByBilling, deletionBlockedByMembers, likeEscape, pageQuery, pageSize, recordAudit, textQuery} from "./store"
 
 const eventLimit = 30
@@ -82,6 +82,7 @@ export async function listUsers(event: H3Event): Promise<UserList> {
             children: Number(row.children),
             devices: Number(row.devices),
             supportAccess: Boolean(row.support),
+            review: isReviewFamily(user.familyId),
             createdAt: iso(user.createdAt),
             ...(user.lastLoginAt ? {lastLoginAt: iso(user.lastLoginAt)} : {})
         }

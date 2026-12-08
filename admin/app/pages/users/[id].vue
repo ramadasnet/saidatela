@@ -3,7 +3,7 @@
  * User detail: account, family (redacted unless a parent granted support access), subscription summary and
  * account actions. Every mutation answers the refreshed UserDetail, which replaces the page data.
  */
-import {ArrowLeft, ArrowRight, EyeOff, LogOut, ShieldCheck, ShieldOff, Trash2, Unplug} from "lucide-vue-next"
+import {ArrowLeft, ArrowRight, EyeOff, FlaskConical, LogOut, ShieldCheck, ShieldOff, Trash2, Unplug} from "lucide-vue-next"
 import type {UserDetail} from "../../../shared/contracts"
 
 const route = useRoute()
@@ -67,7 +67,7 @@ async function remove() {
             <div class="person">
                 <UserAvatar :email="user.email" :name="user.displayName" :url="user.avatarUrl" large />
                 <div>
-                    <p class="eyebrow">{{ isOwner ? "Family owner" : "Family member" }}</p>
+                    <p class="eyebrow">{{ isOwner ? "Family owner" : "Family member" }}<ReviewBadge v-if="data.subscription.review" class="review" /></p>
                     <h1>{{ user.displayName || user.email }}</h1>
                     <p class="muted mono">{{ user.email }}</p>
                 </div>
@@ -75,6 +75,13 @@ async function remove() {
         </div>
 
         <NoticeBar :notice="notice" />
+
+        <p v-if="data.subscription.review" class="notice warning">
+            <FlaskConical :size="18" aria-hidden="true" /><span
+                >App store review family. Store reviewers sign in as its owner from the review email domains and pair test devices with the review pairing code. Its Max plan is complimentary, not billed and left out of the subscription stats.
+                Deleting this user deletes the review family and turns review access off.</span
+            >
+        </p>
 
         <div v-if="family.supportAccess" class="notice success privacy">
             <ShieldCheck :size="20" aria-hidden="true" />
@@ -293,6 +300,12 @@ async function remove() {
 </template>
 
 <style scoped>
+/* The review badge sits in the uppercase mono eyebrow: keep the badge's own type. */
+.review {
+    font-family: var(--font-sans);
+    text-transform: none;
+    letter-spacing: normal;
+}
 .privacy p {
     margin: 0;
 }
