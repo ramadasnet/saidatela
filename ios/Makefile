@@ -1,4 +1,4 @@
-SIMULATOR ?= iPhone 17 Pro
+SIMULATOR ?= iPhone 18 Pro
 BUNDLE_ID := com.saidatela.app
 DERIVED_DATA := build/DerivedData
 APP := $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Saidatela.app
