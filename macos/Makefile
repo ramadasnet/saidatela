@@ -1,6 +1,15 @@
 DERIVED_DATA := build/DerivedData
 APP := $(DERIVED_DATA)/Build/Products/Debug/Saidatela.app
-XCODEBUILD := xcodebuild -project Saidatela.xcodeproj -scheme Saidatela -destination 'platform=macOS' -derivedDataPath $(DERIVED_DATA)
+# Signing: pass SDT_DEVELOPMENT_TEAM=<team id> (or set it in Config/Settings.xcconfig) to sign with your Apple team.
+# Without a team the app is signed ad-hoc, which cannot carry the NextDNS Network Extension entitlement, so local
+# builds use Saidatela.local.entitlements and NextDNS is unavailable.
+SDT_DEVELOPMENT_TEAM ?= $(shell sed -n 's/^SDT_DEVELOPMENT_TEAM *= *//p' Config/Settings.xcconfig)
+ifeq ($(strip $(SDT_DEVELOPMENT_TEAM)),)
+SIGNING := SDT_APP_ENTITLEMENTS=Saidatela/Saidatela.local.entitlements
+else
+SIGNING := SDT_DEVELOPMENT_TEAM=$(SDT_DEVELOPMENT_TEAM)
+endif
+XCODEBUILD := xcodebuild -project Saidatela.xcodeproj -scheme Saidatela -destination 'platform=macOS' -derivedDataPath $(DERIVED_DATA) $(SIGNING)
 
 # Remove build outputs
 clean:

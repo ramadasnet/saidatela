@@ -22,3 +22,7 @@ SDT_LOCATION_THROTTLE_SECONDS = 600
 
 // Apple Developer team used for signing (Developer ID). Empty by default, set it locally or in CI.
 SDT_DEVELOPMENT_TEAM =
+
+// Entitlements of the agent. The Makefile swaps in Saidatela.local.entitlements when SDT_DEVELOPMENT_TEAM is empty,
+// because ad-hoc signing cannot carry the Network Extension (NextDNS) entitlement.
+SDT_APP_ENTITLEMENTS = Saidatela/Saidatela.entitlements

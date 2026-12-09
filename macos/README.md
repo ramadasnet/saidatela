@@ -43,4 +43,4 @@ xcodebuild -project Saidatela.xcodeproj -scheme Saidatela -destination 'platform
 xcodebuild -project Saidatela.xcodeproj -scheme Saidatela -destination 'platform=macOS' test
 ```
 
-Set `SDT_DEVELOPMENT_TEAM` in `Config/Settings.xcconfig` (or on the command line) to sign. Override the server with `SDT_API_BASE_URL=https://staging.example.com`; a `saidatela://pair?code=...&api=...` link opened on the Mac pairs it with that server too.
+Set `SDT_DEVELOPMENT_TEAM` in `Config/Settings.xcconfig` (or `make build SDT_DEVELOPMENT_TEAM=<team id>`) to sign. Without a team, `make build` / `make start` sign ad-hoc with `Saidatela/Saidatela.local.entitlements`, which leaves out the Network Extension entitlement (ad-hoc signatures cannot carry it), so NextDNS is unavailable in those builds. Override the server with `SDT_API_BASE_URL=https://staging.example.com`; a `saidatela://pair?code=...&api=...` link opened on the Mac pairs it with that server too.
