@@ -3,7 +3,8 @@ package com.saidatela.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -261,6 +262,7 @@ fun bonusLeftText(bonuses: BonusStatus): String =
     pluralStringResource(if (bonuses.isWeekly) R.plurals.bonus_left_week else R.plurals.bonus_left_month, bonuses.remaining, bonuses.remaining, bonuses.count)
 
 /** "Ask parents for more time" section, only shown when the allowance is exhausted. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TimeRequestSection(
     presets: List<Int>,
@@ -286,7 +288,8 @@ private fun TimeRequestSection(
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Wraps onto a second line when the presets do not fit the screen width.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
                 presets.forEach { preset ->
                     FilterChip(selected = preset == selectedMinutes, onClick = { onSelectMinutes(preset) }, label = { Text(stringResource(R.string.duration_minutes, preset)) })
                 }

@@ -1,17 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher foreground: a shield with a check mark. -->
+<!-- Launcher foreground: a smiling sun peeking over a phone ("sai da tela": get off the screen). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Sun -->
+    <path android:pathData="M36,48.4 A18,18 0 1,1 72,48.4 A18,18 0 1,1 36,48.4 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="30.4"
+                android:endX="54"
+                android:endY="66.4">
+                <item android:offset="0" android:color="#FFFFD25A" />
+                <item android:offset="1" android:color="#FFFF8F3D" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Face -->
+    <path
+        android:fillColor="#0E1F4D"
+        android:pathData="M45.36,42.55 A2.34,2.34 0 1,1 50.04,42.55 A2.34,2.34 0 1,1 45.36,42.55 Z M57.96,42.55 A2.34,2.34 0 1,1 62.64,42.55 A2.34,2.34 0 1,1 57.96,42.55 Z" />
+    <path
+        android:pathData="M49.05,47.95 Q54.0,52.0 58.95,47.95"
+        android:strokeColor="#0E1F4D"
+        android:strokeWidth="2.34"
+        android:strokeLineCap="round" />
+    <!-- Phone -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,22 L78,31 V52 C78,66 68,78 54,84 C40,78 30,66 30,52 V31 Z" />
+        android:pathData="M45,53.8 H63 A6.3,6.3 0 0 1 69.3,60.1 V94.3 A6.3,6.3 0 0 1 63,100.6 H45 A6.3,6.3 0 0 1 38.7,94.3 V60.1 A6.3,6.3 0 0 1 45,53.8 Z" />
     <path
-        android:fillColor="#1E5EFF"
-        android:pathData="M54,30 L72,37 V52 C72,63 64,72 54,77 C44,72 36,63 36,52 V37 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M46,53 L51,58 L63,45 L66,48 L51,64 L43,56 Z" />
+        android:fillColor="#16348F"
+        android:pathData="M45,58.75 H63 A2.7,2.7 0 0 1 65.7,61.45 V93.85 A2.7,2.7 0 0 1 63,96.55 H45 A2.7,2.7 0 0 1 42.3,93.85 V61.45 A2.7,2.7 0 0 1 45,58.75 Z" />
+    <!-- Hands holding on to the top of the phone -->
+    <path android:pathData="M36.63,55.15 A4.32,4.32 0 1,1 45.27,55.15 A4.32,4.32 0 1,1 36.63,55.15 Z M62.73,55.15 A4.32,4.32 0 1,1 71.37,55.15 A4.32,4.32 0 1,1 62.73,55.15 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="30.4"
+                android:endX="54"
+                android:endY="66.4">
+                <item android:offset="0" android:color="#FFFFD25A" />
+                <item android:offset="1" android:color="#FFFF8F3D" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>
