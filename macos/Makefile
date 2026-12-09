@@ -1,9 +1,9 @@
 DERIVED_DATA := build/DerivedData
 APP := $(DERIVED_DATA)/Build/Products/Debug/Saidatela.app
-# Signing: pass SDT_DEVELOPMENT_TEAM=<team id> (or set it in Config/Settings.xcconfig) to sign with your Apple team.
+# Signing: pass SDT_DEVELOPMENT_TEAM=<team id> (or set it in Config/Settings.xcconfig or Config/Debug.xcconfig) to sign with your Apple team.
 # Without a team the app is signed ad-hoc, which cannot carry the NextDNS Network Extension entitlement, so local
 # builds use Saidatela.local.entitlements and NextDNS is unavailable.
-SDT_DEVELOPMENT_TEAM ?= $(shell sed -n 's/^SDT_DEVELOPMENT_TEAM *= *//p' Config/Settings.xcconfig)
+SDT_DEVELOPMENT_TEAM ?= $(shell sed -n 's/^[[:space:]]*SDT_DEVELOPMENT_TEAM[[:space:]]*=[[:space:]]*//p' Config/Settings.xcconfig Config/Debug.xcconfig | sed 's|[[:space:]]*//.*||' | tail -n 1)
 ifeq ($(strip $(SDT_DEVELOPMENT_TEAM)),)
 SIGNING := SDT_APP_ENTITLEMENTS=Saidatela/Saidatela.local.entitlements
 else
