@@ -54,6 +54,7 @@ export default defineNuxtConfig({
         // useEvent() lets server code read the request language (server/plugins/i18n.ts).
         experimental: {asyncContext: true}
     },
+    routeRules: {"/support": {redirect: {to: "/help", statusCode: 301}}},
     runtimeConfig: {
         public: {
             appName: settings.app.name,

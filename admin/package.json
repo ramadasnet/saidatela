@@ -1,6 +1,6 @@
 {
     "name": "@saidatela/admin",
-    "version": "26.487.12145",
+    "version": "26.503.2203",
     "type": "module",
     "private": true,
     "scripts": {
@@ -15,15 +15,15 @@
     "dependencies": {
         "h3": "^1.15.11",
         "lucide-vue-next": "^1.0.0",
-        "nuxt": "^4.6.4",
+        "nuxt": "^4.7.1",
         "setmeup": "^2.1.1",
-        "vue": "^3.5.46",
-        "vue-router": "^5.5.1",
+        "vue": "^3.5.47",
+        "vue-router": "^5.6.1",
         "zod": "^4.6.7"
     },
     "devDependencies": {
-        "@types/node": "^26.6.6",
+        "@types/node": "^26.6.11",
         "typescript": "6",
-        "vue-tsc": "^3.3.14"
+        "vue-tsc": "^3.4.1"
     }
 }

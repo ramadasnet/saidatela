@@ -5,7 +5,7 @@ const site: Messages["site"] = {
     nav: {
         features: "Recursos",
         pricing: "Preços",
-        support: "Suporte",
+        support: "Ajuda",
         downloads: "Downloads",
         dashboard: "Painel",
         login: "Área dos responsáveis"
@@ -363,9 +363,9 @@ const site: Messages["site"] = {
         openDashboard: "Abrir o painel"
     },
     support: {
-        seoTitle: "Suporte",
+        seoTitle: "Ajuda",
         seoDescription: "Tire suas dúvidas sobre o Saidatela.",
-        eyebrow: "Suporte",
+        eyebrow: "Ajuda",
         title: "Como podemos ajudar?",
         chatTitle: "Chat de suporte do {app}",
         contactTitle: "Fale com a gente",

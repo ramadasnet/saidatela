@@ -8,7 +8,7 @@
             </div>
             <div class="row">
                 <button class="button button-primary" type="button" @click="goHome">{{ t("site.error.backHome") }}</button>
-                <NuxtLink v-if="!notFound" class="button" to="/support">{{ t("site.error.contactSupport") }}</NuxtLink>
+                <NuxtLink v-if="!notFound" class="button" to="/help">{{ t("site.error.contactSupport") }}</NuxtLink>
             </div>
         </div>
     </NuxtLayout>

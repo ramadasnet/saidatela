@@ -33,6 +33,13 @@ release:
 	cp $(RELEASE_APK) dist/saidatela-android.apk
 	cp $(RELEASE_AAB) dist/saidatela-android.aab
 
+# Build only the signed production Android App Bundle for the Google Play Store (the signing settings must point to the Play upload key) into dist/saidatela-android.aab
+bundle:
+	rm -f $(RELEASE_AAB)
+	SDT_API_BASE_URL=https://saidatela.com ./gradlew -PSDT_RELEASE_REQUIRE_SIGNING=true :app:bundleRelease
+	mkdir -p dist
+	cp $(RELEASE_AAB) dist/saidatela-android.aab
+
 # Run the JVM unit tests
 test:
 	./gradlew :app:testDebugUnitTest
@@ -69,4 +76,4 @@ update:
 stop:
 	$(ADB) emu kill
 
-.PHONY: clean build release test avds emulator start device stop update
+.PHONY: clean build release bundle test avds emulator start device stop update

@@ -38,14 +38,14 @@ async function confirmLogout() {
         <div class="shell header-inner">
             <NuxtLink class="brand" to="/" :aria-label="t('site.header.home', {app: config.public.appName})">
                 <BrandMark />
-                <span>{{ config.public.appName }}</span>
+                <BrandWordmark />
             </NuxtLink>
 
             <nav class="primary-nav" :class="{open}" :aria-label="t('site.header.navigation')">
                 <NuxtLink to="/features">{{ t("site.nav.features") }}</NuxtLink>
                 <NuxtLink to="/pricing">{{ t("site.nav.pricing") }}</NuxtLink>
                 <NuxtLink to="/downloads">{{ t("site.nav.downloads") }}</NuxtLink>
-                <NuxtLink to="/support">{{ t("site.nav.support") }}</NuxtLink>
+                <NuxtLink to="/help">{{ t("site.nav.support") }}</NuxtLink>
                 <span class="nav-divider" aria-hidden="true" />
                 <template v-if="auth.user">
                     <NuxtLink to="/dashboard">{{ t("site.nav.dashboard") }}</NuxtLink>

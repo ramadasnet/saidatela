@@ -8,8 +8,8 @@ options:
     developmentLanguage: en
     deploymentTarget:
         iOS: "16.0"
-    # Liquid Glass needs the iOS 26 SDK; older systems fall back to materials at runtime.
-    xcodeVersion: "26.0"
+    # Liquid Glass needs the iOS 26 SDK (older systems fall back to materials at runtime); Firebase 13 requires Xcode 26.2+.
+    xcodeVersion: "26.2"
     createIntermediateGroups: true
     generateEmptyDirectories: true
     groupSortPosition: top
@@ -39,7 +39,7 @@ packages:
         path: Packages/SaidatelaCore
     Firebase:
         url: https://github.com/firebase/firebase-ios-sdk.git
-        from: "11.0.0"
+        from: "13.0.0"
 
 targets:
     # Main app: onboarding, home, blocked screen, parent area and all services.

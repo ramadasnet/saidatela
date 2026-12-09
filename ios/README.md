@@ -29,7 +29,7 @@ ios/
 
 ## Building
 
-1. Install Xcode 26 or later (the iOS 26 SDK is required for Liquid Glass).
+1. Install Xcode 26.2 or later (the iOS 26 SDK is required for Liquid Glass, and Firebase 13 requires Xcode 26.2+).
 2. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen` (or download a release binary).
 3. Copy your Firebase iOS config to `Saidatela/Resources/GoogleService-Info.plist` (see `GoogleService-Info.example.plist`). Without it the app runs but logs a warning and push notifications are disabled.
 4. Set your team in `Config/Settings.xcconfig` (`SDT_DEVELOPMENT_TEAM`) or pass it on the command line.
