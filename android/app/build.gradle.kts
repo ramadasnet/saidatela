@@ -1,4 +1,6 @@
 // Build script for the Saidatela Android child app module.
+import java.time.OffsetDateTime
+import java.time.temporal.IsoFields
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -26,6 +28,24 @@ fun quoted(value: String): String = "\"" + value.replace("\\", "\\\\").replace("
 
 val pairScheme = envValue("SDT_PAIR_SCHEME", "saidatela")
 
+// Runs a git command in the repository and returns its trimmed output, or null when git is unavailable.
+fun gitOutput(vararg args: String): String? =
+    runCatching {
+        providers.exec { commandLine("git", *args); isIgnoreExitValue = true }.standardOutput.asText.get().trim().ifEmpty { null }
+    }.getOrNull()
+
+// The version comes from the HEAD commit so rebuilding a commit gives the same version:
+// versionCode is the number of commits on master's main line, versionName is <major>.<ISO year>.<ISO week><weekday> of the HEAD commit date.
+val appMajorVersion = 0
+val appVersionCode = gitOutput("rev-list", "--count", "--first-parent", "HEAD")?.toIntOrNull() ?: 1
+val appVersionName =
+    gitOutput("log", "-1", "--format=%cI", "HEAD")?.let {
+        val date = OffsetDateTime.parse(it).toLocalDate()
+        val year = date.get(IsoFields.WEEK_BASED_YEAR) % 100
+        val week = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+        "$appMajorVersion.$year.$week${date.dayOfWeek.value}"
+    } ?: "$appMajorVersion.0.0"
+
 android {
     namespace = "com.saidatela.app"
     compileSdk = 36
@@ -34,8 +54,8 @@ android {
         applicationId = "com.saidatela.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -44,7 +64,9 @@ android {
 
         // Only package the app's own languages so library translations do not advertise unsupported ones.
         // Keep in sync with res/xml/locales_config.xml.
-        resourceConfigurations += listOf("en", "pt-rBR", "de")
+        androidResources {
+            localeFilters += listOf("en", "pt-rBR", "de")
+        }
 
         // The deep link scheme is needed by the manifest intent filter.
         manifestPlaceholders["pairScheme"] = pairScheme

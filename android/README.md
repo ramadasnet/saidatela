@@ -45,8 +45,8 @@ The version catalog lives in `gradle/libs.versions.toml` (Kotlin 2.1, Compose BO
 
 No environment specific value is hard-coded. Everything comes from `gradle.properties` and can be overridden with an environment variable of the same name at build time (for CI). They end up as `BuildConfig` fields.
 
-| Property                             | Default                  | Purpose                                                                                                                     |
-| ------------------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Property                       | Default                  | Purpose                                                                                                                     |
+| ------------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | `SDT_API_BASE_URL`             | `http://10.0.2.2:3010`   | Default server origin (emulator -> host). Overridden at runtime by the `api` query parameter of the pairing QR / deep link. |
 | `SDT_PAIR_SCHEME`              | `saidatela`              | Deep link scheme registered for `<scheme>://pair?code=...&api=...`.                                                         |
 | `SDT_HEARTBEAT_ACTIVE_SECONDS` | `60`                     | Heartbeat interval while the screen is on.                                                                                  |
@@ -65,7 +65,15 @@ Example for a production build:
 SDT_API_BASE_URL=https://saidatela.com ./gradlew :app:assembleRelease :app:bundleRelease
 ```
 
-Release builds are signed with the shared Ramadas.net key. Point `SDT_RELEASE_PROPERTIES` (environment or gradle properties, for example in `~/.gradle/gradle.properties`) at its keystore properties file, which holds `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without it, the individual `SDT_RELEASE_STORE_FILE`, `SDT_RELEASE_STORE_PASSWORD`, `SDT_RELEASE_KEY_ALIAS` and `SDT_RELEASE_KEY_PASSWORD` values are used; with neither, the release APK and AAB are unsigned. A set `SDT_RELEASE_PROPERTIES` whose file can't be read fails release builds only (debug builds and unit tests still run), and `make release` (`-PSDT_RELEASE_REQUIRE_SIGNING=true`) also refuses to build an unsigned release. The keystore lives outside the repository and must never be committed or lost: every update has to be signed with the same key. APKs signed with the previous Saidatela key can't be updated in place: uninstall the old app and install the new APK. `make release` builds the signed production APK into `dist/saidatela-android.apk` (for `https://downloads.saidatela.com/`) and the signed App Bundle into `dist/saidatela-android.aab` (for Google Play, where the signing key is the upload key). The version is `versionName` / `versionCode` in `app/build.gradle.kts` (currently `0.0.1` / `1`); bump `versionCode` for every Play upload.
+Release builds are signed with the shared Ramadas.net key. Point `SDT_RELEASE_PROPERTIES` (environment or gradle properties, for example in `~/.gradle/gradle.properties`) at its keystore properties file, which holds `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without it, the individual `SDT_RELEASE_STORE_FILE`, `SDT_RELEASE_STORE_PASSWORD`, `SDT_RELEASE_KEY_ALIAS` and `SDT_RELEASE_KEY_PASSWORD` values are used; with neither, the release APK and AAB are unsigned. A set `SDT_RELEASE_PROPERTIES` whose file can't be read fails release builds only (debug builds and unit tests still run), and `make release` (`-PSDT_RELEASE_REQUIRE_SIGNING=true`) also refuses to build an unsigned release. The keystore lives outside the repository and must never be committed or lost: every update has to be signed with the same key. APKs signed with the previous Saidatela key can't be updated in place: uninstall the old app and install the new APK. `make release` builds the signed production APK into `dist/saidatela-android.apk` (for `https://downloads.saidatela.com/`) and the signed App Bundle into `dist/saidatela-android.aab` (for Google Play, where the signing key is the upload key).
+
+### Versioning
+
+The version comes from the HEAD commit (`app/build.gradle.kts`), so rebuilding a commit gives the same version: `versionCode` is the number of commits on master's main line (`git rev-list --count --first-parent HEAD`) and `versionName` is `<major>.<YY>.<WWD>` from the HEAD commit date (ISO week-based year, ISO week, weekday). Every Play upload needs a higher `versionCode`, so upload builds from a new master commit.
+
+### Google Play Store
+
+`make bundle` builds only the signed Android App Bundle for the Play Store into `dist/saidatela-android.aab`, pointing at `https://saidatela.com`, with the same signing settings and checks as `make release`. Play rejects bundles signed with any key other than the upload key registered in Play Console (Play App Signing re-signs the delivered APKs). Play requires the target SDK of the latest major Android release (currently 36) and 16 KB page aligned native libraries.
 
 ### `google-services.json` (Firebase Cloud Messaging)
 
@@ -83,7 +91,7 @@ To add a language (for example French):
 
 1. Copy `values/strings.xml` to `values-fr/strings.xml` (region-specific: `values-fr-rCA/`) and translate every string, keeping the format arguments (`%1$s`, `%1$d`) and the plural quantities required by that language. Do not copy `translatable="false"` strings.
 2. Add `<locale android:name="fr" />` to `res/xml/locales_config.xml`.
-3. Add `"fr"` to `resourceConfigurations` in `app/build.gradle.kts`.
+3. Add `"fr"` to `androidResources.localeFilters` in `app/build.gradle.kts`.
 4. Run `./gradlew :app:lintDebug` and check that there are no `MissingTranslation` or `MissingQuantity` issues.
 
 ## Runtime behaviour
