@@ -229,9 +229,18 @@ main {
     letter-spacing: -0.03em;
 }
 .brand-mark {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     display: block;
+}
+.brand-wordmark {
+    height: 21px;
+    width: auto;
+    display: block;
+    color: #0e1f4d;
+}
+.site-footer .brand-wordmark {
+    color: var(--paper);
 }
 .primary-nav {
     display: flex;
@@ -348,9 +357,6 @@ main {
 .footer-inner .brand {
     color: var(--paper);
     margin-bottom: 12px;
-}
-.site-footer .brand-mark rect:first-child {
-    fill: #1c2a38;
 }
 .footer-inner p {
     max-width: 340px;

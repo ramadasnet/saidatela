@@ -8,7 +8,7 @@
             <div class="shell">
                 <div class="footer-inner">
                     <div>
-                        <NuxtLink class="brand" to="/"><BrandMark /> {{ config.public.appName }}</NuxtLink>
+                        <NuxtLink class="brand" to="/" :aria-label="config.public.appName"><BrandMark /><BrandWordmark /></NuxtLink>
                         <p>{{ t("site.footer.about") }}</p>
                     </div>
                     <nav :aria-label="t('site.footer.navigation')">

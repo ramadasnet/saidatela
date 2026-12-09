@@ -38,7 +38,7 @@ async function confirmLogout() {
         <div class="shell header-inner">
             <NuxtLink class="brand" to="/" :aria-label="t('site.header.home', {app: config.public.appName})">
                 <BrandMark />
-                <span>{{ config.public.appName }}</span>
+                <BrandWordmark />
             </NuxtLink>
 
             <nav class="primary-nav" :class="{open}" :aria-label="t('site.header.navigation')">
