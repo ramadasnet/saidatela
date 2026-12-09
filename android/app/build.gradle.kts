@@ -27,16 +27,19 @@ fun quoted(value: String): String = "\"" + value.replace("\\", "\\\\").replace("
 
 val pairScheme = envValue("SDT_PAIR_SCHEME", "saidatela")
 
-// Runs a git command in the repository and returns its trimmed output, or null when git is unavailable.
+// Runs a git command in the repository and returns its trimmed output, or null when git is unavailable or fails.
 fun gitOutput(vararg args: String): String? =
     runCatching {
-        providers.exec { commandLine("git", *args); isIgnoreExitValue = true }.standardOutput.asText.get().trim().ifEmpty { null }
+        val exec = providers.exec { commandLine("git", *args); isIgnoreExitValue = true }
+        if (exec.result.get().exitValue == 0) exec.standardOutput.asText.get().trim().ifEmpty { null } else null
     }.getOrNull()
 
 // The version comes from the HEAD commit so rebuilding a commit gives the same version:
 // versionCode is the number of commits on master's main line, versionName is <major>.<ISO year>.<ISO week><weekday> of the HEAD commit date.
 val appMajorVersion = 0
-val appVersionCode = gitOutput("rev-list", "--count", "--first-parent", "HEAD")?.toIntOrNull() ?: 1
+val gitIsShallow = gitOutput("rev-parse", "--is-shallow-repository") == "true"
+val gitCommitCount = gitOutput("rev-list", "--count", "--first-parent", "HEAD")?.toIntOrNull()
+val appVersionCode = gitCommitCount ?: 1
 val appVersionName =
     gitOutput("log", "-1", "--format=%cI", "HEAD")?.let {
         val date = OffsetDateTime.parse(it).toLocalDate()
@@ -119,7 +122,19 @@ android {
         description = "Fails release builds whose signing settings are unusable."
         doLast { releaseSigningProblem?.let { throw GradleException(it) } }
     }
-    tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseSigning) }
+    // Release builds need complete Git history so versionCode stays monotonic for Google Play uploads.
+    val releaseVersionProblem = when {
+        gitIsShallow -> "Release builds require full Git history to compute a monotonic versionCode (run `git fetch --unshallow`)"
+        gitCommitCount == null || gitCommitCount < 1 -> "Release builds require Git commit history to compute versionCode"
+        else -> null
+    }
+    val checkReleaseVersion = tasks.register("checkReleaseVersion") {
+        description = "Fails release builds when Git history cannot produce a valid versionCode."
+        doLast { releaseVersionProblem?.let { throw GradleException(it) } }
+    }
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+        dependsOn(checkReleaseSigning, checkReleaseVersion)
+    }
 
     buildTypes {
         release {
