@@ -3,7 +3,7 @@ export default {
     nav: {
         features: "Features",
         pricing: "Pricing",
-        support: "Support",
+        support: "Help",
         downloads: "Downloads",
         dashboard: "Dashboard",
         login: "Guardian login"
@@ -360,9 +360,9 @@ export default {
         openDashboard: "Open the dashboard"
     },
     support: {
-        seoTitle: "Support",
+        seoTitle: "Help",
         seoDescription: "Get help with Saidatela.",
-        eyebrow: "Support",
+        eyebrow: "Help",
         title: "How can we help?",
         chatTitle: "{app} support chat",
         contactTitle: "Contact us",

@@ -15,7 +15,7 @@
                         <NuxtLink to="/features">{{ t("site.nav.features") }}</NuxtLink>
                         <NuxtLink to="/pricing">{{ t("site.nav.pricing") }}</NuxtLink>
                         <NuxtLink to="/downloads">{{ t("site.nav.downloads") }}</NuxtLink>
-                        <NuxtLink to="/support">{{ t("site.nav.support") }}</NuxtLink>
+                        <NuxtLink to="/help">{{ t("site.nav.support") }}</NuxtLink>
                         <NuxtLink to="/login">{{ t("site.nav.login") }}</NuxtLink>
                     </nav>
                 </div>

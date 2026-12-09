@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Support page embedding the RAGPulse support chat.
+// Help page embedding the RAGPulse support chat.
 const {t} = useI18n()
 useSeoMeta({title: () => t("site.support.seoTitle"), description: () => t("site.support.seoDescription")})
 const config = useRuntimeConfig()
