@@ -27,8 +27,8 @@ Enforcement approach: **Device Admin + AccessibilityService + UsageStatsManager 
 
 Requirements:
 
-- JDK 17 (required by Android Gradle Plugin 8.13 / Gradle 8.14).
-- Android SDK with platform 36 (the app compiles against and targets API 36, as Google Play requires) (`ANDROID_HOME` or `local.properties` with `sdk.dir=...`).
+- JDK 17 (required by Android Gradle Plugin 9.5 / Gradle 9.9).
+- Android SDK with platform 37.2 (the app compiles against API 37.2 and targets API 36, as Google Play requires) and the build tools AGP requires (`ANDROID_HOME` or `local.properties` with `sdk.dir=...`).
 - Gradle is provided by the wrapper (`./gradlew`); no global install is needed.
 
 ```bash
@@ -39,7 +39,7 @@ cd android
 ./gradlew :app:bundleRelease        # release AAB for Google Play, needs a signing configuration
 ```
 
-The version catalog lives in `gradle/libs.versions.toml` (Kotlin 2.1, Compose BOM, kotlinx.serialization, OkHttp, WorkManager, CameraX, ML Kit, Firebase BOM, Play Services location).
+The version catalog lives in `gradle/libs.versions.toml` (Kotlin 2.5, Compose BOM, kotlinx.serialization, OkHttp, WorkManager, CameraX, ML Kit, Firebase BOM, Play Services location).
 
 ### Environment values (`gradle.properties`)
 
