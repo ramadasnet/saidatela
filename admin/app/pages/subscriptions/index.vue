@@ -83,6 +83,7 @@ const filtered = computed(() => Object.values(filters.value).some(Boolean))
                         <td class="lead">
                             <NuxtLink :to="`/subscriptions/${item.familyId}`" class="row-link">{{ item.owner.displayName || item.owner.email }}</NuxtLink>
                             <span class="secondary">{{ item.owner.displayName ? item.owner.email : item.subscriptionId || item.customerId || "No Stripe subscription" }}</span>
+                            <ReviewBadge v-if="item.review" class="review" />
                         </td>
                         <td data-label="Plan" class="nowrap"><PlanBadge :plan="item.plan" /></td>
                         <td data-label="Effective" class="nowrap"><PlanBadge :plan="item.effectivePlan" /><span v-if="item.promoActive" class="badge info promo">Promo</span></td>
@@ -107,5 +108,11 @@ const filtered = computed(() => Object.values(filters.value).some(Boolean))
 <style scoped>
 .promo {
     margin-left: 6px;
+}
+/* Own line below the name. */
+.review {
+    display: flex;
+    width: fit-content;
+    margin-top: 4px;
 }
 </style>

@@ -150,11 +150,19 @@ To use the fallback in the Cloudflare Container, set `CLOUDFLARE_API_TOKEN` in I
 
 The same tag also publishes public multi-arch (`linux/amd64`, `linux/arm64`) images of the web app and the admin site to the GitHub Container Registry, tagged with the version and `latest`: `ghcr.io/ramadasnet/saidatela-web` (`web/Dockerfile`) and `ghcr.io/ramadasnet/saidatela-admin` (`admin/Dockerfile`). They only need the workflow `GITHUB_TOKEN`. Both listen on port 3000 and run with the production settings, so pass the Infisical credentials (or the `SDT_` settings directly) at runtime, for example `docker run -p 3000:3000 -e SDT_INFISICAL_CLIENT_ID=... -e SDT_INFISICAL_CLIENT_SECRET=... -e SDT_INFISICAL_PROJECT_ID=... ghcr.io/ramadasnet/saidatela-admin`. New GHCR packages are private, so set each package to public once in its package settings after its first push.
 
+The admin site runs in [Dokploy](https://dokploy.com) as a Docker application using `ghcr.io/ramadasnet/saidatela-admin:latest` (port 3000), with the Infisical credentials and `SDT_rateLimit_trustProxy=true` in its environment. After publishing the images and deploying the web app, the workflow asks Dokploy to redeploy it when these repository secrets are set:
+
+- `DOKPLOY_URL`: Dokploy base URL, reachable from GitHub Actions, without a trailing slash.
+- `DOKPLOY_API_KEY`: Dokploy API key (Settings > Profile > API/CLI).
+- `DOKPLOY_ADMIN_APP_ID`: the admin application's `applicationId` (the last segment of its Dokploy URL).
+
+The redeploy is skipped unless both `DOKPLOY_URL` and `DOKPLOY_API_KEY` are set; once they are, a missing `DOKPLOY_ADMIN_APP_ID` fails the job.
+
 The Worker sets `X-Forwarded-For` to the visitor IP and `CF-IPCountry` to its country, and starts the container with `SDT_rateLimit_trustProxy=true`, so only the Cloudflare container trusts it for rate limiting; direct Bun or Docker deployments keep `rateLimit.trustProxy` off unless they sit behind a proxy that overwrites the header. Download links for the `/downloads` page are set in `app.downloads` (`ios` TestFlight invite, `android` APK, `windows` installer, `macos` app); they are public values, so they live in `settings.json` (the Android, Windows and macOS links point at `https://downloads.saidatela.com/`, a Cloudflare R2 bucket), or be set at runtime with `SDT_app_downloads_<platform>` (the page reads them from `GET /api/downloads`).
 
 ## Admin site
 
-The staff admin site lives in [`../admin/`](../admin) (`@saidatela/admin`, dev port 3011): a separate Nuxt app that reuses this app's server code and settings, with Google sign-in restricted to the `admin.allowedEmails` staff list. Family data (children, devices, events, the family name) is redacted unless a parent of the family has an active support access consent (`admin.supportAccess.days`), and every consented view and mutation is written to the admin audit log. It is not deployed to Cloudflare: each `v*` tag publishes the `ghcr.io/ramadasnet/saidatela-admin` image (see [Deployment](#deployment)), which runs on its own server at `admin.url` (`admin.saidatela.com`). Behind a reverse proxy that overwrites `X-Forwarded-For`, set `SDT_rateLimit_trustProxy=true` so rate limiting sees the visitor IP.
+The staff admin site lives in [`../admin/`](../admin) (`@saidatela/admin`, dev port 3011): a separate Nuxt app that reuses this app's server code and settings, with Google sign-in restricted to the `admin.allowedEmails` staff list. Family data (children, devices, events, the family name) is redacted unless a parent of the family has an active support access consent (`admin.supportAccess.days`), and every consented view and mutation is written to the admin audit log. It is not deployed to Cloudflare: each `v*` tag publishes the `ghcr.io/ramadasnet/saidatela-admin` image and redeploys it in Dokploy (see [Deployment](#deployment)), which runs on its own server at `admin.url` (`admin.saidatela.com`). Behind a reverse proxy that overwrites `X-Forwarded-For`, set `SDT_rateLimit_trustProxy=true` so rate limiting sees the visitor IP.
 
 Before the first tagged deploy of the admin site:
 

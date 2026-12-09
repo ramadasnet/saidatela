@@ -3,7 +3,7 @@
  * Subscription of one family: stored state next to the live Stripe subscription, billing actions and the
  * complimentary promo editor. Every mutation answers the refreshed SubscriptionDetail.
  */
-import {ArrowLeft, ArrowRight, Ban, CalendarClock, RefreshCw, RotateCcw, TriangleAlert} from "lucide-vue-next"
+import {ArrowLeft, ArrowRight, Ban, CalendarClock, FlaskConical, RefreshCw, RotateCcw, TriangleAlert} from "lucide-vue-next"
 import type {PromoUpdate, SubscriptionDetail} from "../../../shared/contracts"
 
 const route = useRoute()
@@ -79,7 +79,7 @@ const money = (cents?: number, currency?: string) => (cents == null ? "—" : fo
     <template v-if="data && subscription">
         <div class="page-heading">
             <div>
-                <p class="eyebrow">Subscription</p>
+                <p class="eyebrow">Subscription<ReviewBadge v-if="subscription.review" class="review" /></p>
                 <h1>{{ subscription.owner.displayName || subscription.owner.email }}</h1>
                 <p class="muted small">
                     <NuxtLink :to="`/users/${subscription.owner.id}`" class="text-link">{{ subscription.owner.email }}</NuxtLink> · family <span class="mono">{{ subscription.familyId }}</span>
@@ -91,6 +91,11 @@ const money = (cents?: number, currency?: string) => (cents == null ? "—" : fo
         </div>
 
         <NoticeBar :notice="notice" />
+        <p v-if="subscription.review" class="notice warning">
+            <FlaskConical :size="18" aria-hidden="true" /><span
+                >App store review family. Store reviewers sign in as its owner from the review email domains and pair test devices with the review pairing code. Its Max plan is complimentary, not billed and left out of the subscription stats.</span
+            >
+        </p>
         <p v-if="!data.billingConfigured" class="notice warning"><TriangleAlert :size="18" aria-hidden="true" /><span>Stripe billing is not configured, so live data and billing actions are unavailable.</span></p>
         <p v-if="data.stripeError" class="notice warning">
             <TriangleAlert :size="18" aria-hidden="true" /><span>Stripe could not be reached: {{ data.stripeError }}. The stored state is shown.</span>
@@ -198,6 +203,12 @@ const money = (cents?: number, currency?: string) => (cents == null ? "—" : fo
 </template>
 
 <style scoped>
+/* The review badge sits in the uppercase mono eyebrow: keep the badge's own type. */
+.review {
+    font-family: var(--font-sans);
+    text-transform: none;
+    letter-spacing: normal;
+}
 .lower {
     margin-top: 16px;
 }

@@ -39,6 +39,8 @@ export interface UserListItem {
     devices: number
     // A parent of this family currently allows support to view the family data.
     supportAccess: boolean
+    // The app store review family (settings review.familyId): shared by store reviewers, never billed.
+    review: boolean
     createdAt: string
     lastLoginAt?: string
 }
@@ -172,7 +174,9 @@ export interface SubscriptionSummary {
     periodEnd?: string
     promoEndsAt?: string
     promoActive: boolean
-    // Yearly price of the paid plan while its subscription is active, otherwise 0.
+    // The app store review family (settings review.familyId): its plan is complimentary, never billed.
+    review: boolean
+    // Yearly price of the paid plan while its subscription is active, otherwise 0 (always 0 for the review family).
     yearlyEur: number
     // Renewing subscription that can be cancelled at the period end / scheduled cancellation that can be undone.
     canCancel: boolean

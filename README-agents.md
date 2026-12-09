@@ -21,7 +21,7 @@ Parental-control platform: native child apps for Android, iOS, Windows and macOS
 - web cron worker: `cd web && make cron-deploy` — deploys `cron/worker.ts` with triggers from settings `jobs.schedules`
 - native apps: each of `android|ios|macos|windows` has its own Makefile with `build` / `test` / `start` / `stop` / `clean` / `update`; iOS/macOS add `make generate` (xcodegen)
 - deps+version: `cd web && make update` — `bun update` + date-version `YY.WWD.1HHMM`
-- deploy: `cd web && make deploy` tags `v*`; the `Release` workflow (`.github/workflows/deploy.yml`) deploys the web app to the `saidatela` Cloudflare Container worker (`cloudflare/wrangler.jsonc`) and publishes public multi-arch GHCR images `ghcr.io/ramadasnet/saidatela-web` and `ghcr.io/ramadasnet/saidatela-admin` (version + `latest`); the admin site is self-hosted from that image, not deployed to Cloudflare
+- deploy: `cd web && make deploy` tags `v*`; the `Release` workflow (`.github/workflows/deploy.yml`) deploys the web app to the `saidatela` Cloudflare Container worker (`cloudflare/wrangler.jsonc`) and publishes public multi-arch GHCR images `ghcr.io/ramadasnet/saidatela-web` and `ghcr.io/ramadasnet/saidatela-admin` (version + `latest`); the admin site is self-hosted from that image in Dokploy, not deployed to Cloudflare; the `deploy-admin` job redeploys it via the Dokploy API only when the `DOKPLOY_URL` + `DOKPLOY_API_KEY` Actions secrets are set (then `DOKPLOY_ADMIN_APP_ID` is required)
 
 ## Conventions
 

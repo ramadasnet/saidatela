@@ -44,7 +44,7 @@ docker-build:
 	docker build -f Dockerfile -t saidatela/web ..
 
 # Release: set a new version on a clean, pushed master, then create and push the v{version} Git tag.
-# The tag triggers .github/workflows/deploy.yml, which deploys the app to Cloudflare Containers and publishes the web and admin images to GHCR.
+# The tag triggers .github/workflows/deploy.yml, which deploys the app to Cloudflare Containers and publishes the web and admin images to GHCR and redeploys the admin site in Dokploy.
 deploy:
 	@test "$$(git rev-parse --abbrev-ref HEAD)" = "master" || (echo "Releases must be created from the master branch." && exit 1)
 	@git diff --quiet && git diff --cached --quiet || (echo "Commit or stash your changes before releasing." && exit 1)

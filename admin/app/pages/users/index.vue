@@ -86,6 +86,7 @@ const filtered = computed(() => Object.values(filters.value).some(Boolean))
                                 <div>
                                     <NuxtLink :to="`/users/${user.id}`" class="row-link">{{ user.displayName || user.email }}</NuxtLink>
                                     <span v-if="user.displayName" class="secondary">{{ user.email }}</span>
+                                    <ReviewBadge v-if="user.review" class="review" />
                                 </div>
                             </div>
                         </td>
@@ -115,3 +116,12 @@ const filtered = computed(() => Object.values(filters.value).some(Boolean))
     </section>
     <AppPagination v-if="data" :page="data.page" :page-size="data.pageSize" :total="data.total" :disabled="loading" @change="update({page: $event})" />
 </template>
+
+<style scoped>
+/* Own line below the name. */
+.review {
+    display: flex;
+    width: fit-content;
+    margin-top: 4px;
+}
+</style>
