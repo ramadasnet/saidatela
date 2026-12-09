@@ -1,4 +1,14 @@
-SIMULATOR ?= iPhone 18 Pro
+# Prefer iPhone 18 Pro (Xcode 27) when available, otherwise fall back to an installed simulator (override with SIMULATOR=name).
+DEFAULT_SIMULATOR = $(shell xcrun simctl list devices available 2>/dev/null | awk ' \
+	/^-- / { ver = 0; if ($$0 ~ /^-- iOS [0-9]/) { s = $$3; split(s, p, "."); ver = p[1]*10000 + p[2]*100 + p[3] } next } \
+	ver > 0 && !/\(unavailable.*\)/ { \
+		sub(/^[ \t]+/, ""); \
+		if (!sub(/ \([0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+\).*/, "")) next; \
+		rank = ($$0 == "iPhone 18 Pro") ? 5 : ($$0 == "iPhone 17 Pro") ? 4 : ($$0 ~ /^iPhone .* Pro$$/) ? 3 : ($$0 ~ /^iPhone/) ? 2 : ($$0 ~ /^iPad/) ? 1 : 0; \
+		if (rank > 0 && (ver > best_ver || (ver == best_ver && rank > best_rank))) { best_ver = ver; best_rank = rank; best = $$0 } \
+	} \
+	END { print (best != "" ? best : "iPhone 18 Pro") }')
+SIMULATOR ?= $(DEFAULT_SIMULATOR)
 BUNDLE_ID := com.saidatela.app
 DERIVED_DATA := build/DerivedData
 APP := $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Saidatela.app
