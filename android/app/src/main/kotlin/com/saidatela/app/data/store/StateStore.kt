@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -38,8 +37,10 @@ class StateStore(
         .map { prefs -> prefs[KEY_STATE]?.let { decode(it) } }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
-    /** Onboarding step as a flow. */
-    val onboardingStep: Flow<String> = dataStore.data.map { prefs -> prefs[KEY_ONBOARDING] ?: STEP_PERMISSIONS }
+    /** Onboarding step, or null while loading from disk. */
+    val onboardingStep: StateFlow<String?> = dataStore.data
+        .map { prefs -> prefs[KEY_ONBOARDING] ?: STEP_PERMISSIONS }
+        .stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Synchronous access to the cached state. */
     val current: DeviceState?

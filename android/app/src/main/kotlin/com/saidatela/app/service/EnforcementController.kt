@@ -142,7 +142,9 @@ class EnforcementController(
         val state = stateStore.current ?: return Decision.Allow(countsUsage = false)
         // The permission flow opened from the permissions screen must work whatever the rules say (Settings blocked,
         // time up, outside the window, schedules...), or a newly required permission could never be granted.
-        if (PERMISSION_FLOW_PACKAGES.contains(packageName) && inPermissionGrace()) return Decision.Allow(countsUsage = false)
+        if (isOnboardingPermissionPackage(packageName) || (packageName in PERMISSION_FLOW_PACKAGES && inPermissionGrace())) {
+            return Decision.Allow(countsUsage = false)
+        }
 
         val exempt = isExempt(packageName)
 
@@ -228,6 +230,15 @@ class EnforcementController(
             host.showBlockScreen(packageName, reason, wentHome)
         }
     }
+
+    /** Whether the accessibility service should inspect a guarded package for tampering. */
+    fun shouldGuardSettings(packageName: String): Boolean {
+        val state = stateStore.current ?: return false
+        return state.protection.active && state.restricted && !isOnboardingPermissionPackage(packageName) && !inPermissionGrace()
+    }
+
+    private fun isOnboardingPermissionPackage(packageName: String): Boolean =
+        stateStore.onboardingStep.value == StateStore.STEP_PERMISSIONS && packageName in PERMISSION_FLOW_PACKAGES
 
     /** Explicit block used by the settings guard. */
     fun blockProtectedScreen(packageName: String) {

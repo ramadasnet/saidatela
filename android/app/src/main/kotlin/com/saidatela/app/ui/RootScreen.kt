@@ -37,7 +37,7 @@ import com.saidatela.app.ui.screens.PermissionsScreen
 fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: () -> Unit) {
     val scope = rememberCoroutineScope()
     val paired by AppGraph.unlinker.paired.collectAsStateWithLifecycle()
-    val step by AppGraph.stateStore.onboardingStep.collectAsStateWithLifecycle(initialValue = null)
+    val step by AppGraph.stateStore.onboardingStep.collectAsStateWithLifecycle()
     val prefilled by pendingPairing.collectAsStateWithLifecycle()
     var parentArea by rememberSaveable { mutableStateOf(false) }
     var fixingPermissions by rememberSaveable { mutableStateOf(false) }

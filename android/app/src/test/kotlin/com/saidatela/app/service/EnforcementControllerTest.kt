@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -135,16 +136,39 @@ class EnforcementControllerTest {
 
     @Test
     fun `the permission grace lets Settings and the VPN consent through the rules`() = runBlocking<Unit> {
+        stateStore.setOnboardingStep(StateStore.STEP_DONE)
+        stateStore.onboardingStep.first { it == StateStore.STEP_DONE }
         publish(state(settingsBlocked = true))
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
+        assertTrue(controller.shouldGuardSettings(SETTINGS))
 
         permissionGrace = true
         assertEquals(Decision.Allow(countsUsage = false), controller.evaluate(SETTINGS))
         assertEquals(Decision.Allow(countsUsage = false), controller.evaluate(PolicyInput.VPN_DIALOGS_PACKAGE))
         assertEquals(Decision.Block(BlockReason.APP_BLOCKED), controller.evaluate("com.tiktok"))
+        assertFalse(controller.shouldGuardSettings(SETTINGS))
 
         permissionGrace = false
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
+        assertTrue(controller.shouldGuardSettings(SETTINGS))
+    }
+
+    @Test
+    fun `initial setup allows permission screens even without launch grace`() = runBlocking<Unit> {
+        stateStore.setOnboardingStep(StateStore.STEP_PERMISSIONS)
+        stateStore.onboardingStep.first { it == StateStore.STEP_PERMISSIONS }
+        publish(state(settingsBlocked = true))
+
+        assertEquals(Decision.Allow(countsUsage = false), controller.onForeground(SETTINGS))
+        assertEquals(Decision.Allow(countsUsage = false), controller.onForeground(PolicyInput.VPN_DIALOGS_PACKAGE))
+        assertEquals(Decision.Block(BlockReason.APP_BLOCKED), controller.onForeground("com.tiktok"))
+        assertFalse(controller.shouldGuardSettings(SETTINGS))
+        assertTrue(controller.shouldGuardSettings("com.android.vending"))
+
+        stateStore.setOnboardingStep(StateStore.STEP_DONE)
+        stateStore.onboardingStep.first { it == StateStore.STEP_DONE }
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.onForeground(SETTINGS))
+        assertTrue(controller.shouldGuardSettings(SETTINGS))
     }
 
     @Test
