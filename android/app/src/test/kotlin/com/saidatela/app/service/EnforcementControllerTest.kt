@@ -173,6 +173,8 @@ class EnforcementControllerTest {
 
     @Test
     fun `a missing required permission never blocks the VPN consent dialog`() = runBlocking<Unit> {
+        stateStore.setOnboardingStep(StateStore.STEP_DONE)
+        stateStore.onboardingStep.first { it == StateStore.STEP_DONE }
         host.missingRequired = true
         publish(state())
         controller.refreshPermissions()
