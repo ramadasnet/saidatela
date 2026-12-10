@@ -9,7 +9,7 @@ const children = useChildrenStore()
 const {t} = useI18n()
 const {busy, error, success, run} = useApiAction()
 
-const {form: schedules, dirty, saved} = useFormSync(() => props.child.config.schedules.map((schedule) => ({...schedule, days: [...schedule.days], apps: [...schedule.apps]})))
+const {form: schedules, dirty, saved, reset} = useFormSync(() => props.child.config.schedules.map((schedule) => ({...schedule, days: [...schedule.days], apps: [...schedule.apps]})))
 
 // Inline validation naming the offending schedule before anything reaches the server.
 const formError = computed(() => {
@@ -35,15 +35,22 @@ function toggleApp(schedule: Schedule, appId: string) {
     schedule.apps = schedule.apps.includes(appId) ? schedule.apps.filter((entry) => entry !== appId) : [...schedule.apps, appId]
 }
 
-async function save() {
+async function save(): Promise<boolean> {
+    if (!props.limits.customSchedules || formError.value) {
+        return false
+    }
     const payload = schedules.value.map((schedule) => ({...schedule, id: schedule.id || undefined}))
     const sent = JSON.parse(JSON.stringify(schedules.value))
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {schedules: payload}}}), t("dashboard.schedules.saved"))
     if (updated) {
         children.upsert(updated)
         saved(sent)
+        return true
     }
+    return false
 }
+
+registerUnsavedForm(dirty, save, reset)
 </script>
 
 <template>

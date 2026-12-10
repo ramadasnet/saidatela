@@ -73,6 +73,12 @@ const dashboard: Messages["dashboard"] = {
     layout: {
         childrenFailed: "Deine Kinder konnten nicht geladen werden."
     },
+    unsaved: {
+        title: "Ungespeicherte Änderungen",
+        message: "Auf dieser Seite gibt es ungespeicherte Änderungen. Vor dem Verlassen speichern?",
+        saveAndLeave: "Änderungen speichern",
+        discard: "Ohne Speichern verlassen"
+    },
     validation: {
         prefixed: "{label}: {message}",
         limitMissing: "Gib die Stunden und Minuten des Tageslimits ein.",

@@ -14,6 +14,7 @@ const {data: family} = await useFetch<FamilySummary>("/api/family")
 
 const {t, locale} = useI18n()
 const {confirm} = useConfirm()
+const {confirmLeave} = useUnsavedChanges()
 useSeoMeta({title: () => child.value?.name ?? t("dashboard.child.fallbackTitle")})
 
 const tabs = ["time", "apps", "schedules", "holiday", "devices", "timeline", "settings"] as const
@@ -22,6 +23,13 @@ type TabId = (typeof tabs)[number]
 const initialTab = (): TabId => tabs.find((entry) => entry === route.query.tab) ?? (child.value && !child.value.devices.length ? "devices" : "time")
 const tab = ref<TabId>(initialTab())
 watch(tab, (value) => navigateTo({query: {...route.query, tab: value}}, {replace: true}))
+
+async function switchTab(next: TabId) {
+    if (next === tab.value || !(await confirmLeave())) {
+        return
+    }
+    tab.value = next
+}
 // The page is reused across children, and the children may load after hydration: pick the tab again then.
 watch(
     () => child.value?.id,
@@ -56,13 +64,15 @@ const {
 const {form: privacy, dirty: privacyDirty, saved: privacySaved, reset: resetPrivacy} = useFormSync(() => ({privacyMode: child.value?.config.privacyMode ?? false}))
 watch(childId, () => resetPrivacy())
 
-async function savePrivacy() {
+async function savePrivacy(): Promise<boolean> {
     const sent = {...privacy.value}
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: {config: sent}}))
     if (updated) {
         children.upsert(updated)
         privacySaved(sent)
+        return true
     }
+    return false
 }
 // The page component is reused across /dashboard/children/:id. A dirty profile must not follow the route.
 watch(childId, () => {
@@ -84,13 +94,16 @@ async function reload() {
     await Promise.all([refreshUsage(), refreshEvents()])
 }
 
-async function saveSettings() {
+async function saveSettings(): Promise<boolean> {
     settingsValidationError.value = ""
+    if (!settings.value.name.trim()) {
+        return false
+    }
     const hasMonth = Boolean(settings.value.birthMonth)
     const hasYear = Boolean(settings.value.birthYear)
     if (hasMonth !== hasYear) {
         settingsValidationError.value = t("dashboard.validation.birthdayIncomplete")
-        return
+        return false
     }
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
     const sent = JSON.parse(JSON.stringify(settings.value))
@@ -104,8 +117,16 @@ async function saveSettings() {
     if (updated) {
         children.upsert(updated)
         settingsSaved(sent)
+        return true
     }
+    return false
 }
+
+registerUnsavedForm(privacyDirty, savePrivacy, resetPrivacy)
+registerUnsavedForm(settingsDirty, saveSettings, () => {
+    settingsValidationError.value = ""
+    resetSettings()
+})
 
 async function removeChild() {
     if (!child.value || !(await confirm({title: t("dashboard.child.deleteChild"), message: t("dashboard.child.deleteConfirm", {name: child.value.name}), danger: true}))) {
@@ -113,6 +134,8 @@ async function removeChild() {
     }
     const result = await run(() => api(`/api/children/${childId.value}`, {method: "DELETE"}))
     if (result) {
+        resetPrivacy()
+        resetSettings()
         children.remove(childId.value)
         await navigateTo("/dashboard")
     }
@@ -142,7 +165,7 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
 
         <div class="tabs" role="tablist">
-            <button v-for="entry in tabs" :key="entry" type="button" role="tab" :aria-selected="tab === entry" :class="{active: tab === entry}" @click="tab = entry">{{ t(`dashboard.child.tabs.${entry}`) }}</button>
+            <button v-for="entry in tabs" :key="entry" type="button" role="tab" :aria-selected="tab === entry" :class="{active: tab === entry}" @click="switchTab(entry)">{{ t(`dashboard.child.tabs.${entry}`) }}</button>
         </div>
 
         <div v-if="tab === 'time'" class="stack" style="gap: 20px">

@@ -23,7 +23,7 @@ function toForm() {
     }
 }
 
-const {form, dirty, saved} = useFormSync(toForm)
+const {form, dirty, saved, reset} = useFormSync(toForm)
 
 // Inline validation for the date range, the daily limit and the allowed hours.
 const formError = computed(() => {
@@ -34,7 +34,10 @@ const formError = computed(() => {
     return problem ? t(problem) : ""
 })
 
-async function save() {
+async function save(): Promise<boolean> {
+    if (formError.value) {
+        return false
+    }
     const holiday = {
         enabled: form.value.enabled,
         startDate: form.value.startDate,
@@ -47,8 +50,12 @@ async function save() {
     if (updated) {
         children.upsert(updated)
         saved(sent)
+        return true
     }
+    return false
 }
+
+registerUnsavedForm(dirty, save, reset)
 </script>
 
 <template>

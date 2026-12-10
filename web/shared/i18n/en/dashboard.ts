@@ -63,6 +63,12 @@ export default {
     layout: {
         childrenFailed: "Could not load your children."
     },
+    unsaved: {
+        title: "Unsaved changes",
+        message: "You have unsaved changes on this page. Save them before leaving?",
+        saveAndLeave: "Save changes",
+        discard: "Leave without saving"
+    },
     // Banner after a one-click decision in an extra-time email (?timeRequest=...).
     timeRequestBanner: {
         approved: "Extra time approved and sent to the child's devices.",

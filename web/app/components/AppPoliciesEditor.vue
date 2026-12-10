@@ -25,7 +25,7 @@ function toForm() {
         nextDns: {enabled: props.child.config.nextDns?.enabled ?? false, code: props.child.config.nextDns?.code ?? ""}
     }
 }
-const {form, dirty, saved} = useFormSync(toForm)
+const {form, dirty, saved, reset} = useFormSync(toForm)
 
 // Apps with no explicit entry use the "Default" policy; the map alone cannot express that.
 function policyOf(appId: string): AppPolicyOption {
@@ -48,7 +48,7 @@ const apps = computed(() => {
     return [...known.values()].filter((app) => !term || app.name.toLowerCase().includes(term) || app.appId.toLowerCase().includes(term)).sort((a, b) => a.name.localeCompare(b.name))
 })
 
-async function save() {
+async function save(): Promise<boolean> {
     const entries: AppPolicyEntry[] = Object.entries(form.value.policies)
         .filter(([, policy]) => policy !== "default")
         .map(([appId, policy]) => ({appId, policy: policy as AppPolicyEntry["policy"]}))
@@ -61,8 +61,12 @@ async function save() {
     if (updated) {
         children.upsert(updated)
         saved(sent)
+        return true
     }
+    return false
 }
+
+registerUnsavedForm(dirty, save, reset)
 </script>
 
 <template>

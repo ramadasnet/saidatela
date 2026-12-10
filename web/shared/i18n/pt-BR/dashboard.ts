@@ -65,6 +65,12 @@ const dashboard: Messages["dashboard"] = {
     layout: {
         childrenFailed: "Não foi possível carregar seus filhos."
     },
+    unsaved: {
+        title: "Alterações não salvas",
+        message: "Você tem alterações não salvas nesta página. Deseja salvar antes de sair?",
+        saveAndLeave: "Salvar alterações",
+        discard: "Sair sem salvar"
+    },
     timeRequestBanner: {
         approved: "Tempo extra aprovado e enviado aos dispositivos da criança.",
         denied: "O pedido de tempo extra foi recusado.",

@@ -26,7 +26,7 @@ const {data: plansData} = await useFetch<PlansResponse>("/api/plans", {
 const plans = computed(() => plansData.value.plans)
 const billingConfigured = computed(() => plansData.value.billingConfigured)
 const {data: family, refresh} = await useFetch<FamilySummary>("/api/family")
-const {form: settings, dirty: settingsDirty, saved: settingsSaved} = useFormSync(() => ({name: family.value?.name ?? "", timezone: family.value?.timezone ?? ""}))
+const {form: settings, dirty: settingsDirty, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: family.value?.name ?? "", timezone: family.value?.timezone ?? ""}))
 const inviteEmail = ref("")
 const inviteLink = ref("")
 const {busy, error, success, run} = useApiAction()
@@ -34,15 +34,22 @@ const startCheckout = useCheckout(run)
 // Full IANA list when the browser supports it, otherwise the configurable fallback shortlist.
 const timezones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : timezoneFallbacks
 
-async function saveSettings() {
+async function saveSettings(): Promise<boolean> {
+    if (!settings.value.name.trim()) {
+        return false
+    }
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
     const sent = {...settings.value}
     const updated = await run(() => $fetch<FamilySummary>("/api/family", {method: "PATCH", body: sent}), t("dashboard.family.saved"))
     if (updated) {
         settingsSaved(sent)
         family.value = updated
+        return true
     }
+    return false
 }
+
+registerUnsavedForm(settingsDirty, saveSettings, resetSettings)
 
 async function invite() {
     const result = await run(() => $fetch<{family: FamilySummary; link?: string}>("/api/family/invites", {method: "POST", body: {email: inviteEmail.value}}), t("dashboard.family.inviteCreated"))

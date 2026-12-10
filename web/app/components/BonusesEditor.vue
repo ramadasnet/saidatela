@@ -20,7 +20,7 @@ function toForm() {
     }
 }
 
-const {form, dirty, saved} = useFormSync(toForm)
+const {form, dirty, saved, reset} = useFormSync(toForm)
 
 const formError = computed(() => {
     if (!form.value.enabled) {
@@ -36,7 +36,10 @@ const formError = computed(() => {
     return maxPerDay > count ? t("dashboard.bonuses.maxPerDayTooHigh") : ""
 })
 
-async function save() {
+async function save(): Promise<boolean> {
+    if (formError.value) {
+        return false
+    }
     const {enabled, count, period, minutes, maxPerDay} = form.value
     const bonuses = enabled ? {count, period, minutes, maxPerDay} : null
     const sent = {...form.value}
@@ -44,8 +47,12 @@ async function save() {
     if (updated) {
         children.upsert(updated)
         saved(sent)
+        return true
     }
+    return false
 }
+
+registerUnsavedForm(dirty, save, reset)
 </script>
 
 <template>
