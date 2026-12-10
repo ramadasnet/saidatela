@@ -85,6 +85,13 @@ export function resolveChildAge(child: {birthYear?: number; birthMonth?: number;
     return child.age
 }
 
+// Whether a birth year and month (1-12) fall within the last 25 years and not in the future for `referenceDate` (YYYY-MM-DD).
+export function isValidBirthMonth(birthYear: number, birthMonth: number, referenceDate: string): boolean {
+    const year = Number(referenceDate.slice(0, 4))
+    const month = Number(referenceDate.slice(5, 7))
+    return birthMonth >= 1 && birthMonth <= 12 && birthYear >= year - 25 && (birthYear < year || (birthYear === year && birthMonth <= month))
+}
+
 // Default daily screen time limit (minutes) based on the child's age.
 // Under 8 (or unknown): 30 min; under 12: 45 min; under 16: 60 min; 16+: configured fallback.
 export function defaultDailyLimitForAge(age: number | undefined, fallbackMinutes = 120): number {

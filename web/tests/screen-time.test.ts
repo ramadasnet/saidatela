@@ -1,6 +1,6 @@
 // Effective daily limits, holiday mode and schedule matching.
 import {describe, expect, test} from "bun:test"
-import {activeSchedules, ageFromBirth, bonusPeriod, bonusStatus, defaultChildConfig, defaultDailyLimitForAge, effectiveDay, isHolidayActive, isHolidayExpired, remainingSeconds, resolveChildAge} from "../shared/screen-time"
+import {activeSchedules, ageFromBirth, bonusPeriod, bonusStatus, defaultChildConfig, defaultDailyLimitForAge, effectiveDay, isHolidayActive, isHolidayExpired, isValidBirthMonth, remainingSeconds, resolveChildAge} from "../shared/screen-time"
 import type {ChildConfig} from "../shared/types/domain"
 
 function config(): ChildConfig {
@@ -118,5 +118,14 @@ describe("child age and default daily limit", () => {
         expect(defaultDailyLimitForAge(15)).toBe(60)
         expect(defaultDailyLimitForAge(16)).toBe(120)
         expect(defaultDailyLimitForAge(16, 90)).toBe(90)
+    })
+
+    test("validates birth year and month against the family local date", () => {
+        expect(isValidBirthMonth(2026, 6, "2026-06-01")).toBe(true)
+        expect(isValidBirthMonth(2026, 6, "2026-05-31")).toBe(false)
+        expect(isValidBirthMonth(2001, 1, "2026-12-31")).toBe(true)
+        expect(isValidBirthMonth(2001, 1, "2027-01-01")).toBe(false)
+        expect(isValidBirthMonth(2020, 0, "2026-06-01")).toBe(false)
+        expect(isValidBirthMonth(2020, 13, "2026-06-01")).toBe(false)
     })
 })
