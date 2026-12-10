@@ -80,9 +80,9 @@ watch(childId, () => {
     resetSettings()
 })
 watch(
-    () => [settings.value.birthMonth, settings.value.birthYear] as const,
-    ([month, year]) => {
-        if (settingsValidationError.value && Boolean(month) === Boolean(year)) {
+    () => [settings.value.name, settings.value.birthMonth, settings.value.birthYear] as const,
+    ([name, month, year]) => {
+        if (settingsValidationError.value && name.trim() && Boolean(month) === Boolean(year)) {
             settingsValidationError.value = ""
         }
     }
@@ -97,6 +97,7 @@ async function reload() {
 async function saveSettings(): Promise<boolean> {
     settingsValidationError.value = ""
     if (!settings.value.name.trim()) {
+        settingsValidationError.value = t("dashboard.validation.nameRequired")
         return false
     }
     const hasMonth = Boolean(settings.value.birthMonth)

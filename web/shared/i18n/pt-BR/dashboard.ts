@@ -87,6 +87,7 @@ const dashboard: Messages["dashboard"] = {
         windowEmpty: "O horário de término deve ser diferente do de início; intervalos que passam da meia-noite são permitidos.",
         noWeekdays: "Selecione pelo menos um dia da semana.",
         endBeforeStart: "A data de término deve ser igual ou posterior à data de início.",
+        nameRequired: "Informe um nome.",
         birthdayIncomplete: "Selecione o mês e o ano, ou deixe ambos em branco."
     },
     overview: {

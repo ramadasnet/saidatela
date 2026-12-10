@@ -30,12 +30,24 @@ const {form: settings, dirty: settingsDirty, saved: settingsSaved, reset: resetS
 const inviteEmail = ref("")
 const inviteLink = ref("")
 const {busy, error, success, run} = useApiAction()
+const settingsValidationError = ref("")
 const startCheckout = useCheckout(run)
 // Full IANA list when the browser supports it, otherwise the configurable fallback shortlist.
 const timezones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : timezoneFallbacks
 
+watch(
+    () => settings.value.name,
+    (name) => {
+        if (settingsValidationError.value && name.trim()) {
+            settingsValidationError.value = ""
+        }
+    }
+)
+
 async function saveSettings(): Promise<boolean> {
+    settingsValidationError.value = ""
     if (!settings.value.name.trim()) {
+        settingsValidationError.value = t("dashboard.validation.nameRequired")
         return false
     }
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
@@ -49,7 +61,10 @@ async function saveSettings(): Promise<boolean> {
     return false
 }
 
-registerUnsavedForm(settingsDirty, saveSettings, resetSettings)
+registerUnsavedForm(settingsDirty, saveSettings, () => {
+    settingsValidationError.value = ""
+    resetSettings()
+})
 
 async function invite() {
     const result = await run(() => $fetch<{family: FamilySummary; link?: string}>("/api/family/invites", {method: "POST", body: {email: inviteEmail.value}}), t("dashboard.family.inviteCreated"))
@@ -162,6 +177,7 @@ async function portal() {
                 </div>
                 <div class="form-actions">
                     <button class="button button-primary" type="submit" :disabled="busy || !settingsDirty">{{ t("dashboard.actions.save") }}</button>
+                    <span v-if="settingsValidationError" class="alert alert-error">{{ settingsValidationError }}</span>
                 </div>
             </form>
 
