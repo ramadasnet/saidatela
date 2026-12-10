@@ -40,9 +40,11 @@
 "Schedule active" = "Programação ativa";
 "Schedule: %@" = "Programação: %@";
 "Store blocked by guardians" = "Loja bloqueada pelos seus responsáveis";
+"Device blocked by guardians" = "Dispositivo bloqueado pelos seus responsáveis";
 "Your screen time for today is used up." = "Seu tempo de tela de hoje acabou.";
 "This device can only be used during the allowed hours." = "Este dispositivo só pode ser usado no horário permitido.";
 "Your guardians blocked this app." = "Seus responsáveis bloquearam este app.";
 "A schedule set by your guardians is active right now." = "Uma programação definida pelos seus responsáveis está ativa agora.";
 "The \"%@\" schedule is active right now." = "A programação \"%@\" está ativa agora.";
 "Your guardians blocked the App Store." = "Seus responsáveis bloquearam a App Store.";
+"Your guardians blocked this device for now." = "Seus responsáveis bloquearam este dispositivo por enquanto.";

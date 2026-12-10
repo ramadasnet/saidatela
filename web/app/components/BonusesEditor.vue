@@ -20,7 +20,7 @@ function toForm() {
     }
 }
 
-const {form, dirty, saved} = useFormSync(toForm)
+const {form, dirty, saved, reset} = useFormSync(toForm)
 
 const formError = computed(() => {
     if (!form.value.enabled) {
@@ -36,7 +36,10 @@ const formError = computed(() => {
     return maxPerDay > count ? t("dashboard.bonuses.maxPerDayTooHigh") : ""
 })
 
-async function save() {
+async function save(): Promise<boolean> {
+    if (formError.value) {
+        return false
+    }
     const {enabled, count, period, minutes, maxPerDay} = form.value
     const bonuses = enabled ? {count, period, minutes, maxPerDay} : null
     const sent = {...form.value}
@@ -44,12 +47,17 @@ async function save() {
     if (updated) {
         children.upsert(updated)
         saved(sent)
+        return true
     }
+    return false
 }
+
+const formEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(dirty, save, reset, formEl)
 </script>
 
 <template>
-    <form class="card" @submit.prevent="save">
+    <form ref="formEl" class="card" @submit.prevent="save">
         <div class="card-header">
             <h3>{{ t("dashboard.bonuses.title") }}</h3>
             <button class="switch" :class="{on: form.enabled}" type="button" role="switch" :aria-checked="form.enabled" :aria-label="t('dashboard.bonuses.enable')" @click="form.enabled = !form.enabled" />

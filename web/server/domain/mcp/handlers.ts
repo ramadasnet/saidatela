@@ -15,6 +15,7 @@ import {mergeInstalledApps, serializeChild, serializeChildren} from "../children
 import {enqueueCommand, enqueueForChild} from "../devices/commands"
 import {createUnlockCode, issueNewPairingCode, listFamilyDevices, registerDevice, removeDevice, reactivateDevice, requestDeviceLocation, updateDeviceDetails} from "../devices/manage"
 import {serializeDevice} from "../devices/serialize"
+import {isDeviceEntitled} from "../family/entitlement"
 import {childTimeline, recordEvent, recordEvents} from "../events/record"
 import {removeMember} from "../family/account"
 import {cancelFamilyInvite, inviteParent, updateFamilyDetails} from "../family/manage"
@@ -240,7 +241,7 @@ async function allowAllApps(context: AuthContext, args: z.infer<typeof allowAllS
     const device = await namedDevice(context, args.device, args.child)
     const until = startOfNextLocalDay(new Date(), context.family.timezone)
     const now = new Date()
-    await updateDevice(device._id, {allowAllAppsUntil: until, updatedAt: now})
+    await updateDevice(device._id, {allowAllAppsUntil: until, forceBlocked: false, forceBlockedUntil: null, updatedAt: now})
     const by = parentLabel(context)
     await recordEvent(context.family._id, child._id, {type: "apps_allowed", deviceId: device._id, data: appsAllowedEventData(until, by)})
     if (device.status === "active") {
@@ -403,7 +404,7 @@ async function devicesList(context: AuthContext): Promise<string> {
 // One device including its installed apps.
 async function deviceDetails(context: AuthContext, args: z.infer<typeof deviceNameSchema>): Promise<string> {
     const device = await namedDevice(context, args.device, args.child)
-    return JSON.stringify({...serializeDevice(device), apps: device.apps ?? []})
+    return JSON.stringify({...serializeDevice(device, undefined, new Date(), await isDeviceEntitled(context.family, device._id)), apps: device.apps ?? []})
 }
 
 // Register a device for a child and return its pairing code.

@@ -4,15 +4,17 @@
         <div class="dashboard-frame">
             <nav class="dashboard-nav" :aria-label="t('dashboard.nav.label')">
                 <NuxtLink v-for="item in navItems" :key="item.to" :to="item.to"><component :is="item.icon" :size="18" /> {{ t(item.label) }}</NuxtLink>
-                <template v-if="children.list.length">
+                <template v-if="children.list.length || canAddChild">
                     <span class="nav-section"
-                        >{{ t("dashboard.nav.children") }} <span class="num">{{ children.list.length }}</span></span
+                        >{{ t("dashboard.nav.children") }} <span v-if="children.list.length" class="num">{{ children.list.length }}</span></span
                     >
                     <NuxtLink v-for="child in children.list" :key="child.id" class="nav-child" :to="`/dashboard/children/${child.id}`">
                         <ChildAvatar :name="child.name" :color="child.color" />
-                        {{ child.name }}
+                        <span class="nav-child-name">{{ child.name }}</span>
+                        <span v-if="child.config.privacyMode" class="privacy-icon" :title="t('dashboard.privacy.enabled')" :aria-label="t('dashboard.privacy.enabled')"><EyeOff :size="14" /></span>
                         <span class="dot" :class="{online: child.devices.some((device) => device.online)}" :title="t(child.devices.some((device) => device.online) ? 'dashboard.nav.someOnline' : 'dashboard.nav.allOffline')" />
                     </NuxtLink>
+                    <button v-if="canAddChild" type="button" class="nav-add-child" @click="addingChild = true"><Plus :size="16" /> {{ t("dashboard.nav.addNew") }}</button>
                 </template>
             </nav>
             <main class="dashboard-main">
@@ -29,6 +31,7 @@
                 <slot />
             </main>
         </div>
+        <AddChildDialog v-if="addingChild" :timezone="family?.timezone" @close="addingChild = false" @created="refreshFamily()" />
         <nav class="mobile-tabs" :aria-label="t('dashboard.nav.mobileLabel')">
             <NuxtLink v-for="item in navItems" :key="item.to" :to="item.to" :class="{'child-active': item.to === '/dashboard' && route.path.startsWith('/dashboard/children')}">
                 <component :is="item.icon" :size="20" />
@@ -40,7 +43,7 @@
 
 <script setup lang="ts">
 // Dashboard shell with the side navigation; children are loaded once and shared through the store.
-import {Activity, LayoutDashboard, MapPin, UserRound, Users} from "lucide-vue-next"
+import {Activity, EyeOff, LayoutDashboard, MapPin, Plus, UserRound, Users} from "lucide-vue-next"
 import type {Component} from "vue"
 import type {MessageKey} from "~~/shared/i18n"
 
@@ -57,6 +60,9 @@ const children = useChildrenStore()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+const {data: family, refresh: refreshFamily} = await useFamily()
+const canAddChild = computed(() => Boolean(family.value && children.list.length < family.value.limits.children))
+const addingChild = ref(false)
 // Children power the side navigation: a failed load must not take the whole dashboard down.
 // The flag lives in the payload so a server failure and a client retry cannot disagree during hydration.
 const childrenFailed = useState("dashboard-children-failed", () => false)

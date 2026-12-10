@@ -6,7 +6,7 @@ import {Database} from "bun:sqlite"
 import logger from "../utils/logger"
 import {getSettings, MissingSettingError, type Settings} from "../utils/settings"
 import {resolveSettingsDir} from "../utils/settings-files"
-import {schemaStatements} from "./schema"
+import {addedColumns, schemaStatements} from "./schema"
 
 export type SqlValue = string | number | null
 
@@ -48,6 +48,12 @@ export function isUniqueViolation(error: unknown): boolean {
     const message = error instanceof Error ? error.message : ""
     const code = error && typeof error === "object" && "code" in error ? String(error.code) : ""
     return code === "SQLITE_CONSTRAINT_UNIQUE" || message.includes("UNIQUE constraint failed")
+}
+
+// Whether a thrown error means ALTER TABLE ADD COLUMN raced with another instance adding the same column.
+export function isDuplicateColumnError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message : ""
+    return /duplicate column name/i.test(message)
 }
 
 function asUniqueViolation(error: unknown): never {
@@ -103,6 +109,18 @@ async function connect(): Promise<void> {
     }
     for (const statement of schemaStatements) {
         await run(statement)
+    }
+    for (const {table, column, definition} of addedColumns) {
+        const columns = await run<{name: string}>(`PRAGMA table_info(${table})`)
+        if (!columns.rows.some((row) => row.name === column)) {
+            try {
+                await run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+            } catch (error) {
+                if (!isDuplicateColumnError(error)) {
+                    throw error
+                }
+            }
+        }
     }
     logger.info("Database.connect", "D1 schema ready")
 }

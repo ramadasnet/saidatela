@@ -35,6 +35,8 @@ public enum BlockReason: Hashable, Codable, Sendable {
     case schedule(name: String)
     /// Store blocked by the parents (`system.storeBlocked`).
     case storeBlocked
+    /// The guardians blocked the whole device by hand (`forceBlocked`).
+    case manualBlock
 
     /// Short title for the UI.
     public var title: String {
@@ -44,6 +46,7 @@ public enum BlockReason: Hashable, Codable, Sendable {
         case .blockedByParents: return String(localized: "App blocked by guardians", bundle: .module)
         case .schedule(let name): return name.isEmpty ? String(localized: "Schedule active", bundle: .module) : String(localized: "Schedule: \(name)", bundle: .module)
         case .storeBlocked: return String(localized: "Store blocked by guardians", bundle: .module)
+        case .manualBlock: return String(localized: "Device blocked by guardians", bundle: .module)
         }
     }
 
@@ -55,6 +58,7 @@ public enum BlockReason: Hashable, Codable, Sendable {
         case .blockedByParents: return String(localized: "Your guardians blocked this app.", bundle: .module)
         case .schedule(let name): return name.isEmpty ? String(localized: "A schedule set by your guardians is active right now.", bundle: .module) : String(localized: "The \"\(name)\" schedule is active right now.", bundle: .module)
         case .storeBlocked: return String(localized: "Your guardians blocked the App Store.", bundle: .module)
+        case .manualBlock: return String(localized: "Your guardians blocked this device for now.", bundle: .module)
         }
     }
 }

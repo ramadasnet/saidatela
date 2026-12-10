@@ -25,24 +25,52 @@ const {data: plansData} = await useFetch<PlansResponse>("/api/plans", {
 })
 const plans = computed(() => plansData.value.plans)
 const billingConfigured = computed(() => plansData.value.billingConfigured)
-const {data: family, refresh} = await useFetch<FamilySummary>("/api/family")
-const {form: settings, dirty: settingsDirty, saved: settingsSaved} = useFormSync(() => ({name: family.value?.name ?? "", timezone: family.value?.timezone ?? ""}))
+const {data: family, refresh} = await useFamily()
+const {form: settings, dirty: settingsDirty, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: family.value?.name ?? "", timezone: family.value?.timezone ?? ""}))
 const inviteEmail = ref("")
 const inviteLink = ref("")
 const {busy, error, success, run} = useApiAction()
+const settingsValidationError = ref("")
 const startCheckout = useCheckout(run)
 // Full IANA list when the browser supports it, otherwise the configurable fallback shortlist.
 const timezones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : timezoneFallbacks
 
-async function saveSettings() {
+watch(
+    () => settings.value.name,
+    (name) => {
+        if (settingsValidationError.value && name.trim()) {
+            settingsValidationError.value = ""
+        }
+    }
+)
+
+async function saveSettings(): Promise<boolean> {
+    settingsValidationError.value = ""
+    if (!settings.value.name.trim()) {
+        settingsValidationError.value = t("dashboard.validation.nameRequired")
+        return false
+    }
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
     const sent = {...settings.value}
     const updated = await run(() => $fetch<FamilySummary>("/api/family", {method: "PATCH", body: sent}), t("dashboard.family.saved"))
     if (updated) {
         settingsSaved(sent)
         family.value = updated
+        return true
     }
+    return false
 }
+
+const settingsFormEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(
+    settingsDirty,
+    saveSettings,
+    () => {
+        settingsValidationError.value = ""
+        resetSettings()
+    },
+    settingsFormEl
+)
 
 async function invite() {
     const result = await run(() => $fetch<{family: FamilySummary; link?: string}>("/api/family/invites", {method: "POST", body: {email: inviteEmail.value}}), t("dashboard.family.inviteCreated"))
@@ -140,7 +168,7 @@ async function portal() {
         <p v-if="success" class="alert alert-success" style="margin-bottom: 20px">{{ success }}</p>
 
         <div class="grid grid-2">
-            <form class="card" @submit.prevent="saveSettings">
+            <form ref="settingsFormEl" class="card" @submit.prevent="saveSettings">
                 <div class="card-header">
                     <h3>{{ t("dashboard.family.settings") }}</h3>
                 </div>
@@ -155,6 +183,7 @@ async function portal() {
                 </div>
                 <div class="form-actions">
                     <button class="button button-primary" type="submit" :disabled="busy || !settingsDirty">{{ t("dashboard.actions.save") }}</button>
+                    <span v-if="settingsValidationError" class="alert alert-error">{{ settingsValidationError }}</span>
                 </div>
             </form>
 

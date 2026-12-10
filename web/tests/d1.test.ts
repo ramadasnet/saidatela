@@ -27,6 +27,7 @@ import {
     listAppUsage,
     listFamiliesPendingPromoExpiry,
     listNotifications,
+    listPendingCommands,
     markNotificationsRead,
     promoExpiryClaimLeaseMs,
     releasePromoExpiryClaim,
@@ -38,10 +39,13 @@ import {
     updateUserPreferences,
     upsertAppUsage
 } from "../server/data/records"
-import {closeDatabase, execute, isUniqueViolation, pingDatabase, purgeExpired} from "../server/data/sql"
+import {closeDatabase, execute, isDuplicateColumnError, isUniqueViolation, pingDatabase, purgeExpired} from "../server/data/sql"
 import {serializeAccount, setPreferences, setSupportAccess} from "../server/domain/account/preferences"
 import {serializeUser} from "../server/domain/auth/session"
-import {updateChildEntry} from "../server/domain/children/manage"
+import {createChildEntry, updateChildEntry} from "../server/domain/children/manage"
+import {settleForceBlock} from "../server/domain/devices/force-block"
+import {listFamilyDevices, setDeviceForceBlock} from "../server/domain/devices/manage"
+import {serializeDevice} from "../server/domain/devices/serialize"
 import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
 import {getSettings, resetSettings} from "../server/utils/settings"
@@ -491,5 +495,187 @@ describe("notifications", () => {
 
         await markNotificationsRead(familyId, new Date(), ["tie-c", "tie-b"])
         expect((await listNotifications(familyId, 10, undefined, undefined, true)).map((notification) => notification._id)).toEqual(["tie-a"])
+    })
+})
+
+describe("child birthday and age-based defaults", () => {
+    test("stores birthday, computes dynamic age and picks default daily limit by age", async () => {
+        const now = new Date()
+        const currentYear = now.getFullYear()
+        const familyId = createId()
+        const userId = createId()
+        const family = {_id: familyId, name: "Birthday Family", ownerUserId: userId, plan: "max" as const, stripeSubscriptionStatus: "active", timezone: "UTC", createdAt: now, updatedAt: now}
+        const user = {_id: userId, familyId, email: `${userId}@example.test`, name: "Parent", providers: [], createdAt: now, updatedAt: now}
+        await insertFamily(family)
+        await insertUser(user)
+        const context = {user, family}
+
+        const noAge = await createChildEntry(context, {name: "NoAge", color: "#2d6a4f"})
+        expect(noAge.age).toBeUndefined()
+        expect(noAge.config.dailyLimitMinutes.mon).toBe(30)
+
+        const underEight = await createChildEntry(context, {name: "Young", birthYear: currentYear - 6, birthMonth: 1, color: "#2d6a4f"})
+        expect(underEight.birthYear).toBe(currentYear - 6)
+        expect(underEight.birthMonth).toBe(1)
+        expect(underEight.age).toBe(6)
+        expect(underEight.config.dailyLimitMinutes.mon).toBe(30)
+
+        const underTwelve = await createChildEntry(context, {name: "Mid", birthYear: currentYear - 10, birthMonth: 1, color: "#2d6a4f"})
+        expect(underTwelve.age).toBe(10)
+        expect(underTwelve.config.dailyLimitMinutes.mon).toBe(45)
+
+        const underSixteen = await createChildEntry(context, {name: "Teen", birthYear: currentYear - 14, birthMonth: 1, color: "#2d6a4f"})
+        expect(underSixteen.age).toBe(14)
+        expect(underSixteen.config.dailyLimitMinutes.mon).toBe(60)
+
+        const storedTeen = (await getChild(underSixteen.id))!
+        const updated = await updateChildEntry({} as never, context, storedTeen, {birthYear: currentYear - 9, birthMonth: 1})
+        expect(updated.age).toBe(9)
+        expect(updated.birthYear).toBe(currentYear - 9)
+        expect(updated.birthMonth).toBe(1)
+
+        const storedUpdated = (await getChild(underSixteen.id))!
+        const cleared = await updateChildEntry({} as never, context, storedUpdated, {birthYear: null, birthMonth: null})
+        expect(cleared.age).toBeUndefined()
+        expect(cleared.birthYear).toBeUndefined()
+        expect(cleared.birthMonth).toBeUndefined()
+
+        // Legacy child with only static age keeps it when name/color or null birthday is saved unchanged.
+        const legacyId = createId()
+        await insertChild({_id: legacyId, familyId, name: "Legacy", age: 8, color: "#2d6a4f", config, createdAt: now, updatedAt: now})
+        const legacyChild = (await getChild(legacyId))!
+        const renamedLegacy = await updateChildEntry({} as never, context, legacyChild, {name: "Legacy Renamed", birthYear: null, birthMonth: null})
+        expect(renamedLegacy.age).toBe(8)
+        expect((await getChild(legacyId))?.age).toBe(8)
+
+        // Setting a birthday on a legacy child replaces the static age.
+        const withBirthday = await updateChildEntry({} as never, context, (await getChild(legacyId))!, {birthYear: currentYear - 7, birthMonth: 1})
+        expect(withBirthday.age).toBe(7)
+        expect((await getChild(legacyId))?.age).toBeUndefined()
+    })
+
+    test("recognizes SQLite and D1 duplicate column name errors from concurrent migrations", () => {
+        expect(isDuplicateColumnError(new Error("duplicate column name: birth_year"))).toBe(true)
+        expect(isDuplicateColumnError(new Error("D1_ERROR: duplicate column name: birth_month: SQLITE_ERROR"))).toBe(true)
+        expect(isDuplicateColumnError(new Error("D1 query failed (500)"))).toBe(false)
+    })
+})
+
+describe("manual device force-block", () => {
+    test("blocks until the next planned schedule, clears on schedule start, and supports indefinite manual block", async () => {
+        const now = new Date("2026-09-16T20:00:00.000Z")
+        const familyId = createId()
+        const userId = createId()
+        const childId = createId()
+        const deviceId = createId()
+        const family = {_id: familyId, name: "Force Block Family", ownerUserId: userId, plan: "max" as const, stripeSubscriptionStatus: "active", timezone: "UTC", createdAt: now, updatedAt: now}
+        const user = {_id: userId, familyId, email: `${userId}@example.test`, name: "Parent", providers: [], createdAt: now, updatedAt: now}
+        const childConfig: ChildConfig = {
+            ...config,
+            windows: {
+                mon: {start: "08:00", end: "21:00"},
+                tue: {start: "08:00", end: "21:00"},
+                wed: {start: "08:00", end: "21:00"},
+                thu: {start: "08:00", end: "21:00"},
+                fri: {start: "08:00", end: "21:00"},
+                sat: {start: "08:00", end: "21:00"},
+                sun: {start: "08:00", end: "21:00"}
+            }
+        }
+        await insertFamily(family)
+        await insertUser(user)
+        await insertChild({_id: childId, familyId, name: "Kid", color: "#2d6a4f", config: childConfig, createdAt: now, updatedAt: now})
+        await insertDevice({
+            _id: deviceId,
+            familyId,
+            childId,
+            name: "Kid Phone",
+            platform: "android",
+            status: "active",
+            protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+            apps: [],
+            allowAllAppsUntil: new Date("2026-09-17T00:00:00.000Z"),
+            createdAt: now,
+            updatedAt: now
+        })
+        const waitTasks: Promise<unknown>[] = []
+        const mockEvent = {waitUntil: (promise: Promise<unknown>) => waitTasks.push(promise)} as never
+        const context = {user, family}
+
+        // Blocking at 20:00 UTC sets forceBlockedUntil to 21:00 UTC and clears allowAllAppsUntil.
+        const blocked = await setDeviceForceBlock(mockEvent, context, (await getDevice(deviceId))!, true, now)
+        await Promise.all(waitTasks)
+        expect(blocked.forceBlocked).toBe(true)
+        expect(blocked.forceBlockedUntil).toBe("2026-09-16T21:00:00.000Z")
+        expect(blocked.allowAllAppsUntil).toBeUndefined()
+
+        // Before 21:00, serializeDevice reports active; at 21:00, it lifts automatically.
+        const stored = (await getDevice(deviceId))!
+        expect(serializeDevice(stored, undefined, new Date("2026-09-16T20:30:00.000Z")).forceBlocked).toBe(true)
+        expect(serializeDevice(stored, undefined, new Date("2026-09-16T21:00:00.000Z")).forceBlocked).toBe(false)
+
+        // settleForceBlock clears the flag in the database once 21:00 passes.
+        const settled = await settleForceBlock(stored, new Date("2026-09-16T21:00:00.000Z"))
+        expect(settled).toEqual({forceBlocked: false, forceBlockedUntil: null})
+        expect((await getDevice(deviceId))?.forceBlocked).toBe(false)
+        expect((await getDevice(deviceId))?.forceBlockedUntil).toBeNull()
+
+        // Without any planned windows/schedules, force-block stays active indefinitely until manually unblocked.
+        await updateChild(childId, {config: {...config, windows: {mon: null, tue: null, wed: null, thu: null, fri: null, sat: null, sun: null}, schedules: []}, updatedAt: now})
+        const indefinite = await setDeviceForceBlock(mockEvent, context, (await getDevice(deviceId))!, true, now)
+        await Promise.all(waitTasks)
+        expect(indefinite.forceBlocked).toBe(true)
+        expect(indefinite.forceBlockedUntil).toBeUndefined()
+
+        const state = await buildDeviceState((await getDevice(deviceId))!, (await getChild(childId))!, family)
+        expect(state.forceBlocked).toBe(true)
+        expect(state.forceBlockedUntil).toBeNull()
+
+        const unblocked = await setDeviceForceBlock(mockEvent, context, (await getDevice(deviceId))!, false, now)
+        await Promise.all(waitTasks)
+        expect(unblocked.forceBlocked).toBe(false)
+        expect(unblocked.forceBlockedUntil).toBeUndefined()
+    })
+
+    test("blocking a paused device resumes protection, and devices the plan does not cover drop the block", async () => {
+        const now = new Date()
+        const familyId = createId()
+        const userId = createId()
+        const childId = createId()
+        const coveredId = createId()
+        const uncoveredId = createId()
+        const family = {_id: familyId, name: "Paused Block Family", ownerUserId: userId, plan: "max" as const, stripeSubscriptionStatus: "active", timezone: "UTC", createdAt: now, updatedAt: now}
+        const user = {_id: userId, familyId, email: `${userId}@example.test`, name: "Parent", providers: [], createdAt: now, updatedAt: now}
+        await insertFamily(family)
+        await insertUser(user)
+        await insertChild({_id: childId, familyId, name: "Kid", color: "#2d6a4f", config, createdAt: now, updatedAt: now})
+        const paused = {active: false, disabledAt: now, disabledBy: "code" as const, reactivateAt: new Date(now.getTime() + 60 * 60 * 1000)}
+        await insertDevice({_id: coveredId, familyId, childId, name: "Phone", platform: "android", status: "active", protection: paused, apps: [], createdAt: new Date(now.getTime() - 2000), updatedAt: now})
+        await insertDevice({_id: uncoveredId, familyId, childId, name: "Tablet", platform: "android", status: "active", protection: paused, apps: [], createdAt: new Date(now.getTime() - 1000), updatedAt: now})
+        const waitTasks: Promise<unknown>[] = []
+        const mockEvent = {waitUntil: (promise: Promise<unknown>) => waitTasks.push(promise)} as never
+        const context = {user, family}
+
+        // Block now on a paused device turns protection back on (a pause would override the block) and asks it to reactivate.
+        const blocked = await setDeviceForceBlock(mockEvent, context, (await getDevice(coveredId))!, true, now)
+        await Promise.all(waitTasks)
+        expect(blocked.forceBlocked).toBe(true)
+        expect(blocked.protection.active).toBe(true)
+        expect((await getDevice(coveredId))?.protection.active).toBe(true)
+        expect((await listPendingCommands(coveredId, 10)).map((command) => command.type)).toContain("reactivate")
+
+        // After a downgrade to Free (one device per child), the second device is not covered: neither the
+        // dashboard nor the device state show the stored block, and building the state clears it.
+        await setDeviceForceBlock(mockEvent, context, (await getDevice(uncoveredId))!, true, now)
+        await Promise.all(waitTasks)
+        const downgraded = {...family, plan: "free" as const, stripeSubscriptionStatus: null}
+        await updateFamily(familyId, {plan: "free", stripeSubscriptionStatus: null, updatedAt: now})
+        const devices = await listFamilyDevices({user, family: downgraded})
+        expect(devices.find((device) => device.id === coveredId)?.forceBlocked).toBe(true)
+        expect(devices.find((device) => device.id === uncoveredId)?.forceBlocked).toBe(false)
+        const state = await buildDeviceState((await getDevice(uncoveredId))!, (await getChild(childId))!, downgraded)
+        expect(state.restricted).toBe(false)
+        expect(state.forceBlocked).toBe(false)
+        expect((await getDevice(uncoveredId))?.forceBlocked).toBe(false)
     })
 })

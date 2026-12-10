@@ -10,6 +10,7 @@ import com.saidatela.app.data.model.TimeWindow
 
 /** Why an app is blocked. */
 enum class BlockReason {
+    MANUAL_BLOCK,
     OUTSIDE_WINDOW,
     SCHEDULE,
     APP_BLOCKED,
@@ -68,9 +69,9 @@ data class PolicyInput(
 
 /**
  * Pure decision engine implementing the enforcement precedence of docs/device-api.md:
- * 1. protection disabled -> nothing, 2. outside window -> block all, 3. block_all schedule, 4. app policy block,
- * 5. allow_only schedule, 6. settings / store blocks, 7. allowance exhausted, 8. allowed.
- * While allowAllAppsUntil is still ahead, steps 3-5 and the store block are skipped. Settings, the window and the daily limit stay.
+ * 1. protection disabled -> nothing, 2. manual block by the guardians -> block all, 3. outside window -> block all,
+ * 4. block_all schedule, 5. app policy block, 6. allow_only schedule, 7. settings / store blocks, 8. allowance exhausted, 9. allowed.
+ * While allowAllAppsUntil is still ahead, steps 4-6 and the store block are skipped. Settings, the window and the daily limit stay.
  */
 class PolicyEngine {
 
@@ -81,6 +82,20 @@ class PolicyEngine {
             Instant.parse(until).isAfter(now.toInstant())
         } catch (_: DateTimeParseException) {
             false
+        }
+    }
+
+    /**
+     * True while the guardians' manual block applies: `forceBlocked` and `forceBlockedUntil` null or still ahead.
+     * It lifts offline once the instant passes. An unparseable instant keeps the block (fail closed).
+     */
+    fun forceBlockActive(state: DeviceState, now: ZonedDateTime): Boolean {
+        if (!state.forceBlocked) return false
+        val until = state.forceBlockedUntil ?: return true
+        return try {
+            Instant.parse(until).isAfter(now.toInstant())
+        } catch (_: DateTimeParseException) {
+            true
         }
     }
 
@@ -102,7 +117,12 @@ class PolicyEngine {
             return Decision.Allow(countsUsage = !allowAlways)
         }
 
-        // 2. Outside the allowed time of day: everything is blocked, including allow_always apps.
+        // 2. Manual block by the guardians: everything is blocked, including allow_always apps.
+        if (forceBlockActive(state, input.now)) {
+            return Decision.Block(BlockReason.MANUAL_BLOCK)
+        }
+
+        // 3. Outside the allowed time of day: everything is blocked, including allow_always apps.
         if (!TimeRules.isInsideWindow(input.window, input.now.toLocalTime())) {
             return Decision.Block(BlockReason.OUTSIDE_WINDOW)
         }
@@ -110,17 +130,17 @@ class PolicyEngine {
         val allowAllApps = allowAllAppsActive(state, input.now)
         val schedules = if (allowAllApps) emptyList() else TimeRules.activeSchedules(state.config, input.now)
 
-        // 3. A block_all schedule is active.
+        // 4. A block_all schedule is active.
         if (schedules.any { it.action == Schedule.BLOCK_ALL }) {
             return Decision.Block(BlockReason.SCHEDULE)
         }
 
-        // 4. App explicitly blocked by the parents. An open allow-all window lifts this until the deadline.
+        // 5. App explicitly blocked by the parents. An open allow-all window lifts this until the deadline.
         if (!allowAllApps && policy == AppPolicy.BLOCK) {
             return Decision.Block(BlockReason.APP_BLOCKED)
         }
 
-        // 5. allow_only schedules: the app must be listed in at least one active allow_only schedule.
+        // 6. allow_only schedules: the app must be listed in at least one active allow_only schedule.
         val allowOnly = schedules.filter { it.action == Schedule.ALLOW_ONLY }
         if (allowOnly.isNotEmpty() && allowOnly.none { it.apps.contains(pkg) }) {
             return Decision.Block(BlockReason.SCHEDULE)
@@ -133,7 +153,7 @@ class PolicyEngine {
             return Decision.Block(BlockReason.SCHEDULE)
         }
 
-        // 6. System apps. Settings stays blocked during allow-all. The store does not.
+        // 7. System apps. Settings stays blocked during allow-all. The store does not.
         if (state.config.system.settingsBlocked && input.settingsPackages.contains(pkg)) {
             return Decision.Block(BlockReason.SETTINGS_BLOCKED)
         }
@@ -141,18 +161,19 @@ class PolicyEngine {
             return Decision.Block(BlockReason.STORE_BLOCKED)
         }
 
-        // 7. Allowance exhausted: only allow_always apps survive.
+        // 8. Allowance exhausted: only allow_always apps survive.
         if (!allowAlways && input.remainingSeconds != null && input.remainingSeconds <= 0) {
             return Decision.Block(BlockReason.TIME_UP)
         }
 
-        // 8. Allowed. allow_always apps do not consume the allowance.
+        // 9. Allowed. allow_always apps do not consume the allowance.
         return Decision.Allow(countsUsage = !allowAlways)
     }
 
-    /** True when the whole device is currently blocked (outside window or block_all schedule), used by the UI. */
+    /** True when the whole device is currently blocked (manual block, outside window or block_all schedule), used by the UI. */
     fun isDeviceBlocked(state: DeviceState, now: ZonedDateTime, window: TimeWindow?): BlockReason? {
         if (!state.protection.active || !state.restricted) return null
+        if (forceBlockActive(state, now)) return BlockReason.MANUAL_BLOCK
         if (!TimeRules.isInsideWindow(window, now.toLocalTime())) return BlockReason.OUTSIDE_WINDOW
         if (!allowAllAppsActive(state, now) && TimeRules.activeSchedules(state.config, now).any { it.action == Schedule.BLOCK_ALL }) return BlockReason.SCHEDULE
         return null

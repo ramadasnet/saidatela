@@ -9,13 +9,13 @@ const children = useChildrenStore()
 const {t} = useI18n()
 const {busy, error, success, run} = useApiAction()
 
-const {form: schedules, dirty, saved} = useFormSync(() => props.child.config.schedules.map((schedule) => ({...schedule, days: [...schedule.days], apps: [...schedule.apps]})))
+const {form: schedules, dirty, saved, reset} = useFormSync(() => props.child.config.schedules.map((schedule) => ({...schedule, days: [...schedule.days], apps: [...schedule.apps]})))
 
 // Inline validation naming the offending schedule before anything reaches the server.
 const formError = computed(() => {
     for (const schedule of schedules.value) {
         const label = schedule.name.trim() || t("dashboard.schedules.fallbackName")
-        const problem = schedule.days.length ? windowError(schedule.start, schedule.end) : "dashboard.validation.noWeekdays"
+        const problem = !schedule.name.trim() ? "dashboard.validation.nameRequired" : schedule.days.length ? windowError(schedule.start, schedule.end) : "dashboard.validation.noWeekdays"
         if (problem) {
             return t("dashboard.validation.prefixed", {label, message: t(problem)})
         }
@@ -35,19 +35,28 @@ function toggleApp(schedule: Schedule, appId: string) {
     schedule.apps = schedule.apps.includes(appId) ? schedule.apps.filter((entry) => entry !== appId) : [...schedule.apps, appId]
 }
 
-async function save() {
+async function save(): Promise<boolean> {
+    // Plans without custom schedules may still save an empty list to delete leftover stored schedules.
+    if ((!props.limits.customSchedules && schedules.value.length > 0) || formError.value) {
+        return false
+    }
     const payload = schedules.value.map((schedule) => ({...schedule, id: schedule.id || undefined}))
     const sent = JSON.parse(JSON.stringify(schedules.value))
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {schedules: payload}}}), t("dashboard.schedules.saved"))
     if (updated) {
         children.upsert(updated)
         saved(sent)
+        return true
     }
+    return false
 }
+
+const formEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(dirty, save, reset, formEl)
 </script>
 
 <template>
-    <form class="card" @submit.prevent="save">
+    <form ref="formEl" class="card" @submit.prevent="save">
         <div class="card-header">
             <h3>{{ t("dashboard.schedules.title") }}</h3>
             <button class="button button-small" type="button" :disabled="!limits.customSchedules" @click="add"><Plus :size="15" /> {{ t("dashboard.schedules.add") }}</button>
