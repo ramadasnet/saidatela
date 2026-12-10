@@ -45,6 +45,11 @@ export function activeSchedules(schedules: Schedule[], weekday: Weekday, clock: 
     return schedules.filter((schedule) => schedule.days.includes(weekday) && isWithinWindow(minutes, {start: schedule.start, end: schedule.end}))
 }
 
+// Whether a local minute (0-1439) is allowed by a day's window (null means unrestricted).
+function isWindowOpenAt(window: ClockWindow | null, minutes: number): boolean {
+    return window === null || isWithinWindow(minutes, window)
+}
+
 // Earliest instant strictly after `now` when a planned schedule kicks in (an allowed window ending,
 // or a custom schedule starting) in the family timezone. Returns null when no planned schedule exists.
 export function nextPlannedScheduleStart(config: ChildConfig, now: Date, timezone: string): Date | null {
@@ -57,22 +62,27 @@ export function nextPlannedScheduleStart(config: ChildConfig, now: Date, timezon
             earliest = candidate
         }
     }
-    // Scan from yesterday (for an overnight window ending today) through the next 7 days (full week wrap).
-    for (let offset = -1; offset <= 7; offset++) {
-        const date = addDays(today, offset)
+    const scanDate = (date: string) => {
         const day = effectiveDay(config, date)
-        if (day.window && day.window.start !== day.window.end) {
-            const spansMidnight = clockToMinutes(day.window.end) < clockToMinutes(day.window.start)
-            const endDate = spansMidnight ? addDays(date, 1) : date
-            consider(zonedLocalToUtc(endDate, day.window.end, timezone))
+        // Devices evaluate each calendar day against that day's window, so both normal and overnight
+        // windows close at `day.window.end` on `date` itself (unless end is 00:00).
+        if (day.window && day.window.start !== day.window.end && clockToMinutes(day.window.end) > 0) {
+            consider(zonedLocalToUtc(date, day.window.end, timezone))
         }
-        if (offset >= 0) {
-            for (const schedule of config.schedules) {
-                if (schedule.days.includes(day.weekday)) {
-                    consider(zonedLocalToUtc(date, schedule.start, timezone))
-                }
+        // When the previous day was open at 23:59 and this day starts closed at 00:00, blocking begins at midnight.
+        const prevDay = effectiveDay(config, addDays(date, -1))
+        if (isWindowOpenAt(prevDay.window, 1439) && !isWindowOpenAt(day.window, 0)) {
+            consider(zonedLocalToUtc(date, "00:00", timezone))
+        }
+        for (const schedule of config.schedules) {
+            if (schedule.days.includes(day.weekday)) {
+                consider(zonedLocalToUtc(date, schedule.start, timezone))
             }
         }
+    }
+    // Scan today through the next 7 days (full week wrap).
+    for (let offset = 0; offset <= 7; offset++) {
+        scanDate(addDays(today, offset))
     }
     return earliest
 }

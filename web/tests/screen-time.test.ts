@@ -169,8 +169,22 @@ describe("nextPlannedScheduleStart", () => {
     test("handles holiday windows and overnight window ends", () => {
         const cfg = defaultChildConfig(60, {start: "08:00", end: "21:00"})
         cfg.holiday = {enabled: true, startDate: "2026-09-15", endDate: "2026-09-17", dailyLimitMinutes: 120, window: {start: "22:00", end: "06:00"}}
-        // At 2026-09-16 05:00Z, yesterday's overnight window ends at 06:00Z today.
+        // At 2026-09-16 05:00Z, today's overnight window closes at 06:00Z today.
         const next = nextPlannedScheduleStart(cfg, new Date("2026-09-16T05:00:00Z"), "UTC")
         expect(next?.toISOString()).toBe("2026-09-16T06:00:00.000Z")
+    })
+
+    test("uses the current day's window and midnight handoffs when overnight hours differ by weekday", () => {
+        const cfg = defaultChildConfig(60, {start: "08:00", end: "21:00"})
+        // 2026-09-18 is Friday (overnight 22:00-02:00), 2026-09-19 is Saturday (daytime 08:00-21:00).
+        cfg.windows.fri = {start: "22:00", end: "02:00"}
+        // At Friday 23:00Z, Saturday switches to 08:00-21:00 at midnight, so blocking starts at Saturday 00:00Z (not 02:00Z).
+        expect(nextPlannedScheduleStart(cfg, new Date("2026-09-18T23:00:00Z"), "UTC")?.toISOString()).toBe("2026-09-19T00:00:00.000Z")
+
+        // Conversely, when Saturday has overnight 22:00-06:00 and Friday is 08:00-21:00:
+        cfg.windows.fri = {start: "08:00", end: "21:00"}
+        cfg.windows.sat = {start: "22:00", end: "06:00"}
+        // At Saturday 01:00Z, Saturday's window closes at Saturday 06:00Z.
+        expect(nextPlannedScheduleStart(cfg, new Date("2026-09-19T01:00:00Z"), "UTC")?.toISOString()).toBe("2026-09-19T06:00:00.000Z")
     })
 })
