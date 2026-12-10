@@ -66,7 +66,7 @@ object AppGraph {
 
     val usageSession: UsageSession by lazy { UsageSession(usageStore, stateStore) }
     val enforcement: EnforcementController by lazy {
-        EnforcementController(AndroidEnforcementHost(application, permissions, inventory, notifications), policyEngine, stateStore, usageSession, { location.enforcementFix }) { settingsGuard.inGrace }
+        EnforcementController(AndroidEnforcementHost(application, permissions, inventory, notifications), policyEngine, stateStore, usageSession, { location.enforcementFix }) { settingsGuard.requestedPermission }
     }
 
     val unlinker: Unlinker by lazy { Unlinker(application, secureStore, stateStore, usageSession, queueStore, notifications, scheduler, enforcement) }

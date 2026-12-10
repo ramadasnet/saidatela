@@ -3,6 +3,7 @@ package com.saidatela.app.service
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import com.saidatela.app.domain.PolicyInput
+import com.saidatela.app.system.PermissionId
 
 /**
  * Detects the Settings (and app store) screens that could disable Saidatela: device admin deactivation, the app
@@ -15,43 +16,91 @@ class SettingsGuard(
     private val accessibilityLabel: String
 ) {
     @Volatile
-    private var graceUntilMillis: Long = 0L
+    var requestedPermission: PermissionId? = null
+        private set
 
-    /**
-     * Allows Settings screens about Saidatela for a while: used when the permissions screen opens them. While active,
-     * the EnforcementController also lets the permission flow (Settings, VPN consent) through any block.
-     */
-    fun grantGrace(durationMillis: Long = DEFAULT_GRACE_MILLIS) {
-        graceUntilMillis = System.currentTimeMillis() + durationMillis
+    fun startPermissionRequest(id: PermissionId) {
+        requestedPermission = id
     }
 
-    /** Ends the grace period (back from Settings, onboarding finished). */
-    fun revokeGrace() {
-        graceUntilMillis = 0L
+    fun finishPermissionRequest() {
+        requestedPermission = null
     }
-
-    /** True while the grace period is active. */
-    val inGrace: Boolean
-        get() = System.currentTimeMillis() < graceUntilMillis
 
     /** True for packages whose screens are inspected. */
-    fun isGuardedPackage(packageName: String?): Boolean = packageName != null && (PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName) || PolicyInput.DEFAULT_STORE_PACKAGES.contains(packageName) || GUARDED_EXTRA.contains(packageName))
+    fun isGuardedPackage(packageName: String?): Boolean = packageName != null && (PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName) || PolicyInput.DEFAULT_STORE_PACKAGES.contains(packageName) || GUARDED_EXTRA.contains(packageName) || packageName == PolicyInput.VPN_DIALOGS_PACKAGE)
 
     /** Decides whether the current window (class name + visible text) is a protected screen. */
-    fun isProtectedScreen(className: CharSequence?, root: AccessibilityNodeInfo?): Boolean {
-        val cls = className?.toString() ?: ""
+    fun isProtectedScreen(
+        packageName: String,
+        className: CharSequence?,
+        root: AccessibilityNodeInfo?,
+        onboarding: Boolean,
+        settingsBlocked: Boolean,
+        adminActive: Boolean
+    ): Boolean {
+        if (root?.packageName?.toString() != packageName) return false
         val texts = mutableListOf<String>()
         collectText(root, texts, 0)
-        val joined = texts.joinToString("\n").lowercase()
-        val mentionsApp = joined.contains(appLabel.lowercase()) || joined.contains(accessibilityLabel.lowercase())
+        return isProtectedScreen(packageName, className?.toString().orEmpty(), texts, root.window?.title?.toString().orEmpty(), onboarding, settingsBlocked, adminActive)
+    }
 
-        // Device admin deactivation dialog always mentions the admin app name.
-        if (DEVICE_ADMIN_CLASSES.any { cls.contains(it, ignoreCase = true) } && mentionsApp) return true
+    internal fun isProtectedScreen(
+        packageName: String,
+        className: String,
+        texts: List<String>,
+        windowTitle: String = "",
+        onboarding: Boolean = false,
+        settingsBlocked: Boolean = false,
+        adminActive: Boolean = false
+    ): Boolean {
+        val cls = className.lowercase()
+        val title = windowTitle.trim().lowercase()
+        val labels = (texts + windowTitle).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val joined = labels.joinToString("\n")
+        val serviceLabel = accessibilityLabel.lowercase()
+        val mentionsApp = joined.contains(appLabel.lowercase()) || joined.contains(serviceLabel)
+        val settings = packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES
+        val permission = requestedPermission.takeIf { settings }
+        if (packageName == PolicyInput.VPN_DIALOGS_PACKAGE) {
+            return (onboarding || requestedPermission == PermissionId.VPN) && cls.endsWith("managedialog")
+        }
 
-        if (!mentionsApp) return false
+        if (settings && (onboarding || permission != null)) {
+            if (SENSITIVE_SETTINGS_CLASSES.any(cls::contains) || title in SENSITIVE_SETTINGS_TITLES) return true
+            if (mentionsApp && (cls.contains("installedappdetails") || cls.contains("appinfodashboard") || title in APP_INFO_TITLES)) return true
+            if (mentionsApp && labels.any { it in APP_REMOVAL_ACTIONS }) return true
+        }
 
-        // App info / accessibility service / store listing with a dangerous action visible.
-        return DANGEROUS_WORDS.any { joined.contains(it) }
+        if (DEVICE_ADMIN_CLASSES.any(cls::contains) && mentionsApp) {
+            return permission != PermissionId.DEVICE_ADMIN || !cls.endsWith("deviceadminadd") || adminActive
+        }
+
+        val expected = when (permission) {
+            PermissionId.ACCESSIBILITY -> {
+                if (mentionsApp && labels.any { it in ACCESSIBILITY_STOP_ACTIONS || ACCESSIBILITY_STOP_PREFIXES.any(it::startsWith) }) return true
+                cls.endsWith("accessibilitysettingsactivity") || title in ACCESSIBILITY_TITLES ||
+                    labels.any { it == serviceLabel || it == "use $serviceLabel" || it == "usar $serviceLabel" || it == "$serviceLabel verwenden" }
+            }
+            PermissionId.USAGE_ACCESS -> {
+                if (labels.any { it in USAGE_SWITCH_LABELS }) mentionsApp
+                else cls.contains("usageaccess") || labels.any { it in USAGE_TITLES }
+            }
+            PermissionId.OVERLAY -> {
+                if (labels.any { it in OVERLAY_SWITCH_LABELS }) mentionsApp
+                else cls.contains("overlay") || labels.any { it in OVERLAY_TITLES }
+            }
+            PermissionId.DEVICE_ADMIN -> cls.endsWith("deviceadminadd") && !adminActive
+            PermissionId.NOTIFICATIONS -> mentionsApp && (cls.contains("appnotification") || labels.any { it in NOTIFICATION_TITLES })
+            PermissionId.BATTERY -> cls.contains("requestignorebatteryoptimizations") || labels.any { it in BATTERY_TITLES }
+            PermissionId.LOCATION, PermissionId.BACKGROUND_LOCATION ->
+                mentionsApp && (cls.contains("apppermission") || cls.contains("locationpermission") || labels.any { it in LOCATION_TITLES })
+            else -> false
+        }
+        if (expected) return false
+        if (permission != null && settingsBlocked && labels.isNotEmpty()) return true
+
+        return mentionsApp && DANGEROUS_WORDS.any(joined::contains)
     }
 
     /** Depth-first collection of node texts and content descriptions, bounded to keep the cost low. */
@@ -77,12 +126,29 @@ class SettingsGuard(
     }
 
     companion object {
-        const val DEFAULT_GRACE_MILLIS = 3 * 60_000L
         private const val MAX_DEPTH = 24
         private const val MAX_NODES = 300
 
         private val GUARDED_EXTRA = setOf("com.google.android.packageinstaller", "com.android.packageinstaller")
-        private val DEVICE_ADMIN_CLASSES = listOf("DeviceAdminAdd", "DeviceAdminSettings", "DeviceAdminDetails")
+        private val DEVICE_ADMIN_CLASSES = listOf("deviceadminadd", "deviceadminsettings", "deviceadmindetails")
+        private val SENSITIVE_SETTINGS_CLASSES = listOf("developmentsettings", "developeroptions", "datetimesettings", "masterclear", "factoryreset", "resetoptions", "resetdashboard", "usersettings", "vpnsettings")
+        private val SENSITIVE_SETTINGS_TITLES = setOf(
+            "developer options", "date & time", "reset options", "erase all data (factory reset)", "users", "vpn",
+            "entwickleroptionen", "datum & uhrzeit", "optionen zum zurücksetzen", "nutzer",
+            "opções do desenvolvedor", "data e hora", "opções de redefinição", "usuários"
+        )
+        private val APP_INFO_TITLES = setOf("app info", "app-info", "informações do app")
+        private val APP_REMOVAL_ACTIONS = setOf("force stop", "uninstall", "clear storage", "clear data", "stopp erzwingen", "deinstallieren", "speicherinhalt löschen", "forçar parada", "desinstalar", "limpar dados")
+        private val ACCESSIBILITY_STOP_ACTIONS = setOf("stop", "turn off", "disable", "beenden", "ausschalten", "deaktivieren", "parar", "desativar")
+        private val ACCESSIBILITY_STOP_PREFIXES = listOf("stop saidatela", "turn off saidatela", "disable saidatela", "saidatela beenden", "saidatela deaktivieren", "parar saidatela", "desativar saidatela")
+        private val ACCESSIBILITY_TITLES = setOf("accessibility", "barrierefreiheit", "acessibilidade")
+        private val USAGE_TITLES = setOf("usage access", "nutzungszugriff", "acesso ao uso")
+        private val USAGE_SWITCH_LABELS = setOf("permit usage access", "nutzungszugriff erlauben", "permitir acesso ao uso")
+        private val OVERLAY_TITLES = setOf("display over other apps", "appear on top", "über anderen apps einblenden", "sobrepor a outros apps")
+        private val OVERLAY_SWITCH_LABELS = setOf("allow display over other apps", "einblenden über anderen apps erlauben", "permitir sobreposição a outros apps")
+        private val NOTIFICATION_TITLES = setOf("notifications", "app notifications", "benachrichtigungen", "app-benachrichtigungen", "notificações", "notificações do app")
+        private val BATTERY_TITLES = setOf("let app always run in background?", "allow app to always run in background?", "app immer im hintergrund ausführen lassen?", "permitir que o app sempre seja executado em segundo plano?")
+        private val LOCATION_TITLES = setOf("location access for this app", "location permission", "standortberechtigung", "permissão de localização")
         private val DANGEROUS_WORDS = listOf(
             "uninstall",
             "force stop",

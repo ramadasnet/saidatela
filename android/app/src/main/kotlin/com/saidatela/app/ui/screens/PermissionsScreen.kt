@@ -1,6 +1,6 @@
 package com.saidatela.app.ui.screens
 
-import android.content.Context
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -98,23 +98,32 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
         }
     }
 
-    // Back from Settings (or a permission dialog): end the grace so Settings is guarded and blocked again. The next
-    // Grant tap opens a new one.
     LifecycleResumeEffect(Unit) {
-        AppGraph.settingsGuard.revokeGrace()
         refresh()
         onPauseOrDispose { }
     }
 
-    val runtimeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
-    val activityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
+    fun onPermissionResult() {
+        AppGraph.settingsGuard.finishPermissionRequest()
+        refresh()
+    }
 
-    /**
-     * Opens the right flow for a permission. The grace granted first lets Settings, the permission dialogs and the VPN
-     * consent through the enforcement and the settings guard until the user comes back.
-     */
+    val runtimeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onPermissionResult() }
+    val activityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onPermissionResult() }
+
+    fun launchPermission(id: PermissionId, intent: Intent) {
+        AppGraph.settingsGuard.startPermissionRequest(id)
+        try {
+            activityLauncher.launch(intent)
+        } catch (error: ActivityNotFoundException) {
+            onPermissionResult()
+        } catch (error: SecurityException) {
+            onPermissionResult()
+        }
+    }
+
+    /** Opens the system flow for this permission, keeping it available until Android returns its result. */
     fun request(item: PermissionStatus) {
-        AppGraph.settingsGuard.grantGrace()
         // Android silently ignores a background location request while foreground location is not granted.
         val runtimePermissions = if (item.id == PermissionId.BACKGROUND_LOCATION && !checker.hasFineLocation()) {
             items.first { it.id == PermissionId.LOCATION }.runtimePermissions
@@ -122,12 +131,17 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
             item.runtimePermissions
         }
         when (item.kind) {
-            PermissionKind.RUNTIME -> if (runtimePermissions.isNotEmpty()) runtimeLauncher.launch(runtimePermissions.toTypedArray()) else openSettings(context, checker.settingsIntent(item.id))
+            PermissionKind.RUNTIME -> {
+                if (item.id == PermissionId.BACKGROUND_LOCATION && checker.hasFineLocation()) {
+                    AppGraph.settingsGuard.startPermissionRequest(item.id)
+                }
+                runtimeLauncher.launch(runtimePermissions.toTypedArray())
+            }
             PermissionKind.VPN_CONSENT -> {
                 val consent = checker.vpnConsentIntent()
-                if (consent != null) activityLauncher.launch(consent) else refresh()
+                if (consent != null) launchPermission(item.id, consent) else refresh()
             }
-            PermissionKind.SETTINGS -> openSettings(context, checker.settingsIntent(item.id))
+            PermissionKind.SETTINGS -> launchPermission(item.id, checker.settingsIntent(item.id))
         }
     }
 
@@ -216,14 +230,5 @@ private fun PermissionCard(item: PermissionStatus, onRequest: () -> Unit) {
                 OutlinedButton(onClick = onRequest) { Text(stringResource(R.string.permissions_grant)) }
             }
         }
-    }
-}
-
-/** Starts a settings intent, ignoring devices that lack the screen. */
-private fun openSettings(context: Context, intent: Intent) {
-    try {
-        context.startActivity(intent)
-    } catch (error: Exception) {
-        // Some OEM builds do not expose the screen: nothing else we can do here.
     }
 }

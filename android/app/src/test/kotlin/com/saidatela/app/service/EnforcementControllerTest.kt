@@ -5,7 +5,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -26,6 +25,7 @@ import com.saidatela.app.domain.LocationFix
 import com.saidatela.app.domain.PolicyEngine
 import com.saidatela.app.domain.PolicyInput
 import com.saidatela.app.domain.TimeRules
+import com.saidatela.app.system.PermissionId
 import org.junit.Test
 
 /**
@@ -50,8 +50,8 @@ class EnforcementControllerTest {
     private val stateStore = StateStore(dataStore, CoroutineScope(Dispatchers.Unconfined))
     private val usage = UsageSession(UsageStore(dataStore), stateStore)
     private val host = FakeHost()
-    private var permissionGrace = false
-    private val controller = EnforcementController(host, PolicyEngine(), stateStore, usage) { permissionGrace }
+    private var requestedPermission: PermissionId? = null
+    private val controller = EnforcementController(host, PolicyEngine(), stateStore, usage) { requestedPermission }
 
     /** Protection active, 2 h left, TikTok blocked, a full day window so the wall clock never breaks the test. */
     private fun state(protectionActive: Boolean = true, settingsBlocked: Boolean = false): DeviceState = DeviceState(
@@ -135,40 +135,41 @@ class EnforcementControllerTest {
     }
 
     @Test
-    fun `the permission grace lets Settings and the VPN consent through the rules`() = runBlocking<Unit> {
+    fun `a permission request allows only its system package through the rules`() = runBlocking<Unit> {
         stateStore.setOnboardingStep(StateStore.STEP_DONE)
         stateStore.onboardingStep.first { it == StateStore.STEP_DONE }
         publish(state(settingsBlocked = true))
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
-        assertTrue(controller.shouldGuardSettings(SETTINGS))
+        assertTrue(controller.shouldGuardSettings())
 
-        permissionGrace = true
+        requestedPermission = PermissionId.USAGE_ACCESS
         assertEquals(Decision.Allow(countsUsage = false), controller.evaluate(SETTINGS))
-        assertEquals(Decision.Allow(countsUsage = false), controller.evaluate(PolicyInput.VPN_DIALOGS_PACKAGE))
         assertEquals(Decision.Block(BlockReason.APP_BLOCKED), controller.evaluate("com.tiktok"))
-        assertFalse(controller.shouldGuardSettings(SETTINGS))
+        assertTrue(controller.shouldGuardSettings())
 
-        permissionGrace = false
+        requestedPermission = PermissionId.VPN
+        assertEquals(Decision.Allow(countsUsage = false), controller.evaluate(PolicyInput.VPN_DIALOGS_PACKAGE))
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
-        assertTrue(controller.shouldGuardSettings(SETTINGS))
+
+        requestedPermission = null
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
+        assertTrue(controller.shouldGuardSettings())
     }
 
     @Test
-    fun `initial setup allows permission screens even without launch grace`() = runBlocking<Unit> {
+    fun `initial setup does not bypass enforcement without a permission request`() = runBlocking<Unit> {
         stateStore.setOnboardingStep(StateStore.STEP_PERMISSIONS)
         stateStore.onboardingStep.first { it == StateStore.STEP_PERMISSIONS }
         publish(state(settingsBlocked = true))
 
-        assertEquals(Decision.Allow(countsUsage = false), controller.onForeground(SETTINGS))
-        assertEquals(Decision.Allow(countsUsage = false), controller.onForeground(PolicyInput.VPN_DIALOGS_PACKAGE))
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.onForeground(SETTINGS))
         assertEquals(Decision.Block(BlockReason.APP_BLOCKED), controller.onForeground("com.tiktok"))
-        assertFalse(controller.shouldGuardSettings(SETTINGS))
-        assertTrue(controller.shouldGuardSettings("com.android.vending"))
+        assertTrue(controller.shouldGuardSettings())
 
         stateStore.setOnboardingStep(StateStore.STEP_DONE)
         stateStore.onboardingStep.first { it == StateStore.STEP_DONE }
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.onForeground(SETTINGS))
-        assertTrue(controller.shouldGuardSettings(SETTINGS))
+        assertTrue(controller.shouldGuardSettings())
     }
 
     @Test

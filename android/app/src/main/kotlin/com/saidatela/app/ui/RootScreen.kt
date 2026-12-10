@@ -58,6 +58,7 @@ fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: ()
     // Leaving the home flow resets the sub screens.
     LaunchedEffect(paired) {
         if (!paired) {
+            AppGraph.settingsGuard.finishPermissionRequest()
             parentArea = false
             fixingPermissions = false
         }
@@ -70,7 +71,7 @@ fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: ()
 
         // Any other step shows home.
         step == StateStore.STEP_PERMISSIONS -> PermissionsScreen(onDone = {
-            AppGraph.settingsGuard.revokeGrace()
+            AppGraph.settingsGuard.finishPermissionRequest()
             scope.launch { AppGraph.stateStore.setOnboardingStep(StateStore.STEP_DONE) }
             // Protection is now set up: upload the full app list so the dashboard can offer every app.
             AppGraph.scope.launch { AppGraph.sync.syncApps(force = true) }
@@ -78,18 +79,18 @@ fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: ()
 
         fixingPermissions -> PermissionsScreen(
             onDone = {
-                AppGraph.settingsGuard.revokeGrace()
+                AppGraph.settingsGuard.finishPermissionRequest()
                 fixingPermissions = false
             },
             onBack = {
-                AppGraph.settingsGuard.revokeGrace()
+                AppGraph.settingsGuard.finishPermissionRequest()
                 fixingPermissions = false
             }
         )
 
         parentArea -> ParentAreaScreen(onClose = {
             parentArea = false
-            AppGraph.settingsGuard.revokeGrace()
+            AppGraph.settingsGuard.finishPermissionRequest()
             // The guardian code paused protection: resume it when the guardian leaves (the chosen auto reactivation
             // time is only the safety net if the guardian area is left open).
             scope.launch { AppGraph.protection.reactivate("manual") }
