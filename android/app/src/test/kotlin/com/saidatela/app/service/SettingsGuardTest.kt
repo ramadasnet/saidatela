@@ -137,4 +137,41 @@ class SettingsGuardTest {
         guard.onForeground(own, own)
         assertNull(guard.requestedPermission)
     }
+
+    @Test
+    fun `transient system windows keep the permission request until the flow is really left`() {
+        val systemUi = "com.android.systemui"
+        val keyboard = "com.google.android.inputmethod.latin"
+
+        guard.startPermissionRequest(PermissionId.USAGE_ACCESS)
+        // A heads-up notification before Settings opens keeps the request, and the flow still starts afterwards.
+        guard.onForeground(systemUi, own, transient = true)
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+        guard.onForeground(settings, own)
+
+        // Notification shade, volume dialog and keyboard over Settings keep the request.
+        guard.onForeground(systemUi, own, transient = true)
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+        guard.onForeground(keyboard, own, transient = true)
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+        guard.onForeground(settings, own)
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+
+        // Leaving through a real window (Recents hosted by System UI, Home, another app) still ends it.
+        guard.onForeground(systemUi, own, transient = false)
+        assertNull(guard.requestedPermission)
+
+        guard.startPermissionRequest(PermissionId.OVERLAY)
+        guard.onForeground(settings, own)
+        guard.onForeground(systemUi, own, transient = true)
+        guard.onForeground("com.google.android.apps.nexuslauncher", own)
+        assertNull(guard.requestedPermission)
+
+        // Returning to Saidatela after entering the flow ends it even after a transient window.
+        guard.startPermissionRequest(PermissionId.NOTIFICATIONS)
+        guard.onForeground(settings, own)
+        guard.onForeground(systemUi, own, transient = true)
+        guard.onForeground(own, own)
+        assertNull(guard.requestedPermission)
+    }
 }

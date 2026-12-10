@@ -293,9 +293,60 @@ class EnforcementControllerTest {
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), enforcement.onForeground(SETTINGS))
     }
 
+    @Test
+    fun `notification shade over Settings does not end the permission request on events or ticks`() = runBlocking<Unit> {
+        val guard = SettingsGuard("Saidatela", "Saidatela protection")
+        val foreground = ForegroundTracker()
+        val enforcement = EnforcementController(
+            host,
+            PolicyEngine(),
+            stateStore,
+            usage,
+            requestedPermission = { guard.requestedPermission },
+            onForegroundPackage = { pkg -> guard.onForeground(pkg, OWN, foreground.isTransient(pkg)) }
+        )
+        publish(state(settingsBlocked = true))
+
+        // Same order as the accessibility service: update the tracker, then hand the package to enforcement.
+        fun windowEvent(pkg: String, transient: Boolean = false): Decision {
+            foreground.update(pkg, transient)
+            return enforcement.onForeground(pkg)
+        }
+        // Monitor service tick: the last foreground package is evaluated again every second.
+        fun tick(): Decision? = enforcement.onForegroundTick(foreground.current.value)
+
+        guard.startPermissionRequest(PermissionId.USAGE_ACCESS)
+        assertEquals(Decision.Allow(countsUsage = false), windowEvent(SETTINGS))
+
+        // Pulling down the shade, ticking while it is open, then closing it without a new Settings event.
+        assertEquals(Decision.Allow(countsUsage = false), windowEvent(SYSTEM_UI, transient = true))
+        assertEquals(Decision.Allow(countsUsage = false), tick())
+        assertEquals(Decision.Allow(countsUsage = false), tick())
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+        assertEquals(Decision.Allow(countsUsage = false), windowEvent(SETTINGS))
+        assertEquals(Decision.Allow(countsUsage = false), tick())
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+        assertNull(enforcement.activeBlock.value)
+
+        // System UI as a real window (Recents) still ends the request, also when only the tick sees it.
+        foreground.update(SYSTEM_UI, transient = false)
+        tick()
+        assertNull(guard.requestedPermission)
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), windowEvent(SETTINGS))
+
+        // Home after the shade ends the request too.
+        guard.startPermissionRequest(PermissionId.OVERLAY)
+        windowEvent(SETTINGS)
+        windowEvent(SYSTEM_UI, transient = true)
+        windowEvent(LAUNCHER)
+        tick()
+        assertNull(guard.requestedPermission)
+    }
+
     companion object {
         private const val OWN = "com.saidatela.app"
         private const val LAUNCHER = "com.google.android.apps.nexuslauncher"
         private const val SETTINGS = "com.android.settings"
+        private const val SYSTEM_UI = "com.android.systemui"
     }
 }

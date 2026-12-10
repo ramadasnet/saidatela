@@ -46,7 +46,7 @@ class AppAccessibilityService : AccessibilityService() {
 
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                graph.foreground.update(packageName)
+                graph.foreground.update(packageName, ForegroundTracker.isTransientWindow(windowType(event.windowId), packageName))
                 if (!graph.foreground.screenOn) return
                 val decision = graph.enforcement.onForeground(packageName)
                 if (packageName == this.packageName) return
@@ -111,6 +111,13 @@ class AppAccessibilityService : AccessibilityService() {
             null
         }
         if (packages != null) graph.foreground.updateVisible(packages)
+    }
+
+    /** Type of the window with `windowId` (AccessibilityWindowInfo.TYPE_*), null when it is not in the window list. */
+    private fun windowType(windowId: Int): Int? = try {
+        windows?.firstOrNull { it.id == windowId }?.type
+    } catch (error: Exception) {
+        null
     }
 
     /**

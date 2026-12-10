@@ -52,14 +52,17 @@ class SettingsGuard(
      * - Entering the permission-flow package marks the flow as started.
      * - Returning to `ownPackage` after entering the flow ends the request.
      * - Switching to any other package (Home, Recents, another app) ends the request immediately.
+     * - Transient system windows (`transient`: notification shade, volume dialog, heads-up, keyboard) overlay the
+     *   flow without leaving it, so they keep the request. Screen off and lock end it in the monitor service.
      */
     @Synchronized
-    fun onForeground(packageName: String, ownPackage: String) {
+    fun onForeground(packageName: String, ownPackage: String, transient: Boolean = false) {
         val current = permissionRequest ?: return
         if (isPermissionFlowPackage(current.id, packageName)) {
             if (!current.entered) permissionRequest = current.copy(entered = true)
             return
         }
+        if (transient) return
         if (packageName == ownPackage && !current.entered) return
         permissionRequest = null
     }

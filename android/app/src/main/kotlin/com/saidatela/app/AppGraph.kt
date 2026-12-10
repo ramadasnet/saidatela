@@ -73,7 +73,7 @@ object AppGraph {
             usageSession,
             { location.enforcementFix },
             { settingsGuard.requestedPermission },
-            { packageName -> settingsGuard.onForeground(packageName, application.packageName) }
+            { packageName -> settingsGuard.onForeground(packageName, application.packageName, foreground.isTransient(packageName)) }
         )
     }
 
