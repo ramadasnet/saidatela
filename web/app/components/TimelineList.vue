@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Render timeline events with an icon and a readable description.
-import {Ban, Download, Gift, KeyRound, LockOpen, MapPin, Package, Plus, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
+import {Ban, Download, EyeOff, Gift, KeyRound, LockOpen, MapPin, Package, Plus, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
 import type {MessageKey} from "~~/shared/i18n"
 import type {TimelineEvent} from "~~/shared/types/api"
 
-const props = defineProps<{events: TimelineEvent[]; showChild?: boolean; childNames?: Record<string, string>}>()
+const props = defineProps<{events: TimelineEvent[]; showChild?: boolean; childNames?: Record<string, string>; privacyMode?: boolean}>()
 const {t, locale, dateTime} = useI18n()
 
 // Day label such as "Today", "Yesterday" or "Monday, 12 October".
@@ -121,6 +121,7 @@ const resumedKeys: Record<string, MessageKey> = {
 </script>
 
 <template>
+    <p v-if="privacyMode" class="alert alert-info timeline-privacy-notice"><EyeOff :size="16" /> {{ t("dashboard.privacy.timelineNotice") }}</p>
     <div v-if="!events.length" class="empty">{{ t("dashboard.timeline.empty") }}</div>
     <div v-else>
         <template v-for="group in groups" :key="group.label">
@@ -145,3 +146,15 @@ const resumedKeys: Record<string, MessageKey> = {
         </template>
     </div>
 </template>
+
+<style scoped>
+.timeline-privacy-notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+.timeline-privacy-notice svg {
+    flex-shrink: 0;
+}
+</style>

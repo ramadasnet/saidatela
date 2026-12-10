@@ -40,9 +40,11 @@
 "Schedule active" = "Zeitplan aktiv";
 "Schedule: %@" = "Zeitplan: %@";
 "Store blocked by guardians" = "Store von deinen Erziehungsberechtigten gesperrt";
+"Device blocked by guardians" = "Gerät von deinen Erziehungsberechtigten gesperrt";
 "Your screen time for today is used up." = "Deine Bildschirmzeit für heute ist aufgebraucht.";
 "This device can only be used during the allowed hours." = "Dieses Gerät kann nur während der erlaubten Zeiten genutzt werden.";
 "Your guardians blocked this app." = "Deine Erziehungsberechtigten haben diese App gesperrt.";
 "A schedule set by your guardians is active right now." = "Gerade ist ein Zeitplan deiner Erziehungsberechtigten aktiv.";
 "The \"%@\" schedule is active right now." = "Der Zeitplan „%@“ ist gerade aktiv.";
 "Your guardians blocked the App Store." = "Deine Erziehungsberechtigten haben den App Store gesperrt.";
+"Your guardians blocked this device for now." = "Deine Erziehungsberechtigten haben dieses Gerät vorerst gesperrt.";

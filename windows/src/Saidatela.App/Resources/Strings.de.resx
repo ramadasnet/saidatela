@@ -48,6 +48,9 @@
   <data name="blocked_reason_incomplete" xml:space="preserve">
     <value>Eine Berechtigung für Saidatela muss wiederhergestellt werden, bevor dieses Gerät benutzt werden kann.</value>
   </data>
+  <data name="blocked_reason_manual" xml:space="preserve">
+    <value>Deine Erziehungsberechtigten haben dieses Gerät vorerst gesperrt.</value>
+  </data>
   <data name="blocked_reason_outside_window" xml:space="preserve">
     <value>Dieses Gerät kann zu dieser Tageszeit nicht benutzt werden.</value>
   </data>

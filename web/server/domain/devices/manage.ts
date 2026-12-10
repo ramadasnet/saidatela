@@ -1,5 +1,7 @@
 // Device lifecycle and parent actions shared by the parent API routes and the MCP tools.
 import type {H3Event} from "h3"
+import {nextPlannedScheduleStart} from "~~/shared/screen-time"
+import {localDate} from "~~/shared/time"
 import type {DeviceSummary} from "~~/shared/types/api"
 import type {ChildDocument, DeviceDocument, Platform} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
@@ -11,19 +13,21 @@ import {getSettings} from "../../utils/settings"
 import type {AuthContext} from "../auth/session"
 import {deleteDeviceRecords} from "../children/remove"
 import {recordEvent} from "../events/record"
-import {assertCanAddDevice, enforceDeviceLimit, isDeviceEntitled} from "../family/entitlement"
+import {assertCanAddDevice, enforceDeviceLimit, entitledDeviceIds, isDeviceEntitled, schedulesForPlan} from "../family/entitlement"
+import {currentChildConfig} from "./state"
 import {enqueueCommand} from "./commands"
 import {currentGuardianCode} from "./guardian-code"
 import {issuePairingCode} from "./pairing"
 import {enableProtection} from "./protection"
 import {pushToDevice} from "./push"
-import {serializeDevice} from "./serialize"
+import {serializeDevice, serializeProtection} from "./serialize"
 import {localizedError} from "../../utils/i18n"
 
 // Every device of the family, serialized (used by the map and the tools).
 export async function listFamilyDevices(context: AuthContext): Promise<DeviceSummary[]> {
-    const devices = await listDevicesByFamily(context.family._id)
-    return devices.map((device) => serializeDevice(device))
+    const [devices, entitled] = await Promise.all([listDevicesByFamily(context.family._id), entitledDeviceIds(context.family)])
+    const now = new Date()
+    return devices.map((device) => serializeDevice(device, undefined, now, entitled.has(device._id)))
 }
 
 // Register a device for a child and return it with a fresh pairing code and QR.
@@ -73,7 +77,7 @@ export async function updateDeviceDetails(event: H3Event, context: AuthContext, 
     if (device.status === "active") {
         event.waitUntil(enqueueCommand(updated, "sync"))
     }
-    return serializeDevice(updated)
+    return serializeDevice(updated, undefined, new Date(), await isDeviceEntitled(family, device._id))
 }
 
 // Unlink and delete a device. The app notices on its next request (401) and removes its protections.
@@ -128,5 +132,37 @@ export function createUnlockCode(event: H3Event, context: AuthContext, device: D
 export async function reactivateDevice(event: H3Event, context: AuthContext, device: Doc<DeviceDocument>): Promise<DeviceSummary> {
     const protection = await enableProtection(device, "parent")
     event.waitUntil(enqueueCommand(device, "reactivate"))
-    return serializeDevice({...device, protection})
+    return serializeDevice({...device, protection}, undefined, new Date(), await isDeviceEntitled(context.family, device._id))
+}
+
+// Manually force-block or unblock one active device. A force-block lifts automatically when the next planned schedule kicks in.
+export async function setDeviceForceBlock(event: H3Event, context: AuthContext, device: Doc<DeviceDocument>, blocked: boolean, now = new Date()): Promise<DeviceSummary> {
+    if (device.status !== "active") {
+        throw localizedError(409, "server.errors.deviceNotPaired")
+    }
+    const {family, user} = context
+    if (blocked && !(await isDeviceEntitled(family, device._id))) {
+        throw localizedError(403, "server.errors.deviceNotCovered")
+    }
+    let forceBlockedUntil: Date | null = null
+    if (blocked) {
+        const child = await getChildInFamily(device.childId, family._id)
+        if (child) {
+            const today = localDate(now, family.timezone)
+            const config = await currentChildConfig(child, today)
+            forceBlockedUntil = nextPlannedScheduleStart({...config, schedules: schedulesForPlan(family, config.schedules)}, now, family.timezone)
+        }
+    }
+    // A paused device enforces nothing (precedence step 1), so blocking it resumes protection first.
+    let protection = device.protection
+    const resume = blocked && !serializeProtection(device.protection, now).active
+    if (resume) {
+        protection = await enableProtection(device, "parent")
+    }
+    const patch = blocked ? {forceBlocked: true, forceBlockedUntil, allowAllAppsUntil: null, updatedAt: now} : {forceBlocked: false, forceBlockedUntil: null, updatedAt: now}
+    await updateDevice(device._id, patch)
+    const updated: Doc<DeviceDocument> = {...device, ...patch, protection}
+    event.waitUntil(enqueueCommand(updated, resume ? "reactivate" : "sync"))
+    logger.info("Devices.forceBlock", `Device ${device._id}`, `User ${user._id}`, blocked ? `blocked${forceBlockedUntil ? ` until ${forceBlockedUntil.toISOString()}` : ""}` : "unblocked")
+    return serializeDevice(updated, undefined, now)
 }

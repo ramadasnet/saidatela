@@ -9,7 +9,7 @@ const props = defineProps<{child: ChildSummary; max: boolean}>()
 const children = useChildrenStore()
 const {t} = useI18n()
 const {busy, error, success, run} = useApiAction()
-const {form: schedules, dirty, saved} = useFormSync<Draft[]>(() => props.child.config.locationSchedules)
+const {form: schedules, dirty, saved, reset} = useFormSync<Draft[]>(() => props.child.config.locationSchedules)
 const openMap = ref<number | null>(null)
 
 const valid = computed(() =>
@@ -46,8 +46,8 @@ function setCenter(rule: Draft, [longitude, latitude]: [number, number]) {
     rule.latitude = latitude
 }
 
-async function save() {
-    if (!props.max || !valid.value || schedules.value.length > 50) return
+async function save(): Promise<boolean> {
+    if (!props.max || !valid.value || schedules.value.length > 50) return false
     const sent = JSON.parse(JSON.stringify(schedules.value)) as Draft[]
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {locationSchedules: sent.map((rule) => ({...rule, id: rule.id || undefined}))}}}), t("dashboard.schedules.saved"))
     if (updated) {
@@ -56,12 +56,17 @@ async function save() {
             schedules.value = structuredClone(updated.config.locationSchedules)
             saved()
         } else saved(sent)
+        return true
     }
+    return false
 }
+
+const formEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(dirty, save, reset, formEl)
 </script>
 
 <template>
-    <form class="card" @submit.prevent="save">
+    <form ref="formEl" class="card" @submit.prevent="save">
         <div class="card-header">
             <h3>{{ t("dashboard.locationSchedules.title") }}</h3>
             <button v-if="max" class="button button-small" type="button" :disabled="schedules.length >= 50" @click="add"><Plus :size="15" /> {{ t("dashboard.locationSchedules.add") }}</button>

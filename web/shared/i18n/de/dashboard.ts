@@ -5,6 +5,8 @@ const dashboard: Messages["dashboard"] = {
     privacy: {
         autoLocationPlan: "Automatische Standortverfolgung erfordert Plus oder Max.",
         title: "Privatsphäre-Modus",
+        enabled: "Privatsphäre-Modus aktiv",
+        timelineNotice: "Der Privatsphäre-Modus ist aktiv. Einige Aktivitäten wie automatische Standortaktualisierungen, WLAN-Verbindungen und App-Installationen werden nicht automatisch erfasst.",
         note: "Deaktiviert die automatische Standorterfassung und speichert nur Kopplungs-, Schutz- und Extrazeit-Ereignisse im Verlauf. Der Standort kann weiterhin manuell angefordert werden."
     },
     actions: {
@@ -24,6 +26,10 @@ const dashboard: Messages["dashboard"] = {
         age: "Alter",
         agePlaceholder: "10",
         ageOptional: "Alter (optional)",
+        birthdayOptional: "Geburtsdatum (optional)",
+        birthMonth: "Monat",
+        birthYear: "Jahr",
+        ageYears: {zero: "Unter 1 Jahr alt", one: "1 Jahr alt", other: "{count} Jahre alt"},
         color: "Farbe",
         customColor: "Eigene Farbe",
         device: "Gerät",
@@ -52,6 +58,7 @@ const dashboard: Messages["dashboard"] = {
         account: "Konto",
         accountShort: "Konto",
         children: "Kinder",
+        addNew: "Neu hinzufügen",
         someOnline: "Ein Gerät ist online",
         allOffline: "Alle Geräte offline"
     },
@@ -66,6 +73,12 @@ const dashboard: Messages["dashboard"] = {
     layout: {
         childrenFailed: "Deine Kinder konnten nicht geladen werden."
     },
+    unsaved: {
+        title: "Ungespeicherte Änderungen",
+        message: "Auf dieser Seite gibt es ungespeicherte Änderungen. Vor dem Verlassen speichern?",
+        saveAndLeave: "Änderungen speichern",
+        discard: "Ohne Speichern verlassen"
+    },
     validation: {
         prefixed: "{label}: {message}",
         limitMissing: "Gib die Stunden und Minuten des Tageslimits ein.",
@@ -73,7 +86,11 @@ const dashboard: Messages["dashboard"] = {
         windowMissing: "Gib eine Start- und eine Endzeit ein.",
         windowEmpty: "Die Endzeit muss sich von der Startzeit unterscheiden; Zeiträume über Mitternacht sind erlaubt.",
         noWeekdays: "Wähle mindestens einen Wochentag aus.",
-        endBeforeStart: "Das Enddatum darf nicht vor dem Startdatum liegen."
+        endBeforeStart: "Das Enddatum darf nicht vor dem Startdatum liegen.",
+        dateMissing: "Gib ein Start- und ein Enddatum ein.",
+        nextDnsCodeMissing: "Gib die NextDNS-ID ein oder schalte NextDNS aus.",
+        nameRequired: "Gib einen Namen ein.",
+        birthdayIncomplete: "Wähle Monat und Jahr aus oder lass beide Felder leer."
     },
     overview: {
         title: "Dashboard",
@@ -97,6 +114,7 @@ const dashboard: Messages["dashboard"] = {
         manage: "Verwalten",
         notPaired: "Nicht gekoppelt",
         paused: "Pausiert",
+        forceBlocked: "Gesperrt",
         online: "Online",
         offline: "Offline",
         noDevices: "Füge auf der Seite von {name} ein Gerät hinzu, um es zu schützen.",
@@ -265,9 +283,9 @@ const dashboard: Messages["dashboard"] = {
         app: "App",
         platforms: "Plattformen",
         policy: "Regel",
-        default: "Standard",
-        alwaysAllow: "Immer erlauben",
-        alwaysBlock: "Immer sperren",
+        default: "Erlaubt",
+        alwaysAllow: "Immer erlaubt",
+        alwaysBlock: "Immer blockiert",
         save: "App-Regeln speichern",
         saved: "App-Regeln gespeichert."
     },
@@ -302,6 +320,13 @@ const dashboard: Messages["dashboard"] = {
         apps: "Apps",
         appVersion: "App-Version",
         allowAllUntil: "Auf diesem Gerät sind bis {time} alle Apps erlaubt. Die Einstellungen bleiben gesperrt. Bildschirmzeit und erlaubte Zeiten gelten weiter, und die übrigen Regeln greifen danach wieder, auch wenn das Gerät offline ist.",
+        forceBlocked: "Manuell gesperrt",
+        forceBlockedUntil: "Manuell gesperrt bis {time}, wenn der nächste geplante Zeitplan startet.",
+        forceBlockedManual: "Manuell gesperrt, bis du die Sperre aufhebst.",
+        forceBlock: "Jetzt sperren",
+        unblock: "Entsperren",
+        blockedNotice: "Gerät gesperrt.",
+        unblockedNotice: "Gerät entsperrt.",
         pausedCode: "Mit einem Freigabecode pausiert, {ago}.",
         resumesAt: "Wird am {time} automatisch fortgesetzt.",
         noAutoResume: "Der Schutz wird nicht von selbst fortgesetzt.",
@@ -518,8 +543,8 @@ const dashboard: Messages["dashboard"] = {
     ai: {
         title: "Ratschläge",
         pending: "Die nächsten Ratschläge kommen am {weekday} um {time} Uhr.",
-        ageRequired: "Für Ratschläge wird das Alter von {name} benötigt, damit sie zur Altersgruppe passen.",
-        ageOpenSettings: "Alter in den Einstellungen festlegen",
+        ageRequired: "Für Ratschläge wird das Geburtsdatum von {name} benötigt, damit sie zur Altersgruppe passen.",
+        ageOpenSettings: "Geburtsdatum in den Einstellungen festlegen",
         generated: "Erstellt am {time}",
         apply: "Anwenden",
         applied: "Angewendet",

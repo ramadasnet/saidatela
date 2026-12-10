@@ -56,9 +56,11 @@ enum MacPolicy {
         return state.restricted && decision.protection.active
     }
 
-    /// Device wide block (full screen overlay): outside the allowed hours or during a `block_all` schedule.
+    /// Device wide block (full screen overlay): a manual block by the guardians, outside the allowed hours or
+    /// during a `block_all` schedule. The manual block lifts offline once `forceBlockedUntil` passes.
     static func deviceBlock(state: DeviceState, decision: PolicyDecision) -> MacBlockReason? {
         guard isEnforcing(state: state, decision: decision) else { return nil }
+        if decision.forceBlocked { return .core(.manualBlock) }
         if !decision.insideWindow { return .core(.outsideAllowedHours) }
         if let schedule = decision.activeSchedule, schedule.action == .blockAll { return .core(.schedule(name: schedule.name)) }
         return nil

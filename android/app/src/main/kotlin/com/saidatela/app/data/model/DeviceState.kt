@@ -19,6 +19,10 @@ data class DeviceState(
     val commands: List<DeviceCommand> = emptyList(),
     /** ISO instant until which app blocks, schedules and the store block are lifted. Settings stays blocked. Null when inactive. */
     val allowAllAppsUntil: String? = null,
+    /** Manual block by the guardians: blocks the whole device while `forceBlockedUntil` is null or still ahead. */
+    val forceBlocked: Boolean = false,
+    /** ISO instant when the manual block lifts on its own (the next planned schedule). Null until manually unblocked. */
+    val forceBlockedUntil: String? = null,
     /** Parameters to verify guardian codes offline. Null until the server sent them (older cached states). */
     val guardianCode: GuardianCodeConfig? = null,
     /** Live time bonus counters of the child (all devices). Null when the child has no bonuses or in older cached states. */

@@ -276,6 +276,8 @@ export interface ChildDocument {
     familyId: string
     name: string
     age?: number
+    birthYear?: number
+    birthMonth?: number
     color: string
     config: ChildConfig
     createdAt: Date
@@ -355,6 +357,9 @@ export interface DeviceDocument {
     pairedAt?: Date
     // While this instant is still in the future, app blocks, schedules and system blocks are lifted on this device only.
     allowAllAppsUntil?: Date | null
+    // Manual guardian override blocking the device until unblocked or until the next planned schedule starts.
+    forceBlocked?: boolean
+    forceBlockedUntil?: Date | null
     createdAt: Date
     updatedAt: Date
 }

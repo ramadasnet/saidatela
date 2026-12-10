@@ -67,6 +67,7 @@ struct BlockedView: View {
         switch mode.reason {
         case .core(.timeUp): return "hourglass.bottomhalf.filled"
         case .core(.outsideAllowedHours): return "moon.stars.fill"
+        case .core(.manualBlock): return "lock.fill"
         case .core(.schedule): return "calendar.badge.clock"
         case .settingsBlocked: return "gearshape.fill"
         default: return "hand.raised.fill"

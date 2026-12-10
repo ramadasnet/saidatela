@@ -151,6 +151,7 @@
 
     <!-- Blocked screen -->
     <string name="blocked_title">Gesperrt</string>
+    <string name="blocked_reason_manual">Deine Erziehungsberechtigten haben dieses Gerät vorerst gesperrt.</string>
     <string name="blocked_reason_time_up">Deine Bildschirmzeit für heute ist aufgebraucht.</string>
     <string name="blocked_reason_outside_window">Dieses Gerät kann zu dieser Tageszeit nicht benutzt werden.</string>
     <string name="blocked_reason_app_blocked">Diese App wurde von deinen Erziehungsberechtigten gesperrt.</string>

@@ -152,6 +152,7 @@
 
     <!-- Blocked screen -->
     <string name="blocked_title">Bloqueado</string>
+    <string name="blocked_reason_manual">Seus responsáveis bloquearam este dispositivo por enquanto.</string>
     <string name="blocked_reason_time_up">Seu tempo de tela de hoje acabou.</string>
     <string name="blocked_reason_outside_window">Este dispositivo não pode ser usado neste horário.</string>
     <string name="blocked_reason_app_blocked">Este app foi bloqueado pelos seus responsáveis.</string>

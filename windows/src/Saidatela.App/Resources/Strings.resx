@@ -48,6 +48,9 @@
   <data name="blocked_reason_incomplete" xml:space="preserve">
     <value>Saidatela needs a permission to be restored before this device can be used.</value>
   </data>
+  <data name="blocked_reason_manual" xml:space="preserve">
+    <value>Your guardians blocked this device for now.</value>
+  </data>
   <data name="blocked_reason_outside_window" xml:space="preserve">
     <value>This device cannot be used at this time of the day.</value>
   </data>

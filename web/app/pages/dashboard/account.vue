@@ -8,7 +8,7 @@ const {t, dateTime, timeAgo} = useI18n()
 useSeoMeta({title: () => t("dashboard.account.title")})
 
 const {data: account} = await useFetch<AccountSummary>("/api/account")
-const {data: family} = await useFetch<FamilySummary>("/api/family")
+const {data: family} = await useFamily()
 const measurementSystem = ref(account.value?.measurementSystem ?? defaultMeasurementSystem)
 const auth = useAuthStore()
 const {busy, error, success, run} = useApiAction()

@@ -408,6 +408,8 @@ export interface ChildRow {
     family_id: string
     name: string
     age: number | null
+    birth_year?: number | null
+    birth_month?: number | null
     color: string
     config: string
     created_at: string
@@ -426,6 +428,12 @@ export function childFromRow(row: ChildRow): Doc<ChildDocument> {
     }
     if (row.age !== null && row.age !== undefined) {
         child.age = Number(row.age)
+    }
+    if (row.birth_year !== null && row.birth_year !== undefined) {
+        child.birthYear = Number(row.birth_year)
+    }
+    if (row.birth_month !== null && row.birth_month !== undefined) {
+        child.birthMonth = Number(row.birth_month)
     }
     return child
 }
@@ -456,6 +464,8 @@ export interface DeviceRow {
     apps_synced_at: string | null
     paired_at: string | null
     allow_all_apps_until: string | null
+    force_blocked?: number | null
+    force_blocked_until?: string | null
     created_at: string
     updated_at: string
 }
@@ -471,6 +481,8 @@ export function deviceFromRow(row: DeviceRow): Doc<DeviceDocument> {
         protection: protectionFromJson(row.protection),
         apps: jsonParse(row.apps, []) as InstalledApp[],
         allowAllAppsUntil: row.allow_all_apps_until ? new Date(row.allow_all_apps_until) : null,
+        forceBlocked: Boolean(row.force_blocked),
+        forceBlockedUntil: row.force_blocked_until ? new Date(row.force_blocked_until) : null,
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at)
     }
@@ -531,7 +543,7 @@ export function deviceFromRow(row: DeviceRow): Doc<DeviceDocument> {
 export function deviceInsert(device: Doc<DeviceDocument>): {columns: string; params: (string | number | null)[]} {
     return {
         columns:
-            "id, family_id, child_id, name, platform, model, os_version, app_version, status, pairing_code_hash, pairing_code_expires_at, token_hash, push_token, push_provider, protection, last_seen_at, last_heartbeat, last_location, last_auto_location_at, location_requested_at, last_ssid, apps, apps_synced_at, paired_at, allow_all_apps_until, created_at, updated_at",
+            "id, family_id, child_id, name, platform, model, os_version, app_version, status, pairing_code_hash, pairing_code_expires_at, token_hash, push_token, push_provider, protection, last_seen_at, last_heartbeat, last_location, last_auto_location_at, location_requested_at, last_ssid, apps, apps_synced_at, paired_at, allow_all_apps_until, force_blocked, force_blocked_until, created_at, updated_at",
         params: [
             device._id,
             device.familyId,
@@ -558,6 +570,8 @@ export function deviceInsert(device: Doc<DeviceDocument>): {columns: string; par
             device.appsSyncedAt ? iso(device.appsSyncedAt) : null,
             device.pairedAt ? iso(device.pairedAt) : null,
             device.allowAllAppsUntil ? iso(device.allowAllAppsUntil) : null,
+            device.forceBlocked ? 1 : 0,
+            device.forceBlockedUntil ? iso(device.forceBlockedUntil) : null,
             iso(device.createdAt),
             iso(device.updatedAt)
         ]
@@ -600,6 +614,8 @@ export interface DevicePatch {
     appsSyncedAt?: Date | null
     pairedAt?: Date | null
     allowAllAppsUntil?: Date | null
+    forceBlocked?: boolean
+    forceBlockedUntil?: Date | null
     updatedAt?: Date
 }
 
@@ -655,6 +671,10 @@ export function deviceSet(patch: DevicePatch): {sql: string; params: (string | n
     assign("apps_synced_at", dateColumn(patch.appsSyncedAt), columns, params)
     assign("paired_at", dateColumn(patch.pairedAt), columns, params)
     assign("allow_all_apps_until", dateColumn(patch.allowAllAppsUntil), columns, params)
+    if (patch.forceBlocked !== undefined) {
+        assign("force_blocked", patch.forceBlocked ? 1 : 0, columns, params)
+    }
+    assign("force_blocked_until", dateColumn(patch.forceBlockedUntil), columns, params)
     assign("updated_at", dateColumn(patch.updatedAt), columns, params)
     return {sql: columns.join(", "), params}
 }

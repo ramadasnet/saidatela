@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Child detail page with tabs for screen time, apps, schedules, holiday mode, devices, timeline and settings.
-import {Plus, Sparkles, Trash2} from "lucide-vue-next"
+import {EyeOff, Plus, Sparkles, Trash2} from "lucide-vue-next"
 import {planIds} from "~~/shared/plans"
-import type {ChildSummary, FamilySummary, TimelineEvent, UsageDaySummary} from "~~/shared/types/api"
+import type {ChildSummary, TimelineEvent, UsageDaySummary} from "~~/shared/types/api"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
 
@@ -10,10 +10,11 @@ const route = useRoute()
 const children = useChildrenStore()
 const childId = computed(() => String(route.params.id))
 const child = computed(() => children.byId(childId.value))
-const {data: family} = await useFetch<FamilySummary>("/api/family")
+const {data: family} = await useFamily()
 
 const {t, locale} = useI18n()
 const {confirm} = useConfirm()
+const {confirmLeave} = useUnsavedChanges()
 useSeoMeta({title: () => child.value?.name ?? t("dashboard.child.fallbackTitle")})
 
 const tabs = ["time", "apps", "schedules", "holiday", "devices", "timeline", "settings"] as const
@@ -22,6 +23,13 @@ type TabId = (typeof tabs)[number]
 const initialTab = (): TabId => tabs.find((entry) => entry === route.query.tab) ?? (child.value && !child.value.devices.length ? "devices" : "time")
 const tab = ref<TabId>(initialTab())
 watch(tab, (value) => navigateTo({query: {...route.query, tab: value}}, {replace: true}))
+
+async function switchTab(next: TabId) {
+    if (next === tab.value || !(await confirmLeave())) {
+        return
+    }
+    tab.value = next
+}
 // The page is reused across children, and the children may load after hydration: pick the tab again then.
 watch(
     () => child.value?.id,
@@ -40,21 +48,45 @@ const deviceLimitReached = computed(() => !!family.value && !!child.value && chi
 // Next plan up from the current one, none on the highest plan.
 const upgradePlan = computed(() => family.value && planIds[planIds.indexOf(family.value.plan) + 1])
 const {busy, error, run} = useApiAction()
+const settingsValidationError = ref("")
 // Local profile buffer: only follows the store copy while untouched, so the 60s poll cannot reset it mid-typing.
-const {form: settings, dirty: settingsDirty, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: child.value?.name ?? "", age: child.value?.age !== undefined ? String(child.value.age) : "", color: child.value?.color ?? ""}))
+const {
+    form: settings,
+    dirty: settingsDirty,
+    saved: settingsSaved,
+    reset: resetSettings
+} = useFormSync(() => ({
+    name: child.value?.name ?? "",
+    birthMonth: child.value?.birthMonth !== undefined ? String(child.value.birthMonth) : "",
+    birthYear: child.value?.birthYear !== undefined ? String(child.value.birthYear) : "",
+    color: child.value?.color ?? ""
+}))
 const {form: privacy, dirty: privacyDirty, saved: privacySaved, reset: resetPrivacy} = useFormSync(() => ({privacyMode: child.value?.config.privacyMode ?? false}))
 watch(childId, () => resetPrivacy())
 
-async function savePrivacy() {
+async function savePrivacy(): Promise<boolean> {
     const sent = {...privacy.value}
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: {config: sent}}))
     if (updated) {
         children.upsert(updated)
         privacySaved(sent)
+        return true
     }
+    return false
 }
 // The page component is reused across /dashboard/children/:id. A dirty profile must not follow the route.
-watch(childId, () => resetSettings())
+watch(childId, () => {
+    settingsValidationError.value = ""
+    resetSettings()
+})
+watch(
+    () => [settings.value.name, settings.value.birthMonth, settings.value.birthYear] as const,
+    ([name, month, year]) => {
+        if (settingsValidationError.value && name.trim() && Boolean(month) === Boolean(year)) {
+            settingsValidationError.value = ""
+        }
+    }
+)
 
 async function reload() {
     const fresh = await $fetch<ChildSummary>(`/api/children/${childId.value}`)
@@ -62,17 +94,50 @@ async function reload() {
     await Promise.all([refreshUsage(), refreshEvents()])
 }
 
-async function saveSettings() {
+async function saveSettings(): Promise<boolean> {
+    settingsValidationError.value = ""
+    if (!settings.value.name.trim()) {
+        settingsValidationError.value = t("dashboard.validation.nameRequired")
+        return false
+    }
+    const hasMonth = Boolean(settings.value.birthMonth)
+    const hasYear = Boolean(settings.value.birthYear)
+    if (hasMonth !== hasYear) {
+        settingsValidationError.value = t("dashboard.validation.birthdayIncomplete")
+        return false
+    }
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
     const sent = JSON.parse(JSON.stringify(settings.value))
-    const ageText = String(settings.value.age).trim()
-    const payload = {name: settings.value.name, age: ageText ? Number(ageText) : null, color: settings.value.color}
+    const hadBirthday = child.value?.birthMonth !== undefined || child.value?.birthYear !== undefined
+    const birthday = hasMonth && hasYear ? {birthMonth: Number(settings.value.birthMonth), birthYear: Number(settings.value.birthYear)} : null
+    // Only send the birthday when it changed: a stored birthday can fall out of the rolling validation window over time.
+    const birthdayChanged = birthday ? birthday.birthMonth !== child.value?.birthMonth || birthday.birthYear !== child.value?.birthYear : hadBirthday
+    const payload = {
+        name: settings.value.name,
+        ...(birthdayChanged ? (birthday ?? {birthMonth: null, birthYear: null}) : {}),
+        color: settings.value.color
+    }
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: payload}))
     if (updated) {
         children.upsert(updated)
         settingsSaved(sent)
+        return true
     }
+    return false
 }
+
+const privacyFormEl = ref<HTMLFormElement | null>(null)
+const settingsFormEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(privacyDirty, savePrivacy, resetPrivacy, privacyFormEl)
+registerUnsavedForm(
+    settingsDirty,
+    saveSettings,
+    () => {
+        settingsValidationError.value = ""
+        resetSettings()
+    },
+    settingsFormEl
+)
 
 async function removeChild() {
     if (!child.value || !(await confirm({title: t("dashboard.child.deleteChild"), message: t("dashboard.child.deleteConfirm", {name: child.value.name}), danger: true}))) {
@@ -80,6 +145,8 @@ async function removeChild() {
     }
     const result = await run(() => api(`/api/children/${childId.value}`, {method: "DELETE"}))
     if (result) {
+        resetPrivacy()
+        resetSettings()
         children.remove(childId.value)
         await navigateTo("/dashboard")
     }
@@ -98,7 +165,10 @@ onBeforeUnmount(() => clearInterval(timer))
         <div class="page-heading row" style="gap: 16px">
             <ChildAvatar class="avatar-large" :name="child.name" :color="child.color" />
             <div>
-                <h2>{{ child.name }}</h2>
+                <h2 class="child-name-row">
+                    {{ child.name }}
+                    <span v-if="child.config.privacyMode" class="privacy-icon" :title="t('dashboard.privacy.enabled')" :aria-label="t('dashboard.privacy.enabled')"><EyeOff :size="18" /></span>
+                </h2>
                 <span class="muted" style="font-size: 0.88rem"
                     >{{ t("dashboard.deviceCount", {count: child.devices.length}) }}<template v-if="family"> · {{ family.timezone }}</template></span
                 >
@@ -106,7 +176,7 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
 
         <div class="tabs" role="tablist">
-            <button v-for="entry in tabs" :key="entry" type="button" role="tab" :aria-selected="tab === entry" :class="{active: tab === entry}" @click="tab = entry">{{ t(`dashboard.child.tabs.${entry}`) }}</button>
+            <button v-for="entry in tabs" :key="entry" type="button" role="tab" :aria-selected="tab === entry" :class="{active: tab === entry}" @click="switchTab(entry)">{{ t(`dashboard.child.tabs.${entry}`) }}</button>
         </div>
 
         <div v-if="tab === 'time'" class="stack" style="gap: 20px">
@@ -162,11 +232,11 @@ onBeforeUnmount(() => clearInterval(timer))
                     <option v-for="device in child.devices" :key="device.id" :value="device.id">{{ device.name }}</option>
                 </select>
             </div>
-            <TimelineList :events="events ?? []" />
+            <TimelineList :events="events ?? []" :privacy-mode="child.config.privacyMode" />
         </div>
 
         <div v-else-if="tab === 'settings'" class="grid grid-2">
-            <form class="card" @submit.prevent="savePrivacy">
+            <form ref="privacyFormEl" class="card" @submit.prevent="savePrivacy">
                 <div class="card-header">
                     <h3>{{ t("dashboard.privacy.title") }}</h3>
                     <button class="switch" :class="{on: privacy.privacyMode}" type="button" role="switch" :aria-checked="privacy.privacyMode" :aria-label="t('dashboard.privacy.title')" @click="privacy.privacyMode = !privacy.privacyMode" />
@@ -178,15 +248,13 @@ onBeforeUnmount(() => clearInterval(timer))
                     <span v-if="error" class="alert alert-error">{{ error }}</span>
                 </div>
             </form>
-            <form class="card" @submit.prevent="saveSettings">
+            <form ref="settingsFormEl" class="card" @submit.prevent="saveSettings">
                 <div class="card-header">
                     <h3>{{ t("dashboard.child.profile") }}</h3>
                 </div>
                 <div class="stack">
                     <label class="field">{{ t("dashboard.fields.name") }} <input v-model="settings.name" class="input" type="text" required maxlength="60" /></label>
-                    <label class="field"
-                        >{{ t("dashboard.fields.ageOptional") }} <input v-model="settings.age" class="input compact" type="number" inputmode="numeric" min="1" max="25" step="1" :placeholder="t('dashboard.fields.agePlaceholder')" style="width: 110px"
-                    /></label>
+                    <BirthdaySelect v-model:birth-month="settings.birthMonth" v-model:birth-year="settings.birthYear" :timezone="family?.timezone" />
                     <div class="field">
                         {{ t("dashboard.fields.color") }}
                         <div class="swatches" role="radiogroup" :aria-label="t('dashboard.fields.color')">
@@ -215,7 +283,7 @@ onBeforeUnmount(() => clearInterval(timer))
                 </div>
                 <div class="form-actions">
                     <button class="button button-primary" type="submit" :disabled="busy || !settingsDirty">{{ t("dashboard.actions.save") }}</button>
-                    <span v-if="error" class="alert alert-error">{{ error }}</span>
+                    <span v-if="settingsValidationError || error" class="alert alert-error">{{ settingsValidationError || error }}</span>
                 </div>
             </form>
             <div class="card">

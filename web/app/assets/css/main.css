@@ -2083,8 +2083,50 @@ main {
     height: 22px;
     font-size: 0.62rem;
 }
+.dashboard-nav .nav-child-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 .dashboard-nav .nav-child .dot {
     margin-left: auto;
+}
+.dashboard-nav .nav-add-child {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 38px;
+    margin-top: 4px;
+    padding: 8px 12px;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-small);
+    background: transparent;
+    color: var(--ink-2);
+    font-weight: 500;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition:
+        background 0.15s,
+        border-color 0.15s,
+        color 0.15s;
+}
+.dashboard-nav .nav-add-child:hover {
+    background: var(--paper-deep);
+    border-color: var(--ink-3);
+    color: var(--ink);
+}
+.child-name-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.privacy-icon {
+    display: inline-flex;
+    align-items: center;
+    color: var(--ink-3);
+    flex-shrink: 0;
 }
 .dashboard-main {
     padding: 36px 40px 96px;
@@ -2197,6 +2239,24 @@ main {
 }
 .child-devices li svg {
     color: var(--ink-3);
+}
+.child-devices li .badge-coral svg {
+    color: inherit;
+}
+.child-devices li.is-force-blocked > span:nth-child(2) {
+    color: var(--danger);
+    font-weight: 560;
+}
+.child-devices .device-lock-btn {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+}
+.child-devices .device-lock-btn.is-blocked {
+    color: var(--danger);
+}
+.child-devices .device-lock-btn.is-blocked svg {
+    color: var(--danger);
 }
 .child-devices li > span:nth-child(2) {
     flex: 1;
@@ -2503,6 +2563,19 @@ main {
     gap: 16px;
     align-content: start;
     container-type: inline-size;
+}
+.device-card-blocked {
+    border-color: color-mix(in srgb, var(--danger) 42%, var(--line));
+    background: linear-gradient(180deg, color-mix(in srgb, var(--danger-soft) 45%, var(--surface)) 0%, var(--surface) 140px);
+}
+.device-blocked-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+.device-blocked-banner svg {
+    flex-shrink: 0;
 }
 .device-card .device-head {
     display: flex;

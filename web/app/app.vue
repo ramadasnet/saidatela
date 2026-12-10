@@ -4,6 +4,7 @@
         <NuxtPage />
     </NuxtLayout>
     <ConfirmDialog />
+    <UnsavedChangesDialog />
 </template>
 
 <script setup lang="ts">

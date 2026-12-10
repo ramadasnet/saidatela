@@ -9,6 +9,8 @@ import {isDeviceOnline} from "../../../web/server/domain/devices/serialize"
 import {effectivePlan} from "../../../web/server/domain/family/entitlement"
 import {familySupportAccess} from "../../../web/server/domain/account/preferences"
 import {defaultMeasurementSystem} from "~~/shared/measurement"
+import {resolveChildAge} from "~~/shared/screen-time"
+import {localDate} from "~~/shared/time"
 import type {ChildDocument, DeviceDocument, Doc, FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {ChildView, DeviceView, EventView, FamilyView, PlanId, UserDetail, UserList, UserListItem} from "../../shared/contracts"
 import {effectivePlanSql, isReviewFamily, subscriptionSummary, supportAccessSql, userSupportAccess} from "./family"
@@ -90,13 +92,13 @@ export async function listUsers(event: H3Event): Promise<UserList> {
     return {items, total: total?.total ?? 0, page, pageSize}
 }
 
-/** Children as placeholders, or with their details when the family consents. */
-function childViews(children: Doc<ChildDocument>[], devices: Doc<DeviceDocument>[], consent: boolean): ChildView[] {
+/** Children as placeholders, or with their details when the family consents. `today` is the family's local date, as in the parent dashboard. */
+function childViews(children: Doc<ChildDocument>[], devices: Doc<DeviceDocument>[], consent: boolean, today: string): ChildView[] {
     return children.map((child, index) => ({
         id: child._id,
         label: consent ? child.name : `Child ${index + 1}`,
         redacted: !consent,
-        ...(consent ? {age: child.age ?? null, color: child.color} : {}),
+        ...(consent ? {age: resolveChildAge(child, today) ?? null, color: child.color} : {}),
         devices: devices.filter((device) => device.childId === child._id).length
     }))
 }
@@ -136,7 +138,8 @@ async function familyView(family: Doc<FamilyDocument>, members: Doc<UserDocument
     const [children, devices, pendingInvites] = await Promise.all([listChildren(family._id), listDevicesByFamily(family._id), countPendingInvites(family._id, now)])
     children.sort(byCreation)
     devices.sort(byCreation)
-    const childLabels = new Map(childViews(children, devices, consent).map((child) => [child.id, child.label]))
+    const today = localDate(now, family.timezone)
+    const childLabels = new Map(childViews(children, devices, consent, today).map((child) => [child.id, child.label]))
     const deviceList = deviceViews(devices, childLabels, consent, now)
     let events: EventView[] = []
     if (consent) {
@@ -164,7 +167,7 @@ async function familyView(family: Doc<FamilyDocument>, members: Doc<UserDocument
             ...(member.lastLoginAt ? {lastLoginAt: iso(member.lastLoginAt)} : {})
         })),
         pendingInvites,
-        children: childViews(children, devices, consent),
+        children: childViews(children, devices, consent, today),
         devices: deviceList,
         events
     }

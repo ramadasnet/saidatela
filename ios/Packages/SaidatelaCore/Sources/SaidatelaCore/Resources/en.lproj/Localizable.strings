@@ -40,9 +40,11 @@
 "Schedule active" = "Schedule active";
 "Schedule: %@" = "Schedule: %@";
 "Store blocked by guardians" = "Store blocked by guardians";
+"Device blocked by guardians" = "Device blocked by guardians";
 "Your screen time for today is used up." = "Your screen time for today is used up.";
 "This device can only be used during the allowed hours." = "This device can only be used during the allowed hours.";
 "Your guardians blocked this app." = "Your guardians blocked this app.";
 "A schedule set by your guardians is active right now." = "A schedule set by your guardians is active right now.";
 "The \"%@\" schedule is active right now." = "The \"%@\" schedule is active right now.";
 "Your guardians blocked the App Store." = "Your guardians blocked the App Store.";
+"Your guardians blocked this device for now." = "Your guardians blocked this device for now.";

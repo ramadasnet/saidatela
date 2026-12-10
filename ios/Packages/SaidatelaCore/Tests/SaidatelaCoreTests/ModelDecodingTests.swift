@@ -46,7 +46,18 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(state.commands[0].type, .locate)
         XCTAssertEqual(state.commands[0].id, "cmd_1")
         XCTAssertNil(state.allowAllAppsUntil)
+        XCTAssertFalse(state.forceBlocked)
+        XCTAssertNil(state.forceBlockedUntil)
         XCTAssertEqual(state.guardianCode, GuardianCodeSettings(secret: "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI", digits: 8, periodSeconds: 60, toleranceSteps: 3))
+    }
+
+    func testManualBlockDecodes() throws {
+        let json = Fixtures.deviceStateJSON.replacingOccurrences(of: "\"allowAllAppsUntil\": null", with: "\"allowAllAppsUntil\": null,\n    \"forceBlocked\": true,\n    \"forceBlockedUntil\": \"2026-09-16T19:00:00.000Z\"")
+        let state = try JSONCoding.decoder.decode(DeviceState.self, from: Data(json.utf8))
+        XCTAssertTrue(state.forceBlocked)
+        XCTAssertEqual(state.forceBlockedUntil, Fixtures.berlin("21:00"))
+        XCTAssertTrue(state.isForceBlocked(at: Fixtures.berlin("20:59")))
+        XCTAssertFalse(state.isForceBlocked(at: Fixtures.berlin("21:00")))
     }
 
     func testPrivacyModeDecodesAndDefaultsForLegacyState() throws {
