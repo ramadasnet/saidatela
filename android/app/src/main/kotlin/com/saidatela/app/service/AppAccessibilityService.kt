@@ -129,8 +129,7 @@ class AppAccessibilityService : AccessibilityService() {
 
     /** Bounces protected Settings screens (device admin, app info, accessibility toggle) while protection is active. */
     private fun guardSettings(packageName: String, className: CharSequence?, force: Boolean) {
-        val state = graph.stateStore.current ?: return
-        if (!state.protection.active || !state.restricted) return
+        if (!graph.enforcement.shouldGuardSettings(packageName)) return
         val now = System.currentTimeMillis()
         if (!force && now - lastGuardCheckAt < GUARD_THROTTLE_MILLIS) return
         lastGuardCheckAt = now

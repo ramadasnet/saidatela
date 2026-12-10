@@ -39,7 +39,6 @@ class SettingsGuard(
 
     /** Decides whether the current window (class name + visible text) is a protected screen. */
     fun isProtectedScreen(className: CharSequence?, root: AccessibilityNodeInfo?): Boolean {
-        if (inGrace) return false
         val cls = className?.toString() ?: ""
         val texts = mutableListOf<String>()
         collectText(root, texts, 0)
