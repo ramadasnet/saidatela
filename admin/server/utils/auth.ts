@@ -50,7 +50,9 @@ export async function requireAdmin(event: H3Event): Promise<AdminIdentity> {
 /** State-changing requests must come from the admin origin itself. */
 export function assertAdminOrigin(event: H3Event): void {
     const origin = getHeader(event, "origin")
-    if (getHeader(event, "sec-fetch-site") === "cross-site" || origin !== adminUrl()) {
+    const expected = adminUrl()
+    // An unresolved admin origin must never match (an empty Origin header would otherwise pass).
+    if (getHeader(event, "sec-fetch-site") === "cross-site" || !expected || origin !== expected) {
         throw createError({statusCode: 403, statusMessage: "Invalid admin request origin"})
     }
 }
@@ -59,6 +61,10 @@ export function assertAdminOrigin(event: H3Event): void {
 export async function beginAdminLogin(event: H3Event): Promise<string> {
     if (!isAdminLoginConfigured()) {
         throw new AdminLoginError("unconfigured", "Admin Google sign-in is not configured")
+    }
+    // Google needs an absolute redirect_uri; without admin.url (apex app.url) there is none to send.
+    if (!adminUrl()) {
+        throw new AdminLoginError("unconfigured", "Admin URL is not configured (set admin.url)")
     }
     const state = generateOpaqueToken(32)
     const browser = generateOpaqueToken(32)
