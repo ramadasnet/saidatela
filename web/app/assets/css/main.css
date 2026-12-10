@@ -2118,7 +2118,7 @@ main {
     color: var(--ink);
 }
 .child-name-row {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 8px;
 }
