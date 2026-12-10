@@ -62,6 +62,44 @@ export function defaultChildConfig(dailyLimitMinutes: number, window: ClockWindo
     }
 }
 
+// Compute a child's current age in full years from birth year and month (1-12).
+export function ageFromBirth(birthYear: number, birthMonth: number, referenceDate?: string | Date): number {
+    let year: number
+    let month: number
+    if (typeof referenceDate === "string") {
+        year = Number(referenceDate.slice(0, 4))
+        month = Number(referenceDate.slice(5, 7))
+    } else {
+        const date = referenceDate ?? new Date()
+        year = date.getFullYear()
+        month = date.getMonth() + 1
+    }
+    return Math.max(0, year - birthYear - (month < birthMonth ? 1 : 0))
+}
+
+// Resolve a child's age dynamically from birth month/year when available, falling back to legacy static age.
+export function resolveChildAge(child: {birthYear?: number; birthMonth?: number; age?: number}, referenceDate?: string | Date): number | undefined {
+    if (child.birthYear !== undefined && child.birthMonth !== undefined) {
+        return ageFromBirth(child.birthYear, child.birthMonth, referenceDate)
+    }
+    return child.age
+}
+
+// Default daily screen time limit (minutes) based on the child's age.
+// Under 8 (or unknown): 30 min; under 12: 45 min; under 16: 60 min; 16+: configured fallback.
+export function defaultDailyLimitForAge(age: number | undefined, fallbackMinutes = 120): number {
+    if (age === undefined || age < 8) {
+        return 30
+    }
+    if (age < 12) {
+        return 45
+    }
+    if (age < 16) {
+        return 60
+    }
+    return fallbackMinutes
+}
+
 // Local dates of the week (Monday to Sunday) or calendar month containing `date`.
 export function bonusPeriod(date: string, period: BonusPeriod): {start: string; end: string} {
     if (period === "week") {

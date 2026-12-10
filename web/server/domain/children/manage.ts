@@ -1,7 +1,7 @@
 // Child lifecycle and rule changes shared by the parent API routes and the MCP tools.
 import type {H3Event} from "h3"
 import type {ChildSummary} from "~~/shared/types/api"
-import {defaultChildConfig} from "~~/shared/screen-time"
+import {defaultChildConfig, defaultDailyLimitForAge, resolveChildAge} from "~~/shared/screen-time"
 import {localDate} from "~~/shared/time"
 import type {ChildDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
@@ -20,18 +20,21 @@ import {serializeChild} from "./serialize"
 import {localizedError} from "../../utils/i18n"
 
 // Register a child with the default screen time configuration and return its summary.
-export async function createChildEntry(context: AuthContext, input: {name: string; age?: number; color: string}): Promise<ChildSummary> {
+export async function createChildEntry(context: AuthContext, input: {name: string; birthYear?: number; birthMonth?: number; color: string}): Promise<ChildSummary> {
     const {family, user} = context
     await assertCanAddChild(family)
     const screenTime = getSettings().screenTime
     const now = new Date()
+    const today = localDate(now, family.timezone)
+    const dailyLimitMinutes = defaultDailyLimitForAge(resolveChildAge(input, today), screenTime.defaults.dailyLimitMinutes)
     const child = {
         _id: createId(),
         familyId: family._id,
         name: input.name,
-        ...(input.age !== undefined ? {age: input.age} : {}),
+        ...(input.birthYear !== undefined ? {birthYear: input.birthYear} : {}),
+        ...(input.birthMonth !== undefined ? {birthMonth: input.birthMonth} : {}),
         color: input.color,
-        config: defaultChildConfig(screenTime.defaults.dailyLimitMinutes, screenTime.defaults.window),
+        config: defaultChildConfig(dailyLimitMinutes, screenTime.defaults.window),
         createdAt: now,
         updatedAt: now
     }
@@ -43,8 +46,8 @@ export async function createChildEntry(context: AuthContext, input: {name: strin
     return serializeChild(child, family)
 }
 
-// Apply name, age, color and configuration patches to a child, then notify the child's devices.
-export async function updateChildEntry(event: H3Event, context: AuthContext, child: Doc<ChildDocument>, input: {name?: string; age?: number | null; color?: string; config?: ChildConfigPatch}): Promise<ChildSummary> {
+// Apply name, birthday, color and configuration patches to a child, then notify the child's devices.
+export async function updateChildEntry(event: H3Event, context: AuthContext, child: Doc<ChildDocument>, input: {name?: string; birthYear?: number | null; birthMonth?: number | null; color?: string; config?: ChildConfigPatch}): Promise<ChildSummary> {
     const {family, user} = context
     if (input.config?.locationSchedules) {
         assertLocationSchedules(family)
@@ -54,13 +57,24 @@ export async function updateChildEntry(event: H3Event, context: AuthContext, chi
         assertCustomSchedules(family, config.schedules.length)
     }
     const now = new Date()
-    await updateChild(child._id, {name: input.name, age: input.age, color: input.color, config, updatedAt: now})
-    logger.info("Children.update", `Child ${child._id}`, `User ${user._id}`, [...(input.name ? ["name"] : []), ...(input.age !== undefined ? ["age"] : []), ...(input.color ? ["color"] : []), ...Object.keys(input.config ?? {})].join(", "))
+    const birthdayChanged = input.birthYear !== undefined || input.birthMonth !== undefined
+    await updateChild(child._id, {
+        name: input.name,
+        ...(birthdayChanged ? {age: null} : {}),
+        birthYear: input.birthYear,
+        birthMonth: input.birthMonth,
+        color: input.color,
+        config,
+        updatedAt: now
+    })
+    logger.info("Children.update", `Child ${child._id}`, `User ${user._id}`, [...(input.name ? ["name"] : []), ...(birthdayChanged ? ["birthday"] : []), ...(input.color ? ["color"] : []), ...Object.keys(input.config ?? {})].join(", "))
     if (input.config) {
         event.waitUntil(enqueueForChild(child._id, "sync"))
     }
-    const nextAge = input.age === undefined ? child.age : (input.age ?? undefined)
-    return serializeChild({...child, name: input.name ?? child.name, age: nextAge, color: input.color ?? child.color, config, updatedAt: now}, family)
+    const nextAge = birthdayChanged ? undefined : child.age
+    const nextBirthYear = input.birthYear === undefined ? child.birthYear : (input.birthYear ?? undefined)
+    const nextBirthMonth = input.birthMonth === undefined ? child.birthMonth : (input.birthMonth ?? undefined)
+    return serializeChild({...child, name: input.name ?? child.name, age: nextAge, birthYear: nextBirthYear, birthMonth: nextBirthMonth, color: input.color ?? child.color, config, updatedAt: now}, family)
 }
 
 // Delete a child together with its devices, usage, commands, events, requests and notifications.

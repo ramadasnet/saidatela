@@ -610,11 +610,13 @@ export async function deleteMcpConnectionsForFamily(familyId: string): Promise<n
 // ---- Children ----
 
 export async function insertChild(child: Doc<ChildDocument>): Promise<void> {
-    await execute(`INSERT INTO children (id, family_id, name, age, color, config, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [
+    await execute(`INSERT INTO children (id, family_id, name, age, birth_year, birth_month, color, config, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
         child._id,
         child.familyId,
         child.name,
         child.age ?? null,
+        child.birthYear ?? null,
+        child.birthMonth ?? null,
         child.color,
         jsonText(child.config),
         iso(child.createdAt),
@@ -646,7 +648,7 @@ export async function countChildren(familyId: string): Promise<number> {
     return countOf(`SELECT COUNT(*) AS count FROM children WHERE family_id = ?`, [familyId])
 }
 
-export async function updateChild(id: string, patch: {name?: string; age?: number | null; color?: string; config?: ChildConfig; updatedAt: Date}): Promise<void> {
+export async function updateChild(id: string, patch: {name?: string; age?: number | null; birthYear?: number | null; birthMonth?: number | null; color?: string; config?: ChildConfig; updatedAt: Date}): Promise<void> {
     const columns = ["updated_at = ?"]
     const params: SqlValue[] = [iso(patch.updatedAt)]
     if (patch.name) {
@@ -656,6 +658,14 @@ export async function updateChild(id: string, patch: {name?: string; age?: numbe
     if (patch.age !== undefined) {
         columns.push("age = ?")
         params.push(patch.age)
+    }
+    if (patch.birthYear !== undefined) {
+        columns.push("birth_year = ?")
+        params.push(patch.birthYear)
+    }
+    if (patch.birthMonth !== undefined) {
+        columns.push("birth_month = ?")
+        params.push(patch.birthMonth)
     }
     if (patch.color) {
         columns.push("color = ?")

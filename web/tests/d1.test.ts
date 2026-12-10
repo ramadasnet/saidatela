@@ -41,7 +41,7 @@ import {
 import {closeDatabase, execute, isUniqueViolation, pingDatabase, purgeExpired} from "../server/data/sql"
 import {serializeAccount, setPreferences, setSupportAccess} from "../server/domain/account/preferences"
 import {serializeUser} from "../server/domain/auth/session"
-import {updateChildEntry} from "../server/domain/children/manage"
+import {createChildEntry, updateChildEntry} from "../server/domain/children/manage"
 import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
 import {getSettings, resetSettings} from "../server/utils/settings"
@@ -491,5 +491,49 @@ describe("notifications", () => {
 
         await markNotificationsRead(familyId, new Date(), ["tie-c", "tie-b"])
         expect((await listNotifications(familyId, 10, undefined, undefined, true)).map((notification) => notification._id)).toEqual(["tie-a"])
+    })
+})
+
+describe("child birthday and age-based defaults", () => {
+    test("stores birthday, computes dynamic age and picks default daily limit by age", async () => {
+        const now = new Date()
+        const currentYear = now.getFullYear()
+        const familyId = createId()
+        const userId = createId()
+        const family = {_id: familyId, name: "Birthday Family", ownerUserId: userId, plan: "max" as const, stripeSubscriptionStatus: "active", timezone: "UTC", createdAt: now, updatedAt: now}
+        const user = {_id: userId, familyId, email: `${userId}@example.test`, name: "Parent", providers: [], createdAt: now, updatedAt: now}
+        await insertFamily(family)
+        await insertUser(user)
+        const context = {user, family}
+
+        const noAge = await createChildEntry(context, {name: "NoAge", color: "#2d6a4f"})
+        expect(noAge.age).toBeUndefined()
+        expect(noAge.config.dailyLimitMinutes.mon).toBe(30)
+
+        const underEight = await createChildEntry(context, {name: "Young", birthYear: currentYear - 6, birthMonth: 1, color: "#2d6a4f"})
+        expect(underEight.birthYear).toBe(currentYear - 6)
+        expect(underEight.birthMonth).toBe(1)
+        expect(underEight.age).toBe(6)
+        expect(underEight.config.dailyLimitMinutes.mon).toBe(30)
+
+        const underTwelve = await createChildEntry(context, {name: "Mid", birthYear: currentYear - 10, birthMonth: 1, color: "#2d6a4f"})
+        expect(underTwelve.age).toBe(10)
+        expect(underTwelve.config.dailyLimitMinutes.mon).toBe(45)
+
+        const underSixteen = await createChildEntry(context, {name: "Teen", birthYear: currentYear - 14, birthMonth: 1, color: "#2d6a4f"})
+        expect(underSixteen.age).toBe(14)
+        expect(underSixteen.config.dailyLimitMinutes.mon).toBe(60)
+
+        const storedTeen = (await getChild(underSixteen.id))!
+        const updated = await updateChildEntry({} as never, context, storedTeen, {birthYear: currentYear - 9, birthMonth: 1})
+        expect(updated.age).toBe(9)
+        expect(updated.birthYear).toBe(currentYear - 9)
+        expect(updated.birthMonth).toBe(1)
+
+        const storedUpdated = (await getChild(underSixteen.id))!
+        const cleared = await updateChildEntry({} as never, context, storedUpdated, {birthYear: null, birthMonth: null})
+        expect(cleared.age).toBeUndefined()
+        expect(cleared.birthYear).toBeUndefined()
+        expect(cleared.birthMonth).toBeUndefined()
     })
 })

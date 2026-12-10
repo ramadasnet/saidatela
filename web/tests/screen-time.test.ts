@@ -1,6 +1,6 @@
 // Effective daily limits, holiday mode and schedule matching.
 import {describe, expect, test} from "bun:test"
-import {activeSchedules, bonusPeriod, bonusStatus, defaultChildConfig, effectiveDay, isHolidayActive, isHolidayExpired, remainingSeconds} from "../shared/screen-time"
+import {activeSchedules, ageFromBirth, bonusPeriod, bonusStatus, defaultChildConfig, defaultDailyLimitForAge, effectiveDay, isHolidayActive, isHolidayExpired, remainingSeconds, resolveChildAge} from "../shared/screen-time"
 import type {ChildConfig} from "../shared/types/domain"
 
 function config(): ChildConfig {
@@ -94,5 +94,29 @@ describe("time bonuses", () => {
         expect(bonusStatus(bonuses, "2026-11-06", 3, 1)).toMatchObject({remaining: 2, availableToday: 1, periodStart: "2026-11-01", periodEnd: "2026-11-30"})
         expect(bonusStatus(bonuses, "2026-11-06", 4, 0)).toMatchObject({remaining: 1, availableToday: 1})
         expect(bonusStatus(bonuses, "2026-11-06", 5, 2)).toMatchObject({remaining: 0, availableToday: 0})
+    })
+})
+
+describe("child age and default daily limit", () => {
+    test("computes dynamic age from birth year and month", () => {
+        expect(ageFromBirth(2018, 6, "2026-05-15")).toBe(7)
+        expect(ageFromBirth(2018, 6, "2026-06-01")).toBe(8)
+        expect(ageFromBirth(2018, 6, "2026-12-10")).toBe(8)
+        expect(ageFromBirth(2026, 12, "2026-12-10")).toBe(0)
+        expect(resolveChildAge({birthYear: 2016, birthMonth: 11, age: 5}, "2026-12-10")).toBe(10)
+        expect(resolveChildAge({age: 9}, "2026-12-10")).toBe(9)
+        expect(resolveChildAge({}, "2026-12-10")).toBeUndefined()
+    })
+
+    test("picks age-based default daily screen time limits", () => {
+        expect(defaultDailyLimitForAge(undefined)).toBe(30)
+        expect(defaultDailyLimitForAge(0)).toBe(30)
+        expect(defaultDailyLimitForAge(7)).toBe(30)
+        expect(defaultDailyLimitForAge(8)).toBe(45)
+        expect(defaultDailyLimitForAge(11)).toBe(45)
+        expect(defaultDailyLimitForAge(12)).toBe(60)
+        expect(defaultDailyLimitForAge(15)).toBe(60)
+        expect(defaultDailyLimitForAge(16)).toBe(120)
+        expect(defaultDailyLimitForAge(16, 90)).toBe(90)
     })
 })

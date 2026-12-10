@@ -130,6 +130,8 @@ export interface ChildSummary {
     id: string
     name: string
     age?: number
+    birthYear?: number
+    birthMonth?: number
     color: string
     config: ChildConfig
     devices: DeviceSummary[]

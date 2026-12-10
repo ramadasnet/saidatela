@@ -276,6 +276,8 @@ export interface ChildDocument {
     familyId: string
     name: string
     age?: number
+    birthYear?: number
+    birthMonth?: number
     color: string
     config: ChildConfig
     createdAt: Date

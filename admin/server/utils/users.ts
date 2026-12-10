@@ -9,6 +9,7 @@ import {isDeviceOnline} from "../../../web/server/domain/devices/serialize"
 import {effectivePlan} from "../../../web/server/domain/family/entitlement"
 import {familySupportAccess} from "../../../web/server/domain/account/preferences"
 import {defaultMeasurementSystem} from "~~/shared/measurement"
+import {resolveChildAge} from "~~/shared/screen-time"
 import type {ChildDocument, DeviceDocument, Doc, FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {ChildView, DeviceView, EventView, FamilyView, PlanId, UserDetail, UserList, UserListItem} from "../../shared/contracts"
 import {effectivePlanSql, isReviewFamily, subscriptionSummary, supportAccessSql, userSupportAccess} from "./family"
@@ -96,7 +97,7 @@ function childViews(children: Doc<ChildDocument>[], devices: Doc<DeviceDocument>
         id: child._id,
         label: consent ? child.name : `Child ${index + 1}`,
         redacted: !consent,
-        ...(consent ? {age: child.age ?? null, color: child.color} : {}),
+        ...(consent ? {age: resolveChildAge(child) ?? null, color: child.color} : {}),
         devices: devices.filter((device) => device.childId === child._id).length
     }))
 }

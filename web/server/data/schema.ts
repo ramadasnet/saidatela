@@ -82,6 +82,8 @@ export const schemaStatements = [
         family_id TEXT NOT NULL,
         name TEXT NOT NULL,
         age INTEGER,
+        birth_year INTEGER,
+        birth_month INTEGER,
         color TEXT NOT NULL,
         config TEXT NOT NULL,
         created_at TEXT NOT NULL,
@@ -289,4 +291,10 @@ export const schemaStatements = [
         created_at TEXT NOT NULL
     )`,
     `CREATE INDEX IF NOT EXISTS ai_recommendations_family ON ai_recommendations (family_id)`
+]
+
+// Columns added after a table was first created. CREATE TABLE IF NOT EXISTS skips existing tables, so these are added when missing.
+export const addedColumns = [
+    {table: "children", column: "birth_year", definition: "INTEGER"},
+    {table: "children", column: "birth_month", definition: "INTEGER"}
 ]

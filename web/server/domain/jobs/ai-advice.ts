@@ -1,4 +1,5 @@
 // Generate the weekly AI advice of the families that turned it on, on their local advice weekday and time.
+import {resolveChildAge} from "~~/shared/screen-time"
 import {addDays, localDate, localParts, zonedLocalToUtc} from "~~/shared/time"
 import {getAiRecommendation, getChild, getFamily, getUser, listAiAdviceFamilyIds, listChildIds, setAiAdvice} from "../../data/records"
 import {preferredLocale} from "../../utils/i18n"
@@ -61,7 +62,8 @@ export async function generateWeeklyAdvice(now = new Date(), fetchImpl?: FetchLi
             for (const childId of (await listChildIds(familyId)).slice(0, limits.children)) {
                 // Advice depends on the age, so children without one are skipped (the overview asks for it).
                 const child = await getChild(childId)
-                if (!child?.age) {
+                const age = child ? resolveChildAge(child, local.date) : undefined
+                if (!child || age === undefined || age < 1) {
                     continue
                 }
                 const previous = await getAiRecommendation(child._id)
@@ -73,7 +75,7 @@ export async function generateWeeklyAdvice(now = new Date(), fetchImpl?: FetchLi
                     break
                 }
                 try {
-                    await generateChildRecommendation(family, child, child.age, {locale, now, fetchImpl})
+                    await generateChildRecommendation(family, child, age, {locale, now, fetchImpl})
                     count++
                 } catch (error) {
                     failed++

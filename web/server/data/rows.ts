@@ -408,6 +408,8 @@ export interface ChildRow {
     family_id: string
     name: string
     age: number | null
+    birth_year?: number | null
+    birth_month?: number | null
     color: string
     config: string
     created_at: string
@@ -426,6 +428,12 @@ export function childFromRow(row: ChildRow): Doc<ChildDocument> {
     }
     if (row.age !== null && row.age !== undefined) {
         child.age = Number(row.age)
+    }
+    if (row.birth_year !== null && row.birth_year !== undefined) {
+        child.birthYear = Number(row.birth_year)
+    }
+    if (row.birth_month !== null && row.birth_month !== undefined) {
+        child.birthMonth = Number(row.birth_month)
     }
     return child
 }

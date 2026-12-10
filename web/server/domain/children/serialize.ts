@@ -1,6 +1,6 @@
 // Build the child payload for the dashboard: configuration, devices, today's usage and known apps.
 import type {ChildSummary} from "~~/shared/types/api"
-import {effectiveDay, remainingSeconds} from "~~/shared/screen-time"
+import {effectiveDay, remainingSeconds, resolveChildAge} from "~~/shared/screen-time"
 import {localDate} from "~~/shared/time"
 import type {ChildDocument, DeviceDocument, FamilyDocument, Platform} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
@@ -32,10 +32,13 @@ export async function serializeChild(child: Doc<ChildDocument>, family: FamilyDo
     const [config, devices, usage] = await Promise.all([currentChildConfig(child, today), listDevicesByChild(child._id), getUsage(child._id, today)])
     const bonuses = await getBonusStatus(child._id, config, today)
     const day = effectiveDay(config, today)
+    const age = resolveChildAge(child, today)
     return {
         id: child._id,
         name: child.name,
-        ...(child.age !== undefined ? {age: child.age} : {}),
+        ...(age !== undefined ? {age} : {}),
+        ...(child.birthYear !== undefined ? {birthYear: child.birthYear} : {}),
+        ...(child.birthMonth !== undefined ? {birthMonth: child.birthMonth} : {}),
         color: child.color,
         config,
         devices: devices.map((device) => serializeDevice(device)),
