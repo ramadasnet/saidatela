@@ -27,6 +27,7 @@ import {
     listAppUsage,
     listFamiliesPendingPromoExpiry,
     listNotifications,
+    listPendingCommands,
     markNotificationsRead,
     promoExpiryClaimLeaseMs,
     releasePromoExpiryClaim,
@@ -43,7 +44,7 @@ import {serializeAccount, setPreferences, setSupportAccess} from "../server/doma
 import {serializeUser} from "../server/domain/auth/session"
 import {createChildEntry, updateChildEntry} from "../server/domain/children/manage"
 import {settleForceBlock} from "../server/domain/devices/force-block"
-import {setDeviceForceBlock} from "../server/domain/devices/manage"
+import {listFamilyDevices, setDeviceForceBlock} from "../server/domain/devices/manage"
 import {serializeDevice} from "../server/domain/devices/serialize"
 import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
@@ -634,5 +635,47 @@ describe("manual device force-block", () => {
         await Promise.all(waitTasks)
         expect(unblocked.forceBlocked).toBe(false)
         expect(unblocked.forceBlockedUntil).toBeUndefined()
+    })
+
+    test("blocking a paused device resumes protection, and devices the plan does not cover drop the block", async () => {
+        const now = new Date()
+        const familyId = createId()
+        const userId = createId()
+        const childId = createId()
+        const coveredId = createId()
+        const uncoveredId = createId()
+        const family = {_id: familyId, name: "Paused Block Family", ownerUserId: userId, plan: "max" as const, stripeSubscriptionStatus: "active", timezone: "UTC", createdAt: now, updatedAt: now}
+        const user = {_id: userId, familyId, email: `${userId}@example.test`, name: "Parent", providers: [], createdAt: now, updatedAt: now}
+        await insertFamily(family)
+        await insertUser(user)
+        await insertChild({_id: childId, familyId, name: "Kid", color: "#2d6a4f", config, createdAt: now, updatedAt: now})
+        const paused = {active: false, disabledAt: now, disabledBy: "code" as const, reactivateAt: new Date(now.getTime() + 60 * 60 * 1000)}
+        await insertDevice({_id: coveredId, familyId, childId, name: "Phone", platform: "android", status: "active", protection: paused, apps: [], createdAt: new Date(now.getTime() - 2000), updatedAt: now})
+        await insertDevice({_id: uncoveredId, familyId, childId, name: "Tablet", platform: "android", status: "active", protection: paused, apps: [], createdAt: new Date(now.getTime() - 1000), updatedAt: now})
+        const waitTasks: Promise<unknown>[] = []
+        const mockEvent = {waitUntil: (promise: Promise<unknown>) => waitTasks.push(promise)} as never
+        const context = {user, family}
+
+        // Block now on a paused device turns protection back on (a pause would override the block) and asks it to reactivate.
+        const blocked = await setDeviceForceBlock(mockEvent, context, (await getDevice(coveredId))!, true, now)
+        await Promise.all(waitTasks)
+        expect(blocked.forceBlocked).toBe(true)
+        expect(blocked.protection.active).toBe(true)
+        expect((await getDevice(coveredId))?.protection.active).toBe(true)
+        expect((await listPendingCommands(coveredId, 10)).map((command) => command.type)).toContain("reactivate")
+
+        // After a downgrade to Free (one device per child), the second device is not covered: neither the
+        // dashboard nor the device state show the stored block, and building the state clears it.
+        await setDeviceForceBlock(mockEvent, context, (await getDevice(uncoveredId))!, true, now)
+        await Promise.all(waitTasks)
+        const downgraded = {...family, plan: "free" as const, stripeSubscriptionStatus: null}
+        await updateFamily(familyId, {plan: "free", stripeSubscriptionStatus: null, updatedAt: now})
+        const devices = await listFamilyDevices({user, family: downgraded})
+        expect(devices.find((device) => device.id === coveredId)?.forceBlocked).toBe(true)
+        expect(devices.find((device) => device.id === uncoveredId)?.forceBlocked).toBe(false)
+        const state = await buildDeviceState((await getDevice(uncoveredId))!, (await getChild(childId))!, downgraded)
+        expect(state.restricted).toBe(false)
+        expect(state.forceBlocked).toBe(false)
+        expect((await getDevice(uncoveredId))?.forceBlocked).toBe(false)
     })
 })

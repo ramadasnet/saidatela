@@ -3,6 +3,7 @@
 import {ageFromBirth, defaultDailyLimitForAge} from "~~/shared/screen-time"
 import type {ChildSummary} from "~~/shared/types/api"
 
+const props = defineProps<{timezone?: string}>()
 const emit = defineEmits<{close: []; created: [child: ChildSummary]}>()
 
 const {t, limit} = useI18n()
@@ -17,12 +18,17 @@ const form = ref({
 })
 const validationError = ref("")
 const {busy, error, run} = useApiAction()
+// Escape, the backdrop or the close button can dismiss the dialog while the request is in flight: do not navigate then.
+let dismissed = false
+onBeforeUnmount(() => {
+    dismissed = true
+})
 
 const selectedAge = computed(() => {
     if (!form.value.birthYear || !form.value.birthMonth) {
         return undefined
     }
-    return ageFromBirth(Number(form.value.birthYear), Number(form.value.birthMonth))
+    return ageFromBirth(Number(form.value.birthYear), Number(form.value.birthMonth), familyToday(props.timezone))
 })
 
 const previewLimit = computed(() => defaultDailyLimitForAge(selectedAge.value, defaults.dailyLimitMinutes))
@@ -53,6 +59,9 @@ async function submit() {
     if (child) {
         children.upsert(child)
         emit("created", child)
+        if (dismissed) {
+            return
+        }
         emit("close")
         await navigateTo(`/dashboard/children/${child.id}`)
     }
@@ -63,7 +72,7 @@ async function submit() {
     <OverlayDialog :title="t('dashboard.overview.addChildTitle')" @close="emit('close')">
         <form class="stack" style="gap: 18px" @submit.prevent="submit">
             <label class="field">{{ t("dashboard.fields.name") }} <input v-model="form.name" class="input" type="text" required maxlength="60" :placeholder="t('dashboard.overview.namePlaceholder')" /></label>
-            <BirthdaySelect v-model:birth-month="form.birthMonth" v-model:birth-year="form.birthYear" />
+            <BirthdaySelect v-model:birth-month="form.birthMonth" v-model:birth-year="form.birthYear" :timezone="timezone" />
             <div class="field">
                 {{ t("dashboard.fields.color") }}
                 <div class="swatches" role="radiogroup" :aria-label="t('dashboard.fields.color')">
@@ -87,7 +96,7 @@ async function submit() {
             <p v-if="validationError || error" class="alert alert-error">{{ validationError || error }}</p>
             <div class="form-actions" style="margin-top: 4px">
                 <button class="button button-primary" type="submit" :disabled="busy">{{ t("dashboard.actions.create") }}</button>
-                <button class="button" type="button" @click="emit('close')">{{ t("dashboard.actions.cancel") }}</button>
+                <button class="button" type="button" :disabled="busy" @click="emit('close')">{{ t("dashboard.actions.cancel") }}</button>
             </div>
         </form>
     </OverlayDialog>

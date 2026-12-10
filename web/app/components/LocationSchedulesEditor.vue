@@ -61,11 +61,12 @@ async function save(): Promise<boolean> {
     return false
 }
 
-registerUnsavedForm(dirty, save, reset)
+const formEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(dirty, save, reset, formEl)
 </script>
 
 <template>
-    <form class="card" @submit.prevent="save">
+    <form ref="formEl" class="card" @submit.prevent="save">
         <div class="card-header">
             <h3>{{ t("dashboard.locationSchedules.title") }}</h3>
             <button v-if="max" class="button button-small" type="button" :disabled="schedules.length >= 50" @click="add"><Plus :size="15" /> {{ t("dashboard.locationSchedules.add") }}</button>

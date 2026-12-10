@@ -58,7 +58,7 @@ async function remove() {
 </script>
 
 <template>
-    <article class="card device-card" :class="{'device-card-blocked': device.forceBlocked}">
+    <article class="card device-card" :class="{'device-card-blocked': device.forceBlocked && device.protection.active}">
         <div class="device-head">
             <span class="icon-chip">
                 <Tablet v-if="device.model?.toLowerCase().includes('pad') || device.model?.toLowerCase().includes('tab')" :size="20" />
@@ -119,7 +119,7 @@ async function remove() {
                 <dd>{{ device.appVersion }}</dd>
             </div>
         </dl>
-        <p v-if="device.forceBlocked" class="alert alert-error device-blocked-banner">
+        <p v-if="device.forceBlocked && device.protection.active" class="alert alert-error device-blocked-banner">
             <Lock :size="15" />
             <span>{{ device.forceBlockedUntil ? t("dashboard.devices.forceBlockedUntil", {time: dateTime(device.forceBlockedUntil)}) : t("dashboard.devices.forceBlockedManual") }}</span>
         </p>

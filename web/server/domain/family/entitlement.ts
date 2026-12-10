@@ -141,6 +141,22 @@ export async function isDeviceEntitled(family: Doc<FamilyDocument>, deviceId: st
     return !!device && devices.filter((entry) => entry.childId === device.childId).indexOf(device) < limits.devicesPerChild
 }
 
+// Ids of the active devices the plan covers, ranked exactly like isDeviceEntitled.
+export async function entitledDeviceIds(family: Doc<FamilyDocument>): Promise<Set<string>> {
+    const limits = planLimits(family)
+    const children = (await listChildIds(family._id)).slice(0, limits.children)
+    const positions = new Map<string, number>()
+    const ids = new Set<string>()
+    for (const device of await listActiveDeviceChildIds(family._id, children)) {
+        const position = positions.get(device.childId) ?? 0
+        positions.set(device.childId, position + 1)
+        if (position < limits.devicesPerChild) {
+            ids.add(device.id)
+        }
+    }
+    return ids
+}
+
 // How many active devices the plan does not cover, ranked exactly like isDeviceEntitled: first
 // `children` children, first `devicesPerChild` devices of each, earliest created first.
 export async function countUnprotectedDevices(family: Doc<FamilyDocument>): Promise<number> {

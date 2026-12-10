@@ -39,3 +39,18 @@ export async function settleForceBlock(device: Doc<DeviceDocument>, now: Date): 
     device.forceBlockedUntil = fresh.forceBlockedUntil ?? null
     return {forceBlocked: true, forceBlockedUntil: device.forceBlockedUntil}
 }
+
+// Drop a manual block stored on a device the plan no longer covers (downgrade, promo expiry), so restoring
+// the plan later does not silently re-apply an old block. The device enforces nothing meanwhile.
+export async function clearUnentitledForceBlock(device: Doc<DeviceDocument>, now: Date): Promise<void> {
+    if (!device.forceBlocked) {
+        return
+    }
+    const result = await updateDevice(device._id, {forceBlocked: false, forceBlockedUntil: null, updatedAt: now}, "AND force_blocked = 1")
+    device.forceBlocked = false
+    device.forceBlockedUntil = null
+    if (result.changes === 1) {
+        device.updatedAt = now
+        logger.info("Devices.forceBlock", `Device ${device._id}`, "Manual block cleared: device not covered by the plan")
+    }
+}

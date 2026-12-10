@@ -18,7 +18,9 @@ const baseBodySchema = z.object({
     config: childConfigPatchSchema.optional()
 })
 
-function bodySchema(today: string) {
+// `stored` is the child's current birthday: resending it unchanged is always accepted, even once it has
+// aged out of the rolling 25-year window, so renaming or recoloring such a child keeps working.
+function bodySchema(today: string, stored: {birthYear?: number; birthMonth?: number}) {
     return baseBodySchema.refine(
         (data) => {
             if (data.birthYear === undefined && data.birthMonth === undefined) {
@@ -30,6 +32,9 @@ function bodySchema(today: string) {
             if (typeof data.birthYear !== "number" || typeof data.birthMonth !== "number") {
                 return false
             }
+            if (data.birthYear === stored.birthYear && data.birthMonth === stored.birthMonth) {
+                return true
+            }
             return isValidBirthMonth(data.birthYear, data.birthMonth, today)
         },
         {message: "Provide both birth month and birth year within the last 25 years, or clear both"}
@@ -40,6 +45,6 @@ export default defineEventHandler(async (event) => {
     const context = await requireAuth(event)
     const child = await requireChild(event, context.family._id)
     const today = localDate(new Date(), context.family.timezone)
-    const body = await readValidatedBody(event, bodySchema(today).parse)
+    const body = await readValidatedBody(event, bodySchema(today, child).parse)
     return updateChildEntry(event, context, child, body)
 })

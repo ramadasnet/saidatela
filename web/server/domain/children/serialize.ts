@@ -7,6 +7,7 @@ import type {Doc} from "~~/shared/types/domain"
 import {listDevicesByChild, listChildren} from "../../data/records"
 import {currentChildConfig} from "../devices/state"
 import {serializeDevice} from "../devices/serialize"
+import {entitledDeviceIds} from "../family/entitlement"
 import {getUsage} from "../usage/usage"
 import {getBonusStatus} from "./bonuses"
 
@@ -27,9 +28,10 @@ export function mergeInstalledApps(devices: DeviceDocument[]): ChildSummary["app
 }
 
 // Serialize one child with everything the dashboard needs.
-export async function serializeChild(child: Doc<ChildDocument>, family: FamilyDocument): Promise<ChildSummary> {
-    const today = localDate(new Date(), family.timezone)
-    const [config, devices, usage] = await Promise.all([currentChildConfig(child, today), listDevicesByChild(child._id), getUsage(child._id, today)])
+export async function serializeChild(child: Doc<ChildDocument>, family: Doc<FamilyDocument>): Promise<ChildSummary> {
+    const now = new Date()
+    const today = localDate(now, family.timezone)
+    const [config, devices, usage, entitled] = await Promise.all([currentChildConfig(child, today), listDevicesByChild(child._id), getUsage(child._id, today), entitledDeviceIds(family)])
     const bonuses = await getBonusStatus(child._id, config, today)
     const day = effectiveDay(config, today)
     const age = resolveChildAge(child, today)
@@ -41,7 +43,7 @@ export async function serializeChild(child: Doc<ChildDocument>, family: FamilyDo
         ...(child.birthMonth !== undefined ? {birthMonth: child.birthMonth} : {}),
         color: child.color,
         config,
-        devices: devices.map((device) => serializeDevice(device)),
+        devices: devices.map((device) => serializeDevice(device, undefined, now, entitled.has(device._id))),
         today: {
             date: today,
             weekday: day.weekday,

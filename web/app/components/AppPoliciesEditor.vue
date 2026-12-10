@@ -48,7 +48,13 @@ const apps = computed(() => {
     return [...known.values()].filter((app) => !term || app.name.toLowerCase().includes(term) || app.appId.toLowerCase().includes(term)).sort((a, b) => a.name.localeCompare(b.name))
 })
 
+// Inline validation: NextDNS needs its configuration ID while enabled.
+const formError = computed(() => (form.value.nextDns.enabled && !form.value.nextDns.code.trim() ? t("dashboard.validation.nextDnsCodeMissing") : ""))
+
 async function save(): Promise<boolean> {
+    if (formError.value) {
+        return false
+    }
     const entries: AppPolicyEntry[] = Object.entries(form.value.policies)
         .filter(([, policy]) => policy !== "default")
         .map(([appId, policy]) => ({appId, policy: policy as AppPolicyEntry["policy"]}))
@@ -66,11 +72,12 @@ async function save(): Promise<boolean> {
     return false
 }
 
-registerUnsavedForm(dirty, save, reset)
+const formEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(dirty, save, reset, formEl)
 </script>
 
 <template>
-    <form class="stack" style="gap: 20px" @submit.prevent="save">
+    <form ref="formEl" class="stack" style="gap: 20px" @submit.prevent="save">
         <div class="card">
             <div class="card-header">
                 <h3>{{ t("dashboard.apps.systemTitle") }}</h3>
@@ -136,7 +143,8 @@ registerUnsavedForm(dirty, save, reset)
             </table>
         </div>
         <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy || !dirty">{{ t("dashboard.apps.save") }}</button>
+            <button class="button button-primary" type="submit" :disabled="busy || !dirty || Boolean(formError)">{{ t("dashboard.apps.save") }}</button>
+            <span v-if="formError" class="alert alert-error">{{ formError }}</span>
             <span v-if="success" class="alert alert-success">{{ success }}</span>
             <span v-if="error" class="alert alert-error">{{ error }}</span>
         </div>

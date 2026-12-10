@@ -1,6 +1,6 @@
 // Switching the edited record must discard a dirty form instead of saving it onto the new record.
 import {describe, expect, test} from "bun:test"
-import {effectScope} from "vue"
+import {effectScope, ref} from "vue"
 import {useFormSync} from "../app/composables/useFormSync"
 import {hasUnsavedChanges, registerUnsavedForm, useUnsavedChanges} from "../app/composables/useUnsavedChanges"
 
@@ -85,5 +85,44 @@ describe("useUnsavedChanges", () => {
         // Silence unused helper check.
         saved({name: "Ada"})
         reset()
+    })
+
+    test("save and leave runs the form's native validation before saving", async () => {
+        const scope = effectScope()
+        let valid = false
+        let reported = 0
+        let saveCalls = 0
+        const element = ref({checkValidity: () => valid, reportValidity: () => (reported++, valid)})
+        const {form} = scope.run(() => {
+            const sync = useFormSync(() => ({name: "Ada"}))
+            registerUnsavedForm(
+                sync.dirty,
+                () => {
+                    saveCalls++
+                    sync.saved({...sync.form.value})
+                    return true
+                },
+                sync.reset,
+                element
+            )
+            return sync
+        })!
+        const {confirmLeave, decide} = useUnsavedChanges()
+
+        // An invalid form (for example a cleared required field) is not saved and keeps the user on the page.
+        form.value.name = ""
+        const blocked = confirmLeave()
+        await decide("save")
+        expect(await blocked).toBe(false)
+        expect(saveCalls).toBe(0)
+        expect(reported).toBe(1)
+
+        valid = true
+        form.value.name = "Bea"
+        const allowed = confirmLeave()
+        await decide("save")
+        expect(await allowed).toBe(true)
+        expect(saveCalls).toBe(1)
+        scope.stop()
     })
 })

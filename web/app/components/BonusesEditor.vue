@@ -52,11 +52,12 @@ async function save(): Promise<boolean> {
     return false
 }
 
-registerUnsavedForm(dirty, save, reset)
+const formEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(dirty, save, reset, formEl)
 </script>
 
 <template>
-    <form class="card" @submit.prevent="save">
+    <form ref="formEl" class="card" @submit.prevent="save">
         <div class="card-header">
             <h3>{{ t("dashboard.bonuses.title") }}</h3>
             <button class="switch" :class="{on: form.enabled}" type="button" role="switch" :aria-checked="form.enabled" :aria-label="t('dashboard.bonuses.enable')" @click="form.enabled = !form.enabled" />

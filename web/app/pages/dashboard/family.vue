@@ -25,7 +25,7 @@ const {data: plansData} = await useFetch<PlansResponse>("/api/plans", {
 })
 const plans = computed(() => plansData.value.plans)
 const billingConfigured = computed(() => plansData.value.billingConfigured)
-const {data: family, refresh} = await useFetch<FamilySummary>("/api/family")
+const {data: family, refresh} = await useFamily()
 const {form: settings, dirty: settingsDirty, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: family.value?.name ?? "", timezone: family.value?.timezone ?? ""}))
 const inviteEmail = ref("")
 const inviteLink = ref("")
@@ -61,10 +61,16 @@ async function saveSettings(): Promise<boolean> {
     return false
 }
 
-registerUnsavedForm(settingsDirty, saveSettings, () => {
-    settingsValidationError.value = ""
-    resetSettings()
-})
+const settingsFormEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(
+    settingsDirty,
+    saveSettings,
+    () => {
+        settingsValidationError.value = ""
+        resetSettings()
+    },
+    settingsFormEl
+)
 
 async function invite() {
     const result = await run(() => $fetch<{family: FamilySummary; link?: string}>("/api/family/invites", {method: "POST", body: {email: inviteEmail.value}}), t("dashboard.family.inviteCreated"))
@@ -162,7 +168,7 @@ async function portal() {
         <p v-if="success" class="alert alert-success" style="margin-bottom: 20px">{{ success }}</p>
 
         <div class="grid grid-2">
-            <form class="card" @submit.prevent="saveSettings">
+            <form ref="settingsFormEl" class="card" @submit.prevent="saveSettings">
                 <div class="card-header">
                     <h3>{{ t("dashboard.family.settings") }}</h3>
                 </div>

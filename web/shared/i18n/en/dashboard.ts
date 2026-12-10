@@ -86,6 +86,8 @@ export default {
         windowEmpty: "The end time must differ from the start time; ranges that cross midnight are allowed.",
         noWeekdays: "Select at least one weekday.",
         endBeforeStart: "The end date must be on or after the start date.",
+        dateMissing: "Enter both a start and an end date.",
+        nextDnsCodeMissing: "Enter the NextDNS ID or turn NextDNS off.",
         nameRequired: "Enter a name.",
         birthdayIncomplete: "Select both month and year, or leave both empty."
     },

@@ -2,7 +2,7 @@
 // Child detail page with tabs for screen time, apps, schedules, holiday mode, devices, timeline and settings.
 import {EyeOff, Plus, Sparkles, Trash2} from "lucide-vue-next"
 import {planIds} from "~~/shared/plans"
-import type {ChildSummary, FamilySummary, TimelineEvent, UsageDaySummary} from "~~/shared/types/api"
+import type {ChildSummary, TimelineEvent, UsageDaySummary} from "~~/shared/types/api"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
 
@@ -10,7 +10,7 @@ const route = useRoute()
 const children = useChildrenStore()
 const childId = computed(() => String(route.params.id))
 const child = computed(() => children.byId(childId.value))
-const {data: family} = await useFetch<FamilySummary>("/api/family")
+const {data: family} = await useFamily()
 
 const {t, locale} = useI18n()
 const {confirm} = useConfirm()
@@ -109,9 +109,12 @@ async function saveSettings(): Promise<boolean> {
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
     const sent = JSON.parse(JSON.stringify(settings.value))
     const hadBirthday = child.value?.birthMonth !== undefined || child.value?.birthYear !== undefined
+    const birthday = hasMonth && hasYear ? {birthMonth: Number(settings.value.birthMonth), birthYear: Number(settings.value.birthYear)} : null
+    // Only send the birthday when it changed: a stored birthday can fall out of the rolling validation window over time.
+    const birthdayChanged = birthday ? birthday.birthMonth !== child.value?.birthMonth || birthday.birthYear !== child.value?.birthYear : hadBirthday
     const payload = {
         name: settings.value.name,
-        ...(hasMonth && hasYear ? {birthMonth: Number(settings.value.birthMonth), birthYear: Number(settings.value.birthYear)} : hadBirthday ? {birthMonth: null, birthYear: null} : {}),
+        ...(birthdayChanged ? (birthday ?? {birthMonth: null, birthYear: null}) : {}),
         color: settings.value.color
     }
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: payload}))
@@ -123,11 +126,18 @@ async function saveSettings(): Promise<boolean> {
     return false
 }
 
-registerUnsavedForm(privacyDirty, savePrivacy, resetPrivacy)
-registerUnsavedForm(settingsDirty, saveSettings, () => {
-    settingsValidationError.value = ""
-    resetSettings()
-})
+const privacyFormEl = ref<HTMLFormElement | null>(null)
+const settingsFormEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(privacyDirty, savePrivacy, resetPrivacy, privacyFormEl)
+registerUnsavedForm(
+    settingsDirty,
+    saveSettings,
+    () => {
+        settingsValidationError.value = ""
+        resetSettings()
+    },
+    settingsFormEl
+)
 
 async function removeChild() {
     if (!child.value || !(await confirm({title: t("dashboard.child.deleteChild"), message: t("dashboard.child.deleteConfirm", {name: child.value.name}), danger: true}))) {
@@ -226,7 +236,7 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
 
         <div v-else-if="tab === 'settings'" class="grid grid-2">
-            <form class="card" @submit.prevent="savePrivacy">
+            <form ref="privacyFormEl" class="card" @submit.prevent="savePrivacy">
                 <div class="card-header">
                     <h3>{{ t("dashboard.privacy.title") }}</h3>
                     <button class="switch" :class="{on: privacy.privacyMode}" type="button" role="switch" :aria-checked="privacy.privacyMode" :aria-label="t('dashboard.privacy.title')" @click="privacy.privacyMode = !privacy.privacyMode" />
@@ -238,13 +248,13 @@ onBeforeUnmount(() => clearInterval(timer))
                     <span v-if="error" class="alert alert-error">{{ error }}</span>
                 </div>
             </form>
-            <form class="card" @submit.prevent="saveSettings">
+            <form ref="settingsFormEl" class="card" @submit.prevent="saveSettings">
                 <div class="card-header">
                     <h3>{{ t("dashboard.child.profile") }}</h3>
                 </div>
                 <div class="stack">
                     <label class="field">{{ t("dashboard.fields.name") }} <input v-model="settings.name" class="input" type="text" required maxlength="60" /></label>
-                    <BirthdaySelect v-model:birth-month="settings.birthMonth" v-model:birth-year="settings.birthYear" />
+                    <BirthdaySelect v-model:birth-month="settings.birthMonth" v-model:birth-year="settings.birthYear" :timezone="family?.timezone" />
                     <div class="field">
                         {{ t("dashboard.fields.color") }}
                         <div class="swatches" role="radiogroup" :aria-label="t('dashboard.fields.color')">

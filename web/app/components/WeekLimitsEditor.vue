@@ -70,11 +70,12 @@ async function save(): Promise<boolean> {
     return false
 }
 
-registerUnsavedForm(dirty, save, reset)
+const formEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(dirty, save, reset, formEl)
 </script>
 
 <template>
-    <form class="card" @submit.prevent="save">
+    <form ref="formEl" class="card" @submit.prevent="save">
         <div class="card-header">
             <h3>{{ t("dashboard.weekLimits.title") }}</h3>
             <button class="button button-small" type="button" @click="applyToAll">{{ t("dashboard.weekLimits.copyMonday") }}</button>

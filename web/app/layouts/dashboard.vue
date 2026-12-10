@@ -31,7 +31,7 @@
                 <slot />
             </main>
         </div>
-        <AddChildDialog v-if="addingChild" @close="addingChild = false" @created="refreshFamily()" />
+        <AddChildDialog v-if="addingChild" :timezone="family?.timezone" @close="addingChild = false" @created="refreshFamily()" />
         <nav class="mobile-tabs" :aria-label="t('dashboard.nav.mobileLabel')">
             <NuxtLink v-for="item in navItems" :key="item.to" :to="item.to" :class="{'child-active': item.to === '/dashboard' && route.path.startsWith('/dashboard/children')}">
                 <component :is="item.icon" :size="20" />
@@ -46,7 +46,6 @@
 import {Activity, EyeOff, LayoutDashboard, MapPin, Plus, UserRound, Users} from "lucide-vue-next"
 import type {Component} from "vue"
 import type {MessageKey} from "~~/shared/i18n"
-import type {FamilySummary} from "~~/shared/types/api"
 
 const {t} = useI18n()
 // The mobile bottom bar uses the short labels.
@@ -61,7 +60,7 @@ const children = useChildrenStore()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const {data: family, refresh: refreshFamily} = await useFetch<FamilySummary>("/api/family", {immediate: Boolean(auth.user)})
+const {data: family, refresh: refreshFamily} = await useFamily()
 const canAddChild = computed(() => Boolean(family.value && children.list.length < family.value.limits.children))
 const addingChild = ref(false)
 // Children power the side navigation: a failed load must not take the whole dashboard down.

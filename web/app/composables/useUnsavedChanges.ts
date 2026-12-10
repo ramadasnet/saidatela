@@ -3,10 +3,17 @@ import {onScopeDispose, readonly, shallowRef, type Ref} from "vue"
 
 export type UnsavedDecision = "save" | "discard" | "cancel"
 
+// Minimal shape of the HTML form element, so native constraints (`required`, `maxlength`...) also guard Save and leave.
+interface ValidatableForm {
+    checkValidity: () => boolean
+    reportValidity: () => boolean
+}
+
 interface UnsavedEntry {
     dirty: Readonly<Ref<boolean>>
     save: () => Promise<boolean> | boolean
     reset: () => void
+    form?: Readonly<Ref<ValidatableForm | null | undefined>>
 }
 
 interface PendingPrompt {
@@ -19,12 +26,13 @@ const entries = new Set<UnsavedEntry>()
 const pending = shallowRef<PendingPrompt | null>(null)
 
 // Register a form's dirty state, save callback, and reset callback for the lifetime of the current Vue effect scope.
+// Pass the form element so "Save" in the leave dialog runs the same native validation as the form's own submit button.
 // Skipped during SSR: Vue's server renderer does not dispose component scopes, so registering there would leak entries.
-export function registerUnsavedForm(dirty: Readonly<Ref<boolean>>, save: () => Promise<boolean> | boolean, reset: () => void) {
+export function registerUnsavedForm(dirty: Readonly<Ref<boolean>>, save: () => Promise<boolean> | boolean, reset: () => void, form?: Readonly<Ref<ValidatableForm | null | undefined>>) {
     if (import.meta.server) {
         return
     }
-    const entry: UnsavedEntry = {dirty, save, reset}
+    const entry: UnsavedEntry = {dirty, save, reset, form}
     entries.add(entry)
     onScopeDispose(() => {
         entries.delete(entry)
@@ -77,6 +85,12 @@ export function useUnsavedChanges() {
         const dirtyEntries = [...entries].filter((entry) => entry.dirty.value)
         let allSaved = true
         for (const entry of dirtyEntries) {
+            const form = entry.form?.value
+            if (form && !form.checkValidity()) {
+                form.reportValidity()
+                allSaved = false
+                continue
+            }
             try {
                 const ok = await entry.save()
                 if (!ok) {

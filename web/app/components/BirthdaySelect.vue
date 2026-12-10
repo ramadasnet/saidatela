@@ -2,16 +2,23 @@
 // Month and year selectors for a child's birthday, with live dynamic age display.
 import {ageFromBirth} from "~~/shared/screen-time"
 
+// The family timezone: bounds and age use the family's local date, like the server validation.
+const props = defineProps<{timezone?: string}>()
 const birthMonth = defineModel<string>("birthMonth", {required: true})
 const birthYear = defineModel<string>("birthYear", {required: true})
 
 const {t, locale} = useI18n()
 
-const now = new Date()
-const currentYear = now.getFullYear()
-const currentMonth = now.getMonth() + 1
+const today = familyToday(props.timezone)
+const currentYear = Number(today.slice(0, 4))
+const currentMonth = Number(today.slice(5, 7))
 
-const years = Array.from({length: 26}, (_, index) => currentYear - index)
+// The last 26 years, plus a stored birth year that has since aged out of that range so it stays selected.
+const years = computed(() => {
+    const recent = Array.from({length: 26}, (_, index) => currentYear - index)
+    const stored = Number(birthYear.value)
+    return birthYear.value && !recent.includes(stored) ? [...recent, stored] : recent
+})
 const months = computed(() =>
     Array.from({length: 12}, (_, index) => {
         const value = index + 1
@@ -30,7 +37,7 @@ const calculatedAge = computed(() => {
     if (!birthYear.value || !birthMonth.value) {
         return undefined
     }
-    return ageFromBirth(Number(birthYear.value), Number(birthMonth.value))
+    return ageFromBirth(Number(birthYear.value), Number(birthMonth.value), today)
 })
 </script>
 

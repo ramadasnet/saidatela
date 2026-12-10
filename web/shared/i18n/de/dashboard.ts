@@ -87,6 +87,8 @@ const dashboard: Messages["dashboard"] = {
         windowEmpty: "Die Endzeit muss sich von der Startzeit unterscheiden; Zeiträume über Mitternacht sind erlaubt.",
         noWeekdays: "Wähle mindestens einen Wochentag aus.",
         endBeforeStart: "Das Enddatum darf nicht vor dem Startdatum liegen.",
+        dateMissing: "Gib ein Start- und ein Enddatum ein.",
+        nextDnsCodeMissing: "Gib die NextDNS-ID ein oder schalte NextDNS aus.",
         nameRequired: "Gib einen Namen ein.",
         birthdayIncomplete: "Wähle Monat und Jahr aus oder lass beide Felder leer."
     },

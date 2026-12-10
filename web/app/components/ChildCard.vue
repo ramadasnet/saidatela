@@ -31,7 +31,7 @@ async function toggleForceBlock(device: DeviceSummary) {
         </div>
         <TimeBudget :today="child.today" />
         <ul v-if="child.devices.length" class="child-devices">
-            <li v-for="device in child.devices" :key="device.id" :class="{'is-force-blocked': device.forceBlocked}">
+            <li v-for="device in child.devices" :key="device.id" :class="{'is-force-blocked': device.forceBlocked && device.protection.active}">
                 <Tablet v-if="device.model?.toLowerCase().includes('pad') || device.model?.toLowerCase().includes('tab')" :size="16" />
                 <Smartphone v-else :size="16" />
                 <span>{{ device.name }}</span>

@@ -2,14 +2,13 @@
 // Dashboard overview: one card per child, the weekly AI advice and child registration.
 import {Plus} from "lucide-vue-next"
 import type {MessageKey} from "~~/shared/i18n"
-import type {FamilySummary} from "~~/shared/types/api"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
 const {t} = useI18n()
 useSeoMeta({title: () => t("dashboard.overview.title")})
 
 const children = useChildrenStore()
-const {data: family, refresh: refreshFamily} = await useFetch<FamilySummary>("/api/family")
+const {data: family, refresh: refreshFamily} = await useFamily()
 const adding = ref(false)
 
 const canAddChild = computed(() => Boolean(family.value && children.list.length < family.value.limits.children))
@@ -54,6 +53,6 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
         <AiAdvice v-if="family?.aiAdvice.enabled && children.list.length" :schedule="family.aiAdvice" />
 
-        <AddChildDialog v-if="adding" @close="adding = false" @created="refreshFamily()" />
+        <AddChildDialog v-if="adding" :timezone="family?.timezone" @close="adding = false" @created="refreshFamily()" />
     </div>
 </template>
