@@ -273,6 +273,7 @@ const dashboard: Messages["dashboard"] = {
         useNextDns: "NextDNS verwenden",
         nextDnsId: "NextDNS-ID",
         nextDnsEndpoint: "Das Gerät nutzt den verschlüsselten Endpunkt",
+        nextDnsDisabledPrivateDns: "Android-Geräte filtern möglicherweise weiterhin über privates DNS. Öffne auf jedem Gerät Einstellungen > Netzwerk & Internet > Privates DNS und wähle Aus oder Automatisch.",
         policiesTitle: "App-Regeln",
         search: "Apps suchen",
         defaultHelp: "Standardmäßig kann eine App genutzt werden, solange {name} noch Bildschirmzeit hat und die erlaubten Zeiten gelten.",

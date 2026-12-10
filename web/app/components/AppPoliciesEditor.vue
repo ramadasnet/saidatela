@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // App policies (always allow / block), system app blocks and NextDNS.
 import {Search} from "lucide-vue-next"
+import {shouldWarnAboutPrivateDnsAfterDisable} from "~~/shared/next-dns"
 import type {AppPolicyOption, ChildSummary} from "~~/shared/types/api"
 import type {AppPolicyEntry} from "~~/shared/types/domain"
 
@@ -10,6 +11,7 @@ const {t} = useI18n()
 const {busy, error, success, run} = useApiAction()
 
 const search = ref("")
+const showPrivateDnsDisableAlert = ref(false)
 const iosOnly = computed(() => props.child.devices.length > 0 && props.child.devices.every((device) => device.platform === "ios"))
 
 // Settings apps of Android, Windows and macOS (as listed by the child apps): the "Block settings" switch above controls them.
@@ -60,11 +62,17 @@ async function save(): Promise<boolean> {
         .map(([appId, policy]) => ({appId, policy: policy as AppPolicyEntry["policy"]}))
     entries.push(...props.child.config.apps.filter((entry) => settingsAppIds.has(entry.appId) && entry.policy === "allow_always"))
     const sent = JSON.parse(JSON.stringify(form.value))
+    const wasNextDnsEnabled = props.child.config.nextDns?.enabled === true
     const updated = await run(
         () => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {apps: entries, system: form.value.system, nextDns: form.value.nextDns.enabled || form.value.nextDns.code ? form.value.nextDns : null}}}),
         t("dashboard.apps.saved")
     )
     if (updated) {
+        if (updated.config.nextDns?.enabled) {
+            showPrivateDnsDisableAlert.value = false
+        } else if (shouldWarnAboutPrivateDnsAfterDisable(wasNextDnsEnabled, updated.config.nextDns, updated.devices)) {
+            showPrivateDnsDisableAlert.value = true
+        }
         children.upsert(updated)
         saved(sent)
         return true
@@ -94,6 +102,7 @@ registerUnsavedForm(dirty, save, reset, formEl)
                         >{{ t("dashboard.apps.nextDnsEndpoint") }} <span class="mono">https://dns.nextdns.io/{{ form.nextDns.code || "id" }}</span></small
                     >
                 </div>
+                <p v-if="showPrivateDnsDisableAlert" class="alert alert-warn" role="status">{{ t("dashboard.apps.nextDnsDisabledPrivateDns") }}</p>
             </div>
         </div>
 

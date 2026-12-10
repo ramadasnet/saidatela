@@ -1,5 +1,5 @@
 import {describe, expect, test} from "bun:test"
-import {privateDnsRecommendation} from "../shared/next-dns"
+import {privateDnsRecommendation, shouldWarnAboutPrivateDnsAfterDisable} from "../shared/next-dns"
 import type {DeviceSummary} from "../shared/types/api"
 
 describe("Android Private DNS recommendation", () => {
@@ -17,5 +17,32 @@ describe("Android Private DNS recommendation", () => {
         expect(privateDnsRecommendation({...device, lastHeartbeat: {...device.lastHeartbeat, dnsMode: "private_dns"}}, config)).toBeUndefined()
         expect(privateDnsRecommendation({...device, lastHeartbeat: {...device.lastHeartbeat, dnsMode: "none"}}, config)).toBeUndefined()
         expect(privateDnsRecommendation({...device, lastHeartbeat: undefined}, config)).toBeUndefined()
+    })
+})
+
+describe("Private DNS alert after disabling NextDNS", () => {
+    const disabled = {enabled: false, code: "abc123"}
+    const android = {platform: "android"} as const
+    const heartbeat = {at: "2026-12-10T12:00:00Z"}
+    const privateDnsDevice = {...android, lastHeartbeat: {...heartbeat, dnsMode: "private_dns"}} as const
+
+    test("warns after disabling for an Android device using Private DNS or whose DNS mode is unknown", () => {
+        expect(shouldWarnAboutPrivateDnsAfterDisable(true, disabled, [privateDnsDevice])).toBe(true)
+        expect(shouldWarnAboutPrivateDnsAfterDisable(true, null, [android])).toBe(true)
+        expect(shouldWarnAboutPrivateDnsAfterDisable(true, disabled, [{...android, lastHeartbeat: heartbeat}])).toBe(true)
+    })
+
+    test("does not warn without a disable transition or if no Android device could be using Private DNS", () => {
+        expect(shouldWarnAboutPrivateDnsAfterDisable(false, disabled, [privateDnsDevice])).toBe(false)
+        expect(shouldWarnAboutPrivateDnsAfterDisable(true, {...disabled, enabled: true}, [privateDnsDevice])).toBe(false)
+        expect(shouldWarnAboutPrivateDnsAfterDisable(true, disabled, [])).toBe(false)
+        expect(shouldWarnAboutPrivateDnsAfterDisable(true, disabled, [{...privateDnsDevice, platform: "ios"}])).toBe(false)
+        expect(
+            shouldWarnAboutPrivateDnsAfterDisable(
+                true,
+                disabled,
+                (["vpn", "none"] as const).map((dnsMode) => ({...android, lastHeartbeat: {...heartbeat, dnsMode}}))
+            )
+        ).toBe(false)
     })
 })

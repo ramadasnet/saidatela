@@ -272,6 +272,7 @@ export default {
         useNextDns: "Use NextDNS",
         nextDnsId: "NextDNS ID",
         nextDnsEndpoint: "The device will use the encrypted endpoint",
+        nextDnsDisabledPrivateDns: "Android devices may still filter through Private DNS. On each device, open Settings > Network & internet > Private DNS and choose Off or Automatic.",
         policiesTitle: "App policies",
         search: "Search apps",
         defaultHelp: "By default an app can be used while {name} still has screen time and is within the allowed hours.",

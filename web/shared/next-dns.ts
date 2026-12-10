@@ -8,3 +8,15 @@ export function privateDnsRecommendation(device: Pick<DeviceSummary, "platform" 
         return `${code}.dns.nextdns.io`
     }
 }
+
+/** Warn after a successful disable if Android Private DNS may still be in use. */
+export function shouldWarnAboutPrivateDnsAfterDisable(wasEnabled: boolean, nextDns: NextDnsConfig | null | undefined, devices: Pick<DeviceSummary, "platform" | "lastHeartbeat">[]): boolean {
+    return (
+        wasEnabled &&
+        !nextDns?.enabled &&
+        devices.some((device) => {
+            const mode = device.lastHeartbeat?.dnsMode
+            return device.platform === "android" && (mode === "private_dns" || mode === undefined)
+        })
+    )
+}
