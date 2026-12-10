@@ -63,7 +63,7 @@ export async function generateWeeklyAdvice(now = new Date(), fetchImpl?: FetchLi
                 // Advice depends on the age, so children without one are skipped (the overview asks for it).
                 const child = await getChild(childId)
                 const age = child ? resolveChildAge(child, local.date) : undefined
-                if (!child || age === undefined || age < 1) {
+                if (!child || age === undefined) {
                     continue
                 }
                 const previous = await getAiRecommendation(child._id)

@@ -200,6 +200,16 @@ describe("AI recommendations", () => {
         await setAiAdvice(context.family._id, false, new Date())
     })
 
+    test("generates weekly advice for children under 1 (age 0) with a birthday set", async () => {
+        const {context, child} = await seedFamilyAndChild("max", "active")
+        await execute(`UPDATE children SET birth_year = ?, birth_month = ? WHERE id = ?`, [2026, 6, child._id])
+        await setAiAdvice(context.family._id, true, new Date())
+        const provider = adviceProvider()
+        expect(await generateWeeklyAdvice(new Date("2026-11-09T06:00:00Z"), provider.fetch)).toBe(1)
+        expect((await getAiRecommendation(child._id))?.childAge).toBe(0)
+        await setAiAdvice(context.family._id, false, new Date())
+    })
+
     test("advice is never kept after opting out, even mid-request or when the opt-out is retried", async () => {
         const {context, child} = await seedFamilyAndChild("max", "active", 10)
         const familyId = context.family._id
