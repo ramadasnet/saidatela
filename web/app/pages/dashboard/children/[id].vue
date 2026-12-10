@@ -65,7 +65,18 @@ async function savePrivacy() {
     }
 }
 // The page component is reused across /dashboard/children/:id. A dirty profile must not follow the route.
-watch(childId, () => resetSettings())
+watch(childId, () => {
+    settingsValidationError.value = ""
+    resetSettings()
+})
+watch(
+    () => [settings.value.birthMonth, settings.value.birthYear] as const,
+    ([month, year]) => {
+        if (settingsValidationError.value && Boolean(month) === Boolean(year)) {
+            settingsValidationError.value = ""
+        }
+    }
+)
 
 async function reload() {
     const fresh = await $fetch<ChildSummary>(`/api/children/${childId.value}`)

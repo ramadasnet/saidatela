@@ -27,6 +27,15 @@ const selectedAge = computed(() => {
 
 const previewLimit = computed(() => defaultDailyLimitForAge(selectedAge.value, defaults.dailyLimitMinutes))
 
+watch(
+    () => [form.value.birthMonth, form.value.birthYear] as const,
+    ([month, year]) => {
+        if (validationError.value && Boolean(month) === Boolean(year)) {
+            validationError.value = ""
+        }
+    }
+)
+
 async function submit() {
     validationError.value = ""
     const hasMonth = Boolean(form.value.birthMonth)
