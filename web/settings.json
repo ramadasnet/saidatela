@@ -13,8 +13,9 @@
         "session": {"hours": 8},
         // Days a parent's consent to let support view their family data lasts before it lapses by itself.
         "supportAccess": {"days": 30},
-        // Admin site origin. Empty derives it from app.url (dev.example.com -> dev-admin.example.com, localhost -> port 3011).
-        "url": "https://admin.saidatela.com"
+        // Admin site origin. Must be configured explicitly in production (e.g. SDT_admin_url).
+        // When empty in development, derives from app.url (dev.example.com -> dev-admin.example.com, localhost -> port 3011).
+        "url": ""
     },
     "ai": {
         "advice": {

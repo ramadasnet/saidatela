@@ -162,14 +162,14 @@ The Worker sets `X-Forwarded-For` to the visitor IP and `CF-IPCountry` to its co
 
 ## Admin site
 
-The staff admin site lives in [`../admin/`](../admin) (`@saidatela/admin`, dev port 3011): a separate Nuxt app that reuses this app's server code and settings, with Google sign-in restricted to the `admin.allowedEmails` staff list. Family data (children, devices, events, the family name) is redacted unless a parent of the family has an active support access consent (`admin.supportAccess.days`), and every consented view and mutation is written to the admin audit log. It is not deployed to Cloudflare: each `v*` tag publishes the `ghcr.io/ramadasnet/saidatela-admin` image and redeploys it in Dokploy (see [Deployment](#deployment)), which runs on its own server at `admin.url` (`admin.saidatela.com`). Behind a reverse proxy that overwrites `X-Forwarded-For`, set `SDT_rateLimit_trustProxy=true` so rate limiting sees the visitor IP.
+The staff admin site lives in [`../admin/`](../admin) (`@saidatela/admin`, dev port 3011): a separate Nuxt app that reuses this app's server code and settings, with Google sign-in restricted to the `admin.allowedEmails` staff list. Family data (children, devices, events, the family name) is redacted unless a parent of the family has an active support access consent (`admin.supportAccess.days`), and every consented view and mutation is written to the admin audit log. It is not deployed to Cloudflare: each `v*` tag publishes the `ghcr.io/ramadasnet/saidatela-admin` image and redeploys it in Dokploy (see [Deployment](#deployment)), which runs on its own server at the configured `admin.url` (`SDT_admin_url` or Infisical `admin_url`). Behind a reverse proxy that overwrites `X-Forwarded-For`, set `SDT_rateLimit_trustProxy=true` so rate limiting sees the visitor IP.
 
 Before the first tagged deploy of the admin site:
 
-- `admin.allowedEmails` must be non-empty, or the container refuses to start.
+- `admin.url` (HTTPS origin) and `admin.allowedEmails` must be non-empty, or the container refuses to start.
 - The Google OAuth redirect URI `<admin.url>/api/auth/callback` must be registered on the `admin.google` client, or on the `auth.google` client when the admin has none of its own.
 - The Infisical machine identity needs write access to the project, or saving in the settings editor fails. The editor creates and updates secrets through SetMeUp; to remove one (back to the deployment or default value), delete it in Infisical.
-- The old `saidatela-admin` Worker and its `admin.saidatela.com` custom domain must be deleted manually, then DNS must point the hostname at the admin server and its reverse proxy must terminate HTTPS and forward to the container on port 3000; publishing the image does not perform that cutover.
+- Any old `saidatela-admin` Worker and its custom domain must be deleted manually, then DNS must point the admin hostname at the admin server and its reverse proxy must terminate HTTPS and forward to the container on port 3000; publishing the image does not perform that cutover.
 
 ## Scheduled jobs
 

@@ -2,9 +2,10 @@
 import {getSettings, type Settings} from "../../../web/server/utils/settings"
 
 /**
- * Origin of the admin site: admin.url, or derived from app.url the same way web/scripts/dev.mjs routes the tunnel.
+ * Origin of the admin site: admin.url, or derived from app.url in local/subdomain development
+ * (localhost -> port 3011, dev.example.com -> dev-admin.example.com). Returns empty when unconfigured on an apex domain.
  * @param settings Settings tree to read.
- * @returns Admin origin without a trailing slash.
+ * @returns Admin origin without a trailing slash, or empty string when unset.
  */
 export function adminUrl(settings: Settings = getSettings()): string {
     if (settings.admin.url) {
@@ -15,7 +16,11 @@ export function adminUrl(settings: Settings = getSettings()): string {
         url.port = "3011"
         return url.origin
     }
-    const [subdomain, ...domain] = url.hostname.split(".")
+    const labels = url.hostname.split(".")
+    if (labels.length < 3) {
+        return ""
+    }
+    const [subdomain, ...domain] = labels
     url.hostname = [`${subdomain}-admin`, ...domain].join(".")
     return url.origin
 }

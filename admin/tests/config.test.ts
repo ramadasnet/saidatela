@@ -31,6 +31,10 @@ describe("adminUrl", () => {
     test("a hosted app URL gains the -admin subdomain", () => {
         expect(adminUrl(settings({adminUrl: "", appUrl: "https://dev.example.com"}))).toBe("https://dev-admin.example.com")
     })
+
+    test("an apex app URL without an explicit admin.url returns empty", () => {
+        expect(adminUrl(settings({adminUrl: "", appUrl: "https://example.com"}))).toBe("")
+    })
 })
 
 describe("isAllowedAdmin", () => {

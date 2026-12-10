@@ -8,6 +8,7 @@ const webShared = fileURLToPath(new URL("../web/shared", import.meta.url))
 process.env.SDT_SETTINGS_DIR ||= web
 
 const {adminUrl} = await import("./server/utils/config")
+const configuredAdminUrl = adminUrl()
 
 export default defineNuxtConfig({
     compatibilityDate: "2025-07-15",
@@ -17,7 +18,7 @@ export default defineNuxtConfig({
     // Web server code imports "~~/shared/..." (its own root); point it at the web app from here too.
     alias: {"~~/shared": webShared},
     vite: {
-        server: {allowedHosts: [new URL(adminUrl()).hostname]}
+        server: {allowedHosts: configuredAdminUrl ? [new URL(configuredAdminUrl).hostname] : []}
     },
     nitro: {
         preset: "bun",
