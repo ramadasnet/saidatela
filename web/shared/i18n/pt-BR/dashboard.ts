@@ -322,6 +322,11 @@ const dashboard: Messages["dashboard"] = {
         limitedProtection: "Proteção limitada",
         missingPermissions: "Permissões pendentes neste dispositivo:",
         missingPermissionsHint: "Abra o app Saidatela no dispositivo e revise as permissões.",
+        privateDnsTitle: "Use o DNS privado do Android com o NextDNS",
+        privateDnsDescription: "O Saidatela está usando a VPN de DNS neste dispositivo. O DNS criptografado do Android pode consumir menos bateria e deixa a vaga livre para outra VPN.",
+        privateDnsOpenSettings: "No dispositivo, abra Configurações > Rede e Internet > DNS privado. Se as configurações estiverem bloqueadas, pause a proteção primeiro na área dos responsáveis.",
+        privateDnsChooseProvider: "Selecione Nome do host do provedor de DNS privado.",
+        privateDnsSaveHostname: "Digite o nome do host abaixo e toque em Salvar.",
         permissions: {
             usage_access: "Acesso ao uso desativado: o tempo de tela não pode ser medido.",
             accessibility: "Acessibilidade desativada: apps não são fechados em tempo real e a proteção das Configurações fica limitada.",

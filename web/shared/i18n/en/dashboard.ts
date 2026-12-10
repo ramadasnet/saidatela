@@ -320,6 +320,11 @@ export default {
         limitedProtection: "Limited protection",
         missingPermissions: "Missing permissions on this device:",
         missingPermissionsHint: "Open the Saidatela app on the device and review the permissions.",
+        privateDnsTitle: "Use Android Private DNS for NextDNS",
+        privateDnsDescription: "Saidatela is using its DNS VPN on this device. Android’s built-in encrypted DNS can use less battery and leaves the VPN slot free for another VPN.",
+        privateDnsOpenSettings: "On the device, open Settings > Network & internet > Private DNS. If Settings is blocked, pause protection from the Guardian area first.",
+        privateDnsChooseProvider: "Select Private DNS provider hostname.",
+        privateDnsSaveHostname: "Enter the hostname below and tap Save.",
         permissions: {
             usage_access: "Usage access is off: screen time cannot be measured.",
             accessibility: "Accessibility is off: apps are not closed in real time and the Settings tamper guard is limited.",

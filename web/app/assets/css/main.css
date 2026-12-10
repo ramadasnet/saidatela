@@ -2593,7 +2593,7 @@ main {
         padding-inline: 2px;
     }
 }
-.device-permissions ul {
+.device-permissions :is(ul, ol) {
     margin: 6px 0 4px;
     padding-left: 18px;
 }

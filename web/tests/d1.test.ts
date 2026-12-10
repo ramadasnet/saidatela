@@ -437,6 +437,13 @@ describe("heartbeat missingPermissions", () => {
         await updateDevice(otherId, {lastHeartbeat: beat()})
         const other = await getDevice(otherId)
         expect("missingPermissions" in (other?.lastHeartbeat ?? {})).toBe(false)
+
+        await updateDevice(deviceId, {lastHeartbeat: {...beat(), dnsMode: "vpn"}})
+        expect((await getDevice(deviceId))?.lastHeartbeat?.dnsMode).toBe("vpn")
+        await updateDevice(deviceId, {lastHeartbeat: {...beat(), dnsMode: "private_dns"}})
+        expect((await getDevice(deviceId))?.lastHeartbeat?.dnsMode).toBe("private_dns")
+        await updateDevice(deviceId, {lastHeartbeat: {...beat(), dnsMode: "none"}})
+        expect((await getDevice(deviceId))?.lastHeartbeat?.dnsMode).toBe("none")
     })
 
     test("time bonuses never exceed the period or daily limits", async () => {
