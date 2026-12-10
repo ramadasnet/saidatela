@@ -8,13 +8,24 @@ const credentialsFile = ".cloudflared/credentials.json"
 const configFile = ".cloudflared/config.yml"
 
 const host = new URL(getSettings().app.url).hostname
-const [subdomain, ...domain] = host.split(".")
-const adminHost = [`${subdomain}-admin`, ...domain].join(".")
-const {TunnelID: tunnelId} = await Bun.file(credentialsFile).json()
+const local = host === "localhost" || host === "127.0.0.1"
 
-await Bun.write(
-    configFile,
-    `tunnel: ${tunnelId}
+const tunnelEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("SDT_INFISICAL_")))
+const commands = [
+    {
+        name: "website",
+        command: [process.execPath, "./node_modules/.bin/nuxt", "dev", "--no-fork", "--host", "0.0.0.0", "--port", String(port)]
+    }
+]
+
+if (!local && (await Bun.file(credentialsFile).exists())) {
+    const [subdomain, ...domain] = host.split(".")
+    const adminHost = [`${subdomain}-admin`, ...domain].join(".")
+    const {TunnelID: tunnelId} = await Bun.file(credentialsFile).json()
+
+    await Bun.write(
+        configFile,
+        `tunnel: ${tunnelId}
 credentials-file: ${credentialsFile}
 noTLSVerify: true
 ingress:
@@ -24,21 +35,16 @@ ingress:
       service: http://localhost:${adminPort}
     - service: http_status:404
 `
-)
-console.log(`[dev] Tunnel routes https://${host} -> :${port} and https://${adminHost} -> :${adminPort}`)
-
-const tunnelEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("SDT_INFISICAL_")))
-const commands = [
-    {
-        name: "website",
-        command: [process.execPath, "./node_modules/.bin/nuxt", "dev", "--no-fork", "--host", "0.0.0.0", "--port", String(port)]
-    },
-    {
+    )
+    console.log(`[dev] Tunnel routes https://${host} -> :${port} and https://${adminHost} -> :${adminPort}`)
+    commands.push({
         name: "cloudflared",
         command: ["cloudflared", "tunnel", "--config", configFile, "run"],
         env: tunnelEnv
-    }
-]
+    })
+} else {
+    console.log("[dev] Tunnel disabled (SDT_app_url is local or .cloudflared/credentials.json is missing)")
+}
 
 const children = []
 let stopping = false
