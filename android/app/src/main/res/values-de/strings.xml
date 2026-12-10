@@ -35,7 +35,7 @@
         <item quantity="other">Deine Erziehungsberechtigten haben dir heute %1$d Extraminuten geschenkt.</item>
     </plurals>
     <string name="notification_incomplete_title">Schutz unvollständig</string>
-    <string name="notification_incomplete_text">Eine erforderliche Berechtigung wurde deaktiviert. Tippe hier, um sie wiederherzustellen.</string>
+    <string name="notification_incomplete_text">Eine Berechtigung für den Schutz fehlt. Tippe hier, um sie zu erteilen.</string>
     <string name="notification_blocked_title">%1$s wurde gesperrt</string>
 
     <!-- Common actions, durations and errors -->
@@ -113,7 +113,7 @@
     <string name="home_title">Hallo %1$s!</string>
     <string name="home_title_anonymous">Hallo!</string>
     <string name="home_device">Dieses Gerät: %1$s</string>
-    <string name="home_incomplete_text">Eine erforderliche Berechtigung wurde deaktiviert. Stelle sie wieder her, damit Saidatela dieses Gerät weiter schützen kann.</string>
+    <string name="home_incomplete_text">Eine Berechtigung für den Schutz fehlt. Erteile sie, damit Saidatela dieses Gerät weiter schützen kann.</string>
     <string name="home_fix_permissions">Berechtigungen korrigieren</string>
     <string name="home_time_left">Verbleibende Zeit heute</string>
     <string name="home_used">%1$s von %2$s genutzt</string>

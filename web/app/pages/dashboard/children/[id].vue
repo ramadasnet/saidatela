@@ -219,7 +219,7 @@ onBeforeUnmount(() => clearInterval(timer))
             </div>
             <div v-if="!child.devices.length" class="empty">{{ t("dashboard.child.noDevices") }}</div>
             <div v-else class="grid grid-2">
-                <DeviceCard v-for="device in child.devices" :key="device.id" :device="device" @changed="reload" />
+                <DeviceCard v-for="device in child.devices" :key="device.id" :device="device" :next-dns="child.config.nextDns" @changed="reload" />
             </div>
             <AddDeviceDialog v-if="addingDevice" :child-id="child.id" :child-name="child.name" @close="addingDevice = false" @created="reload" />
         </div>

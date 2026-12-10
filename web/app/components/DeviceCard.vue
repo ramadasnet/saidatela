@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // Manage one device: pairing, protection, codes, rename and removal. Locate opens the map, which asks the device.
 import {KeyRound, Lock, LockOpen, MapPin, Pencil, QrCode, ShieldCheck, Smartphone, Tablet, Trash2} from "lucide-vue-next"
+import {privateDnsRecommendation} from "~~/shared/next-dns"
 import type {DeviceSummary} from "~~/shared/types/api"
+import type {NextDnsConfig} from "~~/shared/types/domain"
 
-const props = defineProps<{device: DeviceSummary}>()
+const props = defineProps<{device: DeviceSummary; nextDns?: NextDnsConfig | null}>()
 const emit = defineEmits<{changed: []}>()
 const {t, timeAgo, dateTime} = useI18n()
 const {confirm} = useConfirm()
@@ -13,6 +15,7 @@ const pairing = ref(props.device.pairing)
 const unlockCode = ref<{code: string; expiresAt: string} | null>(null)
 const renaming = ref(false)
 const name = ref(props.device.name)
+const privateDnsHostname = computed(() => privateDnsRecommendation(props.device, props.nextDns))
 
 async function showPairing() {
     const updated = await run(() => $fetch<DeviceSummary>(`/api/devices/${props.device.id}/pairing-code`, {method: "POST"}))
@@ -138,6 +141,18 @@ async function remove() {
                 </li>
             </ul>
             <span>{{ t("dashboard.devices.missingPermissionsHint") }}</span>
+        </div>
+        <div v-if="privateDnsHostname" class="alert alert-info device-permissions">
+            <div>
+                <strong>{{ t("dashboard.devices.privateDnsTitle") }}</strong>
+            </div>
+            <span>{{ t("dashboard.devices.privateDnsDescription") }}</span>
+            <ol>
+                <li>{{ t("dashboard.devices.privateDnsOpenSettings") }}</li>
+                <li>{{ t("dashboard.devices.privateDnsChooseProvider") }}</li>
+                <li>{{ t("dashboard.devices.privateDnsSaveHostname") }}</li>
+            </ol>
+            <CopyCode :code="privateDnsHostname" text />
         </div>
 
         <div v-if="pairing && device.status === 'pending'" class="qr-box">

@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -13,6 +14,7 @@ import com.saidatela.app.data.model.AppPolicy
 import com.saidatela.app.data.model.DeviceConfig
 import com.saidatela.app.data.model.DeviceState
 import com.saidatela.app.data.model.LocationSchedule
+import com.saidatela.app.data.model.NextDnsConfig
 import com.saidatela.app.data.model.ProtectionState
 import com.saidatela.app.data.model.SystemPolicy
 import com.saidatela.app.data.model.TimeWindow
@@ -26,6 +28,9 @@ import com.saidatela.app.domain.PolicyEngine
 import com.saidatela.app.domain.PolicyInput
 import com.saidatela.app.domain.TimeRules
 import com.saidatela.app.system.PermissionId
+import com.saidatela.app.system.PermissionHealth
+import com.saidatela.app.system.PermissionKind
+import com.saidatela.app.system.PermissionStatus
 import org.junit.Test
 
 /**
@@ -37,13 +42,15 @@ class EnforcementControllerTest {
     private class FakeHost(override val ownPackage: String = OWN) : EnforcementHost {
         val shownBlocks = mutableListOf<BlockReason>()
         var missingRequired = false
+        var reportedPermissions: (NextDnsConfig?) -> List<PermissionStatus> = { emptyList() }
 
         override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
             shownBlocks += reason
         }
 
         override fun launcherPackages(): Set<String> = setOf(LAUNCHER)
-        override fun missingRequired(nextDnsEnabled: Boolean): Boolean = missingRequired
+        override fun permissionHealth(nextDns: NextDnsConfig?): PermissionHealth =
+            PermissionHealth.from(reportedPermissions(nextDns)).let { it.copy(missingRequired = it.missingRequired || missingRequired) }
     }
 
     private val dataStore = InMemoryDataStore()
@@ -132,6 +139,29 @@ class EnforcementControllerTest {
         host.missingRequired = false
         controller.refreshPermissions()
         assertEquals(Decision.Allow(countsUsage = true), controller.onForeground("com.example.notes"))
+    }
+
+    @Test
+    fun `missing fallback consent prompts for repair without blocking apps`() = runBlocking<Unit> {
+        val base = state()
+        val enabled = base.copy(config = base.config.copy(nextDns = NextDnsConfig(enabled = true, code = "abc123")))
+        val vpnConsent = PermissionStatus(PermissionId.VPN, 0, 0, granted = false, kind = PermissionKind.VPN_CONSENT)
+        var needsFallback = false
+        var consentGranted = false
+        host.reportedPermissions = { config ->
+            if (config?.enabled == true && needsFallback) listOf(vpnConsent.copy(granted = consentGranted)) else emptyList()
+        }
+
+        publish(enabled)
+        assertFalse(controller.refreshPermissions())
+        needsFallback = true
+        assertTrue(controller.refreshPermissions())
+        assertEquals(Decision.Allow(countsUsage = true), controller.evaluate("com.example.notes"))
+        consentGranted = true
+        assertFalse(controller.refreshPermissions())
+        consentGranted = false
+        publish(base)
+        assertFalse(controller.refreshPermissions())
     }
 
     @Test

@@ -78,12 +78,13 @@ class SettingsGuard(
         onboarding: Boolean,
         settingsBlocked: Boolean,
         adminActive: Boolean,
-        ownVpnRunning: Boolean
+        ownVpnRunning: Boolean,
+        protectPrivateDns: Boolean
     ): Boolean {
         if (root?.packageName?.toString() != packageName) return false
         val texts = mutableListOf<String>()
-        collectText(root, texts, 0)
-        return isProtectedScreen(packageName, className?.toString().orEmpty(), texts, root.window?.title?.toString().orEmpty(), onboarding, settingsBlocked, adminActive, ownVpnRunning)
+        val privateDnsControl = collectText(root, texts, 0, protectPrivateDns)
+        return isProtectedScreen(packageName, className?.toString().orEmpty(), texts, root.window?.title?.toString().orEmpty(), onboarding, settingsBlocked, adminActive, ownVpnRunning, protectPrivateDns, privateDnsControl)
     }
 
     internal fun isProtectedScreen(
@@ -94,7 +95,9 @@ class SettingsGuard(
         onboarding: Boolean = false,
         settingsBlocked: Boolean = false,
         adminActive: Boolean = false,
-        ownVpnRunning: Boolean = false
+        ownVpnRunning: Boolean = false,
+        protectPrivateDns: Boolean = false,
+        privateDnsControl: Boolean = false
     ): Boolean {
         val cls = className.lowercase()
         val title = windowTitle.trim().lowercase()
@@ -104,6 +107,7 @@ class SettingsGuard(
         val mentionsApp = joined.contains(appLabel.lowercase()) || joined.contains(serviceLabel)
         val settings = packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES
         val permission = requestedPermission.takeIf { settings }
+        if (settings && !onboarding && protectPrivateDns && (privateDnsControl || cls.contains("privatedns"))) return true
         if (packageName == PolicyInput.VPN_DIALOGS_PACKAGE) {
             val ownVpn = ownVpnRunning && labels.any { it == appLabel.lowercase() || it == DnsVpnService.SESSION_NAME.lowercase() }
             return ownVpn && (cls.endsWith("managedialog") || labels.any { it in VPN_DISCONNECT_ACTIONS })
@@ -147,8 +151,9 @@ class SettingsGuard(
     }
 
     /** Depth-first collection of node texts and content descriptions, bounded to keep the cost low. */
-    private fun collectText(node: AccessibilityNodeInfo?, out: MutableList<String>, depth: Int) {
-        if (node == null || depth > MAX_DEPTH || out.size > MAX_NODES) return
+    private fun collectText(node: AccessibilityNodeInfo?, out: MutableList<String>, depth: Int, lookForPrivateDns: Boolean): Boolean {
+        if (node == null || depth > MAX_DEPTH || out.size > MAX_NODES) return false
+        var privateDnsControl = lookForPrivateDns && node.viewIdResourceName?.substringAfter(":id/") in PRIVATE_DNS_CONTROLS
         node.text?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it) }
         node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it) }
         for (index in 0 until node.childCount) {
@@ -158,7 +163,7 @@ class SettingsGuard(
                 null
             } ?: continue
             try {
-                collectText(child, out, depth + 1)
+                privateDnsControl = collectText(child, out, depth + 1, lookForPrivateDns) || privateDnsControl
             } finally {
                 if (Build.VERSION.SDK_INT < 34) {
                     @Suppress("DEPRECATION")
@@ -166,11 +171,14 @@ class SettingsGuard(
                 }
             }
         }
+        return privateDnsControl
     }
 
     companion object {
         private const val MAX_DEPTH = 24
         private const val MAX_NODES = 300
+
+        private val PRIVATE_DNS_CONTROLS = setOf("private_dns_mode_provider", "private_dns_mode_provider_hostname")
 
         private val PERMISSION_CONTROLLER_PACKAGES = setOf(
             "com.android.permissioncontroller",

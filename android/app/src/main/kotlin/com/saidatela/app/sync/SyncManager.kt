@@ -36,6 +36,7 @@ import com.saidatela.app.system.ChildNotifications
 import com.saidatela.app.system.DeviceInfoProvider
 import com.saidatela.app.system.LocationReporter
 import com.saidatela.app.system.NetworkSnapshot
+import com.saidatela.app.system.NextDns
 import com.saidatela.app.system.PermissionChecker
 
 /**
@@ -125,6 +126,8 @@ class SyncManager(
                 val privacyMode = cached?.config?.privacyMode == true
                 val network = if (privacyMode) null else networkSnapshot()
                 val nextDns = cached?.config?.nextDns
+                val dnsCode = NextDns.enabledCode(nextDns)
+                val dnsHostname = dnsCode?.let { NextDns.privateDnsNetwork(context)?.hostname }
                 val request = HeartbeatRequest(
                     date = usage.effectiveDate,
                     usedSecondsToday = usage.usedSeconds(),
@@ -135,7 +138,8 @@ class SyncManager(
                     protection = cached?.protection?.let { ProtectionReport(active = it.active, reactivateAt = it.reactivateAt) },
                     appVersion = deviceInfo.appVersion,
                     osVersion = deviceInfo.osVersion,
-                    missingPermissions = permissions.missingPermissions(nextDns != null && nextDns.enabled && !nextDns.code.isNullOrBlank())
+                    missingPermissions = permissions.missingPermissions(nextDns),
+                    dnsMode = NextDns.mode(dnsCode, dnsHostname, DnsVpnService.isRunning)
                 )
                 val startedAt = SystemClock.elapsedRealtimeNanos()
                 val state = api.heartbeat(request)
@@ -226,12 +230,15 @@ class SyncManager(
 
     /** Starts or stops the DNS tunnel according to the NextDNS configuration (independent of the protection pause). */
     fun syncDns(state: DeviceState) {
-        val nextDns = state.config.nextDns
-        val code = nextDns?.code?.trim().orEmpty()
-        if (nextDns != null && nextDns.enabled && code.isNotEmpty()) {
-            DnsVpnService.start(context, code)
-        } else {
+        val code = NextDns.enabledCode(state.config.nextDns)
+        if (code == null) {
             DnsVpnService.stop(context)
+            return
+        }
+        when (NextDns.tunnelAction(code, NextDns.privateDnsNetwork(context))) {
+            NextDns.TunnelAction.KEEP -> Unit
+            NextDns.TunnelAction.START -> DnsVpnService.start(context, code)
+            NextDns.TunnelAction.STOP -> DnsVpnService.stop(context)
         }
     }
 

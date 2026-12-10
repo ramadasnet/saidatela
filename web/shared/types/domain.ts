@@ -323,8 +323,12 @@ export interface DeviceHeartbeatInfo {
     network?: {type: string; ssid?: string | null}
     vpn?: {active: boolean; name?: string | null}
     missingPermissions?: DevicePermission[]
+    dnsMode?: DnsMode
     at: Date
 }
+
+export const dnsModes = ["private_dns", "vpn", "none"] as const
+export type DnsMode = (typeof dnsModes)[number]
 
 export interface DeviceDocument {
     _id?: string

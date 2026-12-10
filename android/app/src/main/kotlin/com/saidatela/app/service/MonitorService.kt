@@ -16,6 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import com.saidatela.app.AppGraph
@@ -28,6 +30,7 @@ import com.saidatela.app.domain.TimeRules
 import com.saidatela.app.system.ChildNotifications
 import com.saidatela.app.system.NetworkMonitor
 import com.saidatela.app.system.NetworkSnapshot
+import com.saidatela.app.system.NextDns
 import com.saidatela.app.system.UsageStatsForeground
 import com.saidatela.app.work.WorkScheduler
 
@@ -75,7 +78,8 @@ class MonitorService : LifecycleService() {
                         graph.events.record(DeviceEvent.VPN_CONNECTED, mapOf("name" to name))
                     }
                 }
-            }
+            },
+            trackPrivateDns = { NextDns.enabledCode(graph.stateStore.current?.config?.nextDns) != null }
         )
         usageStatsForeground = UsageStatsForeground(this)
         graph.networkSnapshotProvider = { network.snapshot.value }
@@ -87,6 +91,20 @@ class MonitorService : LifecycleService() {
             graph.usageSession.restore()
             graph.stateStore.read()?.let { graph.sync.syncDns(it) }
             if (isScreenInteractive()) onScreenOn() else onScreenOff()
+        }
+
+        lifecycleScope.launch {
+            graph.stateStore.state.map { NextDns.enabledCode(it?.config?.nextDns) }.distinctUntilChanged().collect {
+                network.refreshPrivateDns()
+            }
+        }
+
+        lifecycleScope.launch {
+            network.snapshot.map { it.privateDnsNetwork }.distinctUntilChanged().collect {
+                val state = graph.stateStore.read() ?: return@collect
+                if (NextDns.enabledCode(state.config.nextDns) == null) return@collect
+                graph.sync.syncDns(state)
+            }
         }
 
         // Refresh the block screen and the persistent notification whenever the state changes. Re-checking the
@@ -269,7 +287,7 @@ class MonitorService : LifecycleService() {
         graph.location.syncEnforcementTracking(enabled)
     }
 
-    /** Shows / clears the "protection incomplete" alert depending on the required permissions. */
+    /** Shows / clears the "protection incomplete" alert when permissions need repair. */
     private fun checkPermissions() {
         val incomplete = graph.enforcement.refreshPermissions()
         val state = graph.stateStore.current

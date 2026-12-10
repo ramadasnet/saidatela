@@ -205,6 +205,8 @@ Send every 60 seconds while the screen is on, at least every 15 minutes while id
 
 `missingPermissions` is optional. It lists the stable ids of the permissions the device is currently missing (Android: `usage_access`, `accessibility`, `overlay`, `device_admin`, `notifications`, `location`, `background_location`, `battery`, `vpn`; iOS: `screen_time`, `notifications`, `location`, `background_location`, `next_dns`; Windows: `location`, `notifications`, plus `standard_account` when the child session is an administrator; macOS: `notifications`, `location`, `next_dns`, `background_service` when the guard daemon is not approved, plus `standard_account` for administrator accounts). The dashboard warns about degraded features from this list. An empty array clears the report; omitting the field keeps the last known one, so lightweight heartbeat senders (like the iOS monitor extension) must leave it out entirely.
 
+`dnsMode` is optional and reported by Android: `private_dns` for the configured NextDNS profile in Android Private DNS, `vpn` for Saidatela's active DNS tunnel, or `none` when neither is in use. The dashboard recommends Private DNS while an Android device reports the VPN fallback.
+
 Response `200`: the full [device state](#device-state).
 
 ## Events

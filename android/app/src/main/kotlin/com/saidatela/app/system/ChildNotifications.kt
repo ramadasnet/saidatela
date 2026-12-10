@@ -84,7 +84,7 @@ class ChildNotifications(private val context: Context) {
         post(ID_BLOCKED, CHANNEL_BLOCKED, context.getString(R.string.notification_blocked_title, appName), context.getString(blockReasonText(reason)))
     }
 
-    /** Persistent alert while a required permission is missing. */
+    /** Persistent alert while protection needs a permission repaired. */
     fun showProtectionIncomplete() {
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notification)
