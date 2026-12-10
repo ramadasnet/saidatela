@@ -17,7 +17,7 @@ export default defineNitroPlugin(async (nitroApp) => {
         }
         logger.warn("Admin.startup", message)
     }
-    if (production && !adminUrl().startsWith("https:")) {
+    if (production && !getSettings().admin.url.startsWith("https:")) {
         throw new Error("admin.url must be configured with an HTTPS origin in production")
     }
     await ensureAdminSchema()
