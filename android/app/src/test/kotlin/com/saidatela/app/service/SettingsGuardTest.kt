@@ -32,6 +32,18 @@ class SettingsGuardTest {
     }
 
     @Test
+    fun `localized accessibility stop dialogs match accessibilityLabel`() {
+        val deGuard = SettingsGuard("Saidatela", "Saidatela-Schutz")
+        deGuard.startPermissionRequest(PermissionId.ACCESSIBILITY)
+        assertTrue(deGuard.isProtectedScreen(settings, "AlertDialog", listOf("Saidatela-Schutz beenden?", "OK"), windowTitle = "Barrierefreiheit", settingsBlocked = true))
+        assertTrue(deGuard.isProtectedScreen(settings, "AlertDialog", listOf("Saidatela-Schutz", "Stopp"), settingsBlocked = true))
+
+        val ptGuard = SettingsGuard("Saidatela", "Proteção Saidatela")
+        ptGuard.startPermissionRequest(PermissionId.ACCESSIBILITY)
+        assertTrue(ptGuard.isProtectedScreen(settings, "AlertDialog", listOf("Parar Proteção Saidatela?", "OK"), windowTitle = "Acessibilidade", settingsBlocked = true))
+    }
+
+    @Test
     fun `device admin request permits activation but never deactivation`() {
         guard.startPermissionRequest(PermissionId.DEVICE_ADMIN)
         val activate = listOf("Saidatela", "Activate this device admin app")

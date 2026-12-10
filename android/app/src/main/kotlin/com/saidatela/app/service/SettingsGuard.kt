@@ -15,6 +15,20 @@ class SettingsGuard(
     private val appLabel: String,
     private val accessibilityLabel: String
 ) {
+    private val accessibilityStopPrefixes: List<String> = setOf(appLabel.lowercase(), accessibilityLabel.lowercase()).flatMap { target ->
+        listOf(
+            "stop $target",
+            "turn off $target",
+            "disable $target",
+            "$target beenden",
+            "$target deaktivieren",
+            "$target ausschalten",
+            "$target stoppen",
+            "parar $target",
+            "desativar $target"
+        )
+    }
+
     @Volatile
     var requestedPermission: PermissionId? = null
         private set
@@ -78,7 +92,7 @@ class SettingsGuard(
 
         val expected = when (permission) {
             PermissionId.ACCESSIBILITY -> {
-                if (mentionsApp && labels.any { it in ACCESSIBILITY_STOP_ACTIONS || ACCESSIBILITY_STOP_PREFIXES.any(it::startsWith) }) return true
+                if (mentionsApp && labels.any { it in ACCESSIBILITY_STOP_ACTIONS || accessibilityStopPrefixes.any(it::startsWith) }) return true
                 cls.endsWith("accessibilitysettingsactivity") || title in ACCESSIBILITY_TITLES ||
                     labels.any { it == serviceLabel || it == "use $serviceLabel" || it == "usar $serviceLabel" || it == "$serviceLabel verwenden" }
             }
@@ -139,8 +153,7 @@ class SettingsGuard(
         )
         private val APP_INFO_TITLES = setOf("app info", "app-info", "informações do app")
         private val APP_REMOVAL_ACTIONS = setOf("force stop", "uninstall", "clear storage", "clear data", "stopp erzwingen", "deinstallieren", "speicherinhalt löschen", "forçar parada", "desinstalar", "limpar dados")
-        private val ACCESSIBILITY_STOP_ACTIONS = setOf("stop", "turn off", "disable", "beenden", "ausschalten", "deaktivieren", "parar", "desativar")
-        private val ACCESSIBILITY_STOP_PREFIXES = listOf("stop saidatela", "turn off saidatela", "disable saidatela", "saidatela beenden", "saidatela deaktivieren", "parar saidatela", "desativar saidatela")
+        private val ACCESSIBILITY_STOP_ACTIONS = setOf("stop", "turn off", "disable", "beenden", "stopp", "stoppen", "ausschalten", "deaktivieren", "parar", "desativar")
         private val ACCESSIBILITY_TITLES = setOf("accessibility", "barrierefreiheit", "acessibilidade")
         private val USAGE_TITLES = setOf("usage access", "nutzungszugriff", "acesso ao uso")
         private val USAGE_SWITCH_LABELS = setOf("permit usage access", "nutzungszugriff erlauben", "permitir acesso ao uso")
