@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Manage one device: pairing, protection, codes, rename and removal. Locate opens the map, which asks the device.
-import {KeyRound, MapPin, Pencil, QrCode, ShieldCheck, Smartphone, Tablet, Trash2} from "lucide-vue-next"
+import {KeyRound, Lock, LockOpen, MapPin, Pencil, QrCode, ShieldCheck, Smartphone, Tablet, Trash2} from "lucide-vue-next"
 import type {DeviceSummary} from "~~/shared/types/api"
 
 const props = defineProps<{device: DeviceSummary}>()
@@ -30,6 +30,13 @@ async function reactivate() {
     }
 }
 
+async function toggleForceBlock(blocked: boolean) {
+    const updated = await run(() => $fetch<DeviceSummary>(`/api/devices/${props.device.id}/force-block`, {method: "POST", body: {blocked}}), t(blocked ? "dashboard.devices.blockedNotice" : "dashboard.devices.unblockedNotice"))
+    if (updated) {
+        emit("changed")
+    }
+}
+
 async function rename() {
     const updated = await run(() => $fetch<DeviceSummary>(`/api/devices/${props.device.id}`, {method: "PATCH", body: {name: name.value}}), t("dashboard.devices.renamed"))
     if (updated) {
@@ -51,7 +58,7 @@ async function remove() {
 </script>
 
 <template>
-    <article class="card device-card">
+    <article class="card device-card" :class="{'device-card-blocked': device.forceBlocked && device.protection.active}">
         <div class="device-head">
             <span class="icon-chip">
                 <Tablet v-if="device.model?.toLowerCase().includes('pad') || device.model?.toLowerCase().includes('tab')" :size="20" />
@@ -75,6 +82,7 @@ async function remove() {
             </div>
             <span v-if="device.status === 'pending'" class="badge badge-sun">{{ t("dashboard.devices.waitingPairing") }}</span>
             <span v-else-if="!device.protection.active" class="badge badge-coral">{{ t("dashboard.devices.paused") }}</span>
+            <span v-else-if="device.forceBlocked" class="badge badge-coral"><Lock :size="13" /> {{ t("dashboard.devices.forceBlocked") }}</span>
             <span v-else-if="device.lastHeartbeat?.missingPermissions?.length" class="badge badge-sun">{{ t("dashboard.devices.limitedProtection") }}</span>
             <span v-else class="badge badge-teal"><ShieldCheck :size="13" /> {{ t("dashboard.devices.protected") }}</span>
         </div>
@@ -111,6 +119,10 @@ async function remove() {
                 <dd>{{ device.appVersion }}</dd>
             </div>
         </dl>
+        <p v-if="device.forceBlocked && device.protection.active" class="alert alert-error device-blocked-banner">
+            <Lock :size="15" />
+            <span>{{ device.forceBlockedUntil ? t("dashboard.devices.forceBlockedUntil", {time: dateTime(device.forceBlockedUntil)}) : t("dashboard.devices.forceBlockedManual") }}</span>
+        </p>
         <p v-if="device.allowAllAppsUntil" class="alert alert-info">
             {{ t("dashboard.devices.allowAllUntil", {time: dateTime(device.allowAllAppsUntil)}) }}
         </p>
@@ -148,6 +160,8 @@ async function remove() {
             </button>
             <template v-else>
                 <button v-if="!device.protection.active" class="button button-small button-teal" type="button" :disabled="busy" @click="reactivate"><ShieldCheck :size="15" /> {{ t("dashboard.devices.resume") }}</button>
+                <button v-if="device.forceBlocked" class="button button-small button-teal" type="button" :disabled="busy" @click="toggleForceBlock(false)"><LockOpen :size="15" /> {{ t("dashboard.devices.unblock") }}</button>
+                <button v-else class="button button-small button-danger" type="button" :disabled="busy" @click="toggleForceBlock(true)"><Lock :size="15" /> {{ t("dashboard.devices.forceBlock") }}</button>
                 <NuxtLink class="button button-small" :to="{path: '/dashboard/map', query: {locate: device.id}}"><MapPin :size="15" /> {{ t("dashboard.actions.locate") }}</NuxtLink>
                 <button class="button button-small" type="button" :disabled="busy" @click="showUnlockCode"><KeyRound :size="15" /> {{ t("dashboard.devices.pauseCode") }}</button>
             </template>

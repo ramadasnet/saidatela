@@ -14,6 +14,10 @@ export const useAuthStore = defineStore("auth", {
             this.loaded = true
         },
         async logout() {
+            const {confirmLeave} = useUnsavedChanges()
+            if (!(await confirmLeave())) {
+                return
+            }
             await api("/api/auth/logout", {method: "POST"})
             this.setUser(null)
             await navigateTo("/")

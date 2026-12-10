@@ -28,7 +28,8 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
 
     // MARK: - Intervals
 
-    /// Day interval (midnight rollover), allowed window start, or a protection pause ended (for
+    /// Day interval (midnight rollover), allowed window start, a manual block lifted (`saidatela.forceBlockEnd`)
+    /// or a protection pause ended (for
     /// `saidatela.reactivate` the Enforcer detects the expired pause, clears it and queues the
     /// `{active: true, method: "auto"}` report the app sends on its next sync): re-resolve the plan offline.
     override func intervalDidStart(for activity: DeviceActivityName) {

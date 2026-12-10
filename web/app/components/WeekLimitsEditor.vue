@@ -28,7 +28,7 @@ function toForm(): Record<Weekday, DayForm> {
     ) as Record<Weekday, DayForm>
 }
 
-const {form, dirty, saved} = useFormSync(toForm)
+const {form, dirty, saved, reset} = useFormSync(toForm)
 
 // Inline validation pointing at the offending weekday before anything reaches the server.
 const formError = computed(() => {
@@ -54,7 +54,10 @@ function applyToAll() {
     }
 }
 
-async function save() {
+async function save(): Promise<boolean> {
+    if (formError.value) {
+        return false
+    }
     const dailyLimitMinutes = Object.fromEntries(weekdays.map((day) => [day, form.value[day].limited ? form.value[day].hours * 60 + form.value[day].minutes : null])) as Record<Weekday, number | null>
     const windows = Object.fromEntries(weekdays.map((day) => [day, form.value[day].restricted ? ({start: form.value[day].start, end: form.value[day].end} as ClockWindow) : null])) as Record<Weekday, ClockWindow | null>
     const sent = JSON.parse(JSON.stringify(form.value))
@@ -62,12 +65,17 @@ async function save() {
     if (updated) {
         children.upsert(updated)
         saved(sent)
+        return true
     }
+    return false
 }
+
+const formEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(dirty, save, reset, formEl)
 </script>
 
 <template>
-    <form class="card" @submit.prevent="save">
+    <form ref="formEl" class="card" @submit.prevent="save">
         <div class="card-header">
             <h3>{{ t("dashboard.weekLimits.title") }}</h3>
             <button class="button button-small" type="button" @click="applyToAll">{{ t("dashboard.weekLimits.copyMonday") }}</button>

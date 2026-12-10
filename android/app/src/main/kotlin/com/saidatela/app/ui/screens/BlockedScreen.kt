@@ -326,6 +326,7 @@ private fun TimeRequestSection(
 
 /** String resource for a block reason. */
 fun blockReasonText(reason: BlockReason): Int = when (reason) {
+    BlockReason.MANUAL_BLOCK -> R.string.blocked_reason_manual
     BlockReason.OUTSIDE_WINDOW -> R.string.blocked_reason_outside_window
     BlockReason.SCHEDULE -> R.string.blocked_reason_schedule
     BlockReason.APP_BLOCKED -> R.string.blocked_reason_app_blocked

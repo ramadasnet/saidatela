@@ -16,6 +16,10 @@ public record DeviceState
     public DeviceConfig Config { get; init; } = new();
     public List<DeviceCommand> Commands { get; init; } = [];
     public string? AllowAllAppsUntil { get; init; }
+    /// <summary>Manual block by the guardians: the whole device is blocked while <see cref="ForceBlockedUntil"/> is null or still ahead.</summary>
+    public bool ForceBlocked { get; init; }
+    /// <summary>ISO instant when the manual block lifts on its own (the next planned schedule); null until manually unblocked.</summary>
+    public string? ForceBlockedUntil { get; init; }
     public GuardianCodeConfig? GuardianCode { get; init; }
     public BonusStatus? Bonuses { get; init; }
 }

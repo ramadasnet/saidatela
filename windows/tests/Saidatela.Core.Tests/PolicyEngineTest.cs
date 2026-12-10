@@ -97,6 +97,18 @@ public class PolicyEngineTest
         Assert.Null(engine.IsDeviceBlocked(State() with { Restricted = false }, Afternoon.AddHours(8), Window));
     }
     [Fact]
+    public void ManualBlockBlocksEverythingUntilItLiftsOffline()
+    {
+        // 15:30 Berlin is 13:30 UTC.
+        var state = State() with { ForceBlocked = true, ForceBlockedUntil = "2026-09-16T14:00:00Z" };
+        Assert.Equal(new Decision.Block(BlockReason.ManualBlock), engine.Evaluate(Input(state, "whatsapp.exe")));
+        Assert.Equal(BlockReason.ManualBlock, engine.IsDeviceBlocked(state, Afternoon, Window));
+        Assert.Equal(new Decision.Allow(false), engine.Evaluate(Input(state, "whatsapp.exe", now: Afternoon.AddMinutes(30))));
+        Assert.Null(engine.IsDeviceBlocked(state, Afternoon.AddMinutes(30), Window));
+        Assert.Equal(new Decision.Block(BlockReason.ManualBlock), engine.Evaluate(Input(state with { ForceBlockedUntil = null }, "game.exe", now: Afternoon.AddMinutes(30))));
+        Assert.Equal(new Decision.Allow(true), engine.Evaluate(Input(State(false) with { ForceBlocked = true }, "game.exe")));
+    }
+    [Fact]
     public void AllowAllLiftsAppsSchedulesAndStoreNotSettingsWindowOrBudget()
     {
         var state = State(schedules: [Homework()], system: new(true, true)) with { AllowAllAppsUntil = "2026-09-16T21:00:00Z" };

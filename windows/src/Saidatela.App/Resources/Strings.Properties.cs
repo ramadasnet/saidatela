@@ -15,6 +15,7 @@ public sealed partial class Strings
     public string blocked_pause => this["blocked_pause"];
     public string blocked_reason_app_blocked => this["blocked_reason_app_blocked"];
     public string blocked_reason_incomplete => this["blocked_reason_incomplete"];
+    public string blocked_reason_manual => this["blocked_reason_manual"];
     public string blocked_reason_outside_window => this["blocked_reason_outside_window"];
     public string blocked_reason_protected => this["blocked_reason_protected"];
     public string blocked_reason_schedule => this["blocked_reason_schedule"];

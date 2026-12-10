@@ -5,6 +5,8 @@ const dashboard: Messages["dashboard"] = {
     privacy: {
         autoLocationPlan: "A localização automática requer Plus ou Max.",
         title: "Modo de privacidade",
+        enabled: "Modo de privacidade ativado",
+        timelineNotice: "O modo de privacidade está ativado. Algumas atividades, como atualizações automáticas de localização, conexões Wi-Fi e instalações de apps, não são registradas automaticamente.",
         note: "Desativa a localização automática e mantém apenas eventos de pareamento, proteção e tempo extra na linha do tempo. Você ainda pode solicitar a localização manualmente."
     },
     actions: {
@@ -24,6 +26,10 @@ const dashboard: Messages["dashboard"] = {
         age: "Idade",
         agePlaceholder: "10",
         ageOptional: "Idade (opcional)",
+        birthdayOptional: "Nascimento (opcional)",
+        birthMonth: "Mês",
+        birthYear: "Ano",
+        ageYears: {zero: "Menos de 1 ano", one: "1 ano", other: "{count} anos"},
         color: "Cor",
         customColor: "Cor personalizada",
         device: "Dispositivo",
@@ -52,11 +58,18 @@ const dashboard: Messages["dashboard"] = {
         account: "Conta",
         accountShort: "Conta",
         children: "Filhos",
+        addNew: "Adicionar",
         someOnline: "Um dispositivo está online",
         allOffline: "Todos os dispositivos offline"
     },
     layout: {
         childrenFailed: "Não foi possível carregar seus filhos."
+    },
+    unsaved: {
+        title: "Alterações não salvas",
+        message: "Você tem alterações não salvas nesta página. Deseja salvar antes de sair?",
+        saveAndLeave: "Salvar alterações",
+        discard: "Sair sem salvar"
     },
     timeRequestBanner: {
         approved: "Tempo extra aprovado e enviado aos dispositivos da criança.",
@@ -73,7 +86,11 @@ const dashboard: Messages["dashboard"] = {
         windowMissing: "Informe um horário de início e um de término.",
         windowEmpty: "O horário de término deve ser diferente do de início; intervalos que passam da meia-noite são permitidos.",
         noWeekdays: "Selecione pelo menos um dia da semana.",
-        endBeforeStart: "A data de término deve ser igual ou posterior à data de início."
+        endBeforeStart: "A data de término deve ser igual ou posterior à data de início.",
+        dateMissing: "Informe a data de início e a de término.",
+        nextDnsCodeMissing: "Informe o ID do NextDNS ou desative o NextDNS.",
+        nameRequired: "Informe um nome.",
+        birthdayIncomplete: "Selecione o mês e o ano, ou deixe ambos em branco."
     },
     overview: {
         title: "Painel",
@@ -97,6 +114,7 @@ const dashboard: Messages["dashboard"] = {
         manage: "Gerenciar",
         notPaired: "Não pareado",
         paused: "Pausado",
+        forceBlocked: "Bloqueado",
         online: "Online",
         offline: "Offline",
         noDevices: "Adicione um dispositivo na página de {name} para começar a protegê-lo.",
@@ -265,9 +283,9 @@ const dashboard: Messages["dashboard"] = {
         app: "App",
         platforms: "Plataformas",
         policy: "Regra",
-        default: "Padrão",
-        alwaysAllow: "Sempre permitir",
-        alwaysBlock: "Sempre bloquear",
+        default: "Permitido",
+        alwaysAllow: "Sempre permitido",
+        alwaysBlock: "Sempre bloqueado",
         save: "Salvar regras de apps",
         saved: "Regras de apps salvas."
     },
@@ -303,6 +321,13 @@ const dashboard: Messages["dashboard"] = {
         appVersion: "Versão do app",
         allowAllUntil:
             "Todos os apps estão liberados neste dispositivo até {time}. As Configurações continuam bloqueadas. O tempo de tela diário e os horários permitidos continuam valendo, e as demais regras voltam quando esse horário passar, mesmo com o dispositivo offline.",
+        forceBlocked: "Bloqueado manualmente",
+        forceBlockedUntil: "Bloqueado manualmente até {time}, quando o próximo horário planejado começar.",
+        forceBlockedManual: "Bloqueado manualmente até você desbloquear.",
+        forceBlock: "Bloquear agora",
+        unblock: "Desbloquear",
+        blockedNotice: "Dispositivo bloqueado.",
+        unblockedNotice: "Dispositivo desbloqueado.",
         pausedCode: "Pausado com um código do responsável {ago}.",
         resumesAt: "Volta automaticamente em {time}.",
         noAutoResume: "A proteção não volta sozinha.",
@@ -514,8 +539,8 @@ const dashboard: Messages["dashboard"] = {
     ai: {
         title: "Conselhos",
         pending: "Os próximos conselhos chegam no dia e horário programados ({weekday}, {time}).",
-        ageRequired: "Os conselhos precisam da idade de {name} para corresponder à faixa etária.",
-        ageOpenSettings: "Definir a idade nas Configurações",
+        ageRequired: "Os conselhos precisam da data de nascimento de {name} para corresponder à faixa etária.",
+        ageOpenSettings: "Definir o nascimento nas Configurações",
         generated: "Gerado em {time}",
         apply: "Aplicar",
         applied: "Aplicado",

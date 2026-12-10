@@ -196,9 +196,10 @@ class EnforcementController(
         return decision
     }
 
-    /** Rechecks a schedule block even when the block screen obscures the app it was blocking. */
+    /** Rechecks a schedule or manual block (both end at a set time) even when the block screen obscures the app it was blocking. */
     fun onForegroundTick(packageName: String?): Decision? {
-        if (mutableActiveBlock.value?.reason == BlockReason.SCHEDULE && (packageName == null || isExempt(packageName))) {
+        val reason = mutableActiveBlock.value?.reason
+        if ((reason == BlockReason.SCHEDULE || reason == BlockReason.MANUAL_BLOCK) && (packageName == null || isExempt(packageName))) {
             refreshActiveBlock()
         }
         return packageName?.let(::onForeground)

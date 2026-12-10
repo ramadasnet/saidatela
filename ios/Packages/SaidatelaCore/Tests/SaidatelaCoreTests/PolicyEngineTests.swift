@@ -206,6 +206,29 @@ final class PolicyEngineTests: XCTestCase {
         XCTAssertEqual(early.plan.reason, .outsideAllowedHours)
     }
 
+    func testManualBlockBlocksEverythingUntilItLiftsOffline() throws {
+        var state = try Fixtures.state()
+        state.forceBlocked = true
+        state.forceBlockedUntil = Fixtures.berlin("14:00")
+        let blocked = decide(state, at: "12:00")
+        XCTAssertTrue(blocked.forceBlocked)
+        XCTAssertEqual(blocked.plan.categories, .all(except: []))
+        XCTAssertEqual(blocked.plan.reason, .manualBlock)
+        XCTAssertTrue(blocked.plan.applications.isEmpty)
+
+        // At forceBlockedUntil the cached config applies again without a new state.
+        let lifted = decide(state, at: "14:00")
+        XCTAssertFalse(lifted.forceBlocked)
+        XCTAssertEqual(lifted.plan.categories, .none)
+        XCTAssertEqual(lifted.plan.applications, [.blocked])
+
+        // Without an end the block stays until the guardians lift it, and a pause still wins.
+        state.forceBlockedUntil = nil
+        XCTAssertEqual(decide(state, at: "18:00").plan.reason, .manualBlock)
+        state.protection = ProtectionState(active: false, disabledBy: "code", reactivateAt: nil)
+        XCTAssertEqual(decide(state, at: "18:00").plan, .clear)
+    }
+
     func testAllowAllAppsLiftsExplicitBlocksAndStoreButNotTheWindow() throws {
         var state = try Fixtures.state()
         state.allowAllAppsUntil = Fixtures.berlin("2026-09-17", "06:00")

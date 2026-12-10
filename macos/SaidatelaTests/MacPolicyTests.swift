@@ -46,6 +46,21 @@ final class MacPolicyTests: XCTestCase {
         XCTAssertEqual(deviceBlock(state(window: night)), .core(.outsideAllowedHours))
     }
 
+    func testManualBlockBlocksEverythingUntilItLifts() {
+        let apps = [AppPolicyEntry(appId: "com.apple.iWork.Pages", policy: .allowAlways)]
+        var blocked = state(apps: apps)
+        blocked.forceBlocked = true
+        blocked.forceBlockedUntil = now.addingTimeInterval(600)
+        XCTAssertEqual(deviceBlock(blocked), .core(.manualBlock))
+        XCTAssertEqual(evaluate("com.apple.iWork.Pages", blocked), .block(.core(.manualBlock)))
+        blocked.forceBlockedUntil = now
+        XCTAssertNil(deviceBlock(blocked))
+        XCTAssertEqual(evaluate("com.apple.iWork.Pages", blocked), .allow(countsUsage: false))
+        var paused = state(protectionActive: false)
+        paused.forceBlocked = true
+        XCTAssertNil(deviceBlock(paused))
+    }
+
     func testBlockedAppsAndSystemBlocks() {
         let apps = [AppPolicyEntry(appId: "com.valvesoftware.steam", policy: .block)]
         XCTAssertEqual(evaluate("com.valvesoftware.steam", state(apps: apps)), .block(.core(.blockedByParents)))

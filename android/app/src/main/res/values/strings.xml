@@ -153,6 +153,7 @@
 
     <!-- Blocked screen -->
     <string name="blocked_title">Blocked</string>
+    <string name="blocked_reason_manual">Your guardians blocked this device for now.</string>
     <string name="blocked_reason_time_up">Your screen time for today is used up.</string>
     <string name="blocked_reason_outside_window">This device cannot be used at this time of the day.</string>
     <string name="blocked_reason_app_blocked">This app was blocked by your guardians.</string>

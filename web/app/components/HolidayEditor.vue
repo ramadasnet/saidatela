@@ -23,10 +23,13 @@ function toForm() {
     }
 }
 
-const {form, dirty, saved} = useFormSync(toForm)
+const {form, dirty, saved, reset} = useFormSync(toForm)
 
 // Inline validation for the date range, the daily limit and the allowed hours.
 const formError = computed(() => {
+    if (!form.value.startDate || !form.value.endDate) {
+        return t("dashboard.validation.dateMissing")
+    }
     if (form.value.endDate < form.value.startDate) {
         return t("dashboard.validation.endBeforeStart")
     }
@@ -34,7 +37,10 @@ const formError = computed(() => {
     return problem ? t(problem) : ""
 })
 
-async function save() {
+async function save(): Promise<boolean> {
+    if (formError.value) {
+        return false
+    }
     const holiday = {
         enabled: form.value.enabled,
         startDate: form.value.startDate,
@@ -47,12 +53,17 @@ async function save() {
     if (updated) {
         children.upsert(updated)
         saved(sent)
+        return true
     }
+    return false
 }
+
+const formEl = ref<HTMLFormElement | null>(null)
+registerUnsavedForm(dirty, save, reset, formEl)
 </script>
 
 <template>
-    <form class="card" @submit.prevent="save">
+    <form ref="formEl" class="card" @submit.prevent="save">
         <div class="card-header">
             <h3>{{ t("dashboard.holiday.title") }}</h3>
             <button class="switch" :class="{on: form.enabled}" type="button" role="switch" :aria-checked="form.enabled" :aria-label="t('dashboard.holiday.enable')" @click="form.enabled = !form.enabled" />

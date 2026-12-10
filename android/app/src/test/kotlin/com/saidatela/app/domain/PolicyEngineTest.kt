@@ -55,6 +55,23 @@ class PolicyEngineTest {
     )
 
     @Test
+    fun `manual block blocks everything until forceBlockedUntil, then the cached rules apply offline`() {
+        // 15:30 Berlin is 13:30 UTC.
+        val blocked = state().copy(forceBlocked = true, forceBlockedUntil = "2026-09-16T14:00:00Z")
+        assertEquals(Decision.Block(BlockReason.MANUAL_BLOCK), engine.evaluate(input(blocked, "com.whatsapp")))
+        assertEquals(BlockReason.MANUAL_BLOCK, engine.isDeviceBlocked(blocked, wednesdayAfternoon, window))
+        val later = wednesdayAfternoon.plusMinutes(30)
+        assertEquals(Decision.Allow(countsUsage = false), engine.evaluate(input(blocked, "com.whatsapp", now = later)))
+        assertEquals(null, engine.isDeviceBlocked(blocked, later, window))
+
+        // Without an end the block stays, and a paused protection still enforces nothing.
+        val indefinite = state().copy(forceBlocked = true)
+        assertEquals(Decision.Block(BlockReason.MANUAL_BLOCK), engine.evaluate(input(indefinite, "com.example.game", now = later)))
+        val paused = state(protectionActive = false).copy(forceBlocked = true)
+        assertEquals(Decision.Allow(countsUsage = true), engine.evaluate(input(paused, "com.example.game")))
+    }
+
+    @Test
     fun `protection disabled enforces nothing but still counts usage`() {
         val decision = engine.evaluate(input(state(protectionActive = false), "com.tiktok", remaining = 0))
         assertEquals(Decision.Allow(countsUsage = true), decision)
