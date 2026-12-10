@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,7 +87,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     val checker = AppGraph.permissions
     val state by AppGraph.stateStore.state.collectAsStateWithLifecycle()
     fun currentPermissions() = checker.all(checker.needsDnsVpn(state?.config?.nextDns))
-    var items by remember(state?.config?.nextDns) { mutableStateOf(currentPermissions()) }
+    var items by remember { mutableStateOf(currentPermissions()) }
     var reportedMissing by remember { mutableStateOf<List<String>?>(null) }
     var optionalMissing by remember { mutableStateOf<List<PermissionStatus>>(emptyList()) }
     var showOptionalDialog by remember { mutableStateOf(false) }
@@ -101,6 +102,10 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
             reportedMissing = missing
             AppGraph.scope.launch { AppGraph.sync.heartbeat("permissions", force = true) }
         }
+    }
+
+    LaunchedEffect(state?.config?.nextDns) {
+        refresh()
     }
 
     LifecycleResumeEffect(Unit) {
