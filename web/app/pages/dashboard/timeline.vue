@@ -39,7 +39,7 @@ const {data: events} = await useFetch<TimelineEvent[]>(() => (childId.value ? `/
                     </select>
                 </div>
             </div>
-            <TimelineList :events="events ?? []" />
+            <TimelineList :events="events ?? []" :privacy-mode="child?.config.privacyMode" />
         </div>
     </div>
 </template>

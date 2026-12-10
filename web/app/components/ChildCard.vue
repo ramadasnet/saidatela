@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Overview card for one child: time budget, devices and quick extra time.
-import {ArrowRight, Smartphone, Tablet} from "lucide-vue-next"
+import {ArrowRight, EyeOff, Smartphone, Tablet} from "lucide-vue-next"
 import type {ChildSummary} from "~~/shared/types/api"
 
 defineProps<{child: ChildSummary}>()
@@ -12,7 +12,10 @@ const {t, timeAgo} = useI18n()
         <div class="child-head">
             <ChildAvatar :name="child.name" :color="child.color" />
             <div>
-                <h3>{{ child.name }}</h3>
+                <h3 class="child-name-row">
+                    {{ child.name }}
+                    <span v-if="child.config.privacyMode" class="privacy-icon" :title="t('dashboard.privacy.enabled')" :aria-label="t('dashboard.privacy.enabled')"><EyeOff :size="15" /></span>
+                </h3>
                 <small>{{ t("dashboard.deviceCount", {count: child.devices.length}) }}</small>
             </div>
             <NuxtLink class="button button-small" :to="`/dashboard/children/${child.id}`">{{ t("dashboard.childCard.manage") }} <ArrowRight class="arrow" :size="15" /></NuxtLink>

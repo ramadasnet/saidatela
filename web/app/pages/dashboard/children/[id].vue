@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Child detail page with tabs for screen time, apps, schedules, holiday mode, devices, timeline and settings.
-import {Plus, Sparkles, Trash2} from "lucide-vue-next"
+import {EyeOff, Plus, Sparkles, Trash2} from "lucide-vue-next"
 import {planIds} from "~~/shared/plans"
 import type {ChildSummary, FamilySummary, TimelineEvent, UsageDaySummary} from "~~/shared/types/api"
 
@@ -40,8 +40,19 @@ const deviceLimitReached = computed(() => !!family.value && !!child.value && chi
 // Next plan up from the current one, none on the highest plan.
 const upgradePlan = computed(() => family.value && planIds[planIds.indexOf(family.value.plan) + 1])
 const {busy, error, run} = useApiAction()
+const settingsValidationError = ref("")
 // Local profile buffer: only follows the store copy while untouched, so the 60s poll cannot reset it mid-typing.
-const {form: settings, dirty: settingsDirty, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: child.value?.name ?? "", age: child.value?.age !== undefined ? String(child.value.age) : "", color: child.value?.color ?? ""}))
+const {
+    form: settings,
+    dirty: settingsDirty,
+    saved: settingsSaved,
+    reset: resetSettings
+} = useFormSync(() => ({
+    name: child.value?.name ?? "",
+    birthMonth: child.value?.birthMonth !== undefined ? String(child.value.birthMonth) : "",
+    birthYear: child.value?.birthYear !== undefined ? String(child.value.birthYear) : "",
+    color: child.value?.color ?? ""
+}))
 const {form: privacy, dirty: privacyDirty, saved: privacySaved, reset: resetPrivacy} = useFormSync(() => ({privacyMode: child.value?.config.privacyMode ?? false}))
 watch(childId, () => resetPrivacy())
 
@@ -63,10 +74,21 @@ async function reload() {
 }
 
 async function saveSettings() {
+    settingsValidationError.value = ""
+    const hasMonth = Boolean(settings.value.birthMonth)
+    const hasYear = Boolean(settings.value.birthYear)
+    if (hasMonth !== hasYear) {
+        settingsValidationError.value = t("dashboard.validation.birthdayIncomplete")
+        return
+    }
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
     const sent = JSON.parse(JSON.stringify(settings.value))
-    const ageText = String(settings.value.age).trim()
-    const payload = {name: settings.value.name, age: ageText ? Number(ageText) : null, color: settings.value.color}
+    const payload = {
+        name: settings.value.name,
+        birthMonth: hasMonth ? Number(settings.value.birthMonth) : null,
+        birthYear: hasYear ? Number(settings.value.birthYear) : null,
+        color: settings.value.color
+    }
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: payload}))
     if (updated) {
         children.upsert(updated)
@@ -98,7 +120,10 @@ onBeforeUnmount(() => clearInterval(timer))
         <div class="page-heading row" style="gap: 16px">
             <ChildAvatar class="avatar-large" :name="child.name" :color="child.color" />
             <div>
-                <h2>{{ child.name }}</h2>
+                <h2 class="child-name-row">
+                    {{ child.name }}
+                    <span v-if="child.config.privacyMode" class="privacy-icon" :title="t('dashboard.privacy.enabled')" :aria-label="t('dashboard.privacy.enabled')"><EyeOff :size="18" /></span>
+                </h2>
                 <span class="muted" style="font-size: 0.88rem"
                     >{{ t("dashboard.deviceCount", {count: child.devices.length}) }}<template v-if="family"> · {{ family.timezone }}</template></span
                 >
@@ -162,7 +187,7 @@ onBeforeUnmount(() => clearInterval(timer))
                     <option v-for="device in child.devices" :key="device.id" :value="device.id">{{ device.name }}</option>
                 </select>
             </div>
-            <TimelineList :events="events ?? []" />
+            <TimelineList :events="events ?? []" :privacy-mode="child.config.privacyMode" />
         </div>
 
         <div v-else-if="tab === 'settings'" class="grid grid-2">
@@ -184,9 +209,7 @@ onBeforeUnmount(() => clearInterval(timer))
                 </div>
                 <div class="stack">
                     <label class="field">{{ t("dashboard.fields.name") }} <input v-model="settings.name" class="input" type="text" required maxlength="60" /></label>
-                    <label class="field"
-                        >{{ t("dashboard.fields.ageOptional") }} <input v-model="settings.age" class="input compact" type="number" inputmode="numeric" min="1" max="25" step="1" :placeholder="t('dashboard.fields.agePlaceholder')" style="width: 110px"
-                    /></label>
+                    <BirthdaySelect v-model:birth-month="settings.birthMonth" v-model:birth-year="settings.birthYear" />
                     <div class="field">
                         {{ t("dashboard.fields.color") }}
                         <div class="swatches" role="radiogroup" :aria-label="t('dashboard.fields.color')">
@@ -215,7 +238,7 @@ onBeforeUnmount(() => clearInterval(timer))
                 </div>
                 <div class="form-actions">
                     <button class="button button-primary" type="submit" :disabled="busy || !settingsDirty">{{ t("dashboard.actions.save") }}</button>
-                    <span v-if="error" class="alert alert-error">{{ error }}</span>
+                    <span v-if="settingsValidationError || error" class="alert alert-error">{{ settingsValidationError || error }}</span>
                 </div>
             </form>
             <div class="card">

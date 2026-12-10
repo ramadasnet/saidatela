@@ -97,7 +97,7 @@ async function save() {
             </p>
             <p v-if="iosOnly" class="alert alert-info">{{ t("dashboard.apps.iosOnly") }}</p>
             <div v-if="!apps.length" class="empty">{{ t("dashboard.apps.empty") }}</div>
-            <table v-else class="table">
+            <table v-else class="table apps-table">
                 <thead>
                     <tr>
                         <th>{{ t("dashboard.apps.app") }}</th>
@@ -106,7 +106,7 @@ async function save() {
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="app in apps" :key="app.appId">
+                    <tr v-for="app in apps" :key="app.appId" :class="policyOf(app.appId) === 'allow_always' ? 'policy-row-allow' : policyOf(app.appId) === 'block' ? 'policy-row-block' : ''">
                         <td>
                             <strong>{{ app.name }}</strong>
                             <br />
@@ -116,7 +116,12 @@ async function save() {
                             <span v-for="platform in app.platforms" :key="platform" class="badge badge-gray" style="margin-right: 4px">{{ t(`dashboard.devices.${platform}`) }}</span>
                         </td>
                         <td>
-                            <select class="select" :value="policyOf(app.appId)" @change="setPolicy(app.appId, $event)">
+                            <select
+                                class="select"
+                                :class="policyOf(app.appId) === 'allow_always' ? 'policy-select-allow' : policyOf(app.appId) === 'block' ? 'policy-select-block' : ''"
+                                :value="policyOf(app.appId)"
+                                @change="setPolicy(app.appId, $event)"
+                            >
                                 <option value="default">{{ t("dashboard.apps.default") }}</option>
                                 <option value="allow_always">{{ t("dashboard.apps.alwaysAllow") }}</option>
                                 <option value="block">{{ t("dashboard.apps.alwaysBlock") }}</option>
@@ -133,3 +138,39 @@ async function save() {
         </div>
     </form>
 </template>
+
+<style scoped>
+.apps-table td:first-child {
+    padding-left: 12px;
+}
+.policy-row-allow {
+    background: color-mix(in srgb, var(--moss-soft) 55%, transparent);
+}
+.policy-row-allow td:first-child {
+    box-shadow: inset 3px 0 0 var(--moss);
+}
+.policy-row-block {
+    background: color-mix(in srgb, var(--danger-soft) 55%, transparent);
+}
+.policy-row-block td:first-child {
+    box-shadow: inset 3px 0 0 var(--danger);
+}
+.policy-select-allow {
+    background-color: var(--moss-soft);
+    border-color: color-mix(in srgb, var(--moss) 45%, transparent);
+    color: var(--moss);
+    font-weight: 600;
+}
+.policy-select-block {
+    background-color: var(--danger-soft);
+    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+    color: var(--danger);
+    font-weight: 600;
+}
+.policy-select-allow option,
+.policy-select-block option {
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 450;
+}
+</style>

@@ -3,6 +3,8 @@ export default {
     privacy: {
         autoLocationPlan: "Automatic location tracking requires Plus or Max.",
         title: "Privacy mode",
+        enabled: "Privacy mode enabled",
+        timelineNotice: "Privacy mode is enabled. Some activity, such as automatic location updates, Wi-Fi connections and app installs, is not tracked automatically.",
         note: "Disables automatic location tracking and keeps only pairing, protection and extra-time events in the timeline. You can still request a location manually."
     },
     actions: {
@@ -22,6 +24,10 @@ export default {
         age: "Age",
         agePlaceholder: "10",
         ageOptional: "Age (optional)",
+        birthdayOptional: "Birthday (optional)",
+        birthMonth: "Month",
+        birthYear: "Year",
+        ageYears: {zero: "Under 1 year old", one: "1 year old", other: "{count} years old"},
         color: "Color",
         customColor: "Custom color",
         device: "Device",
@@ -50,6 +56,7 @@ export default {
         account: "Account",
         accountShort: "Account",
         children: "Children",
+        addNew: "Add new",
         someOnline: "A device is online",
         allOffline: "All devices offline"
     },
@@ -72,7 +79,8 @@ export default {
         windowMissing: "Enter both a start and an end time.",
         windowEmpty: "The end time must differ from the start time; ranges that cross midnight are allowed.",
         noWeekdays: "Select at least one weekday.",
-        endBeforeStart: "The end date must be on or after the start date."
+        endBeforeStart: "The end date must be on or after the start date.",
+        birthdayIncomplete: "Select both month and year, or leave both empty."
     },
     overview: {
         title: "Dashboard",
@@ -264,9 +272,9 @@ export default {
         app: "App",
         platforms: "Platforms",
         policy: "Policy",
-        default: "Default",
-        alwaysAllow: "Always allow",
-        alwaysBlock: "Always block",
+        default: "Allowed",
+        alwaysAllow: "Always allowed",
+        alwaysBlock: "Always blocked",
         save: "Save app rules",
         saved: "App rules saved."
     },
@@ -512,8 +520,8 @@ export default {
     ai: {
         title: "Advice",
         pending: "The next advice arrives on {weekday} at {time}.",
-        ageRequired: "Advice needs {name}'s age so it matches the age group.",
-        ageOpenSettings: "Set the age in Settings",
+        ageRequired: "Advice needs {name}'s birthday so it matches the age group.",
+        ageOpenSettings: "Set the birthday in Settings",
         generated: "Generated {time}",
         apply: "Apply",
         applied: "Applied",
