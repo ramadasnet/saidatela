@@ -57,12 +57,12 @@ export async function updateChildEntry(event: H3Event, context: AuthContext, chi
         assertCustomSchedules(family, config.schedules.length)
     }
     const now = new Date()
-    const birthdayChanged = input.birthYear !== undefined || input.birthMonth !== undefined
+    const nextBirthYear = input.birthYear === undefined ? child.birthYear : (input.birthYear ?? undefined)
+    const nextBirthMonth = input.birthMonth === undefined ? child.birthMonth : (input.birthMonth ?? undefined)
+    const birthdayChanged = nextBirthYear !== child.birthYear || nextBirthMonth !== child.birthMonth
     await updateChild(child._id, {
         name: input.name,
-        ...(birthdayChanged ? {age: null} : {}),
-        birthYear: input.birthYear,
-        birthMonth: input.birthMonth,
+        ...(birthdayChanged ? {age: null, birthYear: input.birthYear, birthMonth: input.birthMonth} : {}),
         color: input.color,
         config,
         updatedAt: now
@@ -72,8 +72,6 @@ export async function updateChildEntry(event: H3Event, context: AuthContext, chi
         event.waitUntil(enqueueForChild(child._id, "sync"))
     }
     const nextAge = birthdayChanged ? undefined : child.age
-    const nextBirthYear = input.birthYear === undefined ? child.birthYear : (input.birthYear ?? undefined)
-    const nextBirthMonth = input.birthMonth === undefined ? child.birthMonth : (input.birthMonth ?? undefined)
     return serializeChild({...child, name: input.name ?? child.name, age: nextAge, birthYear: nextBirthYear, birthMonth: nextBirthMonth, color: input.color ?? child.color, config, updatedAt: now}, family)
 }
 

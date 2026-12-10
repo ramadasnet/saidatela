@@ -108,10 +108,10 @@ async function saveSettings(): Promise<boolean> {
     }
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
     const sent = JSON.parse(JSON.stringify(settings.value))
+    const hadBirthday = child.value?.birthMonth !== undefined || child.value?.birthYear !== undefined
     const payload = {
         name: settings.value.name,
-        birthMonth: hasMonth ? Number(settings.value.birthMonth) : null,
-        birthYear: hasYear ? Number(settings.value.birthYear) : null,
+        ...(hasMonth && hasYear ? {birthMonth: Number(settings.value.birthMonth), birthYear: Number(settings.value.birthYear)} : hadBirthday ? {birthMonth: null, birthYear: null} : {}),
         color: settings.value.color
     }
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: payload}))

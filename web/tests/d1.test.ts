@@ -535,5 +535,18 @@ describe("child birthday and age-based defaults", () => {
         expect(cleared.age).toBeUndefined()
         expect(cleared.birthYear).toBeUndefined()
         expect(cleared.birthMonth).toBeUndefined()
+
+        // Legacy child with only static age keeps it when name/color or null birthday is saved unchanged.
+        const legacyId = createId()
+        await insertChild({_id: legacyId, familyId, name: "Legacy", age: 8, color: "#2d6a4f", config, createdAt: now, updatedAt: now})
+        const legacyChild = (await getChild(legacyId))!
+        const renamedLegacy = await updateChildEntry({} as never, context, legacyChild, {name: "Legacy Renamed", birthYear: null, birthMonth: null})
+        expect(renamedLegacy.age).toBe(8)
+        expect((await getChild(legacyId))?.age).toBe(8)
+
+        // Setting a birthday on a legacy child replaces the static age.
+        const withBirthday = await updateChildEntry({} as never, context, (await getChild(legacyId))!, {birthYear: currentYear - 7, birthMonth: 1})
+        expect(withBirthday.age).toBe(7)
+        expect((await getChild(legacyId))?.age).toBeUndefined()
     })
 })
