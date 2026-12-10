@@ -20,7 +20,7 @@ describe("parseSettings", () => {
         expect(settings.app.url).toBe("https://saidatela.com")
         expect(settings.app.support.email).toBe("info@saidatela.com")
         expect(settings.mail.from).toBe("Saidatela <info@saidatela.com>")
-        expect(settings.admin.url).toBe("https://admin.saidatela.com")
+        expect(settings.admin.url).toBe("")
         expect(settings.database.sqlite.path).toBe("")
         expect(settings.security).toEqual({checkOrigin: true, sessionSecret: ""})
         expect(settings.stripe).toEqual({secretKey: "", webhookSecret: ""})
@@ -29,8 +29,10 @@ describe("parseSettings", () => {
 
     test("the development file opts into local SQLite", () => {
         const dev = loadJson("settings.development.json")
+        expect(dev.app).toEqual({url: "http://localhost:3010"})
         expect(dev.database).toEqual({sqlite: {path: "data/saidatela.sqlite"}})
         expect(dev.logging).toEqual({json: false, level: "debug", timestamp: true})
+        expect(dev.security).toEqual({sessionSecret: "development-only-secret-change-me", checkOrigin: false})
     })
 
     test("coerces string values coming from environment variables", () => {

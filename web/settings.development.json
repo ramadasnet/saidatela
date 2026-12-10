@@ -1,7 +1,7 @@
 {
     // Local development overrides.
     "app": {
-        "url": "https://dev.saidatela.com"
+        "url": "http://localhost:3010"
     },
     "admin": {
         "url": ""
