@@ -127,7 +127,7 @@ class SyncManager(
                 val network = if (privacyMode) null else networkSnapshot()
                 val nextDns = cached?.config?.nextDns
                 val dnsCode = NextDns.enabledCode(nextDns)
-                val dnsHostname = dnsCode?.let { NextDns.privateDnsHostname(context) }
+                val dnsHostname = dnsCode?.let { NextDns.privateDnsNetwork(context)?.hostname }
                 val request = HeartbeatRequest(
                     date = usage.effectiveDate,
                     usedSecondsToday = usage.usedSeconds(),
@@ -231,10 +231,14 @@ class SyncManager(
     /** Starts or stops the DNS tunnel according to the NextDNS configuration (independent of the protection pause). */
     fun syncDns(state: DeviceState) {
         val code = NextDns.enabledCode(state.config.nextDns)
-        if (code != null && !NextDns.matches(code, NextDns.privateDnsHostname(context))) {
-            DnsVpnService.start(context, code)
-        } else {
+        if (code == null) {
             DnsVpnService.stop(context)
+            return
+        }
+        when (NextDns.tunnelAction(code, NextDns.privateDnsNetwork(context))) {
+            NextDns.TunnelAction.KEEP -> Unit
+            NextDns.TunnelAction.START -> DnsVpnService.start(context, code)
+            NextDns.TunnelAction.STOP -> DnsVpnService.stop(context)
         }
     }
 

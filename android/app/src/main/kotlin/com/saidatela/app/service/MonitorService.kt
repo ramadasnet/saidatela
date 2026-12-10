@@ -100,7 +100,7 @@ class MonitorService : LifecycleService() {
         }
 
         lifecycleScope.launch {
-            network.snapshot.map { it.privateDnsHostname }.distinctUntilChanged().collect {
+            network.snapshot.map { it.privateDnsNetwork }.distinctUntilChanged().collect {
                 val state = graph.stateStore.read() ?: return@collect
                 if (NextDns.enabledCode(state.config.nextDns) == null) return@collect
                 graph.sync.syncDns(state)

@@ -107,10 +107,17 @@ class DnsVpnService : VpnService() {
 
     /** Starts the tunnel for a validated configuration code. */
     private fun start(code: String, startId: Int) {
-        if (NextDns.matches(code, NextDns.privateDnsHostname(this))) {
-            shutdown()
-            stopSelfResult(startId)
-            return
+        when (NextDns.tunnelAction(code, NextDns.privateDnsNetwork(this))) {
+            NextDns.TunnelAction.KEEP -> {
+                if (!running.get()) stopSelfResult(startId)
+                return
+            }
+            NextDns.TunnelAction.STOP -> {
+                shutdown()
+                stopSelfResult(startId)
+                return
+            }
+            NextDns.TunnelAction.START -> Unit
         }
         if (running.get() && code == activeCode) return
         shutdown()

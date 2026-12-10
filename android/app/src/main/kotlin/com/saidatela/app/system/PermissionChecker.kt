@@ -59,7 +59,7 @@ class PermissionChecker(private val context: Context) {
 
     fun needsDnsVpn(config: NextDnsConfig?): Boolean {
         val code = NextDns.enabledCode(config) ?: return false
-        return !NextDns.matches(code, NextDns.privateDnsHostname(context))
+        return !NextDns.matches(code, NextDns.privateDnsNetwork(context)?.hostname)
     }
 
     /** All permissions with their current status. VPN consent is only listed when NextDNS is enabled. */

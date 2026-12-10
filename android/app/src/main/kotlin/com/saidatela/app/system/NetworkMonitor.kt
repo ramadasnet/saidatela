@@ -21,7 +21,7 @@ data class NetworkSnapshot(
     val ssid: String? = null,
     val vpnActive: Boolean = false,
     val vpnName: String? = null,
-    val privateDnsHostname: String? = null
+    val privateDnsNetwork: PrivateDnsNetwork? = null
 )
 
 /**
@@ -104,7 +104,7 @@ class NetworkMonitor(
     }
 
     private fun updatePrivateDns(properties: LinkProperties?) {
-        mutableSnapshot.update { it.copy(privateDnsHostname = NextDns.privateDnsHostname(properties)) }
+        mutableSnapshot.update { it.copy(privateDnsNetwork = properties?.let(NextDns::privateDnsNetwork)) }
     }
 
     /** Updates the type / SSID from the default network capabilities and fires wifi transitions. */
@@ -177,7 +177,7 @@ class NetworkMonitor(
 
         override fun onLost(network: Network) {
             lastWifiSsid = null
-            mutableSnapshot.update { it.copy(type = "none", ssid = null, privateDnsHostname = null) }
+            mutableSnapshot.update { it.copy(type = "none", ssid = null, privateDnsNetwork = null) }
         }
     }
 

@@ -27,4 +27,27 @@ class NextDnsTest {
         val disabled = NextDns.enabledCode(NextDnsConfig(enabled = false, code = "abc123"))
         assertEquals("none", NextDns.mode(disabled, host, tunnelRunning = true))
     }
+
+    @Test
+    fun `offline leaves the tunnel unchanged but reconnecting without matching private DNS starts it`() {
+        val code = "abc123"
+        assertEquals(NextDns.TunnelAction.KEEP, NextDns.tunnelAction(code, null))
+        assertEquals(NextDns.TunnelAction.START, NextDns.tunnelAction(code, PrivateDnsNetwork(null)))
+        assertEquals(NextDns.TunnelAction.START, NextDns.tunnelAction(code, PrivateDnsNetwork("other.dns.nextdns.io")))
+        assertEquals(NextDns.TunnelAction.STOP, NextDns.tunnelAction(code, PrivateDnsNetwork("abc123.dns.nextdns.io")))
+        assertEquals(NextDns.TunnelAction.STOP, NextDns.tunnelAction(null, null))
+    }
+
+    @Test
+    fun `offline guard only protects the explicitly configured NextDNS profile`() {
+        val code = "abc123"
+        val hostname = "Child-Phone--abc123.dns.nextdns.io"
+        assertTrue(NextDns.protectPrivateDns(code, null) { NextDns.configuredHostname("hostname") { hostname } })
+        assertFalse(NextDns.protectPrivateDns(code, null) { NextDns.configuredHostname("hostname") { "other.dns.nextdns.io" } })
+        for (mode in listOf("off", "opportunistic", null)) {
+            assertFalse(NextDns.protectPrivateDns(code, null) { NextDns.configuredHostname(mode) { hostname } })
+        }
+        assertFalse(NextDns.protectPrivateDns(null, null) { error("NextDNS is disabled") })
+        assertFalse(NextDns.protectPrivateDns(code, PrivateDnsNetwork(null)) { error("Default network is available") })
+    }
 }
