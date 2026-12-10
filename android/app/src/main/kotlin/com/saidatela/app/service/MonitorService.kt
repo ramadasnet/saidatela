@@ -195,6 +195,7 @@ class MonitorService : LifecycleService() {
         tickJob = null
         graph.usageSession.setCounting(false)
         graph.enforcement.clearActiveBlock()
+        graph.settingsGuard.finishPermissionRequest()
         lifecycleScope.launch {
             graph.usageSession.persist()
             graph.sync.heartbeat("screen-off")
@@ -215,6 +216,7 @@ class MonitorService : LifecycleService() {
         }
 
         val locked = isKeyguardLocked()
+        if (locked) graph.settingsGuard.finishPermissionRequest()
         val decision = graph.enforcement.onForegroundTick(foregroundPackage.takeUnless { locked })
 
         // Other visible app windows (split screen, picture-in-picture, desktop windowing on Googlebooks):

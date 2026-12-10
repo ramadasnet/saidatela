@@ -5,7 +5,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -26,6 +25,7 @@ import com.saidatela.app.domain.LocationFix
 import com.saidatela.app.domain.PolicyEngine
 import com.saidatela.app.domain.PolicyInput
 import com.saidatela.app.domain.TimeRules
+import com.saidatela.app.system.PermissionId
 import org.junit.Test
 
 /**
@@ -50,8 +50,8 @@ class EnforcementControllerTest {
     private val stateStore = StateStore(dataStore, CoroutineScope(Dispatchers.Unconfined))
     private val usage = UsageSession(UsageStore(dataStore), stateStore)
     private val host = FakeHost()
-    private var permissionGrace = false
-    private val controller = EnforcementController(host, PolicyEngine(), stateStore, usage) { permissionGrace }
+    private var requestedPermission: PermissionId? = null
+    private val controller = EnforcementController(host, PolicyEngine(), stateStore, usage, requestedPermission = { requestedPermission })
 
     /** Protection active, 2 h left, TikTok blocked, a full day window so the wall clock never breaks the test. */
     private fun state(protectionActive: Boolean = true, settingsBlocked: Boolean = false): DeviceState = DeviceState(
@@ -135,40 +135,41 @@ class EnforcementControllerTest {
     }
 
     @Test
-    fun `the permission grace lets Settings and the VPN consent through the rules`() = runBlocking<Unit> {
+    fun `a permission request allows only its system package through the rules`() = runBlocking<Unit> {
         stateStore.setOnboardingStep(StateStore.STEP_DONE)
         stateStore.onboardingStep.first { it == StateStore.STEP_DONE }
         publish(state(settingsBlocked = true))
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
-        assertTrue(controller.shouldGuardSettings(SETTINGS))
+        assertTrue(controller.shouldGuardSettings())
 
-        permissionGrace = true
+        requestedPermission = PermissionId.USAGE_ACCESS
         assertEquals(Decision.Allow(countsUsage = false), controller.evaluate(SETTINGS))
-        assertEquals(Decision.Allow(countsUsage = false), controller.evaluate(PolicyInput.VPN_DIALOGS_PACKAGE))
         assertEquals(Decision.Block(BlockReason.APP_BLOCKED), controller.evaluate("com.tiktok"))
-        assertFalse(controller.shouldGuardSettings(SETTINGS))
+        assertTrue(controller.shouldGuardSettings())
 
-        permissionGrace = false
+        requestedPermission = PermissionId.VPN
+        assertEquals(Decision.Allow(countsUsage = false), controller.evaluate(PolicyInput.VPN_DIALOGS_PACKAGE))
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
-        assertTrue(controller.shouldGuardSettings(SETTINGS))
+
+        requestedPermission = null
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
+        assertTrue(controller.shouldGuardSettings())
     }
 
     @Test
-    fun `initial setup allows permission screens even without launch grace`() = runBlocking<Unit> {
+    fun `initial setup does not bypass enforcement without a permission request`() = runBlocking<Unit> {
         stateStore.setOnboardingStep(StateStore.STEP_PERMISSIONS)
         stateStore.onboardingStep.first { it == StateStore.STEP_PERMISSIONS }
         publish(state(settingsBlocked = true))
 
-        assertEquals(Decision.Allow(countsUsage = false), controller.onForeground(SETTINGS))
-        assertEquals(Decision.Allow(countsUsage = false), controller.onForeground(PolicyInput.VPN_DIALOGS_PACKAGE))
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.onForeground(SETTINGS))
         assertEquals(Decision.Block(BlockReason.APP_BLOCKED), controller.onForeground("com.tiktok"))
-        assertFalse(controller.shouldGuardSettings(SETTINGS))
-        assertTrue(controller.shouldGuardSettings("com.android.vending"))
+        assertTrue(controller.shouldGuardSettings())
 
         stateStore.setOnboardingStep(StateStore.STEP_DONE)
         stateStore.onboardingStep.first { it == StateStore.STEP_DONE }
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.onForeground(SETTINGS))
-        assertTrue(controller.shouldGuardSettings(SETTINGS))
+        assertTrue(controller.shouldGuardSettings())
     }
 
     @Test
@@ -193,9 +194,159 @@ class EnforcementControllerTest {
         assertNotNull(controller.activeBlock.value)
     }
 
+    @Test
+    fun `protected-screen block survives transitional Back events and state refreshes`() = runBlocking<Unit> {
+        var now = 10_000L
+        val guard = SettingsGuard("Saidatela", "Saidatela protection")
+        val enforcement = EnforcementController(
+            host,
+            PolicyEngine(),
+            stateStore,
+            usage,
+            requestedPermission = { guard.requestedPermission },
+            onForegroundPackage = { pkg -> guard.onForeground(pkg, OWN) },
+            clock = { now }
+        )
+        publish(state(settingsBlocked = false))
+
+        guard.startPermissionRequest(PermissionId.ACCESSIBILITY)
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(SETTINGS))
+
+        // Protected screen detected: request is cleared before bouncing back/home.
+        guard.finishPermissionRequest()
+        enforcement.blockProtectedScreen(SETTINGS)
+        assertNull(guard.requestedPermission)
+        assertEquals(BlockReason.PROTECTED_SCREEN, enforcement.activeBlock.value?.reason)
+        assertEquals(listOf(BlockReason.PROTECTED_SCREEN), host.shownBlocks)
+
+        // Transitional GLOBAL_ACTION_BACK window event for Settings must not clear the block before BlockedActivity opens.
+        now += 100L
+        assertEquals(Decision.Block(BlockReason.PROTECTED_SCREEN), enforcement.onForeground(SETTINGS))
+        assertEquals(BlockReason.PROTECTED_SCREEN, enforcement.activeBlock.value?.reason)
+        assertEquals(listOf(BlockReason.PROTECTED_SCREEN), host.shownBlocks)
+
+        // Home and BlockedActivity keep the block up, and state refreshes keep it while protection stays active.
+        now += 150L
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(LAUNCHER))
+        now += 200L
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(OWN))
+        enforcement.refreshActiveBlock()
+        assertEquals(BlockReason.PROTECTED_SCREEN, enforcement.activeBlock.value?.reason)
+
+        // Switching to another allowed app lifts the block.
+        assertEquals(Decision.Allow(countsUsage = true), enforcement.onForeground("com.example.notes"))
+        assertNull(enforcement.activeBlock.value)
+
+        // When settingsBlocked = true, transitional Back does not overwrite PROTECTED_SCREEN with SETTINGS_BLOCKED.
+        host.shownBlocks.clear()
+        publish(state(settingsBlocked = true))
+        now += 2_000L
+        enforcement.blockProtectedScreen(SETTINGS)
+        now += 100L
+        assertEquals(Decision.Block(BlockReason.PROTECTED_SCREEN), enforcement.onForeground(SETTINGS))
+        assertEquals(BlockReason.PROTECTED_SCREEN, enforcement.activeBlock.value?.reason)
+        assertEquals(listOf(BlockReason.PROTECTED_SCREEN), host.shownBlocks)
+
+        // After the settle window, reopening Settings is blocked normally as SETTINGS_BLOCKED.
+        now += 2_000L
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), enforcement.onForeground(SETTINGS))
+        assertEquals(BlockReason.SETTINGS_BLOCKED, enforcement.activeBlock.value?.reason)
+
+        // Pausing protection clears a PROTECTED_SCREEN block on refresh.
+        now += 2_000L
+        enforcement.blockProtectedScreen(SETTINGS)
+        publish(state(protectionActive = false, settingsBlocked = false))
+        enforcement.refreshActiveBlock()
+        assertNull(enforcement.activeBlock.value)
+    }
+
+    @Test
+    fun `leaving Settings via Home or returning to Saidatela ends the permission request`() = runBlocking<Unit> {
+        val guard = SettingsGuard("Saidatela", "Saidatela protection")
+        val enforcement = EnforcementController(
+            host,
+            PolicyEngine(),
+            stateStore,
+            usage,
+            requestedPermission = { guard.requestedPermission },
+            onForegroundPackage = { pkg -> guard.onForeground(pkg, OWN) }
+        )
+        publish(state(settingsBlocked = true))
+
+        // Launch Settings permission request (even if StartActivityForResult returns RESULT_CANCELED early on a trampoline).
+        guard.startPermissionRequest(PermissionId.USAGE_ACCESS)
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(OWN))
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(SETTINGS))
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+
+        // Leaving Settings via Home clears the request so Settings is blocked again.
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(LAUNCHER))
+        assertNull(guard.requestedPermission)
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), enforcement.onForeground(SETTINGS))
+
+        // Returning directly to Saidatela after entering Settings also clears the request.
+        guard.startPermissionRequest(PermissionId.OVERLAY)
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(SETTINGS))
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(OWN))
+        assertNull(guard.requestedPermission)
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), enforcement.onForeground(SETTINGS))
+    }
+
+    @Test
+    fun `notification shade over Settings does not end the permission request on events or ticks`() = runBlocking<Unit> {
+        val guard = SettingsGuard("Saidatela", "Saidatela protection")
+        val foreground = ForegroundTracker()
+        val enforcement = EnforcementController(
+            host,
+            PolicyEngine(),
+            stateStore,
+            usage,
+            requestedPermission = { guard.requestedPermission },
+            onForegroundPackage = { pkg -> guard.onForeground(pkg, OWN, foreground.isTransient(pkg)) }
+        )
+        publish(state(settingsBlocked = true))
+
+        // Same order as the accessibility service: update the tracker, then hand the package to enforcement.
+        fun windowEvent(pkg: String, transient: Boolean = false): Decision {
+            foreground.update(pkg, transient)
+            return enforcement.onForeground(pkg)
+        }
+        // Monitor service tick: the last foreground package is evaluated again every second.
+        fun tick(): Decision? = enforcement.onForegroundTick(foreground.current.value)
+
+        guard.startPermissionRequest(PermissionId.USAGE_ACCESS)
+        assertEquals(Decision.Allow(countsUsage = false), windowEvent(SETTINGS))
+
+        // Pulling down the shade, ticking while it is open, then closing it without a new Settings event.
+        assertEquals(Decision.Allow(countsUsage = false), windowEvent(SYSTEM_UI, transient = true))
+        assertEquals(Decision.Allow(countsUsage = false), tick())
+        assertEquals(Decision.Allow(countsUsage = false), tick())
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+        assertEquals(Decision.Allow(countsUsage = false), windowEvent(SETTINGS))
+        assertEquals(Decision.Allow(countsUsage = false), tick())
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+        assertNull(enforcement.activeBlock.value)
+
+        // System UI as a real window (Recents) still ends the request, also when only the tick sees it.
+        foreground.update(SYSTEM_UI, transient = false)
+        tick()
+        assertNull(guard.requestedPermission)
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), windowEvent(SETTINGS))
+
+        // Home after the shade ends the request too.
+        guard.startPermissionRequest(PermissionId.OVERLAY)
+        windowEvent(SETTINGS)
+        windowEvent(SYSTEM_UI, transient = true)
+        windowEvent(LAUNCHER)
+        tick()
+        assertNull(guard.requestedPermission)
+    }
+
     companion object {
         private const val OWN = "com.saidatela.app"
         private const val LAUNCHER = "com.google.android.apps.nexuslauncher"
         private const val SETTINGS = "com.android.settings"
+        private const val SYSTEM_UI = "com.android.systemui"
     }
 }

@@ -65,7 +65,7 @@ class PermissionChecker(private val context: Context) {
             PermissionStatus(PermissionId.DEVICE_ADMIN, R.string.permission_device_admin_title, R.string.permission_device_admin_text, isDeviceAdminActive(), kind = PermissionKind.SETTINGS),
             PermissionStatus(PermissionId.NOTIFICATIONS, R.string.permission_notifications_title, R.string.permission_notifications_text, areNotificationsEnabled(), kind = if (Build.VERSION.SDK_INT >= 33) PermissionKind.RUNTIME else PermissionKind.SETTINGS, runtimePermissions = if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()),
             PermissionStatus(PermissionId.LOCATION, R.string.permission_location_title, R.string.permission_location_text, hasFineLocation(), kind = PermissionKind.RUNTIME, runtimePermissions = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
-            PermissionStatus(PermissionId.BACKGROUND_LOCATION, R.string.permission_background_location_title, R.string.permission_background_location_text, hasBackgroundLocation(), kind = if (Build.VERSION.SDK_INT >= 29) PermissionKind.RUNTIME else PermissionKind.SETTINGS, runtimePermissions = if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else emptyList()),
+            PermissionStatus(PermissionId.BACKGROUND_LOCATION, R.string.permission_background_location_title, R.string.permission_background_location_text, hasBackgroundLocation(), kind = PermissionKind.RUNTIME, runtimePermissions = if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
             PermissionStatus(PermissionId.BATTERY, R.string.permission_battery_title, R.string.permission_battery_text, isIgnoringBatteryOptimizations(), kind = PermissionKind.SETTINGS)
         )
         if (nextDnsEnabled) {
@@ -136,8 +136,10 @@ class PermissionChecker(private val context: Context) {
     /** Settings intent that lets the user grant the given permission. */
     fun settingsIntent(id: PermissionId): Intent {
         val packageUri = Uri.parse("package:${context.packageName}")
-        val intent = when (id) {
-            PermissionId.USAGE_ACCESS -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+        return when (id) {
+            PermissionId.USAGE_ACCESS -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, packageUri)
+                .takeIf { it.resolveActivity(context.packageManager) != null }
+                ?: Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
             PermissionId.ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             PermissionId.OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
             PermissionId.DEVICE_ADMIN -> Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
@@ -148,7 +150,5 @@ class PermissionChecker(private val context: Context) {
             PermissionId.BATTERY -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
             PermissionId.VPN -> vpnConsentIntent() ?: Intent(Settings.ACTION_VPN_SETTINGS)
         }
-        // Settings closes ADD_DEVICE_ADMIN at once when it is started as a new task, so it must stay in the caller's task.
-        return if (id == PermissionId.DEVICE_ADMIN) intent else intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }

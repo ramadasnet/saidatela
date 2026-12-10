@@ -1,0 +1,177 @@
+package com.saidatela.app.service
+
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import com.saidatela.app.system.PermissionId
+import org.junit.Test
+
+class SettingsGuardTest {
+    private val guard = SettingsGuard("Saidatela", "Saidatela protection")
+    private val own = "com.saidatela.app"
+    private val settings = "com.android.settings"
+
+    @Test
+    fun `onboarding does not leave sensitive settings open`() {
+        assertTrue(guard.isProtectedScreen(settings, "SpaActivity", listOf("Saidatela", "Force stop"), onboarding = true))
+        assertTrue(guard.isProtectedScreen(settings, "DevelopmentSettingsActivity", emptyList(), onboarding = true))
+        assertTrue(guard.isProtectedScreen(settings, "SubSettings", emptyList(), windowTitle = "Date & time", onboarding = true))
+        assertFalse(guard.isProtectedScreen(settings, "Settings", listOf("Users", "VPN"), onboarding = true))
+    }
+
+    @Test
+    fun `an accessibility request permits its toggle but not the stop dialog or app info`() {
+        guard.startPermissionRequest(PermissionId.ACCESSIBILITY)
+
+        assertFalse(guard.isProtectedScreen(settings, "SubSettings", listOf("Saidatela protection", "Use Saidatela protection"), settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen(settings, "AlertDialog", listOf("Stop Saidatela protection?", "Stop"), settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen(settings, "SpaActivity", listOf("Saidatela", "Uninstall"), settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen(settings, "SubSettings", listOf("Wi-Fi"), settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen(settings, "SubSettings", listOf("Use another service"), settingsBlocked = true))
+
+        guard.finishPermissionRequest()
+        assertTrue(guard.isProtectedScreen(settings, "SubSettings", listOf("Saidatela protection", "Use Saidatela protection")))
+    }
+
+    @Test
+    fun `localized accessibility stop dialogs match accessibilityLabel`() {
+        val deGuard = SettingsGuard("Saidatela", "Saidatela-Schutz")
+        deGuard.startPermissionRequest(PermissionId.ACCESSIBILITY)
+        assertTrue(deGuard.isProtectedScreen(settings, "AlertDialog", listOf("Saidatela-Schutz beenden?", "OK"), windowTitle = "Barrierefreiheit", settingsBlocked = true))
+        assertTrue(deGuard.isProtectedScreen(settings, "AlertDialog", listOf("Saidatela-Schutz", "Stopp"), settingsBlocked = true))
+
+        val ptGuard = SettingsGuard("Saidatela", "Proteção Saidatela")
+        ptGuard.startPermissionRequest(PermissionId.ACCESSIBILITY)
+        assertTrue(ptGuard.isProtectedScreen(settings, "AlertDialog", listOf("Parar Proteção Saidatela?", "OK"), windowTitle = "Acessibilidade", settingsBlocked = true))
+    }
+
+    @Test
+    fun `device admin request permits activation but never deactivation`() {
+        guard.startPermissionRequest(PermissionId.DEVICE_ADMIN)
+        val activate = listOf("Saidatela", "Activate this device admin app")
+
+        assertFalse(guard.isProtectedScreen(settings, "DeviceAdminAdd", activate, settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen(settings, "DeviceAdminAdd", listOf("Saidatela", "Deactivate"), adminActive = true))
+        assertTrue(guard.isProtectedScreen(settings, "DeviceAdminSettings", activate))
+    }
+
+    @Test
+    fun `Settings flow matches the pending permission only`() {
+        guard.startPermissionRequest(PermissionId.OVERLAY)
+        assertFalse(guard.isProtectedScreen(settings, "SpaActivity", listOf("Saidatela"), windowTitle = "Display over other apps", settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen(settings, "SpaActivity", listOf("Other app", "Allow display over other apps"), windowTitle = "Display over other apps", settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen(settings, "UsageAccessSettingsActivity", listOf("Usage access"), settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen(settings, "VpnSettingsActivity", listOf("Saidatela"), settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen("com.android.vending", "Listing", listOf("Saidatela", "Uninstall")))
+    }
+
+    @Test
+    fun `usage access allows Saidatela's direct detail and the stock German list fallback`() {
+        guard.startPermissionRequest(PermissionId.USAGE_ACCESS)
+        val detailClass = "com.android.settings.Settings\$AppUsageAccessSettingsActivity"
+        val germanSwitch = "Zugriff auf Nutzungsdaten gewähren"
+
+        assertFalse(guard.isProtectedScreen(settings, detailClass, listOf("Saidatela", "Unrecognized switch label"), settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen(settings, detailClass, listOf("Other app", "Unrecognized switch label"), settingsBlocked = true))
+        assertFalse(guard.isProtectedScreen(settings, "SubSettings", listOf("Saidatela", germanSwitch), settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen(settings, "SubSettings", listOf("Other app", germanSwitch), settingsBlocked = true))
+        assertFalse(guard.isProtectedScreen(settings, "SubSettings", listOf("Saidatela"), windowTitle = "Apps mit Nutzungsdatenzugriff", settingsBlocked = true))
+    }
+
+    @Test
+    fun `VPN consent does not authorize the active VPN controls`() {
+        guard.startPermissionRequest(PermissionId.VPN)
+        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "ConfirmDialog", listOf("Connection request", "Cancel", "OK")))
+        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", listOf("Connection request", "Cancel", "OK")))
+        assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "ManageDialog", listOf("Saidatela DNS", "Disconnect"), ownVpnRunning = true))
+    }
+
+    @Test
+    fun `Saidatela VPN ManageDialog is guarded after onboarding including AlertDialog windows`() {
+        assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "com.android.vpndialogs.ManageDialog", listOf("Saidatela DNS"), ownVpnRunning = true))
+        for (action in listOf("Disconnect", "Trennen", "Verbindung trennen", "Desconectar", "Desligar")) {
+            assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", listOf("Saidatela", action, "OK"), ownVpnRunning = true))
+        }
+        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "com.android.vpndialogs.ConfirmDialog", listOf("Connection request", "Cancel", "OK"), ownVpnRunning = true))
+    }
+
+    @Test
+    fun `third party VPN disconnect stays available after onboarding`() {
+        val dialogTexts = listOf("Other VPN", "Disconnect", "OK")
+        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "com.android.vpndialogs.ManageDialog", dialogTexts))
+        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", dialogTexts, ownVpnRunning = true))
+        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", listOf("Saidatela", "Disconnect", "OK")))
+    }
+
+    @Test
+    fun `permission request clears when foreground leaves the flow or returns to Saidatela`() {
+        guard.startPermissionRequest(PermissionId.USAGE_ACCESS)
+        // Before Settings opens, staying in Saidatela keeps the request alive.
+        guard.onForeground(own, own)
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+
+        // Entering Settings marks the flow as started.
+        guard.onForeground(settings, own)
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+
+        // Returning to Saidatela after entering Settings clears the request.
+        guard.onForeground(own, own)
+        assertNull(guard.requestedPermission)
+
+        // Leaving Settings via Home or Recents clears the request immediately.
+        guard.startPermissionRequest(PermissionId.ACCESSIBILITY)
+        guard.onForeground(settings, own)
+        guard.onForeground("com.google.android.apps.nexuslauncher", own)
+        assertNull(guard.requestedPermission)
+
+        guard.startPermissionRequest(PermissionId.VPN)
+        guard.onForeground("com.android.vpndialogs", own)
+        assertEquals(PermissionId.VPN, guard.requestedPermission)
+        guard.onForeground(settings, own)
+        assertNull(guard.requestedPermission)
+
+        guard.startPermissionRequest(PermissionId.BACKGROUND_LOCATION)
+        guard.onForeground("com.google.android.permissioncontroller", own)
+        assertEquals(PermissionId.BACKGROUND_LOCATION, guard.requestedPermission)
+        guard.onForeground(own, own)
+        assertNull(guard.requestedPermission)
+    }
+
+    @Test
+    fun `transient system windows keep the permission request until the flow is really left`() {
+        val systemUi = "com.android.systemui"
+        val keyboard = "com.google.android.inputmethod.latin"
+
+        guard.startPermissionRequest(PermissionId.USAGE_ACCESS)
+        // A heads-up notification before Settings opens keeps the request, and the flow still starts afterwards.
+        guard.onForeground(systemUi, own, transient = true)
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+        guard.onForeground(settings, own)
+
+        // Notification shade, volume dialog and keyboard over Settings keep the request.
+        guard.onForeground(systemUi, own, transient = true)
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+        guard.onForeground(keyboard, own, transient = true)
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+        guard.onForeground(settings, own)
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+
+        // Leaving through a real window (Recents hosted by System UI, Home, another app) still ends it.
+        guard.onForeground(systemUi, own, transient = false)
+        assertNull(guard.requestedPermission)
+
+        guard.startPermissionRequest(PermissionId.OVERLAY)
+        guard.onForeground(settings, own)
+        guard.onForeground(systemUi, own, transient = true)
+        guard.onForeground("com.google.android.apps.nexuslauncher", own)
+        assertNull(guard.requestedPermission)
+
+        // Returning to Saidatela after entering the flow ends it even after a transient window.
+        guard.startPermissionRequest(PermissionId.NOTIFICATIONS)
+        guard.onForeground(settings, own)
+        guard.onForeground(systemUi, own, transient = true)
+        guard.onForeground(own, own)
+        assertNull(guard.requestedPermission)
+    }
+}

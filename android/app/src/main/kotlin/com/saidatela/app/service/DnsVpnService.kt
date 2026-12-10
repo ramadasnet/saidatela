@@ -123,7 +123,7 @@ class DnsVpnService : VpnService() {
         }
         val descriptor = try {
             Builder()
-                .setSession("Saidatela DNS")
+                .setSession(SESSION_NAME)
                 .setMtu(MTU)
                 .addAddress(BuildConfig.DNS_TUN_ADDRESS, 32)
                 .addDnsServer(BuildConfig.DNS_FAKE_SERVER)
@@ -203,6 +203,7 @@ class DnsVpnService : VpnService() {
     }
 
     companion object {
+        internal const val SESSION_NAME = "Saidatela DNS"
         private const val TAG = "DnsVpnService"
         private const val MTU = 1500
         private const val WORKERS = 4

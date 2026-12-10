@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 import com.saidatela.app.AppGraph
 import com.saidatela.app.data.model.DeviceEvent
 import com.saidatela.app.domain.Decision
+import com.saidatela.app.domain.PolicyInput
+import com.saidatela.app.system.PermissionId
 
 /**
  * Observes window changes to learn the foreground package in real time, asks the EnforcementController for a
@@ -23,6 +25,8 @@ class AppAccessibilityService : AccessibilityService() {
     private val graph = AppGraph
     private var lastGuardCheckAt = 0L
     private var lastWindowScanAt = 0L
+    private var settingsWindowId = -1
+    private var settingsActivity = ""
     private val handler = Handler(Looper.getMainLooper())
     private val trailingWindowScan = Runnable { refreshVisibleWindows(force = true) }
 
@@ -42,17 +46,17 @@ class AppAccessibilityService : AccessibilityService() {
 
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                if (packageName == this.packageName) return
-                graph.foreground.update(packageName)
+                graph.foreground.update(packageName, ForegroundTracker.isTransientWindow(windowType(event.windowId), packageName))
                 if (!graph.foreground.screenOn) return
                 val decision = graph.enforcement.onForeground(packageName)
+                if (packageName == this.packageName) return
                 if (decision is Decision.Allow && graph.settingsGuard.isGuardedPackage(packageName)) {
-                    guardSettings(packageName, event.className, force = true)
+                    guardSettings(packageName, event, force = true)
                 }
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
                 if (graph.settingsGuard.isGuardedPackage(packageName) && graph.foreground.current.value == packageName) {
-                    guardSettings(packageName, event.className, force = false)
+                    guardSettings(packageName, event, force = false)
                 }
             }
         }
@@ -109,6 +113,13 @@ class AppAccessibilityService : AccessibilityService() {
         if (packages != null) graph.foreground.updateVisible(packages)
     }
 
+    /** Type of the window with `windowId` (AccessibilityWindowInfo.TYPE_*), null when it is not in the window list. */
+    private fun windowType(windowId: Int): Int? = try {
+        windows?.firstOrNull { it.id == windowId }?.type
+    } catch (error: Exception) {
+        null
+    }
+
     /**
      * Asks the picture-in-picture window of a blocked package to dismiss itself: PiP floats above every activity, so
      * the Home action and the blocked screen alone cannot stop its video. Best effort, the app must honor the action.
@@ -128,8 +139,14 @@ class AppAccessibilityService : AccessibilityService() {
     }
 
     /** Bounces protected Settings screens (device admin, app info, accessibility toggle) while protection is active. */
-    private fun guardSettings(packageName: String, className: CharSequence?, force: Boolean) {
-        if (!graph.enforcement.shouldGuardSettings(packageName)) return
+    private fun guardSettings(packageName: String, event: AccessibilityEvent, force: Boolean) {
+        if (!graph.enforcement.shouldGuardSettings()) return
+        if (settingsWindowId != event.windowId) {
+            settingsWindowId = event.windowId
+            settingsActivity = ""
+        }
+        val className = event.className?.toString().orEmpty()
+        if (force && (className.startsWith("$packageName.") || PolicyInput.DEFAULT_SETTINGS_PACKAGES.any { className.startsWith("$it.") })) settingsActivity = className
         val now = System.currentTimeMillis()
         if (!force && now - lastGuardCheckAt < GUARD_THROTTLE_MILLIS) return
         lastGuardCheckAt = now
@@ -140,8 +157,18 @@ class AppAccessibilityService : AccessibilityService() {
             null
         }
         try {
-            if (graph.settingsGuard.isProtectedScreen(className, root)) {
+            val permission = graph.settingsGuard.requestedPermission
+            if (graph.settingsGuard.isProtectedScreen(
+                    packageName,
+                    settingsActivity.ifEmpty { className },
+                    root,
+                    onboarding = graph.enforcement.isOnboarding,
+                    settingsBlocked = permission != null && graph.enforcement.evaluate(packageName, allowPermissionFlow = false) is Decision.Block,
+                    adminActive = permission == PermissionId.DEVICE_ADMIN && graph.permissions.isDeviceAdminActive(),
+                    ownVpnRunning = DnsVpnService.isRunning
+                )) {
                 Log.i(TAG, "Protected screen detected in $packageName, bouncing to home")
+                graph.settingsGuard.finishPermissionRequest()
                 performGlobalAction(GLOBAL_ACTION_BACK)
                 graph.enforcement.blockProtectedScreen(packageName)
             }

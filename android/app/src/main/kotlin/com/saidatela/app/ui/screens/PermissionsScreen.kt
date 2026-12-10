@@ -1,6 +1,9 @@
 package com.saidatela.app.ui.screens
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,23 +102,49 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
         }
     }
 
-    // Back from Settings (or a permission dialog): end the grace so Settings is guarded and blocked again. The next
-    // Grant tap opens a new one.
     LifecycleResumeEffect(Unit) {
-        AppGraph.settingsGuard.revokeGrace()
+        AppGraph.settingsGuard.finishPermissionRequest()
         refresh()
         onPauseOrDispose { }
     }
 
-    val runtimeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
-    val activityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
+    DisposableEffect(Unit) {
+        onDispose {
+            if (context.findActivity()?.isChangingConfigurations != true) {
+                AppGraph.settingsGuard.finishPermissionRequest()
+            }
+        }
+    }
 
-    /**
-     * Opens the right flow for a permission. The grace granted first lets Settings, the permission dialogs and the VPN
-     * consent through the enforcement and the settings guard until the user comes back.
-     */
+    fun onPermissionResult() {
+        AppGraph.settingsGuard.finishPermissionRequest()
+        refresh()
+    }
+
+    val runtimeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onPermissionResult() }
+    // Large-screen two-pane and OEM singleTask Settings activities trampoline with FLAG_ACTIVITY_NEW_TASK and
+    // immediately deliver RESULT_CANCELED while the user is still in Settings. Only clear immediately on a real
+    // result; otherwise LifecycleResumeEffect and foreground tracking terminate the request when leaving Settings.
+    val activityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != Activity.RESULT_CANCELED) {
+            AppGraph.settingsGuard.finishPermissionRequest()
+        }
+        refresh()
+    }
+
+    fun launchPermission(id: PermissionId, intent: Intent) {
+        AppGraph.settingsGuard.startPermissionRequest(id)
+        try {
+            activityLauncher.launch(intent)
+        } catch (error: ActivityNotFoundException) {
+            onPermissionResult()
+        } catch (error: SecurityException) {
+            onPermissionResult()
+        }
+    }
+
+    /** Opens the system flow for this permission until the user returns to Saidatela or leaves that flow. */
     fun request(item: PermissionStatus) {
-        AppGraph.settingsGuard.grantGrace()
         // Android silently ignores a background location request while foreground location is not granted.
         val runtimePermissions = if (item.id == PermissionId.BACKGROUND_LOCATION && !checker.hasFineLocation()) {
             items.first { it.id == PermissionId.LOCATION }.runtimePermissions
@@ -122,17 +152,29 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
             item.runtimePermissions
         }
         when (item.kind) {
-            PermissionKind.RUNTIME -> if (runtimePermissions.isNotEmpty()) runtimeLauncher.launch(runtimePermissions.toTypedArray()) else openSettings(context, checker.settingsIntent(item.id))
+            PermissionKind.RUNTIME -> {
+                if (item.id == PermissionId.BACKGROUND_LOCATION && checker.hasFineLocation()) {
+                    AppGraph.settingsGuard.startPermissionRequest(item.id)
+                }
+                try {
+                    runtimeLauncher.launch(runtimePermissions.toTypedArray())
+                } catch (error: ActivityNotFoundException) {
+                    onPermissionResult()
+                } catch (error: SecurityException) {
+                    onPermissionResult()
+                }
+            }
             PermissionKind.VPN_CONSENT -> {
                 val consent = checker.vpnConsentIntent()
-                if (consent != null) activityLauncher.launch(consent) else refresh()
+                if (consent != null) launchPermission(item.id, consent) else refresh()
             }
-            PermissionKind.SETTINGS -> openSettings(context, checker.settingsIntent(item.id))
+            PermissionKind.SETTINGS -> launchPermission(item.id, checker.settingsIntent(item.id))
         }
     }
 
     fun finish() {
         showOptionalDialog = false
+        AppGraph.settingsGuard.finishPermissionRequest()
         AppGraph.scope.launch { AppGraph.sync.heartbeat("permissions-done", force = true) }
         onDone()
     }
@@ -219,11 +261,8 @@ private fun PermissionCard(item: PermissionStatus, onRequest: () -> Unit) {
     }
 }
 
-/** Starts a settings intent, ignoring devices that lack the screen. */
-private fun openSettings(context: Context, intent: Intent) {
-    try {
-        context.startActivity(intent)
-    } catch (error: Exception) {
-        // Some OEM builds do not expose the screen: nothing else we can do here.
-    }
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

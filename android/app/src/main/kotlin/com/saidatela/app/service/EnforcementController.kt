@@ -19,6 +19,7 @@ import com.saidatela.app.domain.TimeRules
 import com.saidatela.app.system.AppInventory
 import com.saidatela.app.system.ChildNotifications
 import com.saidatela.app.system.PermissionChecker
+import com.saidatela.app.system.PermissionId
 import com.saidatela.app.ui.BlockedActivity
 
 /** A block currently being enforced. */
@@ -97,7 +98,7 @@ class AndroidEnforcementHost(
 /**
  * Glue between the pure PolicyEngine and Android: gathers the inputs (state, usage, permissions, launcher), decides
  * for the foreground package, asks the accessibility service to go home and shows the BlockedActivity.
- * `inPermissionGrace` is true while the permissions screen sent the user to grant a permission (SettingsGuard grace).
+ * A permission request can reach its system package even when a policy blocks that package.
  */
 class EnforcementController(
     private val host: EnforcementHost,
@@ -105,7 +106,9 @@ class EnforcementController(
     private val stateStore: StateStore,
     private val usage: UsageSession,
     private val locationFix: () -> LocationFix? = { null },
-    private val inPermissionGrace: () -> Boolean = { false }
+    private val requestedPermission: () -> PermissionId? = { null },
+    private val onForegroundPackage: (String) -> Unit = {},
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
     private val mutableActiveBlock = MutableStateFlow<ActiveBlock?>(null)
 
@@ -138,11 +141,11 @@ class EnforcementController(
     }
 
     /** Evaluates a package with the current state. Without state nothing is enforced. */
-    fun evaluate(packageName: String): Decision {
+    fun evaluate(packageName: String, allowPermissionFlow: Boolean = true): Decision {
         val state = stateStore.current ?: return Decision.Allow(countsUsage = false)
         // The permission flow opened from the permissions screen must work whatever the rules say (Settings blocked,
         // time up, outside the window, schedules...), or a newly required permission could never be granted.
-        if (isOnboardingPermissionPackage(packageName) || (packageName in PERMISSION_FLOW_PACKAGES && inPermissionGrace())) {
+        if (allowPermissionFlow && isPermissionFlowPackage(packageName)) {
             return Decision.Allow(countsUsage = false)
         }
 
@@ -173,11 +176,15 @@ class EnforcementController(
      * `fromAccessibility` distinguishes the real time source from the UsageStats fallback.
      */
     fun onForeground(packageName: String): Decision {
+        onForegroundPackage(packageName)
+        val active = mutableActiveBlock.value
+        if (active != null && active.reason == BlockReason.PROTECTED_SCREEN && active.packageName == packageName && shouldGuardSettings() && clock() - active.at < PROTECTED_SCREEN_SETTLE_MILLIS) {
+            return Decision.Block(BlockReason.PROTECTED_SCREEN)
+        }
         val decision = evaluate(packageName)
         when (decision) {
             is Decision.Block -> block(packageName, decision.reason)
             is Decision.Allow -> {
-                val active = mutableActiveBlock.value
                 // Lift the block when the blocked package turns allowed again or when the child moved on to an
                 // allowed app, so usage counting continues. Exempt packages (the launcher we were sent to by the
                 // home action, our own block screen, system UI) never lift it.
@@ -201,6 +208,10 @@ class EnforcementController(
     /** Re-evaluates the active block after a state or time change and lifts it when no longer justified. */
     fun refreshActiveBlock() {
         val active = mutableActiveBlock.value ?: return
+        if (active.reason == BlockReason.PROTECTED_SCREEN) {
+            if (!shouldGuardSettings()) mutableActiveBlock.value = null
+            return
+        }
         val decision = evaluate(active.packageName)
         if (decision is Decision.Allow) {
             mutableActiveBlock.value = null
@@ -211,7 +222,7 @@ class EnforcementController(
 
     /** Shows a block for a package: go home when possible and bring up the blocked screen (debounced). */
     fun block(packageName: String, reason: BlockReason) {
-        val now = System.currentTimeMillis()
+        val now = clock()
         val previous = mutableActiveBlock.value
         mutableActiveBlock.value = ActiveBlock(packageName, reason, now)
 
@@ -233,13 +244,16 @@ class EnforcementController(
     }
 
     /** Whether the accessibility service should inspect a guarded package for tampering. */
-    fun shouldGuardSettings(packageName: String): Boolean {
+    fun shouldGuardSettings(): Boolean {
         val state = stateStore.current ?: return false
-        return state.protection.active && state.restricted && !isOnboardingPermissionPackage(packageName) && !inPermissionGrace()
+        return state.protection.active && state.restricted
     }
 
-    private fun isOnboardingPermissionPackage(packageName: String): Boolean =
-        stateStore.onboardingStep.value == StateStore.STEP_PERMISSIONS && packageName in PERMISSION_FLOW_PACKAGES
+    val isOnboarding: Boolean
+        get() = stateStore.onboardingStep.value == StateStore.STEP_PERMISSIONS
+
+    private fun isPermissionFlowPackage(packageName: String): Boolean =
+        SettingsGuard.isPermissionFlowPackage(requestedPermission(), packageName)
 
     /** Explicit block used by the settings guard. */
     fun blockProtectedScreen(packageName: String) {
@@ -257,7 +271,7 @@ class EnforcementController(
 
     /** Launcher packages, refreshed every few minutes (the default launcher can change). */
     private fun launchers(): Set<String> {
-        val now = System.currentTimeMillis()
+        val now = clock()
         if (launcherPackages.isEmpty() || now - launcherRefreshedAt > LAUNCHER_REFRESH_MILLIS) {
             launcherPackages = try {
                 host.launcherPackages()
@@ -286,9 +300,7 @@ class EnforcementController(
     companion object {
         private const val TAG = "Enforcement"
         private const val RELAUNCH_DEBOUNCE_MILLIS = 1_500L
+        private const val PROTECTED_SCREEN_SETTLE_MILLIS = RELAUNCH_DEBOUNCE_MILLIS
         private const val LAUNCHER_REFRESH_MILLIS = 5 * 60_000L
-
-        /** Packages a permission request may open (the permission controllers are exempt anyway). */
-        private val PERMISSION_FLOW_PACKAGES = PolicyInput.DEFAULT_SETTINGS_PACKAGES + PolicyInput.VPN_DIALOGS_PACKAGE
     }
 }
