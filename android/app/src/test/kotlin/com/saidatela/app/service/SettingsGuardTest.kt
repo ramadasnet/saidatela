@@ -67,6 +67,19 @@ class SettingsGuardTest {
     }
 
     @Test
+    fun `usage access allows Saidatela's direct detail and the stock German list fallback`() {
+        guard.startPermissionRequest(PermissionId.USAGE_ACCESS)
+        val detailClass = "com.android.settings.Settings\$AppUsageAccessSettingsActivity"
+        val germanSwitch = "Zugriff auf Nutzungsdaten gewähren"
+
+        assertFalse(guard.isProtectedScreen(settings, detailClass, listOf("Saidatela", "Unrecognized switch label"), settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen(settings, detailClass, listOf("Other app", "Unrecognized switch label"), settingsBlocked = true))
+        assertFalse(guard.isProtectedScreen(settings, "SubSettings", listOf("Saidatela", germanSwitch), settingsBlocked = true))
+        assertTrue(guard.isProtectedScreen(settings, "SubSettings", listOf("Other app", germanSwitch), settingsBlocked = true))
+        assertFalse(guard.isProtectedScreen(settings, "SubSettings", listOf("Saidatela"), windowTitle = "Apps mit Nutzungsdatenzugriff", settingsBlocked = true))
+    }
+
+    @Test
     fun `VPN consent does not authorize the active VPN controls`() {
         guard.startPermissionRequest(PermissionId.VPN)
         assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "ConfirmDialog", listOf("Connection request", "Cancel", "OK")))

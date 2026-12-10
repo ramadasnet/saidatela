@@ -137,7 +137,9 @@ class PermissionChecker(private val context: Context) {
     fun settingsIntent(id: PermissionId): Intent {
         val packageUri = Uri.parse("package:${context.packageName}")
         return when (id) {
-            PermissionId.USAGE_ACCESS -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            PermissionId.USAGE_ACCESS -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, packageUri)
+                .takeIf { it.resolveActivity(context.packageManager) != null }
+                ?: Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
             PermissionId.ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             PermissionId.OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
             PermissionId.DEVICE_ADMIN -> Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)

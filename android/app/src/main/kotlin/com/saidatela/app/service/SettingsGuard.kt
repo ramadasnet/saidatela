@@ -120,7 +120,7 @@ class SettingsGuard(
                     labels.any { it == serviceLabel || it == "use $serviceLabel" || it == "usar $serviceLabel" || it == "$serviceLabel verwenden" }
             }
             PermissionId.USAGE_ACCESS -> {
-                if (labels.any { it in USAGE_SWITCH_LABELS }) mentionsApp
+                if (cls.endsWith("appusageaccesssettingsactivity") || labels.any { it in USAGE_SWITCH_LABELS }) mentionsApp
                 else cls.contains("usageaccess") || labels.any { it in USAGE_TITLES }
             }
             PermissionId.OVERLAY -> {
@@ -195,8 +195,8 @@ class SettingsGuard(
         private val APP_REMOVAL_ACTIONS = setOf("force stop", "uninstall", "clear storage", "clear data", "stopp erzwingen", "deinstallieren", "speicherinhalt löschen", "forçar parada", "desinstalar", "limpar dados")
         private val ACCESSIBILITY_STOP_ACTIONS = setOf("stop", "turn off", "disable", "beenden", "stopp", "stoppen", "ausschalten", "deaktivieren", "parar", "desativar")
         private val ACCESSIBILITY_TITLES = setOf("accessibility", "barrierefreiheit", "acessibilidade")
-        private val USAGE_TITLES = setOf("usage access", "nutzungszugriff", "acesso ao uso")
-        private val USAGE_SWITCH_LABELS = setOf("permit usage access", "nutzungszugriff erlauben", "permitir acesso ao uso")
+        private val USAGE_TITLES = setOf("usage access", "nutzungszugriff", "apps mit nutzungsdatenzugriff", "acesso ao uso")
+        private val USAGE_SWITCH_LABELS = setOf("permit usage access", "nutzungszugriff erlauben", "zugriff auf nutzungsdaten gewähren", "permitir acesso ao uso")
         private val OVERLAY_TITLES = setOf("display over other apps", "appear on top", "über anderen apps einblenden", "sobrepor a outros apps")
         private val OVERLAY_SWITCH_LABELS = setOf("allow display over other apps", "einblenden über anderen apps erlauben", "permitir sobreposição a outros apps")
         private val NOTIFICATION_TITLES = setOf("notifications", "app notifications", "benachrichtigungen", "app-benachrichtigungen", "notificações", "notificações do app")
