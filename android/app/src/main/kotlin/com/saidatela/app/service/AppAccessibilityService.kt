@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import com.saidatela.app.AppGraph
 import com.saidatela.app.data.model.DeviceEvent
 import com.saidatela.app.domain.Decision
+import com.saidatela.app.domain.PolicyInput
 import com.saidatela.app.system.PermissionId
 
 /**
@@ -138,7 +139,7 @@ class AppAccessibilityService : AccessibilityService() {
             settingsActivity = ""
         }
         val className = event.className?.toString().orEmpty()
-        if (force && (className.startsWith("$packageName.") || className.startsWith("com.android.settings."))) settingsActivity = className
+        if (force && (className.startsWith("$packageName.") || PolicyInput.DEFAULT_SETTINGS_PACKAGES.any { className.startsWith("$it.") })) settingsActivity = className
         val now = System.currentTimeMillis()
         if (!force && now - lastGuardCheckAt < GUARD_THROTTLE_MILLIS) return
         lastGuardCheckAt = now
