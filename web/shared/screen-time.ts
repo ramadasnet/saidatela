@@ -84,9 +84,9 @@ export function nextPlannedScheduleStart(config: ChildConfig, now: Date, timezon
     for (let offset = 0; offset <= 7; offset++) {
         scanDate(addDays(today, offset))
     }
-    // If an active or upcoming holiday extends past the 7-day horizon, also scan the week after it ends
-    // so unrestricted holidays still find the weekly windows that resume afterwards.
-    if (!earliest && config.holiday?.enabled && config.holiday.endDate && config.holiday.endDate >= addDays(today, 7)) {
+    // If an active or upcoming holiday masked the days in the 7-day horizon, also scan the week after
+    // it ends so unrestricted holidays still find sparse or resuming weekly windows afterwards.
+    if (!earliest && config.holiday?.enabled && config.holiday.endDate && config.holiday.endDate >= today) {
         const resumeDate = addDays(config.holiday.endDate, 1)
         for (let offset = 0; offset < 7; offset++) {
             scanDate(addDays(resumeDate, offset))

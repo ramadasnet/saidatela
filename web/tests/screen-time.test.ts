@@ -194,4 +194,12 @@ describe("nextPlannedScheduleStart", () => {
         // More than a week left in an unrestricted holiday; regular windows resume on 2026-09-01 at 00:00Z.
         expect(nextPlannedScheduleStart(cfg, new Date("2026-08-05T15:00:00Z"), "UTC")?.toISOString()).toBe("2026-09-01T00:00:00.000Z")
     })
+
+    test("finds sparse weekly windows masked by a short unrestricted holiday", () => {
+        const cfg = defaultChildConfig(60, {start: "08:00", end: "21:00"})
+        cfg.windows = {mon: null, tue: null, wed: null, thu: null, fri: null, sat: {start: "08:00", end: "21:00"}, sun: null}
+        // 2026-09-18 is Friday; a weekend unrestricted holiday masks Saturday 2026-09-19 and ends before today + 7.
+        cfg.holiday = {enabled: true, startDate: "2026-09-19", endDate: "2026-09-20", dailyLimitMinutes: null, window: null}
+        expect(nextPlannedScheduleStart(cfg, new Date("2026-09-18T15:00:00Z"), "UTC")?.toISOString()).toBe("2026-09-26T00:00:00.000Z")
+    })
 })
