@@ -1,12 +1,15 @@
 package com.saidatela.app.service
 
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import com.saidatela.app.system.PermissionId
 import org.junit.Test
 
 class SettingsGuardTest {
     private val guard = SettingsGuard("Saidatela", "Saidatela protection")
+    private val own = "com.saidatela.app"
     private val settings = "com.android.settings"
 
     @Test
@@ -66,7 +69,53 @@ class SettingsGuardTest {
     @Test
     fun `VPN consent does not authorize the active VPN controls`() {
         guard.startPermissionRequest(PermissionId.VPN)
-        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "ConfirmDialog", listOf("Connection request")))
+        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "ConfirmDialog", listOf("Connection request", "Cancel", "OK")))
+        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", listOf("Connection request", "Cancel", "OK")))
         assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "ManageDialog", listOf("Disconnect")))
+    }
+
+    @Test
+    fun `VPN ManageDialog is guarded after onboarding including AlertDialog windows`() {
+        assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "com.android.vpndialogs.ManageDialog", emptyList()))
+        assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", listOf("Saidatela", "Duration", "Disconnect", "OK")))
+        assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", listOf("Saidatela", "Trennen", "OK")))
+        assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", listOf("Saidatela", "Verbindung trennen", "OK")))
+        assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", listOf("Saidatela", "Desconectar", "OK")))
+        assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", listOf("Saidatela", "Desligar", "OK")))
+        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "com.android.vpndialogs.ConfirmDialog", listOf("Connection request", "Cancel", "OK")))
+    }
+
+    @Test
+    fun `permission request clears when foreground leaves the flow or returns to Saidatela`() {
+        guard.startPermissionRequest(PermissionId.USAGE_ACCESS)
+        // Before Settings opens, staying in Saidatela keeps the request alive.
+        guard.onForeground(own, own)
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+
+        // Entering Settings marks the flow as started.
+        guard.onForeground(settings, own)
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+
+        // Returning to Saidatela after entering Settings clears the request.
+        guard.onForeground(own, own)
+        assertNull(guard.requestedPermission)
+
+        // Leaving Settings via Home or Recents clears the request immediately.
+        guard.startPermissionRequest(PermissionId.ACCESSIBILITY)
+        guard.onForeground(settings, own)
+        guard.onForeground("com.google.android.apps.nexuslauncher", own)
+        assertNull(guard.requestedPermission)
+
+        guard.startPermissionRequest(PermissionId.VPN)
+        guard.onForeground("com.android.vpndialogs", own)
+        assertEquals(PermissionId.VPN, guard.requestedPermission)
+        guard.onForeground(settings, own)
+        assertNull(guard.requestedPermission)
+
+        guard.startPermissionRequest(PermissionId.BACKGROUND_LOCATION)
+        guard.onForeground("com.google.android.permissioncontroller", own)
+        assertEquals(PermissionId.BACKGROUND_LOCATION, guard.requestedPermission)
+        guard.onForeground(own, own)
+        assertNull(guard.requestedPermission)
     }
 }

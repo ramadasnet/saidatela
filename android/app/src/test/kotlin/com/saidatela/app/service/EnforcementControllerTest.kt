@@ -51,7 +51,7 @@ class EnforcementControllerTest {
     private val usage = UsageSession(UsageStore(dataStore), stateStore)
     private val host = FakeHost()
     private var requestedPermission: PermissionId? = null
-    private val controller = EnforcementController(host, PolicyEngine(), stateStore, usage) { requestedPermission }
+    private val controller = EnforcementController(host, PolicyEngine(), stateStore, usage, requestedPermission = { requestedPermission })
 
     /** Protection active, 2 h left, TikTok blocked, a full day window so the wall clock never breaks the test. */
     private fun state(protectionActive: Boolean = true, settingsBlocked: Boolean = false): DeviceState = DeviceState(
@@ -192,6 +192,105 @@ class EnforcementControllerTest {
 
         assertEquals(Decision.Block(BlockReason.APP_BLOCKED), decision)
         assertNotNull(controller.activeBlock.value)
+    }
+
+    @Test
+    fun `protected-screen block survives transitional Back events and state refreshes`() = runBlocking<Unit> {
+        var now = 10_000L
+        val guard = SettingsGuard("Saidatela", "Saidatela protection")
+        val enforcement = EnforcementController(
+            host,
+            PolicyEngine(),
+            stateStore,
+            usage,
+            requestedPermission = { guard.requestedPermission },
+            onForegroundPackage = { pkg -> guard.onForeground(pkg, OWN) },
+            clock = { now }
+        )
+        publish(state(settingsBlocked = false))
+
+        guard.startPermissionRequest(PermissionId.ACCESSIBILITY)
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(SETTINGS))
+
+        // Protected screen detected: request is cleared before bouncing back/home.
+        guard.finishPermissionRequest()
+        enforcement.blockProtectedScreen(SETTINGS)
+        assertNull(guard.requestedPermission)
+        assertEquals(BlockReason.PROTECTED_SCREEN, enforcement.activeBlock.value?.reason)
+        assertEquals(listOf(BlockReason.PROTECTED_SCREEN), host.shownBlocks)
+
+        // Transitional GLOBAL_ACTION_BACK window event for Settings must not clear the block before BlockedActivity opens.
+        now += 100L
+        assertEquals(Decision.Block(BlockReason.PROTECTED_SCREEN), enforcement.onForeground(SETTINGS))
+        assertEquals(BlockReason.PROTECTED_SCREEN, enforcement.activeBlock.value?.reason)
+        assertEquals(listOf(BlockReason.PROTECTED_SCREEN), host.shownBlocks)
+
+        // Home and BlockedActivity keep the block up, and state refreshes keep it while protection stays active.
+        now += 150L
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(LAUNCHER))
+        now += 200L
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(OWN))
+        enforcement.refreshActiveBlock()
+        assertEquals(BlockReason.PROTECTED_SCREEN, enforcement.activeBlock.value?.reason)
+
+        // Switching to another allowed app lifts the block.
+        assertEquals(Decision.Allow(countsUsage = true), enforcement.onForeground("com.example.notes"))
+        assertNull(enforcement.activeBlock.value)
+
+        // When settingsBlocked = true, transitional Back does not overwrite PROTECTED_SCREEN with SETTINGS_BLOCKED.
+        host.shownBlocks.clear()
+        publish(state(settingsBlocked = true))
+        now += 2_000L
+        enforcement.blockProtectedScreen(SETTINGS)
+        now += 100L
+        assertEquals(Decision.Block(BlockReason.PROTECTED_SCREEN), enforcement.onForeground(SETTINGS))
+        assertEquals(BlockReason.PROTECTED_SCREEN, enforcement.activeBlock.value?.reason)
+        assertEquals(listOf(BlockReason.PROTECTED_SCREEN), host.shownBlocks)
+
+        // After the settle window, reopening Settings is blocked normally as SETTINGS_BLOCKED.
+        now += 2_000L
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), enforcement.onForeground(SETTINGS))
+        assertEquals(BlockReason.SETTINGS_BLOCKED, enforcement.activeBlock.value?.reason)
+
+        // Pausing protection clears a PROTECTED_SCREEN block on refresh.
+        now += 2_000L
+        enforcement.blockProtectedScreen(SETTINGS)
+        publish(state(protectionActive = false, settingsBlocked = false))
+        enforcement.refreshActiveBlock()
+        assertNull(enforcement.activeBlock.value)
+    }
+
+    @Test
+    fun `leaving Settings via Home or returning to Saidatela ends the permission request`() = runBlocking<Unit> {
+        val guard = SettingsGuard("Saidatela", "Saidatela protection")
+        val enforcement = EnforcementController(
+            host,
+            PolicyEngine(),
+            stateStore,
+            usage,
+            requestedPermission = { guard.requestedPermission },
+            onForegroundPackage = { pkg -> guard.onForeground(pkg, OWN) }
+        )
+        publish(state(settingsBlocked = true))
+
+        // Launch Settings permission request (even if StartActivityForResult returns RESULT_CANCELED early on a trampoline).
+        guard.startPermissionRequest(PermissionId.USAGE_ACCESS)
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(OWN))
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(SETTINGS))
+        assertEquals(PermissionId.USAGE_ACCESS, guard.requestedPermission)
+
+        // Leaving Settings via Home clears the request so Settings is blocked again.
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(LAUNCHER))
+        assertNull(guard.requestedPermission)
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), enforcement.onForeground(SETTINGS))
+
+        // Returning directly to Saidatela after entering Settings also clears the request.
+        guard.startPermissionRequest(PermissionId.OVERLAY)
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(SETTINGS))
+        assertEquals(Decision.Allow(countsUsage = false), enforcement.onForeground(OWN))
+        assertNull(guard.requestedPermission)
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), enforcement.onForeground(SETTINGS))
     }
 
     companion object {

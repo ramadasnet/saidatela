@@ -47,9 +47,9 @@ class AppAccessibilityService : AccessibilityService() {
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 graph.foreground.update(packageName)
-                if (packageName == this.packageName) return
                 if (!graph.foreground.screenOn) return
                 val decision = graph.enforcement.onForeground(packageName)
+                if (packageName == this.packageName) return
                 if (decision is Decision.Allow && graph.settingsGuard.isGuardedPackage(packageName)) {
                     guardSettings(packageName, event, force = true)
                 }
@@ -160,6 +160,7 @@ class AppAccessibilityService : AccessibilityService() {
                     adminActive = permission == PermissionId.DEVICE_ADMIN && graph.permissions.isDeviceAdminActive()
                 )) {
                 Log.i(TAG, "Protected screen detected in $packageName, bouncing to home")
+                graph.settingsGuard.finishPermissionRequest()
                 performGlobalAction(GLOBAL_ACTION_BACK)
                 graph.enforcement.blockProtectedScreen(packageName)
             }

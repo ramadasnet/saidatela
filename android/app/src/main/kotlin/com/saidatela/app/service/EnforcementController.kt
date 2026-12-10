@@ -106,7 +106,9 @@ class EnforcementController(
     private val stateStore: StateStore,
     private val usage: UsageSession,
     private val locationFix: () -> LocationFix? = { null },
-    private val requestedPermission: () -> PermissionId? = { null }
+    private val requestedPermission: () -> PermissionId? = { null },
+    private val onForegroundPackage: (String) -> Unit = {},
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
     private val mutableActiveBlock = MutableStateFlow<ActiveBlock?>(null)
 
@@ -174,11 +176,15 @@ class EnforcementController(
      * `fromAccessibility` distinguishes the real time source from the UsageStats fallback.
      */
     fun onForeground(packageName: String): Decision {
+        onForegroundPackage(packageName)
+        val active = mutableActiveBlock.value
+        if (active != null && active.reason == BlockReason.PROTECTED_SCREEN && active.packageName == packageName && shouldGuardSettings() && clock() - active.at < PROTECTED_SCREEN_SETTLE_MILLIS) {
+            return Decision.Block(BlockReason.PROTECTED_SCREEN)
+        }
         val decision = evaluate(packageName)
         when (decision) {
             is Decision.Block -> block(packageName, decision.reason)
             is Decision.Allow -> {
-                val active = mutableActiveBlock.value
                 // Lift the block when the blocked package turns allowed again or when the child moved on to an
                 // allowed app, so usage counting continues. Exempt packages (the launcher we were sent to by the
                 // home action, our own block screen, system UI) never lift it.
@@ -201,6 +207,10 @@ class EnforcementController(
     /** Re-evaluates the active block after a state or time change and lifts it when no longer justified. */
     fun refreshActiveBlock() {
         val active = mutableActiveBlock.value ?: return
+        if (active.reason == BlockReason.PROTECTED_SCREEN) {
+            if (!shouldGuardSettings()) mutableActiveBlock.value = null
+            return
+        }
         val decision = evaluate(active.packageName)
         if (decision is Decision.Allow) {
             mutableActiveBlock.value = null
@@ -211,7 +221,7 @@ class EnforcementController(
 
     /** Shows a block for a package: go home when possible and bring up the blocked screen (debounced). */
     fun block(packageName: String, reason: BlockReason) {
-        val now = System.currentTimeMillis()
+        val now = clock()
         val previous = mutableActiveBlock.value
         mutableActiveBlock.value = ActiveBlock(packageName, reason, now)
 
@@ -241,11 +251,8 @@ class EnforcementController(
     val isOnboarding: Boolean
         get() = stateStore.onboardingStep.value == StateStore.STEP_PERMISSIONS
 
-    private fun isPermissionFlowPackage(packageName: String): Boolean = when (requestedPermission()) {
-        null -> false
-        PermissionId.VPN -> packageName == PolicyInput.VPN_DIALOGS_PACKAGE
-        else -> packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES
-    }
+    private fun isPermissionFlowPackage(packageName: String): Boolean =
+        SettingsGuard.isPermissionFlowPackage(requestedPermission(), packageName)
 
     /** Explicit block used by the settings guard. */
     fun blockProtectedScreen(packageName: String) {
@@ -263,7 +270,7 @@ class EnforcementController(
 
     /** Launcher packages, refreshed every few minutes (the default launcher can change). */
     private fun launchers(): Set<String> {
-        val now = System.currentTimeMillis()
+        val now = clock()
         if (launcherPackages.isEmpty() || now - launcherRefreshedAt > LAUNCHER_REFRESH_MILLIS) {
             launcherPackages = try {
                 host.launcherPackages()
@@ -292,6 +299,7 @@ class EnforcementController(
     companion object {
         private const val TAG = "Enforcement"
         private const val RELAUNCH_DEBOUNCE_MILLIS = 1_500L
+        private const val PROTECTED_SCREEN_SETTLE_MILLIS = RELAUNCH_DEBOUNCE_MILLIS
         private const val LAUNCHER_REFRESH_MILLIS = 5 * 60_000L
     }
 }

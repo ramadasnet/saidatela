@@ -1,6 +1,9 @@
 package com.saidatela.app.ui.screens
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,8 +103,17 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     }
 
     LifecycleResumeEffect(Unit) {
+        AppGraph.settingsGuard.finishPermissionRequest()
         refresh()
         onPauseOrDispose { }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            if (context.findActivity()?.isChangingConfigurations != true) {
+                AppGraph.settingsGuard.finishPermissionRequest()
+            }
+        }
     }
 
     fun onPermissionResult() {
@@ -109,7 +122,15 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     }
 
     val runtimeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onPermissionResult() }
-    val activityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onPermissionResult() }
+    // Large-screen two-pane and OEM singleTask Settings activities trampoline with FLAG_ACTIVITY_NEW_TASK and
+    // immediately deliver RESULT_CANCELED while the user is still in Settings. Only clear immediately on a real
+    // result; otherwise LifecycleResumeEffect and foreground tracking terminate the request when leaving Settings.
+    val activityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != Activity.RESULT_CANCELED) {
+            AppGraph.settingsGuard.finishPermissionRequest()
+        }
+        refresh()
+    }
 
     fun launchPermission(id: PermissionId, intent: Intent) {
         AppGraph.settingsGuard.startPermissionRequest(id)
@@ -122,7 +143,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
         }
     }
 
-    /** Opens the system flow for this permission, keeping it available until Android returns its result. */
+    /** Opens the system flow for this permission until the user returns to Saidatela or leaves that flow. */
     fun request(item: PermissionStatus) {
         // Android silently ignores a background location request while foreground location is not granted.
         val runtimePermissions = if (item.id == PermissionId.BACKGROUND_LOCATION && !checker.hasFineLocation()) {
@@ -135,7 +156,13 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                 if (item.id == PermissionId.BACKGROUND_LOCATION && checker.hasFineLocation()) {
                     AppGraph.settingsGuard.startPermissionRequest(item.id)
                 }
-                runtimeLauncher.launch(runtimePermissions.toTypedArray())
+                try {
+                    runtimeLauncher.launch(runtimePermissions.toTypedArray())
+                } catch (error: ActivityNotFoundException) {
+                    onPermissionResult()
+                } catch (error: SecurityException) {
+                    onPermissionResult()
+                }
             }
             PermissionKind.VPN_CONSENT -> {
                 val consent = checker.vpnConsentIntent()
@@ -147,6 +174,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
 
     fun finish() {
         showOptionalDialog = false
+        AppGraph.settingsGuard.finishPermissionRequest()
         AppGraph.scope.launch { AppGraph.sync.heartbeat("permissions-done", force = true) }
         onDone()
     }
@@ -231,4 +259,10 @@ private fun PermissionCard(item: PermissionStatus, onRequest: () -> Unit) {
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

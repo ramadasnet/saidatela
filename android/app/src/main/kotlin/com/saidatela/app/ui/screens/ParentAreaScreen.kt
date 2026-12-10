@@ -36,7 +36,16 @@ fun ParentAreaScreen(onClose: () -> Unit) {
     var syncing by rememberSaveable { mutableStateOf(false) }
 
     if (showPermissions) {
-        PermissionsScreen(onDone = { showPermissions = false }, onBack = { showPermissions = false })
+        PermissionsScreen(
+            onDone = {
+                AppGraph.settingsGuard.finishPermissionRequest()
+                showPermissions = false
+            },
+            onBack = {
+                AppGraph.settingsGuard.finishPermissionRequest()
+                showPermissions = false
+            }
+        )
         return
     }
 

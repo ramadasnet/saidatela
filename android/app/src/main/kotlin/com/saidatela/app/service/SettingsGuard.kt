@@ -29,16 +29,39 @@ class SettingsGuard(
         )
     }
 
-    @Volatile
-    var requestedPermission: PermissionId? = null
-        private set
+    private data class PermissionRequest(val id: PermissionId, val entered: Boolean = false)
 
+    @Volatile
+    private var permissionRequest: PermissionRequest? = null
+
+    val requestedPermission: PermissionId?
+        get() = permissionRequest?.id
+
+    @Synchronized
     fun startPermissionRequest(id: PermissionId) {
-        requestedPermission = id
+        permissionRequest = PermissionRequest(id, entered = false)
     }
 
+    @Synchronized
     fun finishPermissionRequest() {
-        requestedPermission = null
+        permissionRequest = null
+    }
+
+    /**
+     * Tracks foreground transitions while a permission request is active:
+     * - Entering the permission-flow package marks the flow as started.
+     * - Returning to `ownPackage` after entering the flow ends the request.
+     * - Switching to any other package (Home, Recents, another app) ends the request immediately.
+     */
+    @Synchronized
+    fun onForeground(packageName: String, ownPackage: String) {
+        val current = permissionRequest ?: return
+        if (isPermissionFlowPackage(current.id, packageName)) {
+            if (!current.entered) permissionRequest = current.copy(entered = true)
+            return
+        }
+        if (packageName == ownPackage && !current.entered) return
+        permissionRequest = null
     }
 
     /** True for packages whose screens are inspected. */
@@ -77,7 +100,7 @@ class SettingsGuard(
         val settings = packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES
         val permission = requestedPermission.takeIf { settings }
         if (packageName == PolicyInput.VPN_DIALOGS_PACKAGE) {
-            return (onboarding || requestedPermission == PermissionId.VPN) && cls.endsWith("managedialog")
+            return cls.endsWith("managedialog") || labels.any { it in VPN_DISCONNECT_ACTIONS }
         }
 
         if (settings && (onboarding || permission != null)) {
@@ -143,8 +166,25 @@ class SettingsGuard(
         private const val MAX_DEPTH = 24
         private const val MAX_NODES = 300
 
+        private val PERMISSION_CONTROLLER_PACKAGES = setOf(
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller"
+        )
         private val GUARDED_EXTRA = setOf("com.google.android.packageinstaller", "com.android.packageinstaller")
+        private val VPN_DISCONNECT_ACTIONS = setOf(
+            "disconnect", "disconnect vpn",
+            "trennen", "verbindung trennen", "vpn trennen",
+            "desconectar", "desconectar vpn", "desligar"
+        )
         private val DEVICE_ADMIN_CLASSES = listOf("deviceadminadd", "deviceadminsettings", "deviceadmindetails")
+
+        /** True when `packageName` hosts the system flow for `permission`. */
+        fun isPermissionFlowPackage(permission: PermissionId?, packageName: String): Boolean = when (permission) {
+            null -> false
+            PermissionId.VPN -> packageName == PolicyInput.VPN_DIALOGS_PACKAGE
+            PermissionId.BACKGROUND_LOCATION -> packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES || packageName in PERMISSION_CONTROLLER_PACKAGES
+            else -> packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES
+        }
         private val SENSITIVE_SETTINGS_CLASSES = listOf("developmentsettings", "developeroptions", "datetimesettings", "masterclear", "factoryreset", "resetoptions", "resetdashboard", "usersettings", "vpnsettings")
         private val SENSITIVE_SETTINGS_TITLES = setOf(
             "developer options", "date & time", "reset options", "erase all data (factory reset)", "users", "vpn",
