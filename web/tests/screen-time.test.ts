@@ -1,6 +1,20 @@
 // Effective daily limits, holiday mode and schedule matching.
 import {describe, expect, test} from "bun:test"
-import {activeSchedules, ageFromBirth, bonusPeriod, bonusStatus, defaultChildConfig, defaultDailyLimitForAge, effectiveDay, isHolidayActive, isHolidayExpired, isValidBirthMonth, remainingSeconds, resolveChildAge} from "../shared/screen-time"
+import {
+    activeSchedules,
+    ageFromBirth,
+    bonusPeriod,
+    bonusStatus,
+    defaultChildConfig,
+    defaultDailyLimitForAge,
+    effectiveDay,
+    isHolidayActive,
+    isHolidayExpired,
+    isValidBirthMonth,
+    nextPlannedScheduleStart,
+    remainingSeconds,
+    resolveChildAge
+} from "../shared/screen-time"
 import type {ChildConfig} from "../shared/types/domain"
 
 function config(): ChildConfig {
@@ -127,5 +141,36 @@ describe("child age and default daily limit", () => {
         expect(isValidBirthMonth(2001, 1, "2027-01-01")).toBe(false)
         expect(isValidBirthMonth(2020, 0, "2026-06-01")).toBe(false)
         expect(isValidBirthMonth(2020, 13, "2026-06-01")).toBe(false)
+    })
+})
+
+describe("nextPlannedScheduleStart", () => {
+    test("returns the allowed window end when blocking before bedtime", () => {
+        const cfg = defaultChildConfig(60, {start: "08:00", end: "21:00"})
+        // 20:00 in Europe/Berlin (CEST = UTC+2 -> 18:00Z) should lift at 21:00 CEST (19:00Z).
+        const next = nextPlannedScheduleStart(cfg, new Date("2026-09-16T18:00:00Z"), "Europe/Berlin")
+        expect(next?.toISOString()).toBe("2026-09-16T19:00:00.000Z")
+    })
+
+    test("picks an earlier custom schedule start before the window end", () => {
+        const cfg = defaultChildConfig(60, {start: "08:00", end: "21:00"})
+        cfg.schedules = [{id: "hw", name: "Homework", days: ["wed"], start: "17:00", end: "19:00", action: "allow_only", apps: []}]
+        // 2026-09-16 is a Wednesday; 16:00 UTC -> next planned schedule is 17:00 UTC.
+        const next = nextPlannedScheduleStart(cfg, new Date("2026-09-16T16:00:00Z"), "UTC")
+        expect(next?.toISOString()).toBe("2026-09-16T17:00:00.000Z")
+    })
+
+    test("returns null when no allowed windows or schedules exist", () => {
+        const cfg = defaultChildConfig(60, {start: "08:00", end: "21:00"})
+        cfg.windows = {mon: null, tue: null, wed: null, thu: null, fri: null, sat: null, sun: null}
+        expect(nextPlannedScheduleStart(cfg, new Date("2026-09-16T18:00:00Z"), "UTC")).toBeNull()
+    })
+
+    test("handles holiday windows and overnight window ends", () => {
+        const cfg = defaultChildConfig(60, {start: "08:00", end: "21:00"})
+        cfg.holiday = {enabled: true, startDate: "2026-09-15", endDate: "2026-09-17", dailyLimitMinutes: 120, window: {start: "22:00", end: "06:00"}}
+        // At 2026-09-16 05:00Z, yesterday's overnight window ends at 06:00Z today.
+        const next = nextPlannedScheduleStart(cfg, new Date("2026-09-16T05:00:00Z"), "UTC")
+        expect(next?.toISOString()).toBe("2026-09-16T06:00:00.000Z")
     })
 })

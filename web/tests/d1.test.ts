@@ -42,6 +42,9 @@ import {closeDatabase, execute, isDuplicateColumnError, isUniqueViolation, pingD
 import {serializeAccount, setPreferences, setSupportAccess} from "../server/domain/account/preferences"
 import {serializeUser} from "../server/domain/auth/session"
 import {createChildEntry, updateChildEntry} from "../server/domain/children/manage"
+import {settleForceBlock} from "../server/domain/devices/force-block"
+import {setDeviceForceBlock} from "../server/domain/devices/manage"
+import {serializeDevice} from "../server/domain/devices/serialize"
 import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
 import {getSettings, resetSettings} from "../server/utils/settings"
@@ -554,5 +557,82 @@ describe("child birthday and age-based defaults", () => {
         expect(isDuplicateColumnError(new Error("duplicate column name: birth_year"))).toBe(true)
         expect(isDuplicateColumnError(new Error("D1_ERROR: duplicate column name: birth_month: SQLITE_ERROR"))).toBe(true)
         expect(isDuplicateColumnError(new Error("D1 query failed (500)"))).toBe(false)
+    })
+})
+
+describe("manual device force-block", () => {
+    test("blocks until the next planned schedule, clears on schedule start, and supports indefinite manual block", async () => {
+        const now = new Date("2026-09-16T20:00:00.000Z")
+        const familyId = createId()
+        const userId = createId()
+        const childId = createId()
+        const deviceId = createId()
+        const family = {_id: familyId, name: "Force Block Family", ownerUserId: userId, plan: "max" as const, stripeSubscriptionStatus: "active", timezone: "UTC", createdAt: now, updatedAt: now}
+        const user = {_id: userId, familyId, email: `${userId}@example.test`, name: "Parent", providers: [], createdAt: now, updatedAt: now}
+        const childConfig: ChildConfig = {
+            ...config,
+            windows: {
+                mon: {start: "08:00", end: "21:00"},
+                tue: {start: "08:00", end: "21:00"},
+                wed: {start: "08:00", end: "21:00"},
+                thu: {start: "08:00", end: "21:00"},
+                fri: {start: "08:00", end: "21:00"},
+                sat: {start: "08:00", end: "21:00"},
+                sun: {start: "08:00", end: "21:00"}
+            }
+        }
+        await insertFamily(family)
+        await insertUser(user)
+        await insertChild({_id: childId, familyId, name: "Kid", color: "#2d6a4f", config: childConfig, createdAt: now, updatedAt: now})
+        await insertDevice({
+            _id: deviceId,
+            familyId,
+            childId,
+            name: "Kid Phone",
+            platform: "android",
+            status: "active",
+            protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+            apps: [],
+            allowAllAppsUntil: new Date("2026-09-17T00:00:00.000Z"),
+            createdAt: now,
+            updatedAt: now
+        })
+        const waitTasks: Promise<unknown>[] = []
+        const mockEvent = {waitUntil: (promise: Promise<unknown>) => waitTasks.push(promise)} as never
+        const context = {user, family}
+
+        // Blocking at 20:00 UTC sets forceBlockedUntil to 21:00 UTC and clears allowAllAppsUntil.
+        const blocked = await setDeviceForceBlock(mockEvent, context, (await getDevice(deviceId))!, true, now)
+        await Promise.all(waitTasks)
+        expect(blocked.forceBlocked).toBe(true)
+        expect(blocked.forceBlockedUntil).toBe("2026-09-16T21:00:00.000Z")
+        expect(blocked.allowAllAppsUntil).toBeUndefined()
+
+        // Before 21:00, serializeDevice reports active; at 21:00, it lifts automatically.
+        const stored = (await getDevice(deviceId))!
+        expect(serializeDevice(stored, undefined, new Date("2026-09-16T20:30:00.000Z")).forceBlocked).toBe(true)
+        expect(serializeDevice(stored, undefined, new Date("2026-09-16T21:00:00.000Z")).forceBlocked).toBe(false)
+
+        // settleForceBlock clears the flag in the database once 21:00 passes.
+        const settled = await settleForceBlock(stored, new Date("2026-09-16T21:00:00.000Z"))
+        expect(settled).toEqual({forceBlocked: false, forceBlockedUntil: null})
+        expect((await getDevice(deviceId))?.forceBlocked).toBe(false)
+        expect((await getDevice(deviceId))?.forceBlockedUntil).toBeNull()
+
+        // Without any planned windows/schedules, force-block stays active indefinitely until manually unblocked.
+        await updateChild(childId, {config: {...config, windows: {mon: null, tue: null, wed: null, thu: null, fri: null, sat: null, sun: null}, schedules: []}, updatedAt: now})
+        const indefinite = await setDeviceForceBlock(mockEvent, context, (await getDevice(deviceId))!, true, now)
+        await Promise.all(waitTasks)
+        expect(indefinite.forceBlocked).toBe(true)
+        expect(indefinite.forceBlockedUntil).toBeUndefined()
+
+        const state = await buildDeviceState((await getDevice(deviceId))!, (await getChild(childId))!, family)
+        expect(state.forceBlocked).toBe(true)
+        expect(state.forceBlockedUntil).toBeNull()
+
+        const unblocked = await setDeviceForceBlock(mockEvent, context, (await getDevice(deviceId))!, false, now)
+        await Promise.all(waitTasks)
+        expect(unblocked.forceBlocked).toBe(false)
+        expect(unblocked.forceBlockedUntil).toBeUndefined()
     })
 })

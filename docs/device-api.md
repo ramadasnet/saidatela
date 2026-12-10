@@ -118,6 +118,8 @@ Returned by `GET /api/device/state` and by every `POST /api/device/heartbeat`. T
     },
     "commands": [{"id": "cmd_1", "type": "locate", "payload": {}, "createdAt": "2026-09-16T18:59:00.000Z"}],
     "allowAllAppsUntil": null,
+    "forceBlocked": false,
+    "forceBlockedUntil": null,
     "bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2, "periodStart": "2026-09-01", "periodEnd": "2026-09-30", "usedInPeriod": 3, "usedToday": 1, "remaining": 2, "availableToday": 1},
     "guardianCode": {"secret": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI", "digits": 8, "periodSeconds": 60, "toleranceSteps": 3}
 }
@@ -144,6 +146,7 @@ Field semantics:
 - `config.schedules`: while a schedule is active (weekday in `days` and current time within `start`-`end`), `block_all` blocks every app, `allow_only` allows only the listed `apps` (still consuming allowance). Schedules override `allow_always` policies, but an app with the `block` policy stays blocked even when listed in an `allow_only` schedule, and schedules never override the time of day window. The numbered precedence list below is authoritative.
 - `config.locationSchedules`: an optional array of `{id, name, days, start, end, latitude, longitude, radiusMeters}`, defaulting to empty. Only covered Android and iOS devices on Max receive rules. Each active rule requires the device to be inside its area; overnight rules use the weekday on which they start. Use a device-local fix less than 60 seconds old. Its horizontal accuracy must be positive, no greater than 100 m or half the rule radius, and its distance to the center plus that accuracy must be within the radius. Missing, stale or insufficiently accurate fixes fail closed. Privacy mode stops location collection for enforcement, so active location schedules fail closed until privacy mode is turned off and the device has a usable fix. Enforcement does not upload fixes.
 - `allowAllAppsUntil`: ISO instant, or `null`. `config` is always the real child rules, including while this window is open. Until the instant, clients lift `block` app policies, schedules and `storeBlocked`, and clients that keep their own block selections (iOS Screen Time tokens) skip those selections. `settingsBlocked`, the daily limit and the time-of-day window still apply. When the instant passes, the device enforces the cached `config` again without waiting for the next refresh, including while offline.
+- `forceBlocked` / `forceBlockedUntil`: manual guardian block override for this device. While `forceBlocked` is `true` and `forceBlockedUntil` is `null` or still in the future, clients block the whole device immediately (same level as outside `window`, including `allow_always` apps). When `forceBlockedUntil` passes (the start of the next planned schedule), clients lift the manual block offline and evaluate the cached `config` normally.
 - `bonuses`: live [time bonus](#time-bonuses) counters for the child (all devices), or `null` when the child has no bonuses (or the device is not `restricted`). `periodStart` / `periodEnd` are the local dates of the current week (Monday to Sunday) or calendar month. `remaining` = `max(0, count - usedInPeriod)`, `availableToday` = `max(0, min(remaining, maxPerDay - usedToday))`.
 - `guardianCode`: parameters to verify [guardian codes](#guardian-codes) offline. `secret` is base64url (no padding) and changes whenever the device is paired again. Keep it private (app sandbox, service-only files); never show or log it.
 - `commands`: pending commands for this device. Acknowledge each one with `POST /api/device/commands/{id}/ack` once handled. Types:
@@ -157,16 +160,17 @@ Field semantics:
 `restricted == false` (the plan does not cover the device) overrides everything below: enforce nothing, including locally held block selections, but keep sending heartbeats.
 
 1. Protection disabled (`protection.active == false`) → enforce nothing, but keep sending heartbeats.
-2. Outside `window` → block everything (block screen), including `allow_always` apps.
-3. Active `block_all` schedule → block everything.
-4. App policy `block` → block that app.
-5. Active `allow_only` schedule → block every app not in its list.
+2. Manual force-block active (`forceBlocked == true` and `forceBlockedUntil` is `null` or in the future) → block everything (block screen), including `allow_always` apps.
+3. Outside `window` → block everything (block screen), including `allow_always` apps.
+4. Active `block_all` schedule → block everything.
+5. App policy `block` → block that app.
+6. Active `allow_only` schedule → block every app not in its list.
    Active location schedule with no proof the device is inside → block every app not marked `allow_always` on Android and iOS. This does not override any existing restriction or grant screen time.
-6. `system.settingsBlocked` / `system.storeBlocked` → block those system apps.
-7. Allowance exhausted (`remainingSeconds == 0`) → block every app not marked `allow_always`.
-8. Otherwise allowed. Time spent in the foreground with the screen on counts as used time, except while an `allow_always` app is in front.
+7. `system.settingsBlocked` / `system.storeBlocked` → block those system apps.
+8. Allowance exhausted (`remainingSeconds == 0`) → block every app not marked `allow_always`.
+9. Otherwise allowed. Time spent in the foreground with the screen on counts as used time, except while an `allow_always` app is in front.
 
-While `allowAllAppsUntil` is still in the future, skip steps 3, 4 and 5, and do not apply `storeBlocked`. Step 2, `settingsBlocked` and step 7 still apply. After that instant, evaluate the cached `config` in full.
+While `allowAllAppsUntil` is still in the future, skip steps 4, 5 and 6, and do not apply `storeBlocked`. Steps 2, 3, `settingsBlocked` and step 8 still apply. After that instant, evaluate the cached `config` in full.
 
 Child notifications the app must show locally:
 

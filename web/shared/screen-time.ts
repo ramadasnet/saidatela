@@ -1,6 +1,6 @@
 // Pure screen time rules shared by the server (device state, dashboard) and tests:
 // effective daily limit and time window for a date, holiday mode expiry, schedule matching, bonus periods.
-import {addDays, clockToMinutes, isDateBetween, isWithinWindow, weekdayOfDate} from "./time"
+import {addDays, clockToMinutes, isDateBetween, isWithinWindow, localDate, weekdayOfDate, zonedLocalToUtc} from "./time"
 import type {BonusStatus} from "./types/api"
 import {weekdays, type BonusConfig, type BonusPeriod, type ChildConfig, type ClockWindow, type HolidayMode, type Schedule, type Weekday} from "./types/domain"
 
@@ -43,6 +43,38 @@ export function remainingSeconds(dailyLimitMinutes: number | null, extraMinutes:
 export function activeSchedules(schedules: Schedule[], weekday: Weekday, clock: string): Schedule[] {
     const minutes = clockToMinutes(clock)
     return schedules.filter((schedule) => schedule.days.includes(weekday) && isWithinWindow(minutes, {start: schedule.start, end: schedule.end}))
+}
+
+// Earliest instant strictly after `now` when a planned schedule kicks in (an allowed window ending,
+// or a custom schedule starting) in the family timezone. Returns null when no planned schedule exists.
+export function nextPlannedScheduleStart(config: ChildConfig, now: Date, timezone: string): Date | null {
+    const today = localDate(now, timezone)
+    const nowMs = now.getTime()
+    let earliest: Date | null = null
+    const consider = (candidate: Date) => {
+        const ms = candidate.getTime()
+        if (ms > nowMs && (!earliest || ms < earliest.getTime())) {
+            earliest = candidate
+        }
+    }
+    // Scan from yesterday (for an overnight window ending today) through the next 7 days (full week wrap).
+    for (let offset = -1; offset <= 7; offset++) {
+        const date = addDays(today, offset)
+        const day = effectiveDay(config, date)
+        if (day.window && day.window.start !== day.window.end) {
+            const spansMidnight = clockToMinutes(day.window.end) < clockToMinutes(day.window.start)
+            const endDate = spansMidnight ? addDays(date, 1) : date
+            consider(zonedLocalToUtc(endDate, day.window.end, timezone))
+        }
+        if (offset >= 0) {
+            for (const schedule of config.schedules) {
+                if (schedule.days.includes(day.weekday)) {
+                    consider(zonedLocalToUtc(date, schedule.start, timezone))
+                }
+            }
+        }
+    }
+    return earliest
 }
 
 // Build the default configuration for a newly created child.

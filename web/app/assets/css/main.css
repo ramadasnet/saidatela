@@ -2240,6 +2240,24 @@ main {
 .child-devices li svg {
     color: var(--ink-3);
 }
+.child-devices li .badge-coral svg {
+    color: inherit;
+}
+.child-devices li.is-force-blocked > span:nth-child(2) {
+    color: var(--danger);
+    font-weight: 560;
+}
+.child-devices .device-lock-btn {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+}
+.child-devices .device-lock-btn.is-blocked {
+    color: var(--danger);
+}
+.child-devices .device-lock-btn.is-blocked svg {
+    color: var(--danger);
+}
 .child-devices li > span:nth-child(2) {
     flex: 1;
     min-width: 0;
@@ -2545,6 +2563,19 @@ main {
     gap: 16px;
     align-content: start;
     container-type: inline-size;
+}
+.device-card-blocked {
+    border-color: color-mix(in srgb, var(--danger) 42%, var(--line));
+    background: linear-gradient(180deg, color-mix(in srgb, var(--danger-soft) 45%, var(--surface)) 0%, var(--surface) 140px);
+}
+.device-blocked-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+.device-blocked-banner svg {
+    flex-shrink: 0;
 }
 .device-card .device-head {
     display: flex;

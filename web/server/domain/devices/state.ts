@@ -9,6 +9,7 @@ import {expireHoliday} from "../children/config"
 import {isDeviceEntitled, locationSchedulesForDevice, schedulesForPlan, planLimits} from "../family/entitlement"
 import {getUsage} from "../usage/usage"
 import {deviceConfigForState, settleAllowAllApps} from "./allow-apps"
+import {settleForceBlock} from "./force-block"
 import {getBonusStatus} from "../children/bonuses"
 import {pendingCommands} from "./commands"
 import {guardianCodeParams} from "./guardian-code"
@@ -63,6 +64,7 @@ export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<C
     const today = localDate(now, family.timezone)
     const protection = await settleProtection(device, now)
     const allowAllAppsUntil = await settleAllowAllApps(device, now)
+    const forceBlock = await settleForceBlock(device, now)
     const entitled = await isDeviceEntitled(family, device._id)
     const config = deviceConfigForState(entitled ? await currentChildConfig(child, today) : unrestrictedConfig)
     const day = effectiveDay(config, today)
@@ -105,6 +107,8 @@ export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<C
         },
         commands,
         allowAllAppsUntil: allowAllAppsUntil ? allowAllAppsUntil.toISOString() : null,
+        forceBlocked: entitled && forceBlock.forceBlocked,
+        forceBlockedUntil: entitled && forceBlock.forceBlocked && forceBlock.forceBlockedUntil ? forceBlock.forceBlockedUntil.toISOString() : null,
         guardianCode: guardianCodeParams(device.tokenHash),
         bonuses
     }

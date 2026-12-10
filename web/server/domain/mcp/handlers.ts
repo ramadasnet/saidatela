@@ -240,7 +240,7 @@ async function allowAllApps(context: AuthContext, args: z.infer<typeof allowAllS
     const device = await namedDevice(context, args.device, args.child)
     const until = startOfNextLocalDay(new Date(), context.family.timezone)
     const now = new Date()
-    await updateDevice(device._id, {allowAllAppsUntil: until, updatedAt: now})
+    await updateDevice(device._id, {allowAllAppsUntil: until, forceBlocked: false, forceBlockedUntil: null, updatedAt: now})
     const by = parentLabel(context)
     await recordEvent(context.family._id, child._id, {type: "apps_allowed", deviceId: device._id, data: appsAllowedEventData(until, by)})
     if (device.status === "active") {

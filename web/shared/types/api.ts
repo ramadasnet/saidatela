@@ -123,6 +123,10 @@ export interface DeviceSummary {
     appsCount: number
     // ISO instant until which app restrictions are lifted on this device, when still in the future.
     allowAllAppsUntil?: string
+    // True while a guardian's manual block is active on this device.
+    forceBlocked: boolean
+    // ISO instant when the next planned schedule starts and lifts the manual block, if any.
+    forceBlockedUntil?: string
     pairing?: {code: string; qr: string; expiresAt: string}
 }
 
@@ -230,6 +234,10 @@ export interface DeviceState {
     // When set and still in the future, clients must not apply app blocks, schedules or system app blocks.
     // Daily limits and allowed hours still apply. Null when the device is under the normal rules.
     allowAllAppsUntil: string | null
+    // When true (and forceBlockedUntil is null or still in the future), clients block the whole device immediately.
+    // Once forceBlockedUntil passes, clients lift the manual block offline and follow the regular schedule again.
+    forceBlocked: boolean
+    forceBlockedUntil: string | null
     // Offline verification of the guardian codes shown in the dashboard. Null before pairing.
     guardianCode: DeviceGuardianCode | null
     // Live time bonus counters of the child (all devices). Null when the child has no bonuses.

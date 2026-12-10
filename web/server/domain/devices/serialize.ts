@@ -3,6 +3,7 @@ import type {DeviceSummary, ProtectionSummary} from "~~/shared/types/api"
 import type {DeviceDocument, ProtectionState} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {getSettings} from "../../utils/settings"
+import {isForceBlockActive} from "./force-block"
 import type {PairingInfo} from "./pairing"
 
 // Serialize the protection state with ISO dates. A pause whose reactivation time has passed is shown as active.
@@ -27,7 +28,8 @@ export function isDeviceOnline(device: Pick<DeviceDocument, "lastSeenAt" | "stat
 }
 
 // Serialize a device document. Pairing info is only included right after a code was issued.
-export function serializeDevice(device: Doc<DeviceDocument>, pairing?: PairingInfo): DeviceSummary {
+export function serializeDevice(device: Doc<DeviceDocument>, pairing?: PairingInfo, now = new Date()): DeviceSummary {
+    const forceBlocked = isForceBlockActive(device, now)
     return {
         id: device._id,
         childId: device.childId,
@@ -37,14 +39,16 @@ export function serializeDevice(device: Doc<DeviceDocument>, pairing?: PairingIn
         osVersion: device.osVersion,
         appVersion: device.appVersion,
         status: device.status,
-        online: isDeviceOnline(device),
-        protection: serializeProtection(device.protection),
+        online: isDeviceOnline(device, now),
+        protection: serializeProtection(device.protection, now),
         lastSeenAt: device.lastSeenAt?.toISOString(),
         lastHeartbeat: device.lastHeartbeat ? {...device.lastHeartbeat, at: device.lastHeartbeat.at.toISOString()} : undefined,
         lastLocation: device.lastLocation ? {...device.lastLocation, at: device.lastLocation.at.toISOString()} : undefined,
         locationRequestedAt: device.locationRequestedAt?.toISOString(),
         appsCount: device.apps?.length ?? 0,
-        allowAllAppsUntil: device.allowAllAppsUntil && device.allowAllAppsUntil.getTime() > Date.now() ? device.allowAllAppsUntil.toISOString() : undefined,
+        allowAllAppsUntil: device.allowAllAppsUntil && device.allowAllAppsUntil.getTime() > now.getTime() ? device.allowAllAppsUntil.toISOString() : undefined,
+        forceBlocked,
+        forceBlockedUntil: forceBlocked && device.forceBlockedUntil ? device.forceBlockedUntil.toISOString() : undefined,
         pairing
     }
 }
