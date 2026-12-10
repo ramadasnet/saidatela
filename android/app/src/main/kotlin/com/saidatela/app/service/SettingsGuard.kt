@@ -74,12 +74,13 @@ class SettingsGuard(
         root: AccessibilityNodeInfo?,
         onboarding: Boolean,
         settingsBlocked: Boolean,
-        adminActive: Boolean
+        adminActive: Boolean,
+        ownVpnRunning: Boolean
     ): Boolean {
         if (root?.packageName?.toString() != packageName) return false
         val texts = mutableListOf<String>()
         collectText(root, texts, 0)
-        return isProtectedScreen(packageName, className?.toString().orEmpty(), texts, root.window?.title?.toString().orEmpty(), onboarding, settingsBlocked, adminActive)
+        return isProtectedScreen(packageName, className?.toString().orEmpty(), texts, root.window?.title?.toString().orEmpty(), onboarding, settingsBlocked, adminActive, ownVpnRunning)
     }
 
     internal fun isProtectedScreen(
@@ -89,7 +90,8 @@ class SettingsGuard(
         windowTitle: String = "",
         onboarding: Boolean = false,
         settingsBlocked: Boolean = false,
-        adminActive: Boolean = false
+        adminActive: Boolean = false,
+        ownVpnRunning: Boolean = false
     ): Boolean {
         val cls = className.lowercase()
         val title = windowTitle.trim().lowercase()
@@ -100,7 +102,8 @@ class SettingsGuard(
         val settings = packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES
         val permission = requestedPermission.takeIf { settings }
         if (packageName == PolicyInput.VPN_DIALOGS_PACKAGE) {
-            return cls.endsWith("managedialog") || labels.any { it in VPN_DISCONNECT_ACTIONS }
+            val ownVpn = ownVpnRunning && labels.any { it == appLabel.lowercase() || it == DnsVpnService.SESSION_NAME.lowercase() }
+            return ownVpn && (cls.endsWith("managedialog") || labels.any { it in VPN_DISCONNECT_ACTIONS })
         }
 
         if (settings && (onboarding || permission != null)) {

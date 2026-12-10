@@ -157,7 +157,8 @@ class AppAccessibilityService : AccessibilityService() {
                     root,
                     onboarding = graph.enforcement.isOnboarding,
                     settingsBlocked = permission != null && graph.enforcement.evaluate(packageName, allowPermissionFlow = false) is Decision.Block,
-                    adminActive = permission == PermissionId.DEVICE_ADMIN && graph.permissions.isDeviceAdminActive()
+                    adminActive = permission == PermissionId.DEVICE_ADMIN && graph.permissions.isDeviceAdminActive(),
+                    ownVpnRunning = DnsVpnService.isRunning
                 )) {
                 Log.i(TAG, "Protected screen detected in $packageName, bouncing to home")
                 graph.settingsGuard.finishPermissionRequest()
