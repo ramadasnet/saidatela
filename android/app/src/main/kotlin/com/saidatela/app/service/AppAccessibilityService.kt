@@ -14,6 +14,7 @@ import com.saidatela.app.data.model.DeviceEvent
 import com.saidatela.app.domain.Decision
 import com.saidatela.app.domain.PolicyInput
 import com.saidatela.app.system.PermissionId
+import com.saidatela.app.system.NextDns
 
 /**
  * Observes window changes to learn the foreground package in real time, asks the EnforcementController for a
@@ -158,14 +159,18 @@ class AppAccessibilityService : AccessibilityService() {
         }
         try {
             val permission = graph.settingsGuard.requestedPermission
+            val dnsCode = NextDns.enabledCode(graph.stateStore.current?.config?.nextDns)
+            val onboarding = graph.enforcement.isOnboarding
             if (graph.settingsGuard.isProtectedScreen(
                     packageName,
                     settingsActivity.ifEmpty { className },
                     root,
-                    onboarding = graph.enforcement.isOnboarding,
+                    onboarding = onboarding,
                     settingsBlocked = permission != null && graph.enforcement.evaluate(packageName, allowPermissionFlow = false) is Decision.Block,
                     adminActive = permission == PermissionId.DEVICE_ADMIN && graph.permissions.isDeviceAdminActive(),
-                    ownVpnRunning = DnsVpnService.isRunning
+                    ownVpnRunning = dnsCode != null && DnsVpnService.isRunning,
+                    protectPrivateDns = dnsCode != null && !onboarding && packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES &&
+                        NextDns.matches(dnsCode, NextDns.privateDnsHostname(this))
                 )) {
                 Log.i(TAG, "Protected screen detected in $packageName, bouncing to home")
                 graph.settingsGuard.finishPermissionRequest()

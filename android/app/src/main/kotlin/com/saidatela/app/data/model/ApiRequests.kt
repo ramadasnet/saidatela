@@ -33,7 +33,8 @@ data class HeartbeatRequest(
     val protection: ProtectionReport? = null,
     val appVersion: String? = null,
     val osVersion: String? = null,
-    val missingPermissions: List<String>? = null
+    val missingPermissions: List<String>? = null,
+    val dnsMode: String? = null
 )
 
 /** Network description in the heartbeat. */

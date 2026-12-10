@@ -2,6 +2,7 @@ package com.saidatela.app.system
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -11,6 +12,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import com.saidatela.app.service.DnsVpnService
 
 /** Snapshot of the connectivity relevant for heartbeats and timeline events. */
@@ -18,7 +20,8 @@ data class NetworkSnapshot(
     val type: String = "none",
     val ssid: String? = null,
     val vpnActive: Boolean = false,
-    val vpnName: String? = null
+    val vpnName: String? = null,
+    val privateDnsHostname: String? = null
 )
 
 /**
@@ -29,7 +32,8 @@ data class NetworkSnapshot(
 class NetworkMonitor(
     private val context: Context,
     private val onWifiConnected: (ssid: String) -> Unit,
-    private val onVpnConnected: (name: String) -> Unit
+    private val onVpnConnected: (name: String) -> Unit,
+    private val trackPrivateDns: () -> Boolean
 ) {
     private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val vpnNames = VpnNameResolver(context)
@@ -90,8 +94,17 @@ class NetworkMonitor(
     fun refresh() {
         val active = connectivity.activeNetwork
         val capabilities = active?.let { connectivity.getNetworkCapabilities(it) }
-        if (capabilities != null) handleDefaultNetwork(capabilities) else mutableSnapshot.value = mutableSnapshot.value.copy(type = "none", ssid = null)
+        if (capabilities != null) handleDefaultNetwork(capabilities) else mutableSnapshot.update { it.copy(type = "none", ssid = null) }
+        if (trackPrivateDns()) updatePrivateDns(active?.let(connectivity::getLinkProperties)) else updatePrivateDns(null)
         handleVpnChange()
+    }
+
+    fun refreshPrivateDns() {
+        if (trackPrivateDns()) updatePrivateDns(connectivity.activeNetwork?.let(connectivity::getLinkProperties)) else updatePrivateDns(null)
+    }
+
+    private fun updatePrivateDns(properties: LinkProperties?) {
+        mutableSnapshot.update { it.copy(privateDnsHostname = NextDns.privateDnsHostname(properties)) }
     }
 
     /** Updates the type / SSID from the default network capabilities and fires wifi transitions. */
@@ -103,7 +116,7 @@ class NetworkMonitor(
             else -> "other"
         }
         val ssid = if (type == "wifi") readSsid(capabilities) else null
-        mutableSnapshot.value = mutableSnapshot.value.copy(type = type, ssid = ssid)
+        mutableSnapshot.update { it.copy(type = type, ssid = ssid) }
 
         if (type == "wifi") {
             val effective = ssid ?: UNKNOWN_SSID
@@ -126,7 +139,7 @@ class NetworkMonitor(
         val thirdParty = if (ownTunnel) vpnNetworks.size > 1 else vpnNetworks.isNotEmpty()
         // Resolve the VPN app name at runtime (owner UID -> app label), falling back to the generic "VPN" name.
         val name = if (thirdParty) vpnNames.resolve(vpnNetworks) ?: VPN_NAME else null
-        mutableSnapshot.value = mutableSnapshot.value.copy(vpnActive = thirdParty, vpnName = name)
+        mutableSnapshot.update { it.copy(vpnActive = thirdParty, vpnName = name) }
 
         if (thirdParty && !thirdPartyVpnActive) {
             onVpnConnected(name ?: VPN_NAME)
@@ -158,9 +171,13 @@ class NetworkMonitor(
             handleDefaultNetwork(capabilities)
         }
 
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+            updatePrivateDns(linkProperties.takeIf { trackPrivateDns() })
+        }
+
         override fun onLost(network: Network) {
             lastWifiSsid = null
-            mutableSnapshot.value = mutableSnapshot.value.copy(type = "none", ssid = null)
+            mutableSnapshot.update { it.copy(type = "none", ssid = null, privateDnsHostname = null) }
         }
     }
 

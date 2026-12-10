@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.saidatela.app.AppGraph
 import com.saidatela.app.R
@@ -83,16 +84,16 @@ private fun nextDnsLinks(text: String, linkStyle: SpanStyle): AnnotatedString = 
 fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     val checker = AppGraph.permissions
-    val nextDns = AppGraph.stateStore.current?.config?.nextDns
-    val nextDnsEnabled = nextDns != null && nextDns.enabled && !nextDns.code.isNullOrBlank()
-    var items by remember { mutableStateOf(checker.all(nextDnsEnabled)) }
+    val state by AppGraph.stateStore.state.collectAsStateWithLifecycle()
+    fun currentPermissions() = checker.all(checker.needsDnsVpn(state?.config?.nextDns))
+    var items by remember(state?.config?.nextDns) { mutableStateOf(currentPermissions()) }
     var reportedMissing by remember { mutableStateOf<List<String>?>(null) }
     var optionalMissing by remember { mutableStateOf<List<PermissionStatus>>(emptyList()) }
     var showOptionalDialog by remember { mutableStateOf(false) }
 
     /** Reloads the statuses. */
     fun refresh() {
-        items = checker.all(nextDnsEnabled)
+        items = currentPermissions()
         AppGraph.enforcement.refreshPermissions()
         MonitorService.refreshNotification(context)
         val missing = items.filter { !it.granted }.map { it.id.wireId }
@@ -180,7 +181,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     }
 
     fun continueSetup(confirmed: Boolean = false) {
-        val current = checker.all(nextDnsEnabled)
+        val current = currentPermissions()
         items = current
         if (current.any { it.required && !it.granted }) {
             showOptionalDialog = false

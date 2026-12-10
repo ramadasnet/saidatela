@@ -16,6 +16,7 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.saidatela.app.R
+import com.saidatela.app.data.model.NextDnsConfig
 import com.saidatela.app.service.AppAccessibilityService
 import com.saidatela.app.service.SaidatelaDeviceAdminReceiver
 
@@ -55,6 +56,11 @@ class PermissionChecker(private val context: Context) {
 
     private val adminComponent = ComponentName(context, SaidatelaDeviceAdminReceiver::class.java)
     private val accessibilityComponent = ComponentName(context, AppAccessibilityService::class.java)
+
+    fun needsDnsVpn(config: NextDnsConfig?): Boolean {
+        val code = NextDns.enabledCode(config) ?: return false
+        return !NextDns.matches(code, NextDns.privateDnsHostname(context))
+    }
 
     /** All permissions with their current status. VPN consent is only listed when NextDNS is enabled. */
     fun all(nextDnsEnabled: Boolean): List<PermissionStatus> {

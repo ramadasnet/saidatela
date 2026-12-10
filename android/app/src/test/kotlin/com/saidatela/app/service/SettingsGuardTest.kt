@@ -13,6 +13,15 @@ class SettingsGuardTest {
     private val settings = "com.android.settings"
 
     @Test
+    fun `Private DNS controls are guarded only after setup while using the configured profile`() {
+        val dialog = "android.app.AlertDialog"
+        assertTrue(guard.isProtectedScreen(settings, dialog, emptyList(), protectPrivateDns = true, privateDnsControl = true))
+        assertFalse(guard.isProtectedScreen(settings, dialog, emptyList(), onboarding = true, protectPrivateDns = true, privateDnsControl = true))
+        assertFalse(guard.isProtectedScreen(settings, dialog, emptyList(), privateDnsControl = true))
+        assertFalse(guard.isProtectedScreen(settings, "NetworkDashboardActivity", listOf("Private DNS"), protectPrivateDns = true))
+    }
+
+    @Test
     fun `onboarding does not leave sensitive settings open`() {
         assertTrue(guard.isProtectedScreen(settings, "SpaActivity", listOf("Saidatela", "Force stop"), onboarding = true))
         assertTrue(guard.isProtectedScreen(settings, "DevelopmentSettingsActivity", emptyList(), onboarding = true))

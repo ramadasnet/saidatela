@@ -20,6 +20,7 @@ import com.saidatela.app.AppGraph
 import com.saidatela.app.BuildConfig
 import com.saidatela.app.dns.DnsPacket
 import com.saidatela.app.dns.DohClient
+import com.saidatela.app.system.NextDns
 
 /**
  * Local VPN that captures only DNS traffic: the TUN interface advertises a fake DNS server and routes solely that
@@ -92,13 +93,9 @@ class DnsVpnService : VpnService() {
     /** Loads the persisted NextDNS configuration before handling a sticky restart. */
     private fun recoverPersistedConfiguration(request: Int, startId: Int) {
         serviceScope.launch {
-            val code = AppGraph.stateStore.read()?.config?.nextDns
-                ?.takeIf { it.enabled }
-                ?.code
-                ?.trim()
-                .orEmpty()
+            val code = NextDns.enabledCode(AppGraph.stateStore.read()?.config?.nextDns)
             if (request != startRequest) return@launch
-            if (code.isEmpty() || !isLinked() || stopRequested) {
+            if (code == null || !isLinked() || stopRequested) {
                 // Disabled by the parents or unlinked meanwhile: tear down and refuse to re-establish.
                 shutdown()
                 stopSelfResult(startId)
@@ -110,6 +107,11 @@ class DnsVpnService : VpnService() {
 
     /** Starts the tunnel for a validated configuration code. */
     private fun start(code: String, startId: Int) {
+        if (NextDns.matches(code, NextDns.privateDnsHostname(this))) {
+            shutdown()
+            stopSelfResult(startId)
+            return
+        }
         if (running.get() && code == activeCode) return
         shutdown()
         if (!establish(code)) stopSelfResult(startId)
