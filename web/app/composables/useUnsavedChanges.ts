@@ -19,7 +19,11 @@ const entries = new Set<UnsavedEntry>()
 const pending = shallowRef<PendingPrompt | null>(null)
 
 // Register a form's dirty state, save callback, and reset callback for the lifetime of the current Vue effect scope.
+// Skipped during SSR: Vue's server renderer does not dispose component scopes, so registering there would leak entries.
 export function registerUnsavedForm(dirty: Readonly<Ref<boolean>>, save: () => Promise<boolean> | boolean, reset: () => void) {
+    if (import.meta.server) {
+        return
+    }
     const entry: UnsavedEntry = {dirty, save, reset}
     entries.add(entry)
     onScopeDispose(() => {
