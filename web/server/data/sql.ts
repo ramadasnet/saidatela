@@ -50,6 +50,12 @@ export function isUniqueViolation(error: unknown): boolean {
     return code === "SQLITE_CONSTRAINT_UNIQUE" || message.includes("UNIQUE constraint failed")
 }
 
+// Whether a thrown error means ALTER TABLE ADD COLUMN raced with another instance adding the same column.
+export function isDuplicateColumnError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message : ""
+    return /duplicate column name/i.test(message)
+}
+
 function asUniqueViolation(error: unknown): never {
     if (isUniqueViolation(error)) {
         const message = error instanceof Error ? error.message : String(error)
@@ -107,7 +113,13 @@ async function connect(): Promise<void> {
     for (const {table, column, definition} of addedColumns) {
         const columns = await run<{name: string}>(`PRAGMA table_info(${table})`)
         if (!columns.rows.some((row) => row.name === column)) {
-            await run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+            try {
+                await run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+            } catch (error) {
+                if (!isDuplicateColumnError(error)) {
+                    throw error
+                }
+            }
         }
     }
     logger.info("Database.connect", "D1 schema ready")

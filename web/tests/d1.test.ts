@@ -38,7 +38,7 @@ import {
     updateUserPreferences,
     upsertAppUsage
 } from "../server/data/records"
-import {closeDatabase, execute, isUniqueViolation, pingDatabase, purgeExpired} from "../server/data/sql"
+import {closeDatabase, execute, isDuplicateColumnError, isUniqueViolation, pingDatabase, purgeExpired} from "../server/data/sql"
 import {serializeAccount, setPreferences, setSupportAccess} from "../server/domain/account/preferences"
 import {serializeUser} from "../server/domain/auth/session"
 import {createChildEntry, updateChildEntry} from "../server/domain/children/manage"
@@ -548,5 +548,11 @@ describe("child birthday and age-based defaults", () => {
         const withBirthday = await updateChildEntry({} as never, context, (await getChild(legacyId))!, {birthYear: currentYear - 7, birthMonth: 1})
         expect(withBirthday.age).toBe(7)
         expect((await getChild(legacyId))?.age).toBeUndefined()
+    })
+
+    test("recognizes SQLite and D1 duplicate column name errors from concurrent migrations", () => {
+        expect(isDuplicateColumnError(new Error("duplicate column name: birth_year"))).toBe(true)
+        expect(isDuplicateColumnError(new Error("D1_ERROR: duplicate column name: birth_month: SQLITE_ERROR"))).toBe(true)
+        expect(isDuplicateColumnError(new Error("D1 query failed (500)"))).toBe(false)
     })
 })
