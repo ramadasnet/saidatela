@@ -2,7 +2,7 @@ using Saidatela.Core.Data.Model;
 
 namespace Saidatela.Core.Domain;
 
-public enum BlockReason { OutsideWindow, Schedule, AppBlocked, SettingsBlocked, StoreBlocked, TimeUp, ProtectedScreen, ProtectionIncomplete }
+public enum BlockReason { OutsideWindow, Schedule, AppBlocked, SettingsBlocked, StoreBlocked, TimeUp, ProtectedScreen, ProtectionIncomplete, ManualBlock }
 public abstract record Decision
 {
     public sealed record Allow(bool CountsUsage) : Decision;
@@ -28,11 +28,15 @@ public record PolicyInput(DeviceState State, DateTimeOffset Now, string PackageN
     };
 }
 
-/// <summary>Enforcement precedence from the device API, including temporary allow-all windows.</summary>
+/// <summary>Enforcement precedence from the device API, including temporary allow-all windows and manual blocks.</summary>
 public class PolicyEngine
 {
     private static bool AllowAllAppsActive(DeviceState state, DateTimeOffset now) =>
         TimeRules.ParseInstant(state.AllowAllAppsUntil) is { } until && until > now;
+
+    /// <summary>The guardians' manual block applies until <c>ForceBlockedUntil</c> passes (offline too); an unparseable instant keeps it (fail closed).</summary>
+    public static bool ForceBlockActive(DeviceState state, DateTimeOffset now) =>
+        state.ForceBlocked && (state.ForceBlockedUntil is null || TimeRules.ParseInstant(state.ForceBlockedUntil) is not { } until || until > now);
 
     public Decision Evaluate(PolicyInput input)
     {
@@ -43,6 +47,7 @@ public class PolicyEngine
         if (pkg == input.OwnPackage || input.LauncherPackages.Contains(pkg) || input.ExemptPackages.Contains(pkg))
             return new Decision.Allow(false);
         if (!state.Protection.Active || !state.Restricted) return new Decision.Allow(!allowAlways);
+        if (ForceBlockActive(state, input.Now)) return new Decision.Block(BlockReason.ManualBlock);
         if (!TimeRules.IsInsideWindow(input.Window, TimeOnly.FromDateTime(input.Now.DateTime)))
             return new Decision.Block(BlockReason.OutsideWindow);
         var allowAll = AllowAllAppsActive(state, input.Now);
@@ -60,6 +65,7 @@ public class PolicyEngine
     public BlockReason? IsDeviceBlocked(DeviceState state, DateTimeOffset now, TimeWindow? window)
     {
         if (!state.Protection.Active || !state.Restricted) return null;
+        if (ForceBlockActive(state, now)) return BlockReason.ManualBlock;
         if (!TimeRules.IsInsideWindow(window, TimeOnly.FromDateTime(now.DateTime))) return BlockReason.OutsideWindow;
         return !AllowAllAppsActive(state, now) && TimeRules.ActiveSchedules(state.Config, now).Any(s => s.Action == Schedule.BlockAll)
             ? BlockReason.Schedule : null;

@@ -21,6 +21,11 @@ public struct DeviceState: Codable, Equatable, Sendable {
     /// When set and still in the future, app blocks, schedules and system blocks are not applied.
     /// Daily limits and allowed hours still apply.
     public var allowAllAppsUntil: Date?
+    /// Manual block by the guardians: while true and `forceBlockedUntil` is nil or still in the future,
+    /// the whole device is blocked (allow_always apps included).
+    public var forceBlocked: Bool
+    /// When the manual block lifts on its own (the next planned schedule), nil until manually unblocked.
+    public var forceBlockedUntil: Date?
     /// Parameters to verify guardian codes offline, nil until a state carrying them was received.
     public var guardianCode: GuardianCodeSettings?
     /// Live time bonus counters of the child (all devices), nil when the child has no bonuses.
@@ -28,7 +33,7 @@ public struct DeviceState: Codable, Equatable, Sendable {
 
     // MARK: - Init
 
-    public init(revision: String, serverTime: Date, timezone: String, device: DeviceInfo, protection: ProtectionState, restricted: Bool = true, allowance: Allowance, window: TimeWindow?, config: DeviceConfig, commands: [DeviceCommand], allowAllAppsUntil: Date? = nil, guardianCode: GuardianCodeSettings? = nil, bonuses: BonusStatus? = nil) {
+    public init(revision: String, serverTime: Date, timezone: String, device: DeviceInfo, protection: ProtectionState, restricted: Bool = true, allowance: Allowance, window: TimeWindow?, config: DeviceConfig, commands: [DeviceCommand], allowAllAppsUntil: Date? = nil, forceBlocked: Bool = false, forceBlockedUntil: Date? = nil, guardianCode: GuardianCodeSettings? = nil, bonuses: BonusStatus? = nil) {
         self.revision = revision
         self.serverTime = serverTime
         self.timezone = timezone
@@ -40,6 +45,8 @@ public struct DeviceState: Codable, Equatable, Sendable {
         self.config = config
         self.commands = commands
         self.allowAllAppsUntil = allowAllAppsUntil
+        self.forceBlocked = forceBlocked
+        self.forceBlockedUntil = forceBlockedUntil
         self.guardianCode = guardianCode
         self.bonuses = bonuses
     }
@@ -47,7 +54,7 @@ public struct DeviceState: Codable, Equatable, Sendable {
     // MARK: - Codable (tolerant of missing optional collections)
 
     private enum CodingKeys: String, CodingKey {
-        case revision, serverTime, timezone, device, protection, restricted, allowance, window, config, commands, allowAllAppsUntil, guardianCode, bonuses
+        case revision, serverTime, timezone, device, protection, restricted, allowance, window, config, commands, allowAllAppsUntil, forceBlocked, forceBlockedUntil, guardianCode, bonuses
     }
 
     public init(from decoder: Decoder) throws {
@@ -63,8 +70,15 @@ public struct DeviceState: Codable, Equatable, Sendable {
         config = try c.decode(DeviceConfig.self, forKey: .config)
         commands = try c.decodeIfPresent([DeviceCommand].self, forKey: .commands) ?? []
         allowAllAppsUntil = try c.decodeIfPresent(Date.self, forKey: .allowAllAppsUntil)
+        forceBlocked = try c.decodeIfPresent(Bool.self, forKey: .forceBlocked) ?? false
+        forceBlockedUntil = try c.decodeIfPresent(Date.self, forKey: .forceBlockedUntil)
         guardianCode = try c.decodeIfPresent(GuardianCodeSettings.self, forKey: .guardianCode)
         bonuses = try c.decodeIfPresent(BonusStatus.self, forKey: .bonuses)
+    }
+
+    /// True while the manual block applies at `now`. It lifts offline once `forceBlockedUntil` passes.
+    public func isForceBlocked(at now: Date) -> Bool {
+        return forceBlocked && (forceBlockedUntil.map { $0 > now } ?? true)
     }
 
     /// Family timezone, falling back to the device timezone when the identifier is unknown.

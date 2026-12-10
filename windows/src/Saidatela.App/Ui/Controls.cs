@@ -155,6 +155,7 @@ internal static class Controls
         ? TimeRules.Now(zone, parsed).ToString("g", S.Culture) : S.loading_value;
     internal static string Reason(BlockReason reason) => reason switch
     {
+        BlockReason.ManualBlock => "blocked_reason_manual",
         BlockReason.OutsideWindow => "blocked_reason_outside_window",
         BlockReason.Schedule => "blocked_reason_schedule",
         BlockReason.AppBlocked => "blocked_reason_app_blocked",

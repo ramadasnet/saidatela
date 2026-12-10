@@ -7,7 +7,8 @@ import SaidatelaCore
 /// Registers the DeviceActivity schedules that drive the monitor extension:
 /// - `saidatela.day`: 00:00-23:59 repeating interval carrying the usage threshold events,
 /// - `saidatela.window`: today's allowed window (start/end callbacks),
-/// - `saidatela.reactivate`: one-shot interval starting when a protection pause ends.
+/// - `saidatela.reactivate`: one-shot interval starting when a protection pause ends,
+/// - `saidatela.forceBlockEnd`: one-shot interval starting when a manual block lifts (offline expiry).
 /// Lives in `Shared` because the monitor extension re-registers the activities from its own process at the
 /// day boundary (offline rollover), when the cached plan no longer matches the registered thresholds.
 ///
@@ -24,6 +25,7 @@ final class ActivityScheduler {
     private let windowKey = "saidatela.monitoringWindow"
     private let registrationKey = "saidatela.activityRegistrationStartedAt"
     private let locationBoundariesKey = "saidatela.locationBoundaries"
+    private let forceBlockEndKey = "saidatela.forceBlockEnd"
     /// True in the DeviceActivityMonitor extension, where DeviceActivity must not be called re-entrantly.
     private let runsInMonitorExtension: Bool
 
@@ -91,6 +93,33 @@ final class ActivityScheduler {
             registering {
                 startWindowActivity(plan.window, clock: clock)
             }
+        }
+
+        // The manual block lifts at `forceBlockedUntil`: wake the monitor extension then, so the shields
+        // drop even while the device is offline. Rounded up so the callback never sees the block still on.
+        let now = Date()
+        let forceBlockEnd = store.deviceState.flatMap { $0.isForceBlocked(at: now) ? $0.forceBlockedUntil : nil }.map { Date(timeIntervalSince1970: ceil($0.timeIntervalSince1970)) }
+        if store.read(Date.self, forKey: forceBlockEndKey) != forceBlockEnd || (forceBlockEnd != nil && isMissing(ActivityNames.forceBlockEnd, from: activities())) {
+            registering {
+                startForceBlockEndActivity(at: forceBlockEnd, clock: clock)
+            }
+        }
+    }
+
+    /// One-shot interval starting when the manual block lifts; only the start callback matters.
+    private func startForceBlockEndActivity(at date: Date?, clock: FamilyClock) {
+        let name = DeviceActivityName(ActivityNames.forceBlockEnd)
+        container.store.write(date, forKey: forceBlockEndKey)
+        center.stopMonitoring([name])
+        guard let date else { return }
+        // Intervals must last at least 15 minutes.
+        let schedule = DeviceActivitySchedule(intervalStart: clock.fullComponents(date), intervalEnd: clock.fullComponents(date.addingTimeInterval(30 * 60)), repeats: false)
+        do {
+            try center.startMonitoring(name, during: schedule)
+            log.info("Manual block end activity scheduled at \(JSONCoding.string(from: date))")
+        } catch {
+            container.store.write(Optional<Date>.none, forKey: forceBlockEndKey)
+            log.error("Could not schedule manual block end: \(error.localizedDescription)")
         }
     }
 
@@ -234,6 +263,7 @@ final class ActivityScheduler {
         container.store.monitoringThresholds = nil
         container.store.write(Optional<TimeWindow>.none, forKey: windowKey)
         container.store.write(Optional<[String: Date]>.none, forKey: locationBoundariesKey)
+        container.store.write(Optional<Date>.none, forKey: forceBlockEndKey)
         log.info("All activities stopped")
     }
 

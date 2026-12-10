@@ -8,6 +8,8 @@ public enum ActivityNames {
     public static let window = "saidatela.window"
     /// One-shot interval starting at the protection re-activation instant.
     public static let reactivate = "saidatela.reactivate"
+    /// One-shot interval starting when the guardians' manual block lifts (`forceBlockedUntil`).
+    public static let forceBlockEnd = "saidatela.forceBlockEnd"
 
     /// Usage threshold event names.
     public static let warn15Event = "saidatela.warn15"
