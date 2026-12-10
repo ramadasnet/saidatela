@@ -51,6 +51,17 @@ data class PermissionStatus(
     val runtimePermissions: List<String> = emptyList()
 )
 
+data class PermissionHealth(val missingRequired: Boolean = false, val missingVpnConsent: Boolean = false) {
+    val needsRepair: Boolean get() = missingRequired || missingVpnConsent
+
+    companion object {
+        fun from(permissions: List<PermissionStatus>): PermissionHealth = PermissionHealth(
+            missingRequired = permissions.any { it.required && !it.granted },
+            missingVpnConsent = permissions.any { it.id == PermissionId.VPN && !it.granted }
+        )
+    }
+}
+
 /** Checks the special permissions the app depends on and builds the intents that lead to the right Settings screens. */
 class PermissionChecker(private val context: Context) {
 
@@ -59,11 +70,11 @@ class PermissionChecker(private val context: Context) {
 
     fun needsDnsVpn(config: NextDnsConfig?): Boolean {
         val code = NextDns.enabledCode(config) ?: return false
-        return !NextDns.matches(code, NextDns.privateDnsNetwork(context)?.hostname)
+        return !NextDns.matchesActiveOrConfigured(context, code)
     }
 
-    /** All permissions with their current status. VPN consent is only listed when NextDNS is enabled. */
-    fun all(nextDnsEnabled: Boolean): List<PermissionStatus> {
+    /** All permissions with their current status, including VPN consent when the DNS tunnel is needed. */
+    fun all(needsDnsVpn: Boolean): List<PermissionStatus> {
         val list = mutableListOf(
             PermissionStatus(PermissionId.USAGE_ACCESS, R.string.permission_usage_title, R.string.permission_usage_text, isUsageAccessGranted(), kind = PermissionKind.SETTINGS),
             PermissionStatus(PermissionId.ACCESSIBILITY, R.string.permission_accessibility_title, R.string.permission_accessibility_text, isAccessibilityEnabled(), kind = PermissionKind.SETTINGS),
@@ -74,16 +85,15 @@ class PermissionChecker(private val context: Context) {
             PermissionStatus(PermissionId.BACKGROUND_LOCATION, R.string.permission_background_location_title, R.string.permission_background_location_text, hasBackgroundLocation(), kind = PermissionKind.RUNTIME, runtimePermissions = if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
             PermissionStatus(PermissionId.BATTERY, R.string.permission_battery_title, R.string.permission_battery_text, isIgnoringBatteryOptimizations(), kind = PermissionKind.SETTINGS)
         )
-        if (nextDnsEnabled) {
+        if (needsDnsVpn) {
             list.add(PermissionStatus(PermissionId.VPN, R.string.permission_vpn_title, R.string.permission_vpn_text, isVpnPrepared(), kind = PermissionKind.VPN_CONSENT))
         }
         return list
     }
 
-    /** Required permissions that are currently missing. */
-    fun missingRequired(nextDnsEnabled: Boolean): List<PermissionStatus> = all(nextDnsEnabled).filter { it.required && !it.granted }
+    fun health(nextDns: NextDnsConfig?): PermissionHealth = PermissionHealth.from(all(needsDnsVpn(nextDns)))
 
-    fun missingPermissions(nextDnsEnabled: Boolean): List<String> = all(nextDnsEnabled).filter { !it.granted }.map { it.id.wireId }
+    fun missingPermissions(nextDns: NextDnsConfig?): List<String> = all(needsDnsVpn(nextDns)).filter { !it.granted }.map { it.id.wireId }
 
     /** True when the "usage access" special permission is granted. */
     fun isUsageAccessGranted(): Boolean {

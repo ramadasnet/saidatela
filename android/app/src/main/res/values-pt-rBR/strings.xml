@@ -36,7 +36,7 @@
         <item quantity="other">Seus responsáveis deram a você %1$d minutos extras hoje.</item>
     </plurals>
     <string name="notification_incomplete_title">Proteção incompleta</string>
-    <string name="notification_incomplete_text">Uma permissão obrigatória foi desativada. Toque para restaurá-la.</string>
+    <string name="notification_incomplete_text">Falta uma permissão necessária para a proteção. Toque para concedê-la.</string>
     <string name="notification_blocked_title">%1$s foi bloqueado</string>
 
     <!-- Common actions, durations and errors -->
@@ -114,7 +114,7 @@
     <string name="home_title">Oi, %1$s!</string>
     <string name="home_title_anonymous">Oi!</string>
     <string name="home_device">Este dispositivo: %1$s</string>
-    <string name="home_incomplete_text">Uma permissão obrigatória foi desativada. Restaure-a para que o Saidatela continue protegendo este dispositivo.</string>
+    <string name="home_incomplete_text">Falta uma permissão necessária para a proteção. Conceda-a para que o Saidatela continue protegendo este dispositivo.</string>
     <string name="home_fix_permissions">Corrigir permissões</string>
     <string name="home_time_left">Tempo restante hoje</string>
     <string name="home_used">Usado: %1$s de %2$s</string>

@@ -170,7 +170,7 @@ class AppAccessibilityService : AccessibilityService() {
                     adminActive = permission == PermissionId.DEVICE_ADMIN && graph.permissions.isDeviceAdminActive(),
                     ownVpnRunning = dnsCode != null && DnsVpnService.isRunning,
                     protectPrivateDns = dnsCode != null && !onboarding && packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES &&
-                        NextDns.protectPrivateDns(this, dnsCode)
+                        NextDns.matchesActiveOrConfigured(this, dnsCode)
                 )) {
                 Log.i(TAG, "Protected screen detected in $packageName, bouncing to home")
                 graph.settingsGuard.finishPermissionRequest()

@@ -37,7 +37,7 @@
         <item quantity="other">Your guardians gave you %1$d extra minutes today.</item>
     </plurals>
     <string name="notification_incomplete_title">Protection incomplete</string>
-    <string name="notification_incomplete_text">A required permission was turned off. Tap to restore it.</string>
+    <string name="notification_incomplete_text">A permission needed for protection is missing. Tap to fix it.</string>
     <string name="notification_blocked_title">%1$s was blocked</string>
 
     <!-- Common actions, durations and errors -->
@@ -115,7 +115,7 @@
     <string name="home_title">Hi %1$s!</string>
     <string name="home_title_anonymous">Hi there!</string>
     <string name="home_device">This device: %1$s</string>
-    <string name="home_incomplete_text">A required permission was turned off. Restore it so Saidatela can keep protecting this device.</string>
+    <string name="home_incomplete_text">A permission needed for protection is missing. Grant it so Saidatela can keep protecting this device.</string>
     <string name="home_fix_permissions">Fix permissions</string>
     <string name="home_time_left">Time left today</string>
     <string name="home_used">Used %1$s of %2$s</string>

@@ -24,7 +24,7 @@ internal object NextDns {
     fun privateDnsNetwork(properties: LinkProperties): PrivateDnsNetwork =
         PrivateDnsNetwork(if (Build.VERSION.SDK_INT >= 28 && properties.isPrivateDnsActive) properties.privateDnsServerName else null)
 
-    fun protectPrivateDns(context: Context, code: String): Boolean =
+    fun matchesActiveOrConfigured(context: Context, code: String): Boolean =
         protectPrivateDns(code, privateDnsNetwork(context)) {
             if (Build.VERSION.SDK_INT < 28) return@protectPrivateDns null
             try {

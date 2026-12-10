@@ -41,7 +41,7 @@ fun RootScreen(pendingPairing: StateFlow<PairingPayload?>, onPairingConsumed: ()
     val prefilled by pendingPairing.collectAsStateWithLifecycle()
     var parentArea by rememberSaveable { mutableStateOf(false) }
     var fixingPermissions by rememberSaveable { mutableStateOf(false) }
-    var protectionIncomplete by rememberSaveable { mutableStateOf(AppGraph.enforcement.protectionIncomplete) }
+    var protectionIncomplete by rememberSaveable { mutableStateOf(AppGraph.enforcement.permissionRepairNeeded) }
 
     // Poll the permission status while the app is visible so the banner reacts to changes made in Settings.
     val lifecycle = LocalLifecycleOwner.current.lifecycle

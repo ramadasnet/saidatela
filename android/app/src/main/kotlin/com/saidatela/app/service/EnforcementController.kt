@@ -8,6 +8,7 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import com.saidatela.app.data.model.DeviceState
+import com.saidatela.app.data.model.NextDnsConfig
 import com.saidatela.app.data.store.StateStore
 import com.saidatela.app.domain.AllowanceCalculator
 import com.saidatela.app.domain.BlockReason
@@ -19,6 +20,7 @@ import com.saidatela.app.domain.TimeRules
 import com.saidatela.app.system.AppInventory
 import com.saidatela.app.system.ChildNotifications
 import com.saidatela.app.system.PermissionChecker
+import com.saidatela.app.system.PermissionHealth
 import com.saidatela.app.system.PermissionId
 import com.saidatela.app.ui.BlockedActivity
 
@@ -47,8 +49,7 @@ interface EnforcementHost {
     /** Packages of the installed launchers: never blocked nor counted. */
     fun launcherPackages(): Set<String>
 
-    /** True when a required permission is missing while protection is active. */
-    fun missingRequired(nextDnsEnabled: Boolean): Boolean
+    fun permissionHealth(nextDns: NextDnsConfig?): PermissionHealth
 }
 
 /** Production [EnforcementHost] over the Android APIs (context, permissions, app inventory and notifications). */
@@ -87,7 +88,7 @@ class AndroidEnforcementHost(
 
     override fun launcherPackages(): Set<String> = inventory.launcherPackages()
 
-    override fun missingRequired(nextDnsEnabled: Boolean): Boolean = permissions.missingRequired(nextDnsEnabled).isNotEmpty()
+    override fun permissionHealth(nextDns: NextDnsConfig?): PermissionHealth = permissions.health(nextDns)
 
     companion object {
         private const val TAG = "Enforcement"
@@ -129,9 +130,10 @@ class EnforcementController(
     @Volatile
     private var launcherRefreshedAt = 0L
 
-    /** True when a required permission is missing while protection is active (refreshed by the monitor). */
     @Volatile
-    var protectionIncomplete: Boolean = false
+    private var permissionHealth = PermissionHealth()
+
+    val permissionRepairNeeded: Boolean get() = permissionHealth.needsRepair
 
     /** Effective allowance for now, or null without state. */
     fun effectiveAllowance(state: DeviceState? = stateStore.current): AllowanceCalculator.Effective? {
@@ -153,7 +155,7 @@ class EnforcementController(
 
         // A missing required permission blocks everything except Settings and the VPN consent dialog (needed to
         // restore it), the launcher and us.
-        if (protectionIncomplete && state.protection.active && state.restricted && !exempt && !PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName) && packageName != PolicyInput.VPN_DIALOGS_PACKAGE) {
+        if (permissionHealth.missingRequired && state.protection.active && state.restricted && !exempt && !PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName) && packageName != PolicyInput.VPN_DIALOGS_PACKAGE) {
             return Decision.Block(BlockReason.PROTECTION_INCOMPLETE)
         }
 
@@ -283,18 +285,14 @@ class EnforcementController(
         return launcherPackages
     }
 
-    /** Recomputes the "protection incomplete" flag from the permissions. A failed check keeps the last known
-     * result instead of clearing the flag: failing open would drop the protection-incomplete block and its
-     * warning exactly when the checks cannot be trusted. */
+    /** Updates permission health and returns whether to prompt for repair. A failed check keeps the last result. */
     fun refreshPermissions(): Boolean {
-        val nextDns = stateStore.current?.config?.nextDns
-        val nextDnsEnabled = nextDns != null && nextDns.enabled && !nextDns.code.isNullOrBlank()
-        protectionIncomplete = try {
-            host.missingRequired(nextDnsEnabled)
+        permissionHealth = try {
+            host.permissionHealth(stateStore.current?.config?.nextDns)
         } catch (error: Exception) {
-            protectionIncomplete
+            permissionHealth
         }
-        return protectionIncomplete
+        return permissionRepairNeeded
     }
 
     companion object {

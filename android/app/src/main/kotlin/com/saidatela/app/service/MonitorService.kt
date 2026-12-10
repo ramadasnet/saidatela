@@ -287,7 +287,7 @@ class MonitorService : LifecycleService() {
         graph.location.syncEnforcementTracking(enabled)
     }
 
-    /** Shows / clears the "protection incomplete" alert depending on the required permissions. */
+    /** Shows / clears the "protection incomplete" alert when permissions need repair. */
     private fun checkPermissions() {
         val incomplete = graph.enforcement.refreshPermissions()
         val state = graph.stateStore.current

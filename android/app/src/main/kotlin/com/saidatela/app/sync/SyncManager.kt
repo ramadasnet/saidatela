@@ -138,7 +138,7 @@ class SyncManager(
                     protection = cached?.protection?.let { ProtectionReport(active = it.active, reactivateAt = it.reactivateAt) },
                     appVersion = deviceInfo.appVersion,
                     osVersion = deviceInfo.osVersion,
-                    missingPermissions = permissions.missingPermissions(dnsCode != null && !NextDns.matches(dnsCode, dnsHostname)),
+                    missingPermissions = permissions.missingPermissions(nextDns),
                     dnsMode = NextDns.mode(dnsCode, dnsHostname, DnsVpnService.isRunning)
                 )
                 val startedAt = SystemClock.elapsedRealtimeNanos()
