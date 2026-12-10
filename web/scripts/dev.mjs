@@ -7,8 +7,10 @@ const adminPort = 3011
 const credentialsFile = ".cloudflared/credentials.json"
 const configFile = ".cloudflared/config.yml"
 
-const host = new URL(getSettings().app.url).hostname
-const local = host === "localhost" || host === "127.0.0.1"
+const isLocalHost = (hostname) => hostname === "localhost" || hostname === "127.0.0.1"
+const settings = getSettings()
+const host = new URL(settings.app.url).hostname
+const local = isLocalHost(host)
 
 const tunnelEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("SDT_INFISICAL_")))
 const commands = [
@@ -19,9 +21,15 @@ const commands = [
 ]
 
 if (!local && (await Bun.file(credentialsFile).exists())) {
-    const [subdomain, ...domain] = host.split(".")
-    const adminHost = [`${subdomain}-admin`, ...domain].join(".")
+    const configuredAdminHost = settings.admin.url ? new URL(settings.admin.url).hostname : ""
+    const labels = host.split(".")
+    const adminHost = configuredAdminHost ? (isLocalHost(configuredAdminHost) || configuredAdminHost === host ? "" : configuredAdminHost) : labels.length >= 3 ? [`${labels[0]}-admin`, ...labels.slice(1)].join(".") : ""
     const {TunnelID: tunnelId} = await Bun.file(credentialsFile).json()
+    const adminIngress = adminHost
+        ? `    - hostname: ${adminHost}
+      service: http://localhost:${adminPort}
+`
+        : ""
 
     await Bun.write(
         configFile,
@@ -31,12 +39,10 @@ noTLSVerify: true
 ingress:
     - hostname: ${host}
       service: http://localhost:${port}
-    - hostname: ${adminHost}
-      service: http://localhost:${adminPort}
-    - service: http_status:404
+${adminIngress}    - service: http_status:404
 `
     )
-    console.log(`[dev] Tunnel routes https://${host} -> :${port} and https://${adminHost} -> :${adminPort}`)
+    console.log(adminHost ? `[dev] Tunnel routes https://${host} -> :${port} and https://${adminHost} -> :${adminPort}` : `[dev] Tunnel routes https://${host} -> :${port}`)
     commands.push({
         name: "cloudflared",
         command: ["cloudflared", "tunnel", "--config", configFile, "run"],
