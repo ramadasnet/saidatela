@@ -34,6 +34,9 @@ import {planLimits, signupPromo} from "./entitlement"
 import {reviewGuardian} from "./review"
 import {localizedError} from "../../utils/i18n"
 
+// Subscription statuses that never charge again, so a family holding one can be deleted.
+const endedSubscriptionStatuses = ["canceled", "incomplete_expired", "scheduled_cancel"]
+
 export interface LoginIdentity {
     email: string
     displayName?: string
@@ -142,9 +145,13 @@ export async function acceptInvite(user: Doc<UserDocument>, token: string): Prom
         throw localizedError(403, "server.errors.inviteFamilyFull")
     }
     // The user can only leave a family that has nothing in it, otherwise data would be orphaned.
-    const [ownFamilyMembers, ownChildren] = await Promise.all([countUsers(user.familyId), countChildren(user.familyId)])
+    const [ownFamilyMembers, ownChildren, ownFamily] = await Promise.all([countUsers(user.familyId), countChildren(user.familyId), getFamily(user.familyId)])
     if (ownFamilyMembers > 1 || ownChildren > 0) {
         throw localizedError(409, "server.errors.leaveFamilyFirst")
+    }
+    // Any subscription that can still charge blocks the move; a scheduled cancellation or an ended subscription does not.
+    if (ownFamily?.stripeSubscriptionId && !endedSubscriptionStatuses.includes(ownFamily.stripeSubscriptionStatus ?? "")) {
+        throw localizedError(409, "server.errors.cancelSubscriptionFirst")
     }
     const now = new Date()
     if (!(await setUserFamily(user._id, target._id, now))) {
@@ -152,7 +159,7 @@ export async function acceptInvite(user: Doc<UserDocument>, token: string): Prom
     }
     // MCP approvals were given for the previous family.
     await deleteMcpConnectionsForUser(user._id)
-    await deleteOwnedFamily(user.familyId, user._id)
+    await deleteOwnedFamily(user.familyId, user._id, endedSubscriptionStatuses)
     await deleteInvite(invite._id)
     await addNotification(target._id, {type: "member_joined", title: "server.notifications.memberJoined.title", message: "server.notifications.memberJoined.message", params: {name: user.displayName || user.email}})
     logger.info("Family.acceptInvite", `User ${user._id}`, `Joined family ${target._id}`)
@@ -170,7 +177,7 @@ export async function removeMember(family: Doc<FamilyDocument>, memberId: string
     }
     const familyId = await createFamily(memberId, member.displayName ? `${member.displayName.split(" ")[0]}'s family` : "My family", family.timezone)
     if (!(await setUserFamily(memberId, familyId, new Date()))) {
-        await deleteOwnedFamily(familyId, memberId)
+        await deleteOwnedFamily(familyId, memberId, endedSubscriptionStatuses)
         throw localizedError(404, "server.errors.parentNotFound")
     }
     await deleteSessionsForUser(memberId)
