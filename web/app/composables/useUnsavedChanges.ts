@@ -15,6 +15,7 @@ interface UnsavedEntry {
     reset: () => void
     form?: Readonly<Ref<ValidatableForm | null | undefined>>
     error?: Readonly<Ref<string>>
+    scope?: Readonly<Ref<string>>
 }
 
 interface PendingPrompt {
@@ -22,20 +23,28 @@ interface PendingPrompt {
     resolve: (allowLeave: boolean) => void
 }
 
+interface SaveResult {
+    ok: boolean
+    canLeave: boolean
+    error: string
+}
+
 // Client-only UI state, safe at module level just like `useConfirm`. Reactive so the save bar follows registrations.
 const entries = shallowReactive(new Set<UnsavedEntry>())
 const pending = shallowRef<PendingPrompt | null>(null)
 const saving = shallowRef(false)
+let activeSave: Promise<SaveResult> | null = null
+const discardedDuringSave = new Set<UnsavedEntry>()
 
 // Register a form's dirty state, save callback, and reset callback for the lifetime of the current Vue effect scope.
 // Pass the form element so saving runs its native validation (`required`, `maxlength`...), and the form's
 // error message so the save bar can show why a save failed.
 // Skipped during SSR: Vue's server renderer does not dispose component scopes, so registering there would leak entries.
-export function registerUnsavedForm(dirty: Readonly<Ref<boolean>>, save: () => Promise<boolean> | boolean, reset: () => void, form?: Readonly<Ref<ValidatableForm | null | undefined>>, error?: Readonly<Ref<string>>) {
+export function registerUnsavedForm(dirty: Readonly<Ref<boolean>>, save: () => Promise<boolean> | boolean, reset: () => void, form?: Readonly<Ref<ValidatableForm | null | undefined>>, error?: Readonly<Ref<string>>, scope?: Readonly<Ref<string>>) {
     if (import.meta.server) {
         return
     }
-    const entry: UnsavedEntry = {dirty, save, reset, form, error}
+    const entry: UnsavedEntry = {dirty, save, reset, form, error, scope}
     entries.add(entry)
     onScopeDispose(() => {
         entries.delete(entry)
@@ -64,36 +73,48 @@ export function useUnsavedChanges() {
         })
     }
 
-    // Save every dirty form, one after the other, with the first error message of a form that failed (may be empty).
-    async function saveAll(): Promise<{ok: boolean; error: string}> {
-        if (saving.value) {
-            return {ok: false, error: ""}
+    // Share one save operation across the bar and leave prompt. Scope snapshots keep reused forms bound to their original record.
+    function saveAll(): Promise<SaveResult> {
+        if (activeSave) {
+            return activeSave
         }
         saving.value = true
-        let ok = true
-        let error = ""
-        try {
-            for (const entry of [...entries].filter((item) => item.dirty.value)) {
-                const form = entry.form?.value
-                let saved = false
-                if (form && !form.checkValidity()) {
-                    form.reportValidity()
-                } else {
-                    try {
-                        saved = await entry.save()
-                    } catch {
-                        saved = false
+        const dirtyEntries = [...entries].filter((entry) => entry.dirty.value).map((entry) => ({entry, scope: entry.scope?.value}))
+        const operation = Promise.resolve()
+            .then(async () => {
+                let ok = true
+                let error = ""
+                for (const {entry, scope} of dirtyEntries) {
+                    if (discardedDuringSave.has(entry) || (entry.scope && entry.scope.value !== scope)) {
+                        continue
+                    }
+                    const form = entry.form?.value
+                    let saved = false
+                    if (form && !form.checkValidity()) {
+                        form.reportValidity()
+                    } else {
+                        try {
+                            saved = await entry.save()
+                        } catch {
+                            saved = false
+                        }
+                    }
+                    if (!saved) {
+                        ok = false
+                        error ||= entry.error?.value ?? ""
                     }
                 }
-                if (!saved) {
-                    ok = false
-                    error ||= entry.error?.value ?? ""
+                return {ok, canLeave: ok && !hasUnsavedChanges(), error}
+            })
+            .finally(() => {
+                saving.value = false
+                discardedDuringSave.clear()
+                if (activeSave === operation) {
+                    activeSave = null
                 }
-            }
-        } finally {
-            saving.value = false
-        }
-        return {ok: ok && !hasUnsavedChanges(), error}
+            })
+        activeSave = operation
+        return operation
     }
 
     async function decide(choice: UnsavedDecision) {
@@ -106,7 +127,17 @@ export function useUnsavedChanges() {
             current.resolve(false)
             return
         }
+        pending.value = {...current, saving: true}
         if (choice === "discard") {
+            // A save already running cannot be stopped, but the forms it still has queued must not be submitted.
+            if (activeSave) {
+                for (const entry of entries) {
+                    if (entry.dirty.value) {
+                        discardedDuringSave.add(entry)
+                    }
+                }
+                await activeSave
+            }
             for (const entry of entries) {
                 if (entry.dirty.value) {
                     entry.reset()
@@ -116,10 +147,11 @@ export function useUnsavedChanges() {
             current.resolve(true)
             return
         }
-        pending.value = {...current, saving: true}
-        const {ok} = await saveAll()
+        // Wait for a save already running, then save whatever it did not cover.
+        await activeSave
+        const {canLeave} = await saveAll()
         pending.value = null
-        current.resolve(ok)
+        current.resolve(canLeave)
     }
 
     return {pending: readonly(pending), saving: readonly(saving), hasUnsavedChanges, confirmLeave, decide, saveAll}

@@ -67,10 +67,13 @@ const {form: privacy, dirty: privacyDirty, saved: privacySaved, reset: resetPriv
 watch(childId, () => resetPrivacy())
 
 async function savePrivacy(): Promise<boolean> {
+    const targetChildId = childId.value
     const sent = {...privacy.value}
-    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: {config: sent}}))
+    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${targetChildId}`, {method: "PATCH", body: {config: sent}}))
     if (updated) {
-        children.upsert(updated)
+        if (children.byId(targetChildId)) {
+            children.upsert(updated)
+        }
         privacySaved(sent)
         void timeline.value?.refresh()
         return true
@@ -98,6 +101,7 @@ async function reload() {
 }
 
 async function saveSettings(): Promise<boolean> {
+    const targetChildId = childId.value
     settingsValidationError.value = ""
     if (!settings.value.name.trim()) {
         settingsValidationError.value = t("dashboard.validation.nameRequired")
@@ -120,9 +124,11 @@ async function saveSettings(): Promise<boolean> {
         ...(birthdayChanged ? (birthday ?? {birthMonth: null, birthYear: null}) : {}),
         color: settings.value.color
     }
-    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${childId.value}`, {method: "PATCH", body: payload}))
+    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${targetChildId}`, {method: "PATCH", body: payload}))
     if (updated) {
-        children.upsert(updated)
+        if (children.byId(targetChildId)) {
+            children.upsert(updated)
+        }
         settingsSaved(sent)
         return true
     }
@@ -131,7 +137,7 @@ async function saveSettings(): Promise<boolean> {
 
 const privacyFormEl = ref<HTMLFormElement | null>(null)
 const settingsFormEl = ref<HTMLFormElement | null>(null)
-registerUnsavedForm(privacyDirty, savePrivacy, resetPrivacy, privacyFormEl, error)
+registerUnsavedForm(privacyDirty, savePrivacy, resetPrivacy, privacyFormEl, error, childId)
 registerUnsavedForm(
     settingsDirty,
     saveSettings,
@@ -140,7 +146,8 @@ registerUnsavedForm(
         resetSettings()
     },
     settingsFormEl,
-    computed(() => settingsValidationError.value || error.value)
+    computed(() => settingsValidationError.value || error.value),
+    childId
 )
 
 async function removeChild() {
