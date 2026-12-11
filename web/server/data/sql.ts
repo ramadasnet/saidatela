@@ -1,5 +1,6 @@
 // Cloudflare D1 access. Local development uses a SQLite file (D1's SQL dialect). When account, database and API token are set, statements go to the D1 HTTP API.
 /// <reference path="./bun-sqlite.d.ts" />
+import {createHash} from "node:crypto"
 import {mkdirSync} from "node:fs"
 import path from "node:path"
 import {Database} from "bun:sqlite"
@@ -7,6 +8,10 @@ import logger from "../utils/logger"
 import {getSettings, MissingSettingError, type Settings} from "../utils/settings"
 import {resolveSettingsDir} from "../utils/settings-files"
 import {addedColumns, schemaStatements} from "./schema"
+
+const schemaFingerprint = createHash("sha256")
+    .update(JSON.stringify([schemaStatements, addedColumns]))
+    .digest("hex")
 
 export type SqlValue = string | number | null
 
@@ -107,6 +112,16 @@ async function connect(): Promise<void> {
     } else {
         throw new MissingSettingError("database.sqlite.path")
     }
+    await run("CREATE TABLE IF NOT EXISTS app_schema (fingerprint TEXT PRIMARY KEY)")
+    const marker = await run<{fingerprint: string}>("SELECT fingerprint FROM app_schema WHERE fingerprint = ?", [schemaFingerprint])
+    if (!marker.rows.length) {
+        await applySchema()
+        await run("INSERT OR IGNORE INTO app_schema (fingerprint) VALUES (?)", [schemaFingerprint])
+    }
+    logger.info("Database.connect", "D1 schema ready")
+}
+
+async function applySchema(): Promise<void> {
     for (const statement of schemaStatements) {
         await run(statement)
     }
@@ -122,7 +137,6 @@ async function connect(): Promise<void> {
             }
         }
     }
-    logger.info("Database.connect", "D1 schema ready")
 }
 
 async function ready(): Promise<void> {

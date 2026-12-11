@@ -360,7 +360,7 @@ async function extraTime(event: H3Event, context: AuthContext, args: z.infer<typ
 async function timeline(context: AuthContext, args: z.infer<typeof timelineSchema>): Promise<string> {
     const child = await namedChild(context, args.child)
     const device = args.device ? await namedDevice(context, args.device, child.name) : undefined
-    return JSON.stringify(await childTimeline(child._id, {deviceId: device?._id, before: args.before ? new Date(args.before) : undefined}, args.limit))
+    return JSON.stringify(await childTimeline(context.family._id, child._id, {deviceId: device?._id, before: args.before ? new Date(args.before) : undefined}, args.limit))
 }
 
 // --- Notifications ---

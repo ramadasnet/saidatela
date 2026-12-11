@@ -15,5 +15,5 @@ export default defineEventHandler(async (event) => {
     const context = await requireAuth(event)
     const child = await requireChild(event, context.family._id)
     const query = await getValidatedQuery(event, querySchema.parse)
-    return childTimeline(child._id, {deviceId: query.deviceId ? parseId(query.deviceId, "device") : undefined, before: query.before ? new Date(query.before) : undefined}, query.limit)
+    return childTimeline(context.family._id, child._id, {deviceId: query.deviceId ? parseId(query.deviceId, "device") : undefined, before: query.before ? new Date(query.before) : undefined}, query.limit)
 })

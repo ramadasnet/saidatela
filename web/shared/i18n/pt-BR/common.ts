@@ -3,6 +3,7 @@ import type {Messages} from "../en"
 
 const common: Messages["common"] = {
     language: "Idioma",
+    loading: "Carregando…",
     soon: "em breve",
     tagline: "Proteja os dispositivos dos seus filhos",
     weekdays: {mon: "Segunda-feira", tue: "Terça-feira", wed: "Quarta-feira", thu: "Quinta-feira", fri: "Sexta-feira", sat: "Sábado", sun: "Domingo"},
