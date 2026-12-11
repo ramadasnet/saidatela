@@ -95,7 +95,7 @@ export const settingsSchema = z.object({
     app: z.object({
         name: str,
         url: z.url().transform((value) => new URL(value).origin),
-        // Umami pageviews on public pages (app/plugins/umami.client.ts), read at runtime; an empty websiteId disables it.
+        // Umami pageviews on public pages plus dashboard sections, no IDs, names or titles (app/plugins/umami.client.ts), read at runtime; an empty websiteId disables it.
         analytics: z.object({umami: z.object({scriptUrl: str.pipe(z.url()), websiteId: str})}),
         // Shown on the legal pages.
         operator: z.object({businessId: str, city: str, legalForm: str, name: str, street: str}),

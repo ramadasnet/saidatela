@@ -1,7 +1,7 @@
-// Umami analytics (cookieless) for public pages only; see utils/analytics.ts for what is excluded.
-// Automatic tracking is off: each pageview sends the bare path (no query string or hash), only the origin of an
-// external referrer, and no title when coming from an excluded page (its title could still be showing).
-// The script itself only loads once a public page is shown.
+// Umami analytics (cookieless) for public pages plus dashboard sections (no IDs, names or titles).
+// Automatic tracking is off: utils/analytics.ts decides what each pageview sends (the bare path of a public page,
+// or the route pattern and a fixed title of a dashboard section) and which pages are never reported.
+// The script itself only loads once a reported page is shown.
 type UmamiPayload = Record<string, unknown>
 type UmamiTracker = {track: (payload: (props: UmamiPayload) => UmamiPayload) => unknown}
 
@@ -40,16 +40,12 @@ export default defineNuxtPlugin((nuxtApp) => {
     const pageview = () => {
         const path = router.currentRoute.value.path
         if (path === lastPath) return
-        const firstPage = lastPath === undefined
-        const cameFromPublicPage = firstPage || isTrackedPath(lastPath!)
+        const previousPath = lastPath
         lastPath = path
-        if (!isTrackedPath(path) || state === "failed") return
-        pending.push({
-            url: path,
-            title: cameFromPublicPage ? document.title : "",
-            // document.referrer never changes during client-side navigation, so only the landing page gets it.
-            referrer: firstPage ? analyticsReferrer(document.referrer, window.location.origin) : ""
-        })
+        if (state === "failed") return
+        const payload = analyticsPageview({path, previousPath, title: document.title, referrer: document.referrer, origin: window.location.origin})
+        if (!payload) return
+        pending.push(payload)
         if (state === "idle") load()
         else if (state === "ready") flush()
     }

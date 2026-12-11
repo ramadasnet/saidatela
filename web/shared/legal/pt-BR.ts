@@ -109,7 +109,7 @@ export default {
     privacy: {
         title: "Política de Privacidade",
         updated: "2026-12-11",
-        intro: "O {app} trata informações sobre famílias e crianças, por isso coletamos apenas o que os recursos precisam. Não exibimos anúncios, não vendemos dados e não usamos cookies de rastreamento. Contamos as visitas às páginas públicas do site com estatísticas sem cookies, operadas por nós. Esta política explica o que tratamos quando você usa {url}, o painel dos responsáveis e os aplicativos infantis.",
+        intro: "O {app} trata informações sobre famílias e crianças, por isso coletamos apenas o que os recursos precisam. Não exibimos anúncios, não vendemos dados e não usamos cookies de rastreamento. Contamos as visitas às páginas públicas do site e, de forma anônima, o uso das seções do painel (sem identificadores, nomes ou dados da conta) com estatísticas sem cookies, operadas por nós. Esta política explica o que tratamos quando você usa {url}, o painel dos responsáveis e os aplicativos infantis.",
         sections: [
             {
                 title: "1. Controlador",
@@ -149,7 +149,7 @@ export default {
                     [
                         "Para prestar o Serviço ao responsável (art. 6(1)(b) do GDPR): contas, regras, uso, linha do tempo, localização, notificações, emails e assinaturas.",
                         "Por interesses legítimos nossos e do responsável (art. 6(1)(f) do GDPR): cuidado e segurança da criança pelos recursos ativados, segurança do Serviço, prevenção de abusos e suporte.",
-                        "Por nosso interesse legítimo em saber como as páginas públicas do site são usadas (art. 6(1)(f) do GDPR): estatísticas de visitas sem cookies, veja a seção 6.",
+                        "Por nosso interesse legítimo em saber como as páginas públicas do site e as seções do painel são usadas (art. 6(1)(f) do GDPR): estatísticas de visitas sem cookies, veja a seção 6.",
                         "Com consentimento (art. 6(1)(a) do GDPR): conselhos de IA, assistentes de IA conectados e acesso do suporte aos dados da família. O consentimento pode ser retirado a qualquer momento, com efeito para o futuro.",
                         "Para cumprir obrigações legais (art. 6(1)(c) do GDPR): por exemplo, registros fiscais e contábeis."
                     ],
@@ -179,7 +179,7 @@ export default {
                         "NextDNS: somente se você configurar. O dispositivo então envia as consultas DNS ao perfil NextDNS escolhido."
                     ],
                     "O chat da página de suporte usa o RAGPulse, operado por nós.",
-                    "As estatísticas de visitas usam o Umami, também operado por nós, e apenas nas páginas públicas do site, nunca no painel, no login, nos convites ou ao autorizar um assistente de IA. Para cada página vista, ele recebe o endereço da página sem parâmetros de consulta, o título da página, o site de origem, navegador, sistema operacional, tipo de dispositivo, tamanho da tela e idioma, e seu endereço IP, do qual deduz o país, a região e a cidade. Ele não usa cookies e não armazena o endereço IP.",
+                    "As estatísticas de visitas usam o Umami, também operado por nós. Ele conta as visitas às páginas públicas do site e, de forma anônima, quais seções do painel são usadas; nunca é usado no login, nos convites ou ao autorizar um assistente de IA. Para cada página vista, ele recebe navegador, sistema operacional, tipo de dispositivo, tamanho da tela e idioma, e seu endereço IP, do qual deduz o país, a região e a cidade. Nas páginas públicas, ele também recebe o endereço da página sem parâmetros de consulta, o título da página e o site de origem. No painel, ele recebe apenas o nome e o endereço genéricos da seção (como o mapa ou a página de uma criança), nunca o endereço real, o título da página ou a página de origem, portanto nenhum identificador, nome ou dado da conta é enviado. Ele não usa cookies e não armazena o endereço IP.",
                     "Nossa equipe só pode ver crianças, dispositivos e localizações enquanto um responsável mantiver ativo o acesso do suporte nas configurações da conta. Ele termina sozinho, pode ser retirado a qualquer momento, e as consultas são registradas. Só entregamos dados a autoridades quando a lei exige.",
                     "Nossos servidores ficam na União Europeia, mas alguns dos provedores acima também tratam dados fora do Espaço Econômico Europeu, em especial nos Estados Unidos. Essas transferências se baseiam em uma decisão de adequação, como o EU-US Data Privacy Framework, ou nas cláusulas contratuais padrão da Comissão Europeia."
                 ]

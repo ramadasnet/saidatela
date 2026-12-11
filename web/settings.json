@@ -40,7 +40,7 @@
         }
     },
     "app": {
-        // Umami analytics for public pages (never the dashboard, login, invites or OAuth consent). An empty website ID disables tracking.
+        // Umami analytics for public pages plus dashboard sections (no IDs, names or titles); never login, invites or OAuth consent. An empty website ID disables tracking.
         "analytics": {
             "umami": {"scriptUrl": "https://todeolho.ramadas.net/script.js", "websiteId": "7dff42c6-7d73-497a-96c6-5ac18b9e0628"}
         },
