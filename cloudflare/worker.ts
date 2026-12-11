@@ -1,6 +1,6 @@
 // Cloudflare Worker in front of the Saidatela web app, which runs as a Cloudflare Container built from web/Dockerfile.
 // Every request goes to a single container instance.
-// Deployed on each v* Git tag by .github/workflows/deploy.yml.
+// Deployed on pushes to master (and v* Git tags on master) by .github/workflows/deploy.yml.
 import {Container, getContainer} from "@cloudflare/containers"
 
 interface Env {
