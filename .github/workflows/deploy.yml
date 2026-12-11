@@ -1,15 +1,20 @@
-# Releases when a version tag (v*) is pushed, for example by `make deploy` in web/: deploys the web app to Cloudflare Containers and
+# Releases on pushes to master (including PR merges), manual runs on master, and version tag (v*) pushes: deploys the web app to Cloudflare Containers and
 # publishes the web and admin Docker images (linux/amd64 + linux/arm64) to the GitHub Container Registry, then redeploys the admin site
-# in Dokploy (optional: DOKPLOY_URL, DOKPLOY_API_KEY and DOKPLOY_ADMIN_APP_ID repository secrets). Pushes to branches and PRs never release.
+# in Dokploy (optional: DOKPLOY_URL, DOKPLOY_API_KEY and DOKPLOY_ADMIN_APP_ID repository secrets).
 # The Cloudflare deploy requires the repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, SDT_INFISICAL_CLIENT_ID,
 # SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID (see web/README.md). The images only need the workflow GITHUB_TOKEN.
 name: Release
 on:
     push:
+        branches:
+            - master
         tags:
             - "v*"
+    workflow_dispatch:
+# Releases share one queue. Runs that are rejected anyway (manual runs on other branches and reruns of master runs) get their own group
+# so they never replace a pending master release.
 concurrency:
-    group: deploy
+    group: ${{ ((github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master') || (github.ref == 'refs/heads/master' && github.run_attempt != '1')) && format('deploy-rejected-{0}-{1}', github.run_id, github.run_attempt) || 'deploy' }}
     cancel-in-progress: false
 permissions:
     contents: read
@@ -22,11 +27,23 @@ jobs:
               with:
                   fetch-depth: 0
 
-            # Only reviewed code is released: the tagged commit must be on master, whoever pushed the tag.
-            - name: Check tag is on master
+            # Manual runs must target master; a pushed version tag must also point to a commit on master. Master runs must release the
+            # current master tip and cannot be rerun, so retrying an older run never rolls production back (use `make deploy` instead).
+            - name: Check release ref
               run: |
-                  if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
-                      echo "::error::Tag ${GITHUB_REF_NAME} points to ${GITHUB_SHA}, which is not on master. Only commits on master can be released."
+                  if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/tags/v* ]]; then
+                      if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+                          echo "::error::Tag ${GITHUB_REF_NAME} points to ${GITHUB_SHA}, which is not on master. Only commits on master can be released."
+                          exit 1
+                      fi
+                  elif [[ "$GITHUB_REF" != refs/heads/master ]]; then
+                      echo "::error::Only master can be released from a branch."
+                      exit 1
+                  elif [[ "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
+                      echo "::error::Master releases cannot be rerun. Start a new run on the current master with \`make deploy\` or Run workflow."
+                      exit 1
+                  elif [[ "$GITHUB_SHA" != "$(git rev-parse origin/master)" ]]; then
+                      echo "::error::${GITHUB_SHA} is no longer the master tip, so a newer release supersedes it."
                       exit 1
                   fi
 
@@ -52,6 +69,13 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 30
         steps:
+            # "Re-run failed jobs" skips the successful test job, so each side-effecting job rejects master reruns itself.
+            - name: Reject master rerun
+              if: github.ref == 'refs/heads/master' && github.run_attempt != '1'
+              run: |
+                  echo "::error::Master releases cannot be rerun. Start a new run on the current master with \`make deploy\` or Run workflow."
+                  exit 1
+
             # Cloudflare and Infisical credentials are scoped to the steps that need them, never to installs, tests or third-party actions.
             - name: Check secrets
               env:
@@ -95,13 +119,15 @@ jobs:
               run: |
                   secrets="$RUNNER_TEMP/secrets.json"
                   jq -n '{SDT_INFISICAL_CLIENT_ID: env.SDT_INFISICAL_CLIENT_ID, SDT_INFISICAL_CLIENT_SECRET: env.SDT_INFISICAL_CLIENT_SECRET, SDT_INFISICAL_PROJECT_ID: env.SDT_INFISICAL_PROJECT_ID}' > "$secrets"
-                  bunx wrangler deploy --secrets-file "$secrets" --message "Release ${GITHUB_REF_NAME}"
+                  bunx wrangler deploy --secrets-file "$secrets" --message "Release ${GITHUB_REF_NAME} (${GITHUB_SHA})"
                   rm -f "$secrets"
 
     # Docker's reusable builder builds each platform on a native runner (no QEMU), merges them into one multi-arch image and signs
-    # the provenance. Images: ghcr.io/<owner>/saidatela-web and ghcr.io/<owner>/saidatela-admin, tagged {version} and latest.
+    # the provenance. Master builds use the full commit SHA and latest; stable version tags use the version and latest.
+    # Reruns of master runs are skipped so an older commit never overwrites latest (deploy-admin then reports the rejected rerun).
     images:
         needs: test
+        if: github.ref != 'refs/heads/master' || github.run_attempt == '1'
         strategy:
             matrix:
                 app: [web, admin]
@@ -122,6 +148,8 @@ jobs:
             meta-images: ghcr.io/${{ github.repository_owner }}/saidatela-${{ matrix.app }}
             meta-tags: |
                 type=semver,pattern={{version}}
+                type=sha,format=long,prefix=,enable=${{ github.ref == 'refs/heads/master' }}
+                type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' }}
             set-meta-labels: true
             set-meta-annotations: true
         secrets:
@@ -132,14 +160,22 @@ jobs:
 
     # Redeploys the self-hosted admin site in Dokploy once its new image is published and the web app (which owns the database schema)
     # is live. Skipped unless the DOKPLOY_URL and DOKPLOY_API_KEY repository secrets are set; once they are, DOKPLOY_ADMIN_APP_ID is required.
+    # It also runs when images was skipped as a master rerun, only to fail that rerun visibly.
     deploy-admin:
         needs: [deploy, images]
+        if: ${{ !failure() && !cancelled() }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions: {}
         env:
             DOKPLOY_ENABLED: ${{ secrets.DOKPLOY_API_KEY != '' && secrets.DOKPLOY_URL != '' }}
         steps:
+            - name: Reject master rerun
+              if: github.ref == 'refs/heads/master' && github.run_attempt != '1'
+              run: |
+                  echo "::error::Master releases cannot be rerun. Start a new run on the current master with \`make deploy\` or Run workflow."
+                  exit 1
+
             - name: Redeploy in Dokploy
               if: env.DOKPLOY_ENABLED == 'true'
               env:

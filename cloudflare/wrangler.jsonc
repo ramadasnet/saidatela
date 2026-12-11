@@ -1,5 +1,5 @@
 {
-    // Saidatela web app on Cloudflare Containers. Deployed by .github/workflows/deploy.yml on each v* Git tag.
+    // Saidatela web app on Cloudflare Containers. Deployed by .github/workflows/deploy.yml on pushes to master (and v* Git tags on master).
     "$schema": "node_modules/wrangler/config-schema.json",
     "name": "saidatela",
     "main": "worker.ts",

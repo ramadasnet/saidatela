@@ -43,18 +43,9 @@ start: build
 docker-build:
 	docker build -f Dockerfile -t saidatela/web ..
 
-# Release: set a new version on a clean, pushed master, then create and push the v{version} Git tag.
-# The tag triggers .github/workflows/deploy.yml, which deploys the app to Cloudflare Containers and publishes the web and admin images to GHCR and redeploys the admin site in Dokploy.
+# Manually rerun the release workflow on remote master (normally triggered by pushes to master).
 deploy:
-	@test "$$(git rev-parse --abbrev-ref HEAD)" = "master" || (echo "Releases must be created from the master branch." && exit 1)
-	@git diff --quiet && git diff --cached --quiet || (echo "Commit or stash your changes before releasing." && exit 1)
-	git pull --ff-only
-	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse '@{upstream}')" || (echo "Local master has unpushed commits, push or reset them before releasing." && exit 1)
-	npm pkg set version=$(VERSION)
-	git commit -m "Release v$(VERSION)" -- package.json
-	git tag -a "v$(VERSION)" -m "Release v$(VERSION)"
-	git push
-	git push origin "v$(VERSION)"
+	gh workflow run deploy.yml --ref master
 
 # Deploy to Cloudflare Containers directly from this machine (needs Docker and a wrangler login)
 deploy-local:
