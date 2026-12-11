@@ -26,18 +26,27 @@ function recentStart(): Date {
     return date
 }
 
-function fetchEvents(params: {before?: string; after?: string; limit: number}): Promise<TimelineEvent[]> {
+function fetchEvents(params: {before?: string; beforeId?: string; after?: string; limit: number}): Promise<TimelineEvent[]> {
     const term = search.value.trim()
     const query = {...params, ...(props.deviceId ? {deviceId: props.deviceId} : {}), ...(term ? {q: term} : {})}
     return $fetch<TimelineEvent[]>(`/api/children/${props.childId}/events`, {query})
+}
+
+// Drop the rows of the previous filter. A load always follows, so `loading` hides the empty state meanwhile.
+function resetFilter() {
+    requestId++
+    events.value = []
+    loading.value = true
+    failed.value = false
+    hasMore.value = true
 }
 
 // Load the first page (`more` false) or the page after the oldest loaded event.
 async function load(more = false) {
     const id = ++requestId
     const searching = Boolean(search.value.trim())
-    const oldest = events.value.at(-1)?.at
-    const params = more ? {before: oldest ?? recentStart().toISOString(), limit: pageSize} : searching ? {limit: pageSize} : {after: recentStart().toISOString(), limit: recentLimit}
+    const oldest = events.value.at(-1)
+    const params = more ? {before: oldest?.at ?? recentStart().toISOString(), beforeId: oldest?.id, limit: pageSize} : searching ? {limit: pageSize} : {after: recentStart().toISOString(), limit: recentLimit}
     loading.value = true
     failed.value = false
     try {
@@ -59,18 +68,19 @@ async function load(more = false) {
     }
 }
 
-// Add events newer than the newest loaded one, keeping the older pages already shown.
+// Reconcile the displayed interval so late-uploaded events keep their occurrence time and position.
 async function refresh() {
-    const newest = events.value[0]?.at
-    if (loading.value || (!newest && search.value.trim())) {
+    const oldest = events.value.at(-1)?.at
+    if (loading.value || (!events.value.length && search.value.trim())) {
         return
     }
     const id = requestId
     try {
-        const page = await fetchEvents({after: newest ?? recentStart().toISOString(), limit: recentLimit})
+        const after = oldest ? new Date(new Date(oldest).getTime() - 1).toISOString() : recentStart().toISOString()
+        const page = await fetchEvents({after, limit: recentLimit})
         if (id === requestId) {
-            const known = new Set(events.value.map((event) => event.id))
-            events.value = [...page.filter((event) => !known.has(event.id)), ...events.value]
+            const merged = new Map([...page, ...events.value].map((event) => [event.id, event]))
+            events.value = [...merged.values()].sort((a, b) => (a.at === b.at ? (a.id < b.id ? 1 : -1) : a.at < b.at ? 1 : -1))
         }
     } catch {
         // A failed background refresh keeps the current list.
@@ -80,11 +90,16 @@ async function refresh() {
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 watch(search, () => {
     clearTimeout(searchTimer)
+    resetFilter()
     searchTimer = setTimeout(() => load(), 300)
 })
 watch(
     () => [props.childId, props.deviceId],
-    () => load()
+    () => {
+        clearTimeout(searchTimer)
+        resetFilter()
+        void load()
+    }
 )
 onMounted(() => load())
 onBeforeUnmount(() => clearTimeout(searchTimer))
@@ -246,7 +261,7 @@ const resumedKeys: Record<string, MessageKey> = {
             </ul>
         </template>
     </div>
-    <div v-if="hasMore && !failed" class="timeline-more">
+    <div v-if="hasMore && events.length && !failed" class="timeline-more">
         <button class="button" type="button" :disabled="loading" @click="load(true)">{{ t("dashboard.timeline.loadMore") }}</button>
     </div>
 </template>

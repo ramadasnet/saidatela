@@ -55,7 +55,7 @@ import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
 import {getSettings, resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
-import {localDate} from "../shared/time"
+import {localDate, minutesToClock} from "../shared/time"
 import {recordEvents, recordEventOnce, childTimeline} from "../server/domain/events/record"
 
 const dir = mkdtempSync(path.join(tmpdir(), "saidatela-d1-"))
@@ -195,6 +195,34 @@ describe("D1 constraints", () => {
             [children[1], "Device 1", false, 200, 1]
         ])
     })
+    test("paused devices are not reported as blocked by the allowed window", async () => {
+        const now = new Date()
+        const family = {_id: createId(), ownerUserId: createId(), name: "Paused", timezone: "UTC", plan: "free" as const, createdAt: now, updatedAt: now}
+        const childId = createId()
+        const deviceId = createId()
+        const minute = now.getUTCHours() * 60 + now.getUTCMinutes()
+        const window = {start: minutesToClock(minute + 5), end: minutesToClock(minute + 10)}
+        const childConfig = {...config, windows: {mon: window, tue: window, wed: window, thu: window, fri: window, sat: window, sun: window}}
+        await insertFamily(family)
+        await insertChild({_id: childId, familyId: family._id, name: "Paused child", color: "#2f5bea", config: childConfig, createdAt: now, updatedAt: now})
+        await insertDevice({
+            _id: deviceId,
+            familyId: family._id,
+            childId,
+            name: "Paused device",
+            platform: "android",
+            status: "active",
+            protection: {active: false, disabledAt: now, disabledBy: "code", reactivateAt: null},
+            apps: [],
+            forceBlocked: false,
+            createdAt: now,
+            updatedAt: now
+        })
+
+        const [child] = await serializeChildren(family)
+        expect(child?.devices[0]?.protection.active).toBe(false)
+        expect(child?.today.blockedUntil).toBeNull()
+    })
 
     test("saves measurement units per guardian and preserves other preferences", async () => {
         const now = new Date()
@@ -269,6 +297,27 @@ describe("D1 constraints", () => {
         expect(await childTimeline(createId(), childId, {}, 10)).toEqual([])
         await updateChild(childId, {config, updatedAt: now})
         expect(await recordEvents(familyId, childId, [{type: "location_updated"}])).toBe(1)
+    })
+    test("timeline pagination includes events tied at the timestamp boundary", async () => {
+        const now = new Date()
+        const childId = createId()
+        const familyId = createId()
+        const at = new Date("2026-03-01T10:00:00.000Z")
+        await insertChild({_id: childId, familyId, name: "Timeline", color: "#2f5bea", config, createdAt: now, updatedAt: now})
+        await recordEvents(
+            familyId,
+            childId,
+            ["one", "two", "three"].map((name) => ({type: "app_installed" as const, data: {name}, at}))
+        )
+
+        const first = await childTimeline(familyId, childId, {}, 2)
+        const second = await childTimeline(familyId, childId, {before: at, beforeId: first.at(-1)!.id}, 2)
+        const overlap = await childTimeline(familyId, childId, {after: new Date(at.getTime() - 1)}, 10)
+
+        expect(first).toHaveLength(2)
+        expect(second).toHaveLength(1)
+        expect(new Set([...first, ...second].map((event) => event.id)).size).toBe(3)
+        expect(overlap).toHaveLength(3)
     })
     test("grants a time request once and keeps a single pending request per child and day", async () => {
         const now = new Date()

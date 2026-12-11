@@ -8,6 +8,7 @@ import {parseId} from "../../../utils/object-id"
 const querySchema = z.object({
     deviceId: z.string().optional(),
     before: z.coerce.date().optional(),
+    beforeId: z.string().min(1).max(100).optional(),
     after: z.coerce.date().optional(),
     q: z.string().trim().max(100).optional(),
     limit: z.coerce.number().int().min(1).max(200).default(50)
@@ -17,5 +18,5 @@ export default defineEventHandler(async (event) => {
     const context = await requireAuth(event)
     const child = await requireChild(event, context.family._id)
     const query = await getValidatedQuery(event, querySchema.parse)
-    return childTimeline(context.family._id, child._id, {deviceId: query.deviceId ? parseId(query.deviceId, "device") : undefined, before: query.before, after: query.after, search: query.q || undefined}, query.limit)
+    return childTimeline(context.family._id, child._id, {deviceId: query.deviceId ? parseId(query.deviceId, "device") : undefined, before: query.before, beforeId: query.beforeId, after: query.after, search: query.q || undefined}, query.limit)
 })

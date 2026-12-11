@@ -82,7 +82,7 @@ export function filterWifiConnections<T extends {type: string; data: Record<stri
 }
 
 // Timeline of a child, optionally filtered by device, time range and search term, newest first. Shared by the route and MCP.
-export async function childTimeline(familyId: string, childId: string, filter: {deviceId?: string; before?: Date; after?: Date; search?: string}, limit: number): Promise<TimelineEvent[]> {
+export async function childTimeline(familyId: string, childId: string, filter: {deviceId?: string; before?: Date; beforeId?: string; after?: Date; search?: string}, limit: number): Promise<TimelineEvent[]> {
     return serializeEvents(await listEvents({familyId, childId, ...filter}, limit))
 }
 
