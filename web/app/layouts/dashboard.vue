@@ -8,7 +8,7 @@
                     <span class="nav-section"
                         >{{ t("dashboard.nav.children") }} <span v-if="children.list.length" class="num">{{ children.list.length }}</span></span
                     >
-                    <NuxtLink v-for="child in children.list" :key="child.id" class="nav-child" :to="`/dashboard/children/${child.id}`">
+                    <NuxtLink v-for="child in children.list" :key="child.id" class="nav-child" :to="{path: `/dashboard/children/${child.id}`, query: childTabQuery}">
                         <ChildAvatar :name="child.name" :color="child.color" />
                         <span class="nav-child-name">{{ child.name }}</span>
                         <span v-if="child.config.privacyMode" class="privacy-icon" :title="t('dashboard.privacy.enabled')" :aria-label="t('dashboard.privacy.enabled')"><EyeOff :size="14" /></span>
@@ -29,6 +29,7 @@
                     </div>
                 </div>
                 <slot />
+                <SaveBar />
             </main>
         </div>
         <AddChildDialog v-if="addingChild" :timezone="family?.timezone" @close="addingChild = false" @created="refreshFamily()" />
@@ -62,6 +63,8 @@ const route = useRoute()
 const router = useRouter()
 const {data: family, refresh: refreshFamily} = await useFamily()
 const canAddChild = computed(() => Boolean(family.value && children.list.length < family.value.limits.children))
+// Switching between children keeps the open tab of the child page.
+const childTabQuery = computed(() => (route.path.startsWith("/dashboard/children/") && typeof route.query.tab === "string" ? {tab: route.query.tab} : {}))
 const addingChild = ref(false)
 // Children power the side navigation: a failed load must not take the whole dashboard down.
 // The flag lives in the payload so a server failure and a client retry cannot disagree during hydration.

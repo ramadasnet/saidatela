@@ -1,6 +1,6 @@
 // Pure screen time rules shared by the server (device state, dashboard) and tests:
 // effective daily limit and time window for a date, holiday mode expiry, schedule matching, bonus periods.
-import {addDays, clockToMinutes, isDateBetween, isWithinWindow, localDate, weekdayOfDate, zonedLocalToUtc} from "./time"
+import {addDays, clockToMinutes, isDateBetween, isWithinWindow, localDate, localParts, minutesToClock, weekdayOfDate, zonedLocalToUtc} from "./time"
 import type {BonusStatus} from "./types/api"
 import {weekdays, type BonusConfig, type BonusPeriod, type ChildConfig, type ClockWindow, type HolidayMode, type Schedule, type Weekday} from "./types/domain"
 
@@ -48,6 +48,25 @@ export function activeSchedules(schedules: Schedule[], weekday: Weekday, clock: 
 // Whether a local minute (0-1439) is allowed by a day's window (null means unrestricted).
 function isWindowOpenAt(window: ClockWindow | null, minutes: number): boolean {
     return window === null || isWithinWindow(minutes, window)
+}
+
+// Local clock (HH:MM, family timezone) at which the allowed window opens again, or null while `now` is
+// inside it (or when no window opens within the next week).
+export function windowReopensAt(config: ChildConfig, now: Date, timezone: string): string | null {
+    const {date: today, minutes} = localParts(now, timezone)
+    if (isWindowOpenAt(effectiveDay(config, today).window, minutes)) {
+        return null
+    }
+    for (let offset = 0; offset <= 7; offset++) {
+        const window = effectiveDay(config, addDays(today, offset)).window
+        // A day opens either at midnight or at its window start, whichever comes first and lies ahead.
+        const starts = window ? [0, clockToMinutes(window.start)].sort((a, b) => a - b) : [0]
+        const start = starts.find((candidate) => (offset > 0 || candidate > minutes) && isWindowOpenAt(window, candidate))
+        if (start !== undefined) {
+            return minutesToClock(start)
+        }
+    }
+    return null
 }
 
 // Earliest instant strictly after `now` when a planned schedule kicks in (an allowed window ending,

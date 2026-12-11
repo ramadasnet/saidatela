@@ -2129,6 +2129,8 @@ main {
     flex-shrink: 0;
 }
 .dashboard-main {
+    display: flex;
+    flex-direction: column;
     padding: 36px 40px 96px;
     min-width: 0;
 }

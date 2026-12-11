@@ -5,7 +5,7 @@ import type {ChildSummary} from "~~/shared/types/api"
 const props = defineProps<{child: ChildSummary}>()
 const children = useChildrenStore()
 const {t} = useI18n()
-const {busy, error, success, run} = useApiAction()
+const {error, run} = useApiAction()
 
 function toForm() {
     const holiday = props.child.config.holiday
@@ -49,7 +49,7 @@ async function save(): Promise<boolean> {
         window: form.value.restricted ? {start: form.value.start, end: form.value.end} : null
     }
     const sent = JSON.parse(JSON.stringify(form.value))
-    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {holiday}}}), t("dashboard.holiday.saved"))
+    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {holiday}}}))
     if (updated) {
         children.upsert(updated)
         saved(sent)
@@ -59,7 +59,13 @@ async function save(): Promise<boolean> {
 }
 
 const formEl = ref<HTMLFormElement | null>(null)
-registerUnsavedForm(dirty, save, reset, formEl)
+registerUnsavedForm(
+    dirty,
+    save,
+    reset,
+    formEl,
+    computed(() => formError.value || error.value)
+)
 </script>
 
 <template>
@@ -89,11 +95,8 @@ registerUnsavedForm(dirty, save, reset, formEl)
             </template>
             <span v-else class="muted">{{ t("dashboard.holiday.anyTime") }}</span>
         </div>
-        <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy || !dirty || Boolean(formError)">{{ t("dashboard.holiday.save") }}</button>
-            <span v-if="formError" class="alert alert-error">{{ formError }}</span>
-            <span v-if="success" class="alert alert-success">{{ success }}</span>
-            <span v-if="error" class="alert alert-error">{{ error }}</span>
+        <div v-if="formError" class="form-actions">
+            <span class="alert alert-error">{{ formError }}</span>
         </div>
     </form>
 </template>

@@ -16,7 +16,8 @@ const warn = computed(() => props.today.remainingSeconds !== null && props.today
 <template>
     <div class="time-ring">
         <div class="time-head">
-            <span v-if="today.remainingSeconds === null" class="time-left">{{ t("common.time.unlimited") }}</span>
+            <span v-if="today.blockedUntil" class="time-left">{{ t("dashboard.timeBudget.blockedUntil", {time: today.blockedUntil}) }}</span>
+            <span v-else-if="today.remainingSeconds === null" class="time-left">{{ t("common.time.unlimited") }}</span>
             <span v-else-if="over" class="time-left">{{ t("dashboard.timeBudget.timesUp") }}</span>
             <span v-else class="time-left"
                 >{{ formatDuration(today.remainingSeconds) }}<small>{{ t("dashboard.timeBudget.left") }}</small></span

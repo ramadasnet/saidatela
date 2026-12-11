@@ -6,7 +6,7 @@ import {weekdays, type ClockWindow, type Weekday} from "~~/shared/types/domain"
 const props = defineProps<{child: ChildSummary}>()
 const children = useChildrenStore()
 const {t} = useI18n()
-const {busy, error, success, run} = useApiAction()
+const {error, run} = useApiAction()
 
 interface DayForm {
     limited: boolean
@@ -61,7 +61,7 @@ async function save(): Promise<boolean> {
     const dailyLimitMinutes = Object.fromEntries(weekdays.map((day) => [day, form.value[day].limited ? form.value[day].hours * 60 + form.value[day].minutes : null])) as Record<Weekday, number | null>
     const windows = Object.fromEntries(weekdays.map((day) => [day, form.value[day].restricted ? ({start: form.value[day].start, end: form.value[day].end} as ClockWindow) : null])) as Record<Weekday, ClockWindow | null>
     const sent = JSON.parse(JSON.stringify(form.value))
-    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {dailyLimitMinutes, windows}}}), t("dashboard.weekLimits.saved"))
+    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {dailyLimitMinutes, windows}}}))
     if (updated) {
         children.upsert(updated)
         saved(sent)
@@ -71,7 +71,13 @@ async function save(): Promise<boolean> {
 }
 
 const formEl = ref<HTMLFormElement | null>(null)
-registerUnsavedForm(dirty, save, reset, formEl)
+registerUnsavedForm(
+    dirty,
+    save,
+    reset,
+    formEl,
+    computed(() => formError.value || error.value)
+)
 </script>
 
 <template>
@@ -105,11 +111,8 @@ registerUnsavedForm(dirty, save, reset, formEl)
                 </div>
             </div>
         </div>
-        <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy || !dirty || Boolean(formError)">{{ t("dashboard.weekLimits.save") }}</button>
-            <span v-if="formError" class="alert alert-error">{{ formError }}</span>
-            <span v-if="success" class="alert alert-success">{{ success }}</span>
-            <span v-if="error" class="alert alert-error">{{ error }}</span>
+        <div v-if="formError" class="form-actions">
+            <span class="alert alert-error">{{ formError }}</span>
         </div>
     </form>
 </template>

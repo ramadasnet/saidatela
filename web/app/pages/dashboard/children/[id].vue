@@ -2,7 +2,7 @@
 // Child detail page with tabs for screen time, apps, schedules, holiday mode, devices, timeline and settings.
 import {EyeOff, Plus, Sparkles, Trash2} from "lucide-vue-next"
 import {planIds} from "~~/shared/plans"
-import type {ChildSummary, TimelineEvent, UsageDaySummary} from "~~/shared/types/api"
+import type {ChildSummary, UsageDaySummary} from "~~/shared/types/api"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
 
@@ -38,16 +38,18 @@ watch(
     }
 )
 
-// Lazy data for the usage chart and timeline.
+// Lazy data for the usage chart; the timeline loads its own events.
 const {data: usage, refresh: refreshUsage} = await useFetch<UsageDaySummary[]>(() => `/api/children/${childId.value}/usage?days=14`, {default: () => [], server: false, lazy: true})
 const timelineDevice = ref("")
-const {data: events, refresh: refreshEvents} = await useFetch<TimelineEvent[]>(() => `/api/children/${childId.value}/events${timelineDevice.value ? `?deviceId=${timelineDevice.value}` : ""}`, {default: () => [], server: false, lazy: true})
+const timeline = ref<{refresh: () => Promise<void>} | null>(null)
+watch(childId, () => (timelineDevice.value = ""))
 
 const addingDevice = ref(false)
 const deviceLimitReached = computed(() => !!family.value && !!child.value && child.value.devices.length >= family.value.limits.devicesPerChild)
 // Next plan up from the current one, none on the highest plan.
 const upgradePlan = computed(() => family.value && planIds[planIds.indexOf(family.value.plan) + 1])
-const {busy, error, run} = useApiAction()
+const {error, run} = useApiAction()
+const {busy: deleting, error: deleteError, run: runDelete} = useApiAction()
 const settingsValidationError = ref("")
 // Local profile buffer: only follows the store copy while untouched, so the 60s poll cannot reset it mid-typing.
 const {
@@ -70,7 +72,7 @@ async function savePrivacy(): Promise<boolean> {
     if (updated) {
         children.upsert(updated)
         privacySaved(sent)
-        void refreshEvents()
+        void timeline.value?.refresh()
         return true
     }
     return false
@@ -92,7 +94,7 @@ watch(
 async function reload() {
     const fresh = await $fetch<ChildSummary>(`/api/children/${childId.value}`)
     children.upsert(fresh)
-    await Promise.all([refreshUsage(), refreshEvents()])
+    await Promise.all([refreshUsage(), timeline.value?.refresh()])
 }
 
 async function saveSettings(): Promise<boolean> {
@@ -129,7 +131,7 @@ async function saveSettings(): Promise<boolean> {
 
 const privacyFormEl = ref<HTMLFormElement | null>(null)
 const settingsFormEl = ref<HTMLFormElement | null>(null)
-registerUnsavedForm(privacyDirty, savePrivacy, resetPrivacy, privacyFormEl)
+registerUnsavedForm(privacyDirty, savePrivacy, resetPrivacy, privacyFormEl, error)
 registerUnsavedForm(
     settingsDirty,
     saveSettings,
@@ -137,14 +139,17 @@ registerUnsavedForm(
         settingsValidationError.value = ""
         resetSettings()
     },
-    settingsFormEl
+    settingsFormEl,
+    computed(() => settingsValidationError.value || error.value)
 )
 
 async function removeChild() {
-    if (!child.value || !(await confirm({title: t("dashboard.child.deleteChild"), message: t("dashboard.child.deleteConfirm", {name: child.value.name}), danger: true}))) {
+    const name = child.value?.name ?? ""
+    const request = {title: t("dashboard.child.deleteChild"), message: t("dashboard.child.deleteConfirm", {name}), danger: true, typeToConfirm: {text: name, label: t("dashboard.child.deleteTypeName", {name})}}
+    if (!child.value || !(await confirm(request))) {
         return
     }
-    const result = await run(() => api(`/api/children/${childId.value}`, {method: "DELETE"}))
+    const result = await runDelete(() => api(`/api/children/${childId.value}`, {method: "DELETE"}))
     if (result) {
         resetPrivacy()
         resetSettings()
@@ -233,7 +238,7 @@ onBeforeUnmount(() => clearInterval(timer))
                     <option v-for="device in child.devices" :key="device.id" :value="device.id">{{ device.name }}</option>
                 </select>
             </div>
-            <TimelineList :events="events ?? []" :privacy-mode="child.config.privacyMode" />
+            <TimelineList ref="timeline" :child-id="childId" :device-id="timelineDevice" :privacy-mode="child.config.privacyMode" />
         </div>
 
         <div v-else-if="tab === 'settings'" class="grid grid-2">
@@ -244,10 +249,6 @@ onBeforeUnmount(() => clearInterval(timer))
                 </div>
                 <p class="card-note">{{ t("dashboard.privacy.note") }}</p>
                 <p v-if="family && !family.limits.autoLocation" class="card-note">{{ t("dashboard.privacy.autoLocationPlan") }}</p>
-                <div class="form-actions">
-                    <button class="button button-primary" type="submit" :disabled="busy || !privacyDirty">{{ t("dashboard.actions.save") }}</button>
-                    <span v-if="error" class="alert alert-error">{{ error }}</span>
-                </div>
             </form>
             <form ref="settingsFormEl" class="card" @submit.prevent="saveSettings">
                 <div class="card-header">
@@ -282,9 +283,8 @@ onBeforeUnmount(() => clearInterval(timer))
                         </div>
                     </div>
                 </div>
-                <div class="form-actions">
-                    <button class="button button-primary" type="submit" :disabled="busy || !settingsDirty">{{ t("dashboard.actions.save") }}</button>
-                    <span v-if="settingsValidationError || error" class="alert alert-error">{{ settingsValidationError || error }}</span>
+                <div v-if="settingsValidationError" class="form-actions">
+                    <span class="alert alert-error">{{ settingsValidationError }}</span>
                 </div>
             </form>
             <div class="card">
@@ -292,7 +292,10 @@ onBeforeUnmount(() => clearInterval(timer))
                     <h3>{{ t("dashboard.child.dangerZone") }}</h3>
                 </div>
                 <p class="card-note">{{ t("dashboard.child.deleteNote", {name: child.name}) }}</p>
-                <button class="button button-danger" type="button" :disabled="busy" @click="removeChild"><Trash2 :size="16" /> {{ t("dashboard.child.deleteChild") }}</button>
+                <div class="form-actions">
+                    <button class="button button-danger" type="button" :disabled="deleting" @click="removeChild"><Trash2 :size="16" /> {{ t("dashboard.child.deleteChild") }}</button>
+                    <span v-if="deleteError" class="alert alert-error">{{ deleteError }}</span>
+                </div>
             </div>
         </div>
     </div>

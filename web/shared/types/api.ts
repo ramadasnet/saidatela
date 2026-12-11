@@ -139,7 +139,7 @@ export interface ChildSummary {
     color: string
     config: ChildConfig
     devices: DeviceSummary[]
-    today: {date: string; weekday: Weekday; dailyLimitMinutes: number | null; window: ClockWindow | null; holiday: boolean; usedSeconds: number; extraMinutes: number; remainingSeconds: number | null}
+    today: {date: string; weekday: Weekday; dailyLimitMinutes: number | null; window: ClockWindow | null; holiday: boolean; usedSeconds: number; extraMinutes: number; remainingSeconds: number | null; blockedUntil: string | null}
     apps: {appId: string; name: string; platforms: Platform[]}[]
     bonuses: BonusStatus | null
     createdAt: string

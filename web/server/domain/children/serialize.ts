@@ -1,6 +1,6 @@
 // Build the child payload for the dashboard: configuration, devices, today's usage and known apps.
 import type {ChildSummary} from "~~/shared/types/api"
-import {effectiveDay, remainingSeconds, resolveChildAge} from "~~/shared/screen-time"
+import {effectiveDay, remainingSeconds, resolveChildAge, windowReopensAt} from "~~/shared/screen-time"
 import {localDate} from "~~/shared/time"
 import type {ChildDocument, DeviceDocument, FamilyDocument, Platform} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
@@ -32,10 +32,10 @@ export async function serializeChild(child: Doc<ChildDocument>, family: Doc<Fami
     const now = new Date()
     const today = localDate(now, family.timezone)
     const [config, devices, usage, entitled] = await Promise.all([currentChildConfig(child, today), listDevicesByChild(child._id), getUsage(child._id, today), entitledDeviceIds(family)])
-    return childSummary(child, config, devices, usage, entitled, now, today)
+    return childSummary(child, config, devices, usage, entitled, now, today, family.timezone)
 }
 
-async function childSummary(child: Doc<ChildDocument>, config: ChildDocument["config"], devices: Doc<DeviceDocument>[], usage: UsageTotals, entitled: Set<string>, now: Date, today: string): Promise<ChildSummary> {
+async function childSummary(child: Doc<ChildDocument>, config: ChildDocument["config"], devices: Doc<DeviceDocument>[], usage: UsageTotals, entitled: Set<string>, now: Date, today: string, timezone: string): Promise<ChildSummary> {
     const bonuses = await getBonusStatus(child._id, config, today)
     const day = effectiveDay(config, today)
     const age = resolveChildAge(child, today)
@@ -56,7 +56,8 @@ async function childSummary(child: Doc<ChildDocument>, config: ChildDocument["co
             holiday: day.holiday,
             usedSeconds: usage.usedSeconds,
             extraMinutes: usage.extraMinutes,
-            remainingSeconds: remainingSeconds(day.dailyLimitMinutes, usage.extraMinutes, usage.usedSeconds)
+            remainingSeconds: remainingSeconds(day.dailyLimitMinutes, usage.extraMinutes, usage.usedSeconds),
+            blockedUntil: windowReopensAt(config, now, timezone)
         },
         apps: mergeInstalledApps(devices),
         bonuses,
@@ -84,7 +85,7 @@ export async function serializeChildren(family: Doc<FamilyDocument>): Promise<Ch
     return Promise.all(
         children.map(async (child) => {
             const config = await currentChildConfig(child, today)
-            return childSummary(child, config, devicesByChild.get(child._id) ?? [], totalsOf(usageByChild.get(child._id) ?? null, today), entitled, now, today)
+            return childSummary(child, config, devicesByChild.get(child._id) ?? [], totalsOf(usageByChild.get(child._id) ?? null, today), entitled, now, today, family.timezone)
         })
     )
 }
