@@ -54,10 +54,18 @@ export async function verifyMagicLink(event: H3Event, token: string): Promise<st
         logger.warn("MagicLink.verify", `No account for ${record.email}`)
         throw localizedError(400, "server.errors.loginNoAccount")
     }
+    // A failed invite acceptance still signs the user in, but sends them to the invite page where accepting shows the real error.
+    let inviteFailed = false
     if (record.inviteToken) {
-        await acceptInvite(user, record.inviteToken).catch((error) => logger.warn("MagicLink.verify", `User ${user._id}`, "Invite could not be accepted", error))
+        await acceptInvite(user, record.inviteToken).catch((error) => {
+            inviteFailed = true
+            logger.warn("MagicLink.verify", `User ${user._id}`, "Invite could not be accepted", error)
+        })
     }
     await createSession(event, user._id)
     logger.info("MagicLink.verify", `User ${user._id}`)
+    if (inviteFailed && record.inviteToken) {
+        return `/invite?token=${encodeURIComponent(record.inviteToken)}`
+    }
     return record.redirect || "/dashboard"
 }
