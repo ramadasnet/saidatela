@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Render timeline events with an icon and a readable description.
-import {Ban, Download, EyeOff, Gift, KeyRound, LockOpen, MapPin, Package, Plus, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
+import {Ban, Download, Eye, EyeOff, Gift, KeyRound, LockOpen, MapPin, Package, Plus, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
 import type {MessageKey} from "~~/shared/i18n"
 import type {TimelineEvent} from "~~/shared/types/api"
 
@@ -49,7 +49,16 @@ const icons: Record<string, {icon: unknown; tone: string}> = {
     time_request_decided: {icon: ShieldCheck, tone: "ok"},
     app_blocked: {icon: Ban, tone: "danger"},
     apps_allowed: {icon: LockOpen, tone: "ok"},
-    bonus_used: {icon: Gift, tone: "ok"}
+    bonus_used: {icon: Gift, tone: "ok"},
+    privacy_mode_changed: {icon: EyeOff, tone: ""}
+}
+
+// Turning privacy mode off shows an open eye instead of the closed one.
+function iconOf(event: TimelineEvent): unknown {
+    if (event.type === "privacy_mode_changed" && !event.data?.enabled) {
+        return Eye
+    }
+    return icons[event.type]?.icon ?? KeyRound
 }
 
 // Human readable sentence for an event; the "By" variants name the parent who acted.
@@ -105,6 +114,11 @@ function describe(event: TimelineEvent): string {
             const app = String(data.name || data.appId || t("dashboard.timeline.events.anApp"))
             return by ? t("dashboard.timeline.events.appBlockedBy", {app, by}) : t("dashboard.timeline.events.appBlocked", {app})
         }
+        case "privacy_mode_changed":
+            if (data.enabled) {
+                return by ? t("dashboard.timeline.events.privacyEnabledBy", {by}) : t("dashboard.timeline.events.privacyEnabled")
+            }
+            return by ? t("dashboard.timeline.events.privacyDisabledBy", {by}) : t("dashboard.timeline.events.privacyDisabled")
         case "apps_allowed":
             return by ? t("dashboard.timeline.events.appsAllowedBy", {by}) : t("dashboard.timeline.events.appsAllowed")
         default:
@@ -129,7 +143,7 @@ const resumedKeys: Record<string, MessageKey> = {
             <ul class="timeline">
                 <li v-for="event in group.events" :key="event.id">
                     <span class="icon" :class="icons[event.type]?.tone">
-                        <component :is="icons[event.type]?.icon ?? KeyRound" :size="16" />
+                        <component :is="iconOf(event)" :size="16" />
                     </span>
                     <div>
                         <div>

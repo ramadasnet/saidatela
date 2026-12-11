@@ -429,7 +429,11 @@ const dashboard: Messages["dashboard"] = {
             appBlocked: "{app} bloqueado via MCP",
             appBlockedBy: "{app} bloqueado via MCP, por {by}",
             appsAllowed: "Todos os apps liberados pelo resto do dia via MCP",
-            appsAllowedBy: "Todos os apps liberados pelo resto do dia via MCP, por {by}"
+            appsAllowedBy: "Todos os apps liberados pelo resto do dia via MCP, por {by}",
+            privacyEnabled: "Modo de privacidade ativado",
+            privacyEnabledBy: "Modo de privacidade ativado por {by}",
+            privacyDisabled: "Modo de privacidade desativado",
+            privacyDisabledBy: "Modo de privacidade desativado por {by}"
         }
     },
     family: {

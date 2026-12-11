@@ -6,7 +6,7 @@ process.env.SDT_security_sessionSecret = "test-secret"
 const {filterWifiConnections, privacyAllowsEvent} = await import("../server/domain/events/record")
 
 test("privacy mode keeps only critical events", () => {
-    const critical = ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "bonus_used"] as const
+    const critical = ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "bonus_used", "privacy_mode_changed"] as const
     const other = ["wifi_connected", "vpn_connected", "app_installed", "location_updated", "time_requested", "time_request_decided", "app_blocked", "apps_allowed"] as const
     for (const type of critical) expect(privacyAllowsEvent(true, type)).toBe(true)
     for (const type of other) {

@@ -427,7 +427,11 @@ export default {
             appBlocked: "Blocked {app} via MCP",
             appBlockedBy: "Blocked {app} via MCP, by {by}",
             appsAllowed: "All apps allowed for the rest of the day via MCP",
-            appsAllowedBy: "All apps allowed for the rest of the day via MCP, by {by}"
+            appsAllowedBy: "All apps allowed for the rest of the day via MCP, by {by}",
+            privacyEnabled: "Privacy mode turned on",
+            privacyEnabledBy: "Privacy mode turned on by {by}",
+            privacyDisabled: "Privacy mode turned off",
+            privacyDisabledBy: "Privacy mode turned off by {by}"
         }
     },
     family: {

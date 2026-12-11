@@ -33,7 +33,8 @@ export const importantEventTypes = [
     "time_request_decided",
     "app_blocked",
     "apps_allowed",
-    "bonus_used"
+    "bonus_used",
+    "privacy_mode_changed"
 ] as const satisfies readonly EventType[]
 
 const maxPromptEvents = 100
@@ -319,6 +320,9 @@ function summarizeEvent(event: EventDocument, deviceNames: Map<string, string>, 
             break
         case "device_paired":
             if (data.model) entry.model = String(data.model)
+            break
+        case "privacy_mode_changed":
+            entry.enabled = data.enabled === true
             break
         default:
             break
