@@ -284,6 +284,7 @@ const dashboard: Messages["dashboard"] = {
         app: "App",
         platforms: "Plattformen",
         policy: "Regel",
+        policyFor: "Regel für {app}",
         default: "Erlaubt",
         alwaysAllow: "Immer erlaubt",
         alwaysBlock: "Immer blockiert",

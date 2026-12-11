@@ -283,6 +283,7 @@ export default {
         app: "App",
         platforms: "Platforms",
         policy: "Policy",
+        policyFor: "Policy for {app}",
         default: "Allowed",
         alwaysAllow: "Always allowed",
         alwaysBlock: "Always blocked",

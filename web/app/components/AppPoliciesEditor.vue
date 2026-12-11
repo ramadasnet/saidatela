@@ -122,22 +122,24 @@ registerUnsavedForm(dirty, save, reset, formEl)
                     <tr>
                         <th>{{ t("dashboard.apps.app") }}</th>
                         <th>{{ t("dashboard.apps.platforms") }}</th>
-                        <th style="width: 200px">{{ t("dashboard.apps.policy") }}</th>
+                        <th class="policy-cell">{{ t("dashboard.apps.policy") }}</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr v-for="app in apps" :key="app.appId" :class="policyOf(app.appId) === 'allow_always' ? 'policy-row-allow' : policyOf(app.appId) === 'block' ? 'policy-row-block' : ''">
-                        <td>
+                        <td class="app-cell">
                             <strong>{{ app.name }}</strong>
-                            <br />
-                            <span class="muted mono" style="font-size: 0.75rem">{{ app.appId }}</span>
+                            <span class="muted mono app-id">{{ app.appId }}</span>
                         </td>
-                        <td>
-                            <span v-for="platform in app.platforms" :key="platform" class="badge badge-gray" style="margin-right: 4px">{{ t(`dashboard.devices.${platform}`) }}</span>
+                        <td class="platforms-cell">
+                            <div class="platforms">
+                                <span v-for="platform in app.platforms" :key="platform" class="badge badge-gray">{{ t(`dashboard.devices.${platform}`) }}</span>
+                            </div>
                         </td>
-                        <td>
+                        <td class="policy-cell">
                             <select
                                 class="select"
+                                :aria-label="t('dashboard.apps.policyFor', {app: app.name})"
                                 :class="policyOf(app.appId) === 'allow_always' ? 'policy-select-allow' : policyOf(app.appId) === 'block' ? 'policy-select-block' : ''"
                                 :value="policyOf(app.appId)"
                                 @change="setPolicy(app.appId, $event)"
@@ -164,6 +166,28 @@ registerUnsavedForm(dirty, save, reset, formEl)
 .apps-table td:first-child {
     padding-left: 12px;
 }
+.app-cell {
+    min-width: 0;
+}
+.app-cell strong,
+.app-id {
+    display: block;
+    overflow-wrap: anywhere;
+}
+.app-id {
+    font-size: 0.75rem;
+}
+.platforms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.policy-cell {
+    width: 200px;
+}
+.policy-cell .select {
+    min-width: 160px;
+}
 .policy-row-allow {
     background: color-mix(in srgb, var(--moss-soft) 55%, transparent);
 }
@@ -187,6 +211,54 @@ registerUnsavedForm(dirty, save, reset, formEl)
     border-color: color-mix(in srgb, var(--danger) 45%, transparent);
     color: var(--danger);
     font-weight: 600;
+}
+/* Phones: each app becomes a stacked row, with the policy select at full width under its name. */
+@media (max-width: 640px) {
+    .apps-table thead {
+        display: none;
+    }
+    .apps-table,
+    .apps-table tbody {
+        display: block;
+    }
+    .apps-table tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 10px 12px;
+        padding: 12px;
+        border-bottom: 1px solid var(--line);
+    }
+    .apps-table tr:last-child {
+        border-bottom: none;
+    }
+    .apps-table td,
+    .apps-table td:first-child {
+        padding: 0;
+        border-bottom: none;
+    }
+    .platforms-cell {
+        align-self: start;
+    }
+    .platforms {
+        justify-content: flex-end;
+    }
+    .policy-cell {
+        grid-column: 1 / -1;
+        width: auto;
+    }
+    .policy-cell .select {
+        min-width: 0;
+    }
+    .policy-row-allow td:first-child,
+    .policy-row-block td:first-child {
+        box-shadow: none;
+    }
+    .policy-row-allow {
+        box-shadow: inset 3px 0 0 var(--moss);
+    }
+    .policy-row-block {
+        box-shadow: inset 3px 0 0 var(--danger);
+    }
 }
 .policy-select-allow option,
 .policy-select-block option {
