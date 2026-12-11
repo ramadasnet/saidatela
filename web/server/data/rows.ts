@@ -28,7 +28,6 @@ import type {
     PlanId,
     Platform,
     ProtectionState,
-    SessionDocument,
     TimeRequestDocument,
     TimeRequestStatus,
     UsageDayDocument,
@@ -211,18 +210,6 @@ export interface FamilyInviteRow {
 
 export function inviteFromRow(row: FamilyInviteRow): Doc<FamilyInviteDocument> {
     return {_id: row.id, familyId: row.family_id, email: row.email, tokenHash: row.token_hash, invitedByUserId: row.invited_by_user_id, createdAt: new Date(row.created_at), expiresAt: new Date(row.expires_at)}
-}
-
-export interface SessionRow {
-    id: string
-    user_id: string
-    token_hash: string
-    created_at: string
-    expires_at: string
-}
-
-export function sessionFromRow(row: SessionRow): Doc<SessionDocument> {
-    return {_id: row.id, userId: row.user_id, tokenHash: row.token_hash, createdAt: new Date(row.created_at), expiresAt: new Date(row.expires_at)}
 }
 
 export interface LoginTokenRow {

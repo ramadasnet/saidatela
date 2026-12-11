@@ -100,7 +100,7 @@ registerUnsavedForm(dirty, save, reset, formEl)
                         <button class="button button-small" type="button" :aria-expanded="openMap === index" @click="openMap = openMap === index ? null : index"><MapPin :size="15" /> {{ t("dashboard.locationSchedules.choose") }}</button>
                         <small class="muted">{{ rule.latitude === null ? t("dashboard.locationSchedules.noLocation") : `${rule.latitude.toFixed(5)}, ${rule.longitude?.toFixed(5)}` }}</small>
                     </div>
-                    <LocationScheduleMap
+                    <LazyLocationScheduleMap
                         v-if="openMap === index"
                         :center="rule.latitude === null || rule.longitude === null ? null : [rule.longitude, rule.latitude]"
                         :radius="rule.radiusMeters"

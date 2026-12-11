@@ -145,12 +145,21 @@ export async function isDeviceEntitled(family: Doc<FamilyDocument>, deviceId: st
 export async function entitledDeviceIds(family: Doc<FamilyDocument>): Promise<Set<string>> {
     const limits = planLimits(family)
     const children = (await listChildIds(family._id)).slice(0, limits.children)
+    return rankEntitledDevices(limits.devicesPerChild, children, await listActiveDeviceChildIds(family._id, children))
+}
+
+// Devices and eligible children are ordered by creation time, with the id breaking ties.
+export function rankEntitledDevices(devicesPerChild: number, childIds: string[], devices: {id: string; childId: string}[]): Set<string> {
+    const covered = new Set(childIds)
     const positions = new Map<string, number>()
     const ids = new Set<string>()
-    for (const device of await listActiveDeviceChildIds(family._id, children)) {
+    for (const device of devices) {
+        if (!covered.has(device.childId)) {
+            continue
+        }
         const position = positions.get(device.childId) ?? 0
         positions.set(device.childId, position + 1)
-        if (position < limits.devicesPerChild) {
+        if (position < devicesPerChild) {
             ids.add(device.id)
         }
     }

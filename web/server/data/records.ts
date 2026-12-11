@@ -46,7 +46,6 @@ import {
     oauthAuthorizationFromRow,
     oauthClientFromRow,
     oauthFromRow,
-    sessionFromRow,
     timeRequestFromRow,
     usageDayFromRow,
     userFromRow,
@@ -64,7 +63,6 @@ import {
     type OAuthAuthorizationRow,
     type OAuthClientRow,
     type OAuthTransactionRow,
-    type SessionRow,
     type TimeRequestRow,
     type UsageDayRow,
     type UserRow
@@ -377,9 +375,21 @@ export async function deleteSessionsForUser(userId: string): Promise<void> {
     await execute(`DELETE FROM sessions WHERE user_id = ?`, [userId])
 }
 
-export async function getSessionByTokenHash(tokenHash: string, now: Date): Promise<Doc<SessionDocument> | null> {
-    const row = await one<SessionRow>(`SELECT * FROM sessions WHERE token_hash = ? AND expires_at > ?`, [tokenHash, iso(now)])
-    return row ? sessionFromRow(row) : null
+// Preserve the distinction between an invalid token, a deleted user, and a missing family.
+export async function getSessionAccount(tokenHash: string, now: Date): Promise<{user: Doc<UserDocument> | null; family: Doc<FamilyDocument> | null} | null> {
+    const row = await one<Omit<FamilyRow & UserRow, "id"> & {id: string | null; user_id: string | null; user_created_at: string; user_updated_at: string}>(
+        `SELECT f.*, u.id AS user_id, u.email, u.display_name, u.avatar_url, u.family_id,
+                u.providers, u.preferences, u.created_at AS user_created_at, u.updated_at AS user_updated_at, u.last_login_at
+         FROM sessions s LEFT JOIN users u ON u.id = s.user_id LEFT JOIN families f ON f.id = u.family_id
+         WHERE s.token_hash = ? AND s.expires_at > ?`,
+        [tokenHash, iso(now)]
+    )
+    return row
+        ? {
+              user: row.user_id ? userFromRow({...row, id: row.user_id, created_at: row.user_created_at, updated_at: row.user_updated_at}) : null,
+              family: row.id ? familyFromRow({...row, id: row.id}) : null
+          }
+        : null
 }
 
 export async function deleteSessionByTokenHash(tokenHash: string): Promise<number> {
@@ -635,7 +645,7 @@ export async function getChildInFamily(id: string, familyId: string): Promise<Do
 }
 
 export async function listChildren(familyId: string): Promise<Doc<ChildDocument>[]> {
-    const result = await query<ChildRow>(`SELECT * FROM children WHERE family_id = ? ORDER BY created_at ASC`, [familyId])
+    const result = await query<ChildRow>(`SELECT * FROM children WHERE family_id = ? ORDER BY created_at ASC, id ASC`, [familyId])
     return result.rows.map(childFromRow)
 }
 
@@ -769,7 +779,7 @@ export async function listActiveDevicesByChild(childId: string): Promise<Doc<Dev
 }
 
 export async function listDevicesByFamily(familyId: string): Promise<Doc<DeviceDocument>[]> {
-    const result = await query<DeviceRow>(`SELECT * FROM devices WHERE family_id = ? ORDER BY created_at ASC`, [familyId])
+    const result = await query<DeviceRow>(`SELECT * FROM devices WHERE family_id = ? ORDER BY created_at ASC, id ASC`, [familyId])
     return result.rows.map(deviceFromRow)
 }
 
@@ -831,6 +841,11 @@ export async function deleteDevicesByChild(childId: string): Promise<void> {
 export async function getUsageDay(childId: string, date: string): Promise<Doc<UsageDayDocument> | null> {
     const row = await one<UsageDayRow>(`SELECT * FROM usage_days WHERE child_id = ? AND date = ?`, [childId, date])
     return row ? usageDayFromRow(row) : null
+}
+
+export async function listFamilyUsageForDay(familyId: string, date: string): Promise<Doc<UsageDayDocument>[]> {
+    const result = await query<UsageDayRow>(`SELECT u.* FROM children c JOIN usage_days u ON u.child_id = c.id AND u.family_id = c.family_id WHERE c.family_id = ? AND u.date = ?`, [familyId, date])
+    return result.rows.map(usageDayFromRow)
 }
 
 export async function listUsageDays(childId: string, from: string, to: string): Promise<Doc<UsageDayDocument>[]> {
@@ -1092,9 +1107,9 @@ export async function insertEvents(events: Doc<EventDocument>[]): Promise<void> 
     await batch(events.map((event) => ({sql: eventInsert, params: eventParams(event)})))
 }
 
-export async function listEvents(filter: {childId: string; deviceId?: string; before?: Date}, limit: number): Promise<Doc<EventDocument>[]> {
-    const clauses = ["child_id = ?"]
-    const params: SqlValue[] = [filter.childId]
+export async function listEvents(filter: {familyId: string; childId: string; deviceId?: string; before?: Date}, limit: number): Promise<Doc<EventDocument>[]> {
+    const clauses = ["family_id = ?", "child_id = ?"]
+    const params: SqlValue[] = [filter.familyId, filter.childId]
     if (filter.deviceId) {
         clauses.push("device_id = ?")
         params.push(filter.deviceId)

@@ -8,9 +8,22 @@ const {t, timeAgo} = useI18n()
 useSeoMeta({title: () => t("dashboard.map.title")})
 
 const children = useChildrenStore()
+const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const {data: devices, refresh} = await useFetch<DeviceSummary[]>("/api/devices", {default: () => []})
+const devicesKey = `dashboard-devices:${auth.user?.id}`
+const cachedDevices = Boolean(useNuxtApp().payload.data[devicesKey])
+const {
+    data: devices,
+    status,
+    refresh
+} = useFetch<DeviceSummary[]>("/api/devices", {
+    key: devicesKey,
+    lazy: true,
+    server: false,
+    immediate: !cachedDevices,
+    getCachedData: (key, app, {cause}) => (cause === "initial" ? app.payload.data[key] : undefined)
+})
 const {busy, error, success, run} = useApiAction()
 
 const colors = computed(() => Object.fromEntries(children.list.map((child) => [child.id, child.color])))
@@ -38,19 +51,22 @@ watch(success, (message) => {
 
 // Poll for answers while the page is open.
 let timer: ReturnType<typeof setInterval> | undefined
-onMounted(async () => {
-    timer = setInterval(refresh, 15_000)
+onMounted(() => {
+    if (cachedDevices) void refresh()
+    timer = setInterval(() => refresh(), 15_000)
     // Locate pressed on a device card: ask that device once, then drop the query so a reload does not ask again.
-    const requested = route.query.locate
-    if (typeof requested === "string") {
-        const query = {...route.query}
-        delete query.locate
-        await router.replace({query})
-        const device = active.value.find((entry) => entry.id === requested)
-        if (device) {
-            await locate(device)
-        }
-    }
+    watch(
+        [() => route.query.locate, status],
+        async ([requested, state]) => {
+            if (typeof requested !== "string" || state !== "success") return
+            const query = {...route.query}
+            delete query.locate
+            const device = active.value.find((entry) => entry.id === requested)
+            await router.replace({query})
+            if (device) await locate(device)
+        },
+        {immediate: true}
+    )
 })
 onBeforeUnmount(() => {
     clearInterval(timer)
@@ -67,8 +83,13 @@ onBeforeUnmount(() => {
             </div>
             <button class="button button-primary" type="button" :disabled="busy || !active.length" @click="locateAll"><MapPin :size="17" /> {{ t("dashboard.map.locateAll") }}</button>
         </div>
-        <div class="map-stage">
-            <DeviceMap :devices="active" :colors="colors" :names="names" />
+        <div v-if="status === 'error' && !devices" class="alert alert-warn alert-row" role="alert">
+            {{ t("common.errors.generic") }}
+            <button class="button button-small" type="button" @click="refresh()">{{ t("dashboard.actions.retry") }}</button>
+        </div>
+        <p v-else-if="!devices" class="muted" role="status">{{ t("common.loading") }}</p>
+        <div v-if="devices" class="map-stage">
+            <LazyDeviceMap :devices="active" :colors="colors" :names="names" />
             <div class="map-toasts" aria-live="polite">
                 <Transition name="toast">
                     <p v-if="success" class="alert alert-success">{{ success }}</p>
@@ -78,7 +99,7 @@ onBeforeUnmount(() => {
                 </Transition>
             </div>
         </div>
-        <div class="map-legend">
+        <div v-if="devices" class="map-legend">
             <div v-for="device in active" :key="device.id" class="legend-item">
                 <ChildAvatar :name="names[device.childId] || device.name" :color="colors[device.childId]" :style="{width: '30px', height: '30px', fontSize: '0.7rem'}" />
                 <div>

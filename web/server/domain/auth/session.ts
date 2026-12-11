@@ -6,7 +6,7 @@ import type {SessionUser} from "~~/shared/types/api"
 import type {FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
-import {deleteSessionByTokenHash, getFamily, getSessionByTokenHash, getUser, insertSession, setLastLogin, updateUserPreferences} from "../../data/records"
+import {deleteSessionByTokenHash, getSessionAccount, getUser, insertSession, setLastLogin, updateUserPreferences} from "../../data/records"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
@@ -65,38 +65,36 @@ async function syncLocale(event: H3Event, userId: string): Promise<void> {
 }
 
 // Load the session behind the dashboard cookie. Unknown and expired tokens are cleared from the cookie.
-async function loadSession(event: H3Event): Promise<Doc<UserDocument> | null> {
+export async function getAuthContext(event: H3Event): Promise<AuthContext | null> {
     const cookieName = getSettings().auth.session.cookie
     const token = getCookie(event, cookieName)
     if (!token || !getSettings().security.sessionSecret) {
         return null
     }
-    const session = await getSessionByTokenHash(hashSecret(token), new Date())
+    const session = await getSessionAccount(hashSecret(token), new Date())
     if (!session) {
         logger.warn("Session.getCurrentUser", "Expired or unknown session cookie")
         deleteCookie(event, cookieName, {path: "/"})
         return null
     }
-    return getUser(session.userId)
-}
-
-// Resolve the dashboard user behind the session cookie.
-export async function getCurrentUser(event: H3Event): Promise<Doc<UserDocument> | null> {
-    return loadSession(event)
-}
-
-// Require an authenticated parent and load the family the parent belongs to.
-export async function requireAuth(event: H3Event): Promise<AuthContext> {
-    const user = await loadSession(event)
+    const {user, family} = session
     if (!user) {
-        throw localizedError(401, "server.errors.authRequired")
+        return null
     }
-    const family = await getFamily(user.familyId)
     if (!family) {
         logger.error("Session.requireAuth", `User ${user._id}`, "Family is missing")
         throw localizedError(500, "server.errors.familyMissing")
     }
     return {user, family}
+}
+
+// Require an authenticated parent and load the family the parent belongs to.
+export async function requireAuth(event: H3Event): Promise<AuthContext> {
+    const context = await getAuthContext(event)
+    if (!context) {
+        throw localizedError(401, "server.errors.authRequired")
+    }
+    return context
 }
 
 // Fail unless the signed-in parent owns the family (billing and member management).

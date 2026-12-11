@@ -10,11 +10,13 @@ import {
     compareAndSetChildConfig,
     countBonusUses,
     completePromoExpiry,
+    deleteSessionByTokenHash,
     deleteUsageByChild,
     findUserByProvider,
     getChild,
     getDevice,
     getFamily,
+    getSessionAccount,
     getUser,
     grantRequestMinutes,
     insertBonusUseWithinLimits,
@@ -22,6 +24,8 @@ import {
     insertDevice,
     insertFamily,
     insertNotification,
+    insertSession,
+    insertUsageDay,
     insertTimeRequest,
     insertUser,
     listAppUsage,
@@ -39,10 +43,11 @@ import {
     updateUserPreferences,
     upsertAppUsage
 } from "../server/data/records"
-import {closeDatabase, execute, isDuplicateColumnError, isUniqueViolation, pingDatabase, purgeExpired} from "../server/data/sql"
+import {closeDatabase, ensureSchema, execute, isDuplicateColumnError, isUniqueViolation, one, pingDatabase, purgeExpired} from "../server/data/sql"
 import {serializeAccount, setPreferences, setSupportAccess} from "../server/domain/account/preferences"
 import {serializeUser} from "../server/domain/auth/session"
 import {createChildEntry, updateChildEntry} from "../server/domain/children/manage"
+import {serializeChildren} from "../server/domain/children/serialize"
 import {settleForceBlock} from "../server/domain/devices/force-block"
 import {listFamilyDevices, setDeviceForceBlock} from "../server/domain/devices/manage"
 import {serializeDevice} from "../server/domain/devices/serialize"
@@ -50,6 +55,7 @@ import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
 import {getSettings, resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
+import {localDate} from "../shared/time"
 import {recordEvents, recordEventOnce, childTimeline} from "../server/domain/events/record"
 
 const dir = mkdtempSync(path.join(tmpdir(), "saidatela-d1-"))
@@ -91,6 +97,23 @@ afterAll(async () => {
 })
 
 describe("D1 constraints", () => {
+    test("schema initialization records a fingerprint only after applying schema", async () => {
+        const index = () => one("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'events_child'")
+        await execute("DELETE FROM app_schema")
+        await execute("DROP INDEX events_child")
+        await execute("INSERT INTO app_schema (fingerprint) VALUES (?)", ["older-schema"])
+        await closeDatabase()
+
+        await ensureSchema()
+        expect(await index()).toEqual({name: "events_child"})
+        const applied = await one<{fingerprint: string}>("SELECT fingerprint FROM app_schema WHERE fingerprint <> ?", ["older-schema"])
+        expect(applied?.fingerprint).toMatch(/^[a-f0-9]{64}$/)
+
+        await closeDatabase()
+        await ensureSchema()
+        expect(await index()).toEqual({name: "events_child"})
+    })
+
     test("support access is shown and revoked at family level, and does not follow a parent", async () => {
         const now = new Date()
         const owner = {_id: createId(), email: "consent-owner@example.com", familyId: createId(), providers: [], createdAt: now, updatedAt: now}
@@ -117,6 +140,60 @@ describe("D1 constraints", () => {
         expect((await serializeAccount(member, other, [])).supportAccess).toBeNull()
         await setUserFamily(member._id, family._id, now)
         expect((await serializeAccount(owner, family, [])).supportAccess).toBeNull()
+    })
+
+    test("joined session lookup observes expiry, revocation and the current family", async () => {
+        const now = new Date()
+        const userId = createId()
+        const first = {_id: createId(), name: "First", ownerUserId: userId, timezone: "UTC", plan: "free" as const, createdAt: now, updatedAt: now}
+        const second = {...first, _id: createId(), ownerUserId: createId()}
+        await insertFamily(first)
+        await insertFamily(second)
+        await insertUser({_id: userId, email: `${userId}@example.com`, familyId: first._id, providers: [], createdAt: now, updatedAt: now})
+        const tokenHash = createId()
+        const expiresAt = new Date(now.getTime() + 60_000)
+        await insertSession({_id: createId(), userId, tokenHash, createdAt: now, expiresAt})
+        const original = (await getSessionAccount(tokenHash, now))!
+        expect(original.family?._id).toBe(first._id)
+        expect(original.user?._id).toBe(userId)
+        expect(serializeUser({user: original.user!, family: original.family!}).isOwner).toBe(true)
+        await setUserFamily(userId, second._id, now)
+        const moved = (await getSessionAccount(tokenHash, now))!
+        expect(serializeUser({user: moved.user!, family: moved.family!})).toMatchObject({familyId: second._id, isOwner: false})
+        expect(await getSessionAccount(tokenHash, expiresAt)).toBeNull()
+        await deleteSessionByTokenHash(tokenHash)
+        expect(await getSessionAccount(tokenHash, now)).toBeNull()
+    })
+
+    test("batch child serialization preserves usage and device entitlement per child", async () => {
+        const now = new Date()
+        const date = localDate(now, "UTC")
+        const family = {_id: createId(), ownerUserId: createId(), name: "Family", timezone: "UTC", plan: "free" as const, createdAt: now, updatedAt: now}
+        await insertFamily(family)
+        const children = [createId(), createId()].sort()
+        for (const [index, childId] of children.entries()) {
+            await insertChild({_id: childId, familyId: family._id, name: `Child ${index}`, color: "#2f5bea", config, createdAt: now, updatedAt: now})
+            const deviceId = createId()
+            await insertDevice({
+                _id: deviceId,
+                familyId: family._id,
+                childId,
+                name: `Device ${index}`,
+                platform: "android",
+                status: "active",
+                protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+                apps: [],
+                forceBlocked: true,
+                createdAt: now,
+                updatedAt: now
+            })
+            await insertUsageDay({_id: createId(), familyId: family._id, childId, date, devices: {[deviceId]: (index + 1) * 100}, extraMinutes: index, updatedAt: now})
+        }
+        const actual = await serializeChildren(family)
+        expect(actual.map((child) => [child.id, child.devices[0]?.name, child.devices[0]?.forceBlocked, child.today.usedSeconds, child.today.extraMinutes])).toEqual([
+            [children[0], "Device 0", true, 100, 0],
+            [children[1], "Device 1", false, 200, 1]
+        ])
     })
 
     test("saves measurement units per guardian and preserves other preferences", async () => {
@@ -188,7 +265,8 @@ describe("D1 constraints", () => {
         const key = createId()
         expect(await recordEventOnce(familyId, childId, {type: "device_paired"}, key)).toBe(true)
         expect(await recordEventOnce(familyId, childId, {type: "device_paired"}, key)).toBe(false)
-        expect((await childTimeline(childId, {}, 10)).map((entry) => entry.type).sort()).toEqual(["device_paired", "extra_time"])
+        expect((await childTimeline(familyId, childId, {}, 10)).map((entry) => entry.type).sort()).toEqual(["device_paired", "extra_time"])
+        expect(await childTimeline(createId(), childId, {}, 10)).toEqual([])
         await updateChild(childId, {config, updatedAt: now})
         expect(await recordEvents(familyId, childId, [{type: "location_updated"}])).toBe(1)
     })

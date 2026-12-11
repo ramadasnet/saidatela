@@ -3,5 +3,9 @@ import type {FamilySummary} from "~~/shared/types/api"
 
 export function useFamily() {
     const auth = useAuthStore()
-    return useFetch<FamilySummary>("/api/family", {key: "family", immediate: Boolean(auth.user)})
+    return useFetch<FamilySummary>("/api/family", {
+        key: `family:${auth.user?.id ?? "anonymous"}`,
+        immediate: Boolean(auth.user),
+        getCachedData: (key, app, {cause}) => (cause === "initial" && (import.meta.server || app.isHydrating) ? app.payload.data[key] : undefined)
+    })
 }
