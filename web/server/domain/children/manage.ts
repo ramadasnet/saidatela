@@ -68,11 +68,16 @@ export async function updateChildEntry(event: H3Event, context: AuthContext, chi
         updatedAt: now
     })
     logger.info("Children.update", `Child ${child._id}`, `User ${user._id}`, [...(input.name ? ["name"] : []), ...(birthdayChanged ? ["birthday"] : []), ...(input.color ? ["color"] : []), ...Object.keys(input.config ?? {})].join(", "))
-    if (config.privacyMode !== child.config.privacyMode) {
-        await recordEvent(family._id, child._id, {type: "privacy_mode_changed", data: {enabled: config.privacyMode, by: user.displayName || user.email}})
-    }
     if (input.config) {
         event.waitUntil(enqueueForChild(child._id, "sync"))
+    }
+    // The setting is already saved: a failed timeline write must not fail the request.
+    if (config.privacyMode !== child.config.privacyMode) {
+        try {
+            await recordEvent(family._id, child._id, {type: "privacy_mode_changed", data: {enabled: config.privacyMode, by: user.displayName || user.email}})
+        } catch (error: unknown) {
+            logger.error("Children.update", `Child ${child._id}`, "Failed recording privacy mode change", error)
+        }
     }
     const nextAge = birthdayChanged ? undefined : child.age
     return serializeChild({...child, name: input.name ?? child.name, age: nextAge, birthYear: nextBirthYear, birthMonth: nextBirthMonth, color: input.color ?? child.color, config, updatedAt: now}, family)
