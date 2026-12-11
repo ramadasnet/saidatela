@@ -161,6 +161,7 @@
     },
     "mapbox": {
         "defaultCenter": [13.405, 52.52],
+        "serverToken": "",
         "style": "mapbox://styles/mapbox/streets-v12",
         "token": ""
     },

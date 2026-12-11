@@ -39,7 +39,8 @@ test("settings save persists to Infisical but leaves the running settings unchan
                 return Response.json({
                     secrets: [
                         {secretKey: key, secretValue: storedHost},
-                        {secretKey: aiKey, secretValue: storedBaseUrl}
+                        {secretKey: aiKey, secretValue: storedBaseUrl},
+                        {secretKey: "mapbox_serverToken", secretValue: "mapbox-server-test"}
                     ]
                 })
             }
@@ -61,6 +62,13 @@ test("settings save persists to Infisical but leaves the running settings unchan
         const startupSettings = getSettings()
         const view = await getSettingsView()
         expect(view.groups.flatMap(({fields}) => fields).find(({key}) => key === "mail.host")).toMatchObject({env: key, source: "infisical", value: "smtp.startup.example"})
+        expect(view.groups.flatMap(({fields}) => fields).find(({key}) => key === "mapbox.serverToken")).toMatchObject({
+            env: "mapbox_serverToken",
+            source: "infisical",
+            secret: true,
+            configured: true,
+            value: null
+        })
         const {revision} = view
         const app = createApp().use(
             eventHandler((event) => {

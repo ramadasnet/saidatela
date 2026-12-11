@@ -103,6 +103,8 @@ describe("parseSettings", () => {
         const overrides = {
             SDT_devtools_enabled: "true",
             SDT_mapbox_defaultCenter: "-9.14,38.73",
+            SDT_mapbox_token: "mapbox-browser-test",
+            SDT_mapbox_serverToken: "mapbox-server-test",
             SDT_app_timezoneFallbacks: "UTC, Europe/Lisbon"
         }
         const previous = Object.fromEntries(Object.keys(overrides).map((key) => [key, process.env[key]]))
@@ -112,6 +114,8 @@ describe("parseSettings", () => {
             const settings = getSettings()
             expect(settings.devtools.enabled).toBe(true)
             expect(settings.mapbox.defaultCenter).toEqual([-9.14, 38.73])
+            expect(settings.mapbox.token).toBe("mapbox-browser-test")
+            expect(settings.mapbox.serverToken).toBe("mapbox-server-test")
             expect(settings.app.timezoneFallbacks).toEqual(["UTC", "Europe/Lisbon"])
         } finally {
             for (const [key, value] of Object.entries(previous)) {
