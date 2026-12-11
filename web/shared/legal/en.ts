@@ -108,8 +108,8 @@ export default {
     },
     privacy: {
         title: "Privacy Policy",
-        updated: "2026-12-02",
-        intro: "{app} handles information about families and children, so we collect only what the features need. We show no ads, sell no data, and use no analytics or tracking cookies. This policy explains what we process when you use {url}, the guardian dashboard and the child apps.",
+        updated: "2026-12-11",
+        intro: "{app} handles information about families and children, so we collect only what the features need. We show no ads, sell no data, and set no tracking cookies. We count visits to the public pages of the website with cookieless statistics that we run ourselves. This policy explains what we process when you use {url}, the guardian dashboard and the child apps.",
         sections: [
             {
                 title: "1. Controller",
@@ -149,6 +149,7 @@ export default {
                     [
                         "To provide the Service to the guardian (Art. 6(1)(b) GDPR): accounts, rules, usage, timeline, location, notifications, emails and subscriptions.",
                         "For our legitimate interests and those of the guardian (Art. 6(1)(f) GDPR): the care for and safety of the child through the functions the guardian turns on, the security of the Service, prevention of abuse, and support.",
+                        "For our legitimate interest in knowing how the public pages of the website are used (Art. 6(1)(f) GDPR): cookieless visit statistics, see section 6.",
                         "With consent (Art. 6(1)(a) GDPR): AI advice, connected AI assistants and support access to family data. Consent can be withdrawn at any time with effect for the future.",
                         "To meet legal duties (Art. 6(1)(c) GDPR): for example tax and accounting records."
                     ],
@@ -178,6 +179,7 @@ export default {
                         "NextDNS: only if you configure it. The device then sends its DNS queries to the NextDNS profile you chose."
                     ],
                     "The support chat on the Support page runs on RAGPulse, which we operate ourselves.",
+                    "Visit statistics run on Umami, which we also operate ourselves, and only on the public pages of the website, never in the dashboard, at sign-in, on invitations or when authorizing an AI assistant. For each page view it receives the page address without query parameters, the page title, the referring website, browser, operating system, device type, screen size and language, and your IP address, from which it derives the country, region and city. It sets no cookies and does not store the IP address.",
                     "Our staff can see children, devices and locations only while a guardian has turned on support access in the account settings. It ends by itself, can be withdrawn at any time, and what staff viewed is logged. We disclose data to authorities only where the law requires it.",
                     "Our servers are hosted in the European Union, but some of the providers above also process data outside the European Economic Area, in particular in the United States. Such transfers rely on an adequacy decision, such as the EU-US Data Privacy Framework, or on the standard contractual clauses of the European Commission."
                 ]
@@ -193,7 +195,8 @@ export default {
                         "Requests for more time: one day after they expire. Bonus records: 40 days. Device commands: 7 days.",
                         "Sessions: 30 days. Invitations: 7 days.",
                         "Payment event identifiers: 90 days. Invoices are kept by Stripe as required by law.",
-                        "Audit log of staff actions and server logs: as long as needed for security and accountability."
+                        "Audit log of staff actions and server logs: as long as needed for security and accountability.",
+                        "Visit statistics: stored without IP addresses, as long as needed for statistics about the website."
                     ],
                     "Deleting a child or device removes its data. To delete your account and family, write to {email}."
                 ]

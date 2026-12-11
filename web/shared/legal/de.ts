@@ -108,8 +108,8 @@ export default {
     },
     privacy: {
         title: "Datenschutzerklärung",
-        updated: "2026-12-02",
-        intro: "{app} verarbeitet Informationen über Familien und Kinder. Deshalb erheben wir nur, was die Funktionen brauchen. Wir zeigen keine Werbung, verkaufen keine Daten und verwenden keine Analyse- oder Tracking-Cookies. Diese Erklärung beschreibt, was wir verarbeiten, wenn du {url}, das Eltern-Dashboard und die Kinder-Apps nutzt.",
+        updated: "2026-12-11",
+        intro: "{app} verarbeitet Informationen über Familien und Kinder. Deshalb erheben wir nur, was die Funktionen brauchen. Wir zeigen keine Werbung, verkaufen keine Daten und setzen keine Tracking-Cookies. Besuche der öffentlichen Seiten der Website zählen wir mit einer cookielosen Statistik, die wir selbst betreiben. Diese Erklärung beschreibt, was wir verarbeiten, wenn du {url}, das Eltern-Dashboard und die Kinder-Apps nutzt.",
         sections: [
             {
                 title: "1. Verantwortlicher",
@@ -149,6 +149,7 @@ export default {
                     [
                         "Bereitstellung des Dienstes für die sorgeberechtigte Person (Art. 6 Abs. 1 lit. b DSGVO): Konten, Regeln, Nutzung, Verlauf, Standort, Benachrichtigungen, E-Mails und Abos.",
                         "Berechtigte Interessen von uns und der sorgeberechtigten Person (Art. 6 Abs. 1 lit. f DSGVO): Fürsorge und Sicherheit des Kindes durch die eingeschalteten Funktionen, Sicherheit des Dienstes, Schutz vor Missbrauch und Support.",
+                        "Unser berechtigtes Interesse zu wissen, wie die öffentlichen Seiten der Website genutzt werden (Art. 6 Abs. 1 lit. f DSGVO): cookielose Besuchsstatistik, siehe Abschnitt 6.",
                         "Einwilligung (Art. 6 Abs. 1 lit. a DSGVO): KI-Empfehlungen, verbundene KI-Assistenten und Support-Zugriff auf Familiendaten. Eine Einwilligung kann jederzeit mit Wirkung für die Zukunft widerrufen werden.",
                         "Rechtliche Pflichten (Art. 6 Abs. 1 lit. c DSGVO): zum Beispiel Steuer- und Buchhaltungsunterlagen."
                     ],
@@ -178,6 +179,7 @@ export default {
                         "NextDNS: nur wenn du es einrichtest. Das Gerät sendet dann seine DNS-Anfragen an das von dir gewählte NextDNS-Profil."
                     ],
                     "Der Support-Chat auf der Support-Seite läuft auf RAGPulse, das wir selbst betreiben.",
+                    "Die Besuchsstatistik läuft auf Umami, das wir ebenfalls selbst betreiben, und nur auf den öffentlichen Seiten der Website, nie im Dashboard, bei der Anmeldung, bei Einladungen oder bei der Freigabe eines KI-Assistenten. Für jeden Seitenaufruf erhält sie die Seitenadresse ohne Abfrageparameter, den Seitentitel, die verweisende Website, Browser, Betriebssystem, Gerätetyp, Bildschirmgröße und Sprache sowie deine IP-Adresse, aus der sie Land, Region und Stadt ableitet. Sie setzt keine Cookies und speichert die IP-Adresse nicht.",
                     "Unser Team kann Kinder, Geräte und Standorte nur sehen, solange eine sorgeberechtigte Person den Support-Zugriff in den Kontoeinstellungen eingeschaltet hat. Er endet von selbst, ist jederzeit widerrufbar, und Einsichten werden protokolliert. An Behörden geben wir Daten nur weiter, wenn das Gesetz es verlangt.",
                     "Unsere Server stehen in der Europäischen Union. Einige der genannten Anbieter verarbeiten Daten aber auch außerhalb des Europäischen Wirtschaftsraums, insbesondere in den USA. Grundlage sind ein Angemessenheitsbeschluss wie das EU-US Data Privacy Framework oder die Standardvertragsklauseln der Europäischen Kommission."
                 ]
@@ -193,7 +195,8 @@ export default {
                         "Anfragen nach mehr Zeit: einen Tag nach Ablauf. Bonus-Einträge: 40 Tage. Gerätebefehle: 7 Tage.",
                         "Sitzungen: 30 Tage. Einladungen: 7 Tage.",
                         "Kennungen von Zahlungsereignissen: 90 Tage. Rechnungen bewahrt Stripe nach den gesetzlichen Vorgaben auf.",
-                        "Protokoll der Team-Aktionen und Server-Protokolle: solange für Sicherheit und Nachvollziehbarkeit nötig."
+                        "Protokoll der Team-Aktionen und Server-Protokolle: solange für Sicherheit und Nachvollziehbarkeit nötig.",
+                        "Besuchsstatistik: ohne IP-Adressen gespeichert, solange für die Statistik der Website nötig."
                     ],
                     "Beim Löschen eines Kindes oder Geräts werden dessen Daten entfernt. Um Konto und Familie zu löschen, schreib an {email}."
                 ]

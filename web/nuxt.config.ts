@@ -5,7 +5,6 @@ import {getSettings, isBillingConfigured, loginFlags} from "./server/utils/setti
 const settings = getSettings()
 const appHost = new URL(settings.app.url).hostname
 const [longitude, latitude] = settings.mapbox.defaultCenter
-const umami = settings.app.analytics.umami
 
 // Only expose the plan attributes the browser needs (limits and prices, never Stripe identifiers).
 const publicPlans = Object.fromEntries(
@@ -28,12 +27,6 @@ const publicPlans = Object.fromEntries(
 
 export default defineNuxtConfig({
     compatibilityDate: "2025-07-15",
-    // Umami analytics on every page (error pages included); development leaves the website ID empty.
-    app: {
-        head: {
-            script: umami.websiteId ? [{src: umami.scriptUrl, defer: true, "data-website-id": umami.websiteId}] : []
-        }
-    },
     css: ["~/assets/css/main.css"],
     // DevTools instruments the whole app; keep it opt-in so idle `nuxt dev` stays lean.
     devtools: {enabled: settings.devtools.enabled},
@@ -72,6 +65,8 @@ export default defineNuxtConfig({
             downloads: settings.app.downloads,
             mapboxToken: settings.mapbox.token,
             mapboxStyle: settings.mapbox.style,
+            // Filled per request by server/plugins/umami.ts from the runtime settings; empty disables analytics.
+            umami: {scriptUrl: "", websiteId: ""},
             plans: publicPlans,
             billingConfigured: isBillingConfigured(settings),
             promo: settings.promo,
