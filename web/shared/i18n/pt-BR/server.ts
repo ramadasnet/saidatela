@@ -48,7 +48,7 @@ const server: Messages["server"] = {
         bonusDailyLimit: "O máximo diário de bônus de tempo foi atingido. Mais bônus amanhã",
         timeRequestBonusesUsedUpWeek: "Todos os bônus de tempo desta semana já foram usados, então não é possível pedir mais tempo até a próxima semana",
         timeRequestBonusesUsedUpMonth: "Todos os bônus de tempo deste mês já foram usados, então não é possível pedir mais tempo até o próximo mês",
-        timeRequestsDisabled: "Pedir mais tempo está desativado enquanto os bônus de tempo estiverem ativos. Use um bônus de tempo",
+        timeRequestsDisabled: "Pedir mais tempo está desativado enquanto os bônus de tempo estiverem ativos",
         childNotFound: "Filho não encontrado",
         deviceNotFound: "Dispositivo não encontrado",
         requestNotFound: "Pedido não encontrado",
