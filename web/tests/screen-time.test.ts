@@ -13,7 +13,8 @@ import {
     isValidBirthMonth,
     nextPlannedScheduleStart,
     remainingSeconds,
-    resolveChildAge
+    resolveChildAge,
+    windowReopensAt
 } from "../shared/screen-time"
 import type {ChildConfig} from "../shared/types/domain"
 
@@ -76,6 +77,16 @@ describe("remainingSeconds", () => {
         expect(remainingSeconds(120, 30, 3600)).toBe(5400)
         expect(remainingSeconds(60, 0, 7200)).toBe(0)
         expect(remainingSeconds(null, 30, 7200)).toBeNull()
+    })
+
+    describe("windowReopensAt", () => {
+        test("includes the local date when the next window opens on another day", () => {
+            const cfg = defaultChildConfig(60, {start: "08:00", end: "21:00"})
+            cfg.windows.mon = {start: "08:00", end: "09:00"}
+            cfg.windows.tue = {start: "18:00", end: "20:00"}
+
+            expect(windowReopensAt(cfg, new Date("2026-12-07T10:00:00Z"), "UTC")).toEqual({date: "2026-12-08", time: "18:00"})
+        })
     })
 })
 

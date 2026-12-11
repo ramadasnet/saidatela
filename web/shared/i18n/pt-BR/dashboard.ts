@@ -128,6 +128,7 @@ const dashboard: Messages["dashboard"] = {
     timeBudget: {
         timesUp: "Acabou o tempo",
         blockedUntil: "Bloqueado até {time}",
+        blockedUntilOn: "Bloqueado até {time} em {date}",
         left: "restantes",
         used: "{used} usados",
         usedOf: "{used} usados de {total}",

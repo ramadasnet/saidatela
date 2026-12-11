@@ -50,9 +50,9 @@ function isWindowOpenAt(window: ClockWindow | null, minutes: number): boolean {
     return window === null || isWithinWindow(minutes, window)
 }
 
-// Local clock (HH:MM, family timezone) at which the allowed window opens again, or null while `now` is
+// Next local date and clock (family timezone) when the allowed window opens, or null while `now` is
 // inside it (or when no window opens within the next week).
-export function windowReopensAt(config: ChildConfig, now: Date, timezone: string): string | null {
+export function windowReopensAt(config: ChildConfig, now: Date, timezone: string): {date: string; time: string} | null {
     const {date: today, minutes} = localParts(now, timezone)
     if (isWindowOpenAt(effectiveDay(config, today).window, minutes)) {
         return null
@@ -63,7 +63,7 @@ export function windowReopensAt(config: ChildConfig, now: Date, timezone: string
         const starts = window ? [0, clockToMinutes(window.start)].sort((a, b) => a - b) : [0]
         const start = starts.find((candidate) => (offset > 0 || candidate > minutes) && isWindowOpenAt(window, candidate))
         if (start !== undefined) {
-            return minutesToClock(start)
+            return {date: addDays(today, offset), time: minutesToClock(start)}
         }
     }
     return null

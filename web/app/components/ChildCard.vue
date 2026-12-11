@@ -46,7 +46,7 @@ async function toggleForceBlock(device: DeviceSummary) {
                     class="icon-button device-lock-btn"
                     :class="{'is-blocked': device.forceBlocked}"
                     type="button"
-                    :disabled="busy || (!device.forceBlocked && Boolean(child.today.blockedUntil))"
+                    :disabled="busy || (!device.forceBlocked && device.protection.active && Boolean(child.today.blockedUntil))"
                     :title="t(device.forceBlocked ? 'dashboard.devices.unblock' : 'dashboard.devices.forceBlock')"
                     :aria-label="t(device.forceBlocked ? 'dashboard.devices.unblock' : 'dashboard.devices.forceBlock')"
                     @click="toggleForceBlock(device)"

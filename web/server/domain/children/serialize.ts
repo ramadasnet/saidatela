@@ -39,6 +39,7 @@ async function childSummary(child: Doc<ChildDocument>, config: ChildDocument["co
     const bonuses = await getBonusStatus(child._id, config, today)
     const day = effectiveDay(config, today)
     const age = resolveChildAge(child, today)
+    const serializedDevices = devices.map((device) => serializeDevice(device, undefined, now, entitled.has(device._id)))
     return {
         id: child._id,
         name: child.name,
@@ -47,7 +48,7 @@ async function childSummary(child: Doc<ChildDocument>, config: ChildDocument["co
         ...(child.birthMonth !== undefined ? {birthMonth: child.birthMonth} : {}),
         color: child.color,
         config,
-        devices: devices.map((device) => serializeDevice(device, undefined, now, entitled.has(device._id))),
+        devices: serializedDevices,
         today: {
             date: today,
             weekday: day.weekday,
@@ -57,7 +58,7 @@ async function childSummary(child: Doc<ChildDocument>, config: ChildDocument["co
             usedSeconds: usage.usedSeconds,
             extraMinutes: usage.extraMinutes,
             remainingSeconds: remainingSeconds(day.dailyLimitMinutes, usage.extraMinutes, usage.usedSeconds),
-            blockedUntil: windowReopensAt(config, now, timezone)
+            blockedUntil: serializedDevices.some((device) => device.status === "active" && entitled.has(device.id) && device.protection.active) ? windowReopensAt(config, now, timezone) : null
         },
         apps: mergeInstalledApps(devices),
         bonuses,
