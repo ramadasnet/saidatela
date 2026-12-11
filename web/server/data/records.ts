@@ -279,8 +279,14 @@ export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptio
     return (await execute(`UPDATE families SET ${columns.join(", ")} WHERE ${where}`, params)) > 0
 }
 
+// Delete a family owned by the user along with all rows keyed by its family id (there are no FK cascades).
+// The NOT EXISTS guard keeps the family-scoped rows if the owner check did not match. Locally one transaction, remotely ordered statements.
 export async function deleteOwnedFamily(id: string, ownerUserId: string): Promise<void> {
-    await execute(`DELETE FROM families WHERE id = ? AND owner_user_id = ?`, [id, ownerUserId])
+    const familyTables = ["family_invites", "children", "devices", "usage_days", "app_usage", "device_commands", "time_requests", "bonus_uses", "events", "notifications", "ai_recommendations"]
+    await batch([
+        {sql: `DELETE FROM families WHERE id = ? AND owner_user_id = ?`, params: [id, ownerUserId]},
+        ...familyTables.map((table) => ({sql: `DELETE FROM ${table} WHERE family_id = ? AND NOT EXISTS (SELECT 1 FROM families WHERE id = ?)`, params: [id, id]}))
+    ])
 }
 
 // Families whose stored free promo has ended and that the promoExpiry job has not processed yet.
