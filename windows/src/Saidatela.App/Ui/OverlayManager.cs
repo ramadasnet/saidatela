@@ -176,8 +176,9 @@ internal sealed class BlockedWindow : Window
         var s = Strings.Current;
         var bonus = block.Reason == BlockReason.TimeUp ? view.Bonuses : null;
         var usedUp = bonus is { Remaining: 0 };
+        var requestsOff = bonus is { TimeRequests: false };
         bonuses.Visibility = bonus is null ? Visibility.Collapsed : Visibility.Visible;
-        noRequests.Visibility = usedUp ? Visibility.Visible : Visibility.Collapsed;
+        noRequests.Visibility = usedUp && !requestsOff ? Visibility.Visible : Visibility.Collapsed;
         if (bonus is not null)
         {
             bonusStatus.Text = Controls.Bonus("bonus_status", bonus.Period, bonus.Remaining, bonus.Count, bonus.AvailableToday);
@@ -187,7 +188,7 @@ internal sealed class BlockedWindow : Window
             bonusHint.Visibility = bonusHint.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             noRequests.Text = Controls.Bonus("bonus_no_requests", bonus.Period);
         }
-        requests.Visibility = block.Reason == BlockReason.TimeUp && !usedUp && view.ExtraTimePresets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        requests.Visibility = block.Reason == BlockReason.TimeUp && !usedUp && !requestsOff && view.ExtraTimePresets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (!presets.SequenceEqual(view.ExtraTimePresets))
         {
             presets = view.ExtraTimePresets.ToList();

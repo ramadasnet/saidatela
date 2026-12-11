@@ -16,7 +16,8 @@ function toForm() {
         count: bonuses?.count ?? 5,
         period: bonuses?.period ?? ("month" as BonusPeriod),
         minutes: bonuses?.minutes ?? 30,
-        maxPerDay: bonuses?.maxPerDay ?? 2
+        maxPerDay: bonuses?.maxPerDay ?? 2,
+        timeRequests: bonuses?.timeRequests !== false
     }
 }
 
@@ -40,8 +41,8 @@ async function save(): Promise<boolean> {
     if (formError.value) {
         return false
     }
-    const {enabled, count, period, minutes, maxPerDay} = form.value
-    const bonuses = enabled ? {count, period, minutes, maxPerDay} : null
+    const {enabled, count, period, minutes, maxPerDay, timeRequests} = form.value
+    const bonuses = enabled ? {count, period, minutes, maxPerDay, timeRequests} : null
     const sent = {...form.value}
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {bonuses}}}))
     if (updated) {
@@ -86,6 +87,9 @@ registerUnsavedForm(
             <div class="form-row" style="margin-top: 16px; align-items: center">
                 <input v-model.number="form.maxPerDay" class="input compact" type="number" min="1" :max="form.count" style="width: 72px" :aria-label="t('dashboard.bonuses.maxPerDay')" />
                 {{ t("dashboard.bonuses.maxPerDay") }}
+            </div>
+            <div class="form-row" style="margin-top: 16px">
+                <label class="checkbox"><input v-model="form.timeRequests" type="checkbox" /> {{ t("dashboard.bonuses.timeRequests") }}</label>
             </div>
         </template>
         <div v-if="formError" class="form-actions">

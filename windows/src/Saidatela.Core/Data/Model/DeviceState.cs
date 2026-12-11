@@ -32,9 +32,10 @@ public record TimeWindow(string Start, string End);
 public record GuardianCodeConfig(string Secret = "", int Digits = 8, int PeriodSeconds = 60, int ToleranceSteps = 3);
 /// <summary>Self-service time bonuses configured by the guardians; <c>Period</c> is "week" or "month".</summary>
 public record BonusConfig(int Count = 0, string Period = "month", int Minutes = 0, int MaxPerDay = 0);
-/// <summary>Live time bonus counters of the child, computed by the server across all devices.</summary>
+/// <summary>Live time bonus counters of the child, computed by the server across all devices.
+/// <c>TimeRequests</c> is false when the guardians turned off "Ask for more time" while bonuses are on.</summary>
 public record BonusStatus(int Count = 0, string Period = "month", int Minutes = 0, int MaxPerDay = 0, string PeriodStart = "", string PeriodEnd = "",
-    int UsedInPeriod = 0, int UsedToday = 0, int Remaining = 0, int AvailableToday = 0);
+    int UsedInPeriod = 0, int UsedToday = 0, int Remaining = 0, int AvailableToday = 0, bool TimeRequests = true);
 
 /// <summary>Weekly configuration used when the cached allowance belongs to a previous day.</summary>
 public record DeviceConfig

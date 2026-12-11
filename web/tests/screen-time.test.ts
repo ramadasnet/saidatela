@@ -109,6 +109,12 @@ describe("time bonuses", () => {
         expect(bonusStatus(bonuses, "2026-11-06", 4, 0)).toMatchObject({remaining: 1, availableToday: 1})
         expect(bonusStatus(bonuses, "2026-11-06", 5, 2)).toMatchObject({remaining: 0, availableToday: 0})
     })
+
+    test("time requests stay allowed unless the guardians turned them off", () => {
+        const bonuses = {count: 5, period: "month" as const, minutes: 30, maxPerDay: 2}
+        expect(bonusStatus(bonuses, "2026-11-06", 0, 0).timeRequests).toBe(true)
+        expect(bonusStatus({...bonuses, timeRequests: false}, "2026-11-06", 0, 0).timeRequests).toBe(false)
+    })
 })
 
 describe("child age and default daily limit", () => {

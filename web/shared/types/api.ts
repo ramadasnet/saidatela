@@ -246,6 +246,7 @@ export interface DeviceState {
 
 // Time bonus configuration plus the counters of the current week or month (family timezone).
 export type BonusStatus = BonusConfig & {
+    timeRequests: boolean
     periodStart: string
     periodEnd: string
     usedInPeriod: number

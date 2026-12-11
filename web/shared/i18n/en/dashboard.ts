@@ -243,6 +243,7 @@ export default {
         perWeek: "per week",
         perMonth: "per month",
         maxPerDay: "at most per day",
+        timeRequests: "The child can also ask you for more time (until every bonus of the period is used)",
         usageWeek: "{used} of {count} used this week, {today} today.",
         usageMonth: "{used} of {count} used this month, {today} today.",
         invalidCount: "Use between 1 and 100 bonuses, and at least 1 per day.",

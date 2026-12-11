@@ -96,6 +96,11 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(state.bonuses, BonusStatus(count: 5, period: .month, minutes: 30, maxPerDay: 2, periodStart: LocalDate(year: 2026, month: 9, day: 1), periodEnd: LocalDate(year: 2026, month: 9, day: 30), usedInPeriod: 3, usedToday: 1, remaining: 2, availableToday: 1))
         XCTAssertEqual(state.bonuses?.canUseToday, true)
         XCTAssertEqual(state.bonuses?.periodUsedUp, false)
+        // A missing timeRequests (older servers) means the child may still ask for more time.
+        XCTAssertEqual(state.bonuses?.timeRequests, true)
+        let noRequests = Fixtures.deviceStateJSON
+            .replacingOccurrences(of: "\"remaining\": 2, \"availableToday\": 1", with: "\"remaining\": 2, \"availableToday\": 1, \"timeRequests\": false")
+        XCTAssertEqual(try JSONCoding.decoder.decode(DeviceState.self, from: Data(noRequests.utf8)).bonuses?.timeRequests, false)
 
         let week = Fixtures.deviceStateJSON
             .replacingOccurrences(of: "\"period\": \"month\"", with: "\"period\": \"week\"")

@@ -190,5 +190,5 @@ export function bonusPeriod(date: string, period: BonusPeriod): {start: string; 
 export function bonusStatus(config: BonusConfig, today: string, usedInPeriod: number, usedToday: number): BonusStatus {
     const {start, end} = bonusPeriod(today, config.period)
     const remaining = Math.max(0, config.count - usedInPeriod)
-    return {...config, periodStart: start, periodEnd: end, usedInPeriod, usedToday, remaining, availableToday: Math.max(0, Math.min(remaining, config.maxPerDay - usedToday))}
+    return {...config, timeRequests: config.timeRequests !== false, periodStart: start, periodEnd: end, usedInPeriod, usedToday, remaining, availableToday: Math.max(0, Math.min(remaining, config.maxPerDay - usedToday))}
 }

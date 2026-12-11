@@ -135,8 +135,10 @@ public struct BonusStatus: Codable, Equatable, Sendable {
     public var remaining: Int
     /// `max(0, min(remaining, maxPerDay - usedToday))`.
     public var availableToday: Int
+    /// False when the guardians turned off "Ask for more time" while bonuses are on (missing means true).
+    public var timeRequests: Bool
 
-    public init(count: Int, period: BonusPeriod, minutes: Int, maxPerDay: Int, periodStart: LocalDate, periodEnd: LocalDate, usedInPeriod: Int, usedToday: Int, remaining: Int, availableToday: Int) {
+    public init(count: Int, period: BonusPeriod, minutes: Int, maxPerDay: Int, periodStart: LocalDate, periodEnd: LocalDate, usedInPeriod: Int, usedToday: Int, remaining: Int, availableToday: Int, timeRequests: Bool = true) {
         self.count = count
         self.period = period
         self.minutes = minutes
@@ -147,6 +149,22 @@ public struct BonusStatus: Codable, Equatable, Sendable {
         self.usedToday = usedToday
         self.remaining = remaining
         self.availableToday = availableToday
+        self.timeRequests = timeRequests
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        count = try container.decode(Int.self, forKey: .count)
+        period = try container.decode(BonusPeriod.self, forKey: .period)
+        minutes = try container.decode(Int.self, forKey: .minutes)
+        maxPerDay = try container.decode(Int.self, forKey: .maxPerDay)
+        periodStart = try container.decode(LocalDate.self, forKey: .periodStart)
+        periodEnd = try container.decode(LocalDate.self, forKey: .periodEnd)
+        usedInPeriod = try container.decode(Int.self, forKey: .usedInPeriod)
+        usedToday = try container.decode(Int.self, forKey: .usedToday)
+        remaining = try container.decode(Int.self, forKey: .remaining)
+        availableToday = try container.decode(Int.self, forKey: .availableToday)
+        timeRequests = try container.decodeIfPresent(Bool.self, forKey: .timeRequests) ?? true
     }
 
     /// True when a bonus can be used right now.
