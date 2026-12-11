@@ -95,6 +95,8 @@ export const settingsSchema = z.object({
     app: z.object({
         name: str,
         url: z.url().transform((value) => new URL(value).origin),
+        // Umami tracking script added to every page; an empty websiteId disables it.
+        analytics: z.object({umami: z.object({scriptUrl: str.pipe(z.url()), websiteId: str})}),
         // Shown on the legal pages.
         operator: z.object({businessId: str, city: str, legalForm: str, name: str, street: str}),
         support: z.object({email: str, ragpulse: z.object({url: z.url().transform((value) => new URL(value).origin), projectId: str})}),

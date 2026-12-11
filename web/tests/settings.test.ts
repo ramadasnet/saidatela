@@ -19,6 +19,7 @@ describe("parseSettings", () => {
         expect(settings.screenTime.extraTimePresets).toEqual([10, 20, 30, 45, 60])
         expect(settings.app.url).toBe("https://saidatela.com")
         expect(settings.app.support.email).toBe("info@saidatela.com")
+        expect(settings.app.analytics.umami).toEqual({scriptUrl: "https://todeolho.ramadas.net/script.js", websiteId: "7dff42c6-7d73-497a-96c6-5ac18b9e0628"})
         expect(settings.mail.from).toBe("Saidatela <info@saidatela.com>")
         expect(settings.admin.url).toBe("")
         expect(settings.database.sqlite.path).toBe("")
@@ -29,7 +30,7 @@ describe("parseSettings", () => {
 
     test("the development file opts into local SQLite", () => {
         const dev = loadJson("settings.development.json")
-        expect(dev.app).toEqual({url: "http://localhost:3010"})
+        expect(dev.app).toEqual({analytics: {umami: {websiteId: ""}}, url: "http://localhost:3010"})
         expect(dev.database).toEqual({sqlite: {path: "data/saidatela.sqlite"}})
         expect(dev.logging).toEqual({json: false, level: "debug", timestamp: true})
         expect(dev.security).toEqual({sessionSecret: "development-only-secret-change-me", checkOrigin: false})
