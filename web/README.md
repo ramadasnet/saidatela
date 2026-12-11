@@ -138,7 +138,7 @@ The owner downgrades to Free from the family page: the Stripe subscription is se
 
 Production runs on [Cloudflare Containers](https://developers.cloudflare.com/containers/) (Workers Paid plan): the Worker in [`../cloudflare/`](../cloudflare/worker.ts) serves `app.url` (`saidatela.com`, a Worker custom domain) and forwards every request to one container built from the `Dockerfile`.
 
-The [Release](../.github/workflows/deploy.yml) workflow runs automatically on pushes to `master`, including PR merges. It typechecks and tests web and admin before deploying the web app with Wrangler and publishing the Docker images below. New runs do not interrupt an active release, but a newer run can replace a pending one. No version bump, release commit or Git tag is created by CI.
+The [Release](../.github/workflows/deploy.yml) workflow runs automatically on pushes to `master`, including PR merges. It typechecks and tests web and admin before deploying the web app with Wrangler and publishing the Docker images below. New runs do not interrupt an active release, but a newer run can replace a pending one. Master runs only release the current `master` tip and cannot be rerun from GitHub Actions, so an older run never rolls production back; start a new run instead (see below). No version bump, release commit or Git tag is created by CI.
 
 To deploy the current remote `master` manually, use **Run workflow** in GitHub Actions or `make deploy` (requires an authenticated GitHub CLI). Pushing a `v{version}` Git tag pointing to a commit on `master` still triggers a versioned release. `make deploy-local` deploys only the web app to Cloudflare from your machine (Docker and `wrangler login` required).
 
