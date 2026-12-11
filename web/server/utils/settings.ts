@@ -211,6 +211,7 @@ export const settingsSchema = z.object({
     mapbox: z.object({
         defaultCenter: z.preprocess((value) => (typeof value === "string" ? value.split(",") : value), z.tuple([z.coerce.number().min(-180).max(180), z.coerce.number().min(-90).max(90)])),
         token: str,
+        serverToken: str,
         style: str
     })
 })

@@ -98,6 +98,17 @@ Instead of putting every secret in `settings.secret.json`, the app can load them
 
 Settings are loaded by SetMeUp: the settings files, then `loadFromInfisical` (run once when the settings module is first imported, so also by the Nuxt config during dev, builds and typechecks when the variables are set), then the `SDT_` environment variables. Any defined `SDT_` environment variable (including an empty string) wins over the vault, which wins over settings files. A `CLOUDFLARE_API_TOKEN` secret in the vault is used when the `CLOUDFLARE_API_TOKEN` environment variable is unset or empty (see above), and `make cron-deploy` passes it to wrangler. Use HTTPS for Infisical except on localhost. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the app to apply it. Tests never contact Infisical.
 
+### Mapbox tokens
+
+Create two distinct [Mapbox public access tokens](https://docs.mapbox.com/help/dive-deeper/access-tokens/) with the default public scopes. Neither token needs secret scopes.
+
+| Use                                  | Settings key         | Environment variable     | Infisical secret     | URL restrictions                                                                                                             |
+| ------------------------------------ | -------------------- | ------------------------ | -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Browser maps and the location editor | `mapbox.token`       | `SDT_mapbox_token`       | `mapbox_token`       | Allow `https://saidatela.com` and any other origin that actually serves the map. Use a separate token for local development. |
+| Server-side reverse geocoding        | `mapbox.serverToken` | `SDT_mapbox_serverToken` | `mapbox_serverToken` | None. Server requests do not carry the browser referrer needed for URL restrictions.                                         |
+
+Only the browser token is sent to the client. If the server token is empty or unset, reverse geocoding uses `mapbox.token` for compatibility. Set the server token before URL-restricting the browser token, then restart the web app to load the new settings.
+
 ## Development
 
 ```bash

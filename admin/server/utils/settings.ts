@@ -122,7 +122,8 @@ const groups: GroupDefinition[] = [
         fields: [
             {key: "firebase.projectId", label: "Firebase project ID"},
             {key: "firebase.serviceAccount", label: "Firebase service account", secret: true, type: "text", hint: "Service account JSON"},
-            {key: "mapbox.token", label: "Mapbox token", secret: true, hint: "Public token; the dashboard map reads it at build time"},
+            {key: "mapbox.token", label: "Mapbox browser token", secret: true, hint: "Public token for browser maps; restrict it to your website URLs"},
+            {key: "mapbox.serverToken", label: "Mapbox reverse geocoding token", secret: true, hint: "Server-side public-scope token without URL restrictions; falls back to the browser token if unset"},
             {key: "mapbox.style", label: "Mapbox style"},
             {key: "google.geocoding.apiKey", label: "Google Geocoding API key", secret: true}
         ]

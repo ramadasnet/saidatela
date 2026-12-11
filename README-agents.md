@@ -30,6 +30,7 @@ Parental-control platform: native child apps for Android, iOS, Windows and macOS
 - Infisical is loaded by SetMeUp's `loadFromInfisical` when `web/server/utils/settings.ts` is first imported (`SDT_INFISICAL_*` connection variables); vault secrets use SetMeUp's unprefixed names (`auth_google_clientId`), precedence is files → Infisical → `SDT_` env vars; startup fails if Infisical is unreachable; `bun test` never contacts it
 - Locales EN / PT-BR / DE across site, emails and child apps — translations in `web/shared/i18n`
 - Required secret: `security.sessionSecret` (sessions, pairing codes, guardian codes, magic links)
+- Mapbox: `mapbox.token` (`SDT_mapbox_token`) is public browser runtime config; `mapbox.serverToken` (`SDT_mapbox_serverToken`) is server-only for reverse geocoding, with fallback to the existing token when unset. See [Mapbox tokens](web/README.md#mapbox-tokens) for scopes and restrictions.
 
 ## Corner cases
 
