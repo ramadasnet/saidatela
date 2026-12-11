@@ -3,8 +3,8 @@ import {getSettings} from "../utils/settings"
 
 export default defineNitroPlugin((nitroApp) => {
     const token = getSettings().mapbox.token
-    if (!token) return
+    if (!token || process.env.NUXT_PUBLIC_MAPBOX_TOKEN || process.env.NITRO_PUBLIC_MAPBOX_TOKEN) return
     nitroApp.hooks.hook("request", (event) => {
-        useRuntimeConfig(event).public.mapboxToken ||= token
+        useRuntimeConfig(event).public.mapboxToken = token
     })
 })
