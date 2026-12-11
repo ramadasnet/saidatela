@@ -70,6 +70,7 @@ async function savePrivacy(): Promise<boolean> {
     if (updated) {
         children.upsert(updated)
         privacySaved(sent)
+        void refreshEvents()
         return true
     }
     return false

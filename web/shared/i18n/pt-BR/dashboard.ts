@@ -276,14 +276,17 @@ const dashboard: Messages["dashboard"] = {
         nextDnsDisabledPrivateDns: "Os dispositivos Android ainda podem usar o DNS privado para filtrar conteúdo. Em cada dispositivo, abra Configurações > Rede e Internet > DNS privado e selecione Desativado ou Automático.",
         policiesTitle: "Regras de apps",
         search: "Buscar apps",
+        searchHint: "Buscar, ex.: goo* ou *jogo*",
         defaultHelp: "Por padrão, um app pode ser usado enquanto {name} ainda tiver tempo de tela e estiver dentro dos horários permitidos.",
         alwaysAllowHelp: "ignora o limite diário (os horários permitidos continuam valendo).",
         alwaysBlockHelp: "fecha o app imediatamente se ele for aberto.",
         iosOnly: "O iOS não revela a identidade dos apps. Escolha quais apps bloquear ou sempre permitir no próprio dispositivo, na área dos responsáveis do Saidatela.",
         empty: "Nenhum app informado ainda. Os apps aparecem aqui depois que um dispositivo for pareado e sincronizado.",
+        noMatches: 'Nenhum app corresponde a "{term}".',
         app: "App",
         platforms: "Plataformas",
         policy: "Regra",
+        policyFor: "Regra para {app}",
         default: "Permitido",
         alwaysAllow: "Sempre permitido",
         alwaysBlock: "Sempre bloqueado",
@@ -428,7 +431,11 @@ const dashboard: Messages["dashboard"] = {
             appBlocked: "{app} bloqueado via MCP",
             appBlockedBy: "{app} bloqueado via MCP, por {by}",
             appsAllowed: "Todos os apps liberados pelo resto do dia via MCP",
-            appsAllowedBy: "Todos os apps liberados pelo resto do dia via MCP, por {by}"
+            appsAllowedBy: "Todos os apps liberados pelo resto do dia via MCP, por {by}",
+            privacyEnabled: "Modo de privacidade ativado",
+            privacyEnabledBy: "Modo de privacidade ativado por {by}",
+            privacyDisabled: "Modo de privacidade desativado",
+            privacyDisabledBy: "Modo de privacidade desativado por {by}"
         }
     },
     family: {

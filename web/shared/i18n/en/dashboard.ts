@@ -275,14 +275,17 @@ export default {
         nextDnsDisabledPrivateDns: "Android devices may still filter through Private DNS. On each device, open Settings > Network & internet > Private DNS and choose Off or Automatic.",
         policiesTitle: "App policies",
         search: "Search apps",
+        searchHint: "Search, e.g. goo* or *game*",
         defaultHelp: "By default an app can be used while {name} still has screen time and is within the allowed hours.",
         alwaysAllowHelp: "ignores the daily limit (allowed hours still apply).",
         alwaysBlockHelp: "closes the app immediately if it is opened.",
         iosOnly: "iOS does not expose app identities. Choose which apps to block or always allow on the device itself, in the Saidatela guardian area.",
         empty: "No apps reported yet. Apps appear here after a device has been paired and synced.",
+        noMatches: 'No apps match "{term}".',
         app: "App",
         platforms: "Platforms",
         policy: "Policy",
+        policyFor: "Policy for {app}",
         default: "Allowed",
         alwaysAllow: "Always allowed",
         alwaysBlock: "Always blocked",
@@ -426,7 +429,11 @@ export default {
             appBlocked: "Blocked {app} via MCP",
             appBlockedBy: "Blocked {app} via MCP, by {by}",
             appsAllowed: "All apps allowed for the rest of the day via MCP",
-            appsAllowedBy: "All apps allowed for the rest of the day via MCP, by {by}"
+            appsAllowedBy: "All apps allowed for the rest of the day via MCP, by {by}",
+            privacyEnabled: "Privacy mode turned on",
+            privacyEnabledBy: "Privacy mode turned on by {by}",
+            privacyDisabled: "Privacy mode turned off",
+            privacyDisabledBy: "Privacy mode turned off by {by}"
         }
     },
     family: {

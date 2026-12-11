@@ -234,6 +234,7 @@ Rules:
 - `app_installed` events are generated **by the server** when `PUT /api/device/apps` reports an app that was not in the previous list. Clients must not send them.
 - `bonus_used` events are generated **by the server** when `POST /api/device/bonus` succeeds. Clients must not send them.
 - `app_blocked` and `apps_allowed` events are generated **by the server** when a parent blocks an app or allows all apps through MCP. Clients must not send them.
+- `privacy_mode_changed` events are generated **by the server** when a parent turns privacy mode on or off. Clients must not send them.
 
 Response `202` `{"accepted": 4}`.
 

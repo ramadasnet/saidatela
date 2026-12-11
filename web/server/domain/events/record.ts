@@ -14,9 +14,9 @@ export interface EventInput {
     deviceId?: string
 }
 
-// Privacy mode keeps only protection, pairing and extra-time events.
+// Privacy mode keeps only protection, pairing, extra-time and privacy mode changes.
 export function privacyAllowsEvent(privacyMode: boolean, type: EventType): boolean {
-    return !privacyMode || ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "bonus_used"].includes(type)
+    return !privacyMode || ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "bonus_used", "privacy_mode_changed"].includes(type)
 }
 
 // Store one or more events for a child.
