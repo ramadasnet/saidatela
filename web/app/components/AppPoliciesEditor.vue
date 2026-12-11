@@ -46,8 +46,11 @@ const apps = computed(() => {
             known.set(entry.appId, {appId: entry.appId, name: entry.appId, platforms: []})
         }
     }
-    const term = search.value.trim().toLowerCase()
-    return [...known.values()].filter((app) => !term || app.name.toLowerCase().includes(term) || app.appId.toLowerCase().includes(term)).sort((a, b) => a.name.localeCompare(b.name))
+    return [...known.values()].sort((a, b) => a.name.localeCompare(b.name))
+})
+const filteredApps = computed(() => {
+    const matches = wildcardMatcher(search.value)
+    return apps.value.filter((app) => matches(app.name) || matches(app.appId))
 })
 
 // Inline validation: NextDNS needs its configuration ID while enabled.
@@ -109,7 +112,10 @@ registerUnsavedForm(dirty, save, reset, formEl)
         <div class="card">
             <div class="card-header">
                 <h3>{{ t("dashboard.apps.policiesTitle") }}</h3>
-                <label class="row" style="gap: 6px"><Search :size="16" /> <input v-model="search" class="input compact" type="search" :placeholder="t('dashboard.apps.search')" :aria-label="t('dashboard.apps.search')" /></label>
+                <label v-if="apps.length" class="app-search">
+                    <Search :size="16" aria-hidden="true" />
+                    <input v-model="search" class="input compact" type="search" :placeholder="t('dashboard.apps.searchHint')" :aria-label="t('dashboard.apps.search')" />
+                </label>
             </div>
             <p class="muted" style="font-size: 0.9rem">
                 {{ t("dashboard.apps.defaultHelp", {name: child.name}) }} <strong>{{ t("dashboard.apps.alwaysAllow") }}</strong> {{ t("dashboard.apps.alwaysAllowHelp") }} <strong>{{ t("dashboard.apps.alwaysBlock") }}</strong>
@@ -117,6 +123,7 @@ registerUnsavedForm(dirty, save, reset, formEl)
             </p>
             <p v-if="iosOnly" class="alert alert-info">{{ t("dashboard.apps.iosOnly") }}</p>
             <div v-if="!apps.length" class="empty">{{ t("dashboard.apps.empty") }}</div>
+            <div v-else-if="!filteredApps.length" class="empty">{{ t("dashboard.apps.noMatches", {term: search.trim()}) }}</div>
             <table v-else class="table apps-table">
                 <thead>
                     <tr>
@@ -126,7 +133,7 @@ registerUnsavedForm(dirty, save, reset, formEl)
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="app in apps" :key="app.appId" :class="policyOf(app.appId) === 'allow_always' ? 'policy-row-allow' : policyOf(app.appId) === 'block' ? 'policy-row-block' : ''">
+                    <tr v-for="app in filteredApps" :key="app.appId" :class="policyOf(app.appId) === 'allow_always' ? 'policy-row-allow' : policyOf(app.appId) === 'block' ? 'policy-row-block' : ''">
                         <td class="app-cell">
                             <strong>{{ app.name }}</strong>
                             <span class="muted mono app-id">{{ app.appId }}</span>
@@ -163,6 +170,21 @@ registerUnsavedForm(dirty, save, reset, formEl)
 </template>
 
 <style scoped>
+.app-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.app-search svg {
+    position: absolute;
+    left: 10px;
+    color: var(--ink-2);
+    pointer-events: none;
+}
+.app-search .input {
+    width: 240px;
+    padding-left: 32px;
+}
 .apps-table td:first-child {
     padding-left: 12px;
 }
@@ -214,6 +236,10 @@ registerUnsavedForm(dirty, save, reset, formEl)
 }
 /* Phones: each app becomes a stacked row, with the policy select at full width under its name. */
 @media (max-width: 640px) {
+    .app-search,
+    .app-search .input {
+        width: 100%;
+    }
     .apps-table thead {
         display: none;
     }
