@@ -1,6 +1,9 @@
 {
     // Local development overrides.
     "app": {
+        "analytics": {
+            "umami": {"websiteId": ""}
+        },
         "url": "http://localhost:3010"
     },
     "admin": {
