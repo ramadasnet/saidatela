@@ -13,7 +13,7 @@ on:
     workflow_dispatch:
 concurrency:
     group: deploy
-    queue: max
+    cancel-in-progress: false
 permissions:
     contents: read
 jobs:
