@@ -6,6 +6,6 @@ export function useFamily() {
     return useFetch<FamilySummary>("/api/family", {
         key: `family:${auth.user?.id ?? "anonymous"}`,
         immediate: Boolean(auth.user),
-        getCachedData: (key, app, {cause}) => (cause === "initial" ? app.payload.data[key] : undefined)
+        getCachedData: (key, app, {cause}) => (cause === "initial" && (import.meta.server || app.isHydrating) ? app.payload.data[key] : undefined)
     })
 }

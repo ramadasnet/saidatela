@@ -10,6 +10,7 @@ useSeoMeta({title: () => t("dashboard.account.title")})
 const auth = useAuthStore()
 const accountKey = `dashboard-account:${auth.user?.id}`
 const {payload} = useNuxtApp()
+const cachedAccount = Boolean(payload.data[accountKey])
 const {
     data: account,
     status,
@@ -18,7 +19,11 @@ const {
     key: accountKey,
     lazy: true,
     server: false,
+    immediate: !cachedAccount,
     getCachedData: (key, app, {cause}) => (cause === "initial" ? app.payload.data[key] : undefined)
+})
+onMounted(() => {
+    if (cachedAccount) void refresh()
 })
 const {data: family} = await useFamily()
 const measurementSystem = ref(auth.user?.measurementSystem ?? defaultMeasurementSystem)

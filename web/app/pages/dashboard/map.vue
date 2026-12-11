@@ -11,14 +11,17 @@ const children = useChildrenStore()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+const devicesKey = `dashboard-devices:${auth.user?.id}`
+const cachedDevices = Boolean(useNuxtApp().payload.data[devicesKey])
 const {
     data: devices,
     status,
     refresh
 } = useFetch<DeviceSummary[]>("/api/devices", {
-    key: `dashboard-devices:${auth.user?.id}`,
+    key: devicesKey,
     lazy: true,
     server: false,
+    immediate: !cachedDevices,
     getCachedData: (key, app, {cause}) => (cause === "initial" ? app.payload.data[key] : undefined)
 })
 const {busy, error, success, run} = useApiAction()
@@ -49,6 +52,7 @@ watch(success, (message) => {
 // Poll for answers while the page is open.
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
+    if (cachedDevices) void refresh()
     timer = setInterval(() => refresh(), 15_000)
     // Locate pressed on a device card: ask that device once, then drop the query so a reload does not ask again.
     watch(
