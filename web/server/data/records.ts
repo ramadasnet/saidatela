@@ -280,11 +280,14 @@ export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptio
 }
 
 // Delete a family owned by the user along with all rows keyed by its family id (there are no FK cascades).
-// The NOT EXISTS guard keeps the family-scoped rows if the owner check did not match. Locally one transaction, remotely ordered statements.
-export async function deleteOwnedFamily(id: string, ownerUserId: string): Promise<void> {
+// The family delete only matches when its subscription has ended (`endedStatuses`) or never existed, so a family that
+// gained a chargeable subscription meanwhile is kept with its rows. The NOT EXISTS guard keeps the family-scoped rows
+// whenever the family survives. Locally one transaction, remotely ordered statements.
+export async function deleteOwnedFamily(id: string, ownerUserId: string, endedStatuses: readonly string[]): Promise<void> {
     const familyTables = ["family_invites", "children", "devices", "usage_days", "app_usage", "device_commands", "time_requests", "bonus_uses", "events", "notifications", "ai_recommendations"]
+    const subscriptionGuard = endedStatuses.length ? `(stripe_subscription_id IS NULL OR stripe_subscription_status IN (${placeholders(endedStatuses)}))` : `stripe_subscription_id IS NULL`
     await batch([
-        {sql: `DELETE FROM families WHERE id = ? AND owner_user_id = ?`, params: [id, ownerUserId]},
+        {sql: `DELETE FROM families WHERE id = ? AND owner_user_id = ? AND ${subscriptionGuard}`, params: [id, ownerUserId, ...endedStatuses]},
         ...familyTables.map((table) => ({sql: `DELETE FROM ${table} WHERE family_id = ? AND NOT EXISTS (SELECT 1 FROM families WHERE id = ?)`, params: [id, id]}))
     ])
 }
