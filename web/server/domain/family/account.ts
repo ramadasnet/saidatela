@@ -29,6 +29,7 @@ import {hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 import type {OAuthProfile} from "../auth/providers"
+import {renewingStatuses} from "../billing/stripe"
 import {addNotification} from "../notifications/notify"
 import {planLimits, signupPromo} from "./entitlement"
 import {reviewGuardian} from "./review"
@@ -142,9 +143,13 @@ export async function acceptInvite(user: Doc<UserDocument>, token: string): Prom
         throw localizedError(403, "server.errors.inviteFamilyFull")
     }
     // The user can only leave a family that has nothing in it, otherwise data would be orphaned.
-    const [ownFamilyMembers, ownChildren] = await Promise.all([countUsers(user.familyId), countChildren(user.familyId)])
+    const [ownFamilyMembers, ownChildren, ownFamily] = await Promise.all([countUsers(user.familyId), countChildren(user.familyId), getFamily(user.familyId)])
     if (ownFamilyMembers > 1 || ownChildren > 0) {
         throw localizedError(409, "server.errors.leaveFamilyFirst")
+    }
+    // A renewing subscription must be cancelled first; a scheduled cancellation or ended subscription does not block the move.
+    if (ownFamily?.stripeSubscriptionId && renewingStatuses.has(ownFamily.stripeSubscriptionStatus ?? "")) {
+        throw localizedError(409, "server.errors.cancelSubscriptionFirst")
     }
     const now = new Date()
     if (!(await setUserFamily(user._id, target._id, now))) {

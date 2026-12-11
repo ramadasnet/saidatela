@@ -32,6 +32,7 @@ export default {
         inviteFamilyGone: "The inviting family no longer exists",
         inviteFamilyFull: "The inviting family has reached its guardian account limit",
         leaveFamilyFirst: "Remove your children and other guardians from your current family before joining another one",
+        cancelSubscriptionFirst: "Cancel your family's subscription before joining another family",
         ownerCannotBeRemoved: "The family owner cannot be removed",
         parentNotFound: "Guardian not found in this family",
         inviteNotFound: "Invitation not found",
