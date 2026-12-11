@@ -1,16 +1,19 @@
-# Releases when a version tag (v*) is pushed, for example by `make deploy` in web/: deploys the web app to Cloudflare Containers and
+# Releases on pushes to master (including PR merges), manual runs on master, and version tag (v*) pushes: deploys the web app to Cloudflare Containers and
 # publishes the web and admin Docker images (linux/amd64 + linux/arm64) to the GitHub Container Registry, then redeploys the admin site
-# in Dokploy (optional: DOKPLOY_URL, DOKPLOY_API_KEY and DOKPLOY_ADMIN_APP_ID repository secrets). Pushes to branches and PRs never release.
+# in Dokploy (optional: DOKPLOY_URL, DOKPLOY_API_KEY and DOKPLOY_ADMIN_APP_ID repository secrets).
 # The Cloudflare deploy requires the repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, SDT_INFISICAL_CLIENT_ID,
 # SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID (see web/README.md). The images only need the workflow GITHUB_TOKEN.
 name: Release
 on:
     push:
+        branches:
+            - master
         tags:
             - "v*"
+    workflow_dispatch:
 concurrency:
     group: deploy
-    cancel-in-progress: false
+    queue: max
 permissions:
     contents: read
 jobs:
@@ -22,11 +25,16 @@ jobs:
               with:
                   fetch-depth: 0
 
-            # Only reviewed code is released: the tagged commit must be on master, whoever pushed the tag.
-            - name: Check tag is on master
+            # Manual runs must target master; a pushed version tag must also point to a commit on master.
+            - name: Check release ref
               run: |
-                  if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
-                      echo "::error::Tag ${GITHUB_REF_NAME} points to ${GITHUB_SHA}, which is not on master. Only commits on master can be released."
+                  if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/tags/v* ]]; then
+                      if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+                          echo "::error::Tag ${GITHUB_REF_NAME} points to ${GITHUB_SHA}, which is not on master. Only commits on master can be released."
+                          exit 1
+                      fi
+                  elif [[ "$GITHUB_REF" != refs/heads/master ]]; then
+                      echo "::error::Only master can be released from a branch."
                       exit 1
                   fi
 
@@ -95,11 +103,11 @@ jobs:
               run: |
                   secrets="$RUNNER_TEMP/secrets.json"
                   jq -n '{SDT_INFISICAL_CLIENT_ID: env.SDT_INFISICAL_CLIENT_ID, SDT_INFISICAL_CLIENT_SECRET: env.SDT_INFISICAL_CLIENT_SECRET, SDT_INFISICAL_PROJECT_ID: env.SDT_INFISICAL_PROJECT_ID}' > "$secrets"
-                  bunx wrangler deploy --secrets-file "$secrets" --message "Release ${GITHUB_REF_NAME}"
+                  bunx wrangler deploy --secrets-file "$secrets" --message "Release ${GITHUB_REF_NAME} (${GITHUB_SHA})"
                   rm -f "$secrets"
 
     # Docker's reusable builder builds each platform on a native runner (no QEMU), merges them into one multi-arch image and signs
-    # the provenance. Images: ghcr.io/<owner>/saidatela-web and ghcr.io/<owner>/saidatela-admin, tagged {version} and latest.
+    # the provenance. Master builds use the full commit SHA and latest; stable version tags use the version and latest.
     images:
         needs: test
         strategy:
@@ -122,6 +130,8 @@ jobs:
             meta-images: ghcr.io/${{ github.repository_owner }}/saidatela-${{ matrix.app }}
             meta-tags: |
                 type=semver,pattern={{version}}
+                type=sha,format=long,prefix=,enable=${{ github.ref == 'refs/heads/master' }}
+                type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' }}
             set-meta-labels: true
             set-meta-annotations: true
         secrets:
