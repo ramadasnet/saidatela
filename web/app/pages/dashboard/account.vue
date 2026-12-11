@@ -29,6 +29,7 @@ const {data: family} = await useFamily()
 const measurementSystem = ref(auth.user?.measurementSystem ?? defaultMeasurementSystem)
 const {busy, error, success, run} = useApiAction()
 const {confirm} = useConfirm()
+const accountBusy = computed(() => busy.value || status.value === "pending")
 
 function updateAccount(summary: AccountSummary) {
     account.value = summary
@@ -123,7 +124,7 @@ async function revoke(connection: McpConnectionSummary) {
                     </div>
                     <div class="row spread">
                         <p id="measurement-units-help" class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.unitsHelp") }}</p>
-                        <select id="measurement-units" v-model="measurementSystem" class="select compact" aria-describedby="measurement-units-help" :disabled="busy" @change="saveMeasurementSystem">
+                        <select id="measurement-units" v-model="measurementSystem" class="select compact" aria-describedby="measurement-units-help" :disabled="accountBusy" @change="saveMeasurementSystem">
                             <option value="metric">{{ t("dashboard.account.unitsMetric") }}</option>
                             <option value="imperial">{{ t("dashboard.account.unitsImperial") }}</option>
                         </select>
@@ -160,8 +161,8 @@ async function revoke(connection: McpConnectionSummary) {
                     <div class="row spread" style="margin-top: 14px">
                         <strong>{{ account.supportAccess ? t("dashboard.account.supportOn", {date: dateTime(account.supportAccess.expiresAt)}) : t("dashboard.account.supportOff") }}</strong>
                         <div class="row">
-                            <button v-if="account.supportAccess" class="button" type="button" :disabled="busy" @click="setSupportAccess(true)">{{ t("dashboard.account.supportExtend") }}</button>
-                            <button class="button" :class="{'button-primary': !account.supportAccess}" type="button" :disabled="busy" @click="setSupportAccess(!account.supportAccess)">
+                            <button v-if="account.supportAccess" class="button" type="button" :disabled="accountBusy" @click="setSupportAccess(true)">{{ t("dashboard.account.supportExtend") }}</button>
+                            <button class="button" :class="{'button-primary': !account.supportAccess}" type="button" :disabled="accountBusy" @click="setSupportAccess(!account.supportAccess)">
                                 {{ account.supportAccess ? t("dashboard.account.supportRevoke") : t("dashboard.account.supportAllow") }}
                             </button>
                         </div>
@@ -190,7 +191,7 @@ async function revoke(connection: McpConnectionSummary) {
                                     {{ t("dashboard.account.connectedAt", {date: dateTime(connection.createdAt)}) }}<template v-if="connection.lastUsedAt"> · {{ t("dashboard.account.lastUsed", {time: timeAgo(connection.lastUsedAt)}) }}</template>
                                 </p>
                             </div>
-                            <button class="button" type="button" :disabled="busy" @click="revoke(connection)">{{ t("dashboard.account.revoke") }}</button>
+                            <button class="button" type="button" :disabled="accountBusy" @click="revoke(connection)">{{ t("dashboard.account.revoke") }}</button>
                         </div>
                     </div>
                     <p v-else class="muted" style="margin: 14px 0 0; font-size: 0.9rem">{{ t("dashboard.account.connectionsEmpty") }}</p>
