@@ -2,7 +2,7 @@
 <resources>
     <!-- System components -->
     <string name="accessibility_service_label">Saidatela-Schutz</string>
-    <string name="accessibility_service_description">Saidatela nutzt diesen Dienst, um zu erkennen, welche App im Vordergrund ist. So kann die App die Bildschirmzeit, Zeitpläne und App-Regeln der Erziehungsberechtigten durchsetzen. Sie schließt gesperrte Apps und zeigt den Sperrbildschirm an. Es werden keine Inhalte aufgezeichnet oder irgendwohin gesendet.</string>
+    <string name="accessibility_service_description">Saidatela nutzt diesen Dienst, um zu erkennen, welche App im Vordergrund ist. So kann die App die Bildschirmzeit, Zeitpläne und App-Regeln der Erziehungsberechtigten durchsetzen. Sie schließt gesperrte Apps und zeigt den Sperrbildschirm an. Bei ausgeschaltetem Datenschutzmodus werden App-Namen und Nutzungszeiten mit den Erziehungsberechtigten geteilt. App-Inhalte werden nicht aufgezeichnet oder gesendet.</string>
     <string name="device_admin_description">Schützt Saidatela davor, vom Kind deaktiviert oder deinstalliert zu werden.</string>
     <string name="device_admin_disable_warning">Wenn Saidatela deaktiviert wird, wird die Kindersicherung auf diesem Gerät entfernt. Die Erziehungsberechtigten werden benachrichtigt.</string>
     <string name="device_admin_explanation">Saidatela braucht Geräteadministrator-Rechte, damit das Kind die Kindersicherung nicht entfernen kann.</string>

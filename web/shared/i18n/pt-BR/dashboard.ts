@@ -286,6 +286,7 @@ const dashboard: Messages["dashboard"] = {
         noMatches: 'Nenhum app corresponde a "{term}".',
         app: "App",
         platforms: "Plataformas",
+        usedToday: "{used} de uso hoje",
         policy: "Regra",
         policyFor: "Regra para {app}",
         default: "Permitido",
@@ -382,7 +383,8 @@ const dashboard: Messages["dashboard"] = {
         located: "Localizado {ago}",
         noLocation: "Sem localização ainda",
         empty: "Pareie um dispositivo primeiro para vê-lo no mapa.",
-        noToken: "Configure o token do Mapbox (mapbox.token) para exibir o mapa."
+        noToken: "Configure o token do Mapbox (mapbox.token) para exibir o mapa.",
+        tilesUnavailable: "O Mapbox negou o acesso ao mapa. Verifique as permissões e os endereços de sites autorizados no token do navegador."
     },
     timeline: {
         title: "Linha do tempo",
@@ -400,6 +402,7 @@ const dashboard: Messages["dashboard"] = {
         yesterday: "Ontem",
         events: {
             appInstalled: "{app} instalado",
+            appUsed: "Usou {app} por mais de 5 minutos seguidos",
             wifiConnected: "Conectado ao Wi-Fi {ssid}",
             unknownNetwork: "rede desconhecida",
             vpnConnected: "VPN conectada",

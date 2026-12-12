@@ -12,9 +12,11 @@ const auth = useAuthStore()
 const {t, dateTime, locale} = useI18n()
 const measurementSystem = computed(() => auth.user?.measurementSystem ?? defaultMeasurementSystem)
 const container = ref<HTMLDivElement | null>(null)
+const tilesUnavailable = ref(false)
 let map: mapboxgl.Map | undefined
 let scale: mapboxgl.ScaleControl | undefined
 let markers: mapboxgl.Marker[] = []
+let fittedLocations: string | undefined
 
 const located = computed(() => props.devices.filter((device) => device.lastLocation))
 
@@ -45,6 +47,7 @@ function render() {
     markers.forEach((marker) => marker.remove())
     markers = []
     if (!located.value.length) {
+        fittedLocations = undefined
         return
     }
     const bounds = new mapboxgl.LngLatBounds()
@@ -60,10 +63,13 @@ function render() {
         markers.push(new mapboxgl.Marker({element}).setLngLat([location.longitude, location.latitude]).setPopup(popupFor(device)).addTo(map))
         bounds.extend([location.longitude, location.latitude])
     }
+    const positions = JSON.stringify(located.value.map(({id, lastLocation}) => [id, lastLocation!.longitude, lastLocation!.latitude]))
+    if (positions === fittedLocations) return
+    fittedLocations = positions
     if (located.value.length === 1) {
-        map.easeTo({center: bounds.getCenter(), zoom: 14})
+        map.jumpTo({center: bounds.getCenter(), zoom: 14})
     } else {
-        map.fitBounds(bounds, {padding: 60, maxZoom: 15})
+        map.fitBounds(bounds, {padding: 60, maxZoom: 15, duration: 0})
     }
 }
 
@@ -71,21 +77,25 @@ onMounted(() => {
     if (!config.public.mapboxToken || !container.value) {
         return
     }
-    mapboxgl.accessToken = config.public.mapboxToken
     const {longitude, latitude} = mapboxDefaultCenter
-    map = new mapboxgl.Map({container: container.value, style: config.public.mapboxStyle, center: [longitude, latitude], zoom: 3})
+    map = new mapboxgl.Map({accessToken: config.public.mapboxToken, container: container.value, style: config.public.mapboxStyle, center: [longitude, latitude], zoom: 3})
+    map.on("error", ({error}) => {
+        const status = "status" in error ? error.status : undefined
+        if (status === 401 || status === 403) tilesUnavailable.value = true
+    })
     map.addControl(new mapboxgl.NavigationControl())
     scale = new mapboxgl.ScaleControl({unit: measurementSystem.value})
     map.addControl(scale)
-    map.on("load", render)
+    render()
 })
 
-watch([located, measurementSystem, locale], render, {deep: true})
+watch([located, () => props.colors, () => props.names, measurementSystem, locale], render, {deep: true})
 watch(measurementSystem, (unit) => scale?.setUnit(unit))
 onBeforeUnmount(() => map?.remove())
 </script>
 
 <template>
+    <div v-if="tilesUnavailable" class="alert alert-warn" role="status">{{ t("dashboard.map.tilesUnavailable") }}</div>
     <div class="map-frame">
         <div v-if="!config.public.mapboxToken" class="empty" style="height: 100%; display: grid; place-items: center">{{ t("dashboard.map.noToken") }}</div>
         <div v-else ref="container" class="map-inner" />

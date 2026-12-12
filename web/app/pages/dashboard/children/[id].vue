@@ -42,6 +42,7 @@ watch(
 const {data: usage, refresh: refreshUsage} = await useFetch<UsageDaySummary[]>(() => `/api/children/${childId.value}/usage?days=14`, {default: () => [], server: false, lazy: true})
 const timelineDevice = ref("")
 const timeline = ref<{refresh: () => Promise<void>} | null>(null)
+const appsEditor = ref<{refreshUsage: () => Promise<void>} | null>(null)
 watch(childId, () => (timelineDevice.value = ""))
 
 const addingDevice = ref(false)
@@ -101,10 +102,23 @@ watch(
 )
 
 async function reload() {
-    const fresh = await $fetch<ChildSummary>(`/api/children/${childId.value}`)
-    children.upsert(fresh)
-    await Promise.all([refreshUsage(), timeline.value?.refresh()])
+    await Promise.all([refreshChild(childId.value), refreshUsage(), timeline.value?.refresh(), appsEditor.value?.refreshUsage()])
 }
+
+async function refreshChild(id: string) {
+    const fresh = await $fetch<ChildSummary>(`/api/children/${id}`)
+    if (childId.value === id) children.upsert(fresh)
+}
+
+onMounted(() => {
+    watch(
+        [tab, childId],
+        ([selected, id]) => {
+            if (selected === "apps") void refreshChild(id).catch(() => {})
+        },
+        {immediate: true}
+    )
+})
 
 async function saveSettings(): Promise<boolean> {
     if (deleting.value) {
@@ -232,7 +246,7 @@ onBeforeUnmount(() => clearInterval(timer))
             <BonusesEditor :key="`bonuses-${child.id}`" :child="child" />
         </div>
 
-        <AppPoliciesEditor v-else-if="tab === 'apps'" :key="child.id" :child="child" />
+        <AppPoliciesEditor v-else-if="tab === 'apps'" :key="child.id" ref="appsEditor" :child="child" />
         <div v-else-if="tab === 'schedules' && family" class="stack">
             <SchedulesEditor :key="child.id" :child="child" :limits="family.limits" />
             <LocationSchedulesEditor :key="`location-${child.id}`" :child="child" :max="family.limits.locationSchedules" />

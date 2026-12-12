@@ -15,6 +15,7 @@ export type AuthProvider = "google" | "microsoft" | "apple"
 export type DeviceCommandType = "locate" | "sync" | "extra_time" | "reactivate"
 export type EventType =
     | "app_installed"
+    | "app_used"
     | "wifi_connected"
     | "vpn_connected"
     | "protection_disabled"

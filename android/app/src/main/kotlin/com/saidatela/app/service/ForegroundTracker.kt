@@ -29,6 +29,9 @@ class ForegroundTracker {
 
     @Volatile
     private var currentTransient: Boolean = false
+    private var lastFocusedPackage: String? = null
+    var focusGeneration: Long = 0
+        private set
 
     /**
      * Updates the foreground package. `transient` marks a temporary system window drawn over the app underneath
@@ -37,6 +40,10 @@ class ForegroundTracker {
      */
     fun update(packageName: String?, transient: Boolean = false) {
         currentTransient = transient && packageName != null
+        if (!transient && packageName != lastFocusedPackage) {
+            lastFocusedPackage = packageName
+            focusGeneration++
+        }
         mutableCurrent.value = packageName
     }
 

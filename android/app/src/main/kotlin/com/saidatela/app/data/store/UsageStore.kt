@@ -9,9 +9,13 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import com.saidatela.app.data.api.AppJson
 
 /** Local usage counters for the current family day, plus the once-per-day notification flags. */
 class UsageStore(private val dataStore: DataStore<Preferences>) {
+    private val appMillisSerializer = MapSerializer(String.serializer(), Long.serializer())
 
     /** Snapshot of the usage counters. */
     data class Usage(
@@ -27,19 +31,30 @@ class UsageStore(private val dataStore: DataStore<Preferences>) {
     /** Reads the usage counters. */
     suspend fun read(): Usage = toUsage(dataStore.data.first())
 
+    suspend fun appMillis(date: String): Map<String, Long> {
+        val prefs = dataStore.data.first()
+        return if (prefs[KEY_DATE] == date) {
+            prefs[KEY_APPS]?.let { AppJson.decodeFromString(appMillisSerializer, it) } ?: emptyMap()
+        } else {
+            emptyMap()
+        }
+    }
+
     /**
      * Sets the counted seconds for `date`. When the date changes (family midnight) the counters restart from zero
      * and the sync anchors are reset.
      */
-    suspend fun setUsedSeconds(date: String, usedSeconds: Int) {
+    suspend fun setUsedSeconds(date: String, usedSeconds: Int, appMillis: Map<String, Long>? = null) {
         dataStore.edit { prefs ->
             val storedDate = prefs[KEY_DATE]
             if (storedDate != date) {
                 prefs[KEY_DATE] = date
                 prefs[KEY_LOCAL_AT_SYNC] = 0
                 prefs[KEY_SERVER_AT_SYNC] = 0
+                prefs.remove(KEY_APPS)
             }
             prefs[KEY_USED] = usedSeconds
+            if (appMillis != null) prefs[KEY_APPS] = AppJson.encodeToString(appMillisSerializer, appMillis)
         }
     }
 
@@ -77,6 +92,7 @@ class UsageStore(private val dataStore: DataStore<Preferences>) {
             prefs.remove(KEY_LOCAL_AT_SYNC)
             prefs.remove(KEY_SERVER_AT_SYNC)
             prefs.remove(KEY_NOTIFIED)
+            prefs.remove(KEY_APPS)
         }
     }
 
@@ -96,6 +112,7 @@ class UsageStore(private val dataStore: DataStore<Preferences>) {
 
         private val KEY_DATE = stringPreferencesKey("usage_date")
         private val KEY_USED = intPreferencesKey("usage_used_seconds")
+        private val KEY_APPS = stringPreferencesKey("usage_app_millis")
         private val KEY_LOCAL_AT_SYNC = intPreferencesKey("usage_local_at_sync")
         private val KEY_SERVER_AT_SYNC = intPreferencesKey("usage_server_at_sync")
         private val KEY_NOTIFIED = stringSetPreferencesKey("usage_notified_flags")

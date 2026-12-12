@@ -109,6 +109,8 @@ Create two distinct [Mapbox public access tokens](https://docs.mapbox.com/help/d
 
 Only the browser token is sent to the client. If the server token is empty or unset, reverse geocoding uses `mapbox.token` for compatibility. Set the server token before URL-restricting the browser token, then restart the web app to load the new settings.
 
+If pins appear over a blank map, check the browser Network panel for the style's Mapbox TileJSON and vector tile requests, not just the style request. A style can return 200 while the tile requests return 401 or 403. In that case, check that the deployed browser token has the default public scopes (including `styles:tiles`) and that its URL restrictions allow the dashboard origin; do not substitute a server or secret token.
+
 ## Development
 
 ```bash

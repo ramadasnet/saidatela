@@ -2,7 +2,7 @@
 <resources>
     <!-- System components -->
     <string name="accessibility_service_label">Proteção Saidatela</string>
-    <string name="accessibility_service_description">O Saidatela usa este serviço para saber qual app está em primeiro plano e, assim, aplicar o tempo de tela, os horários e as regras de apps definidos pelos responsáveis. Ele fecha os apps bloqueados e mostra a tela de bloqueio. Nenhum conteúdo é gravado ou enviado para lugar algum.</string>
+    <string name="accessibility_service_description">O Saidatela usa este serviço para saber qual app está em primeiro plano e, assim, aplicar o tempo de tela, os horários e as regras de apps definidos pelos responsáveis. Ele fecha os apps bloqueados e mostra a tela de bloqueio. Quando o modo de privacidade está desativado, os nomes dos apps e os tempos de uso são compartilhados com os responsáveis. O conteúdo dos apps não é gravado nem enviado.</string>
     <string name="device_admin_description">Impede que a criança desative ou desinstale o Saidatela.</string>
     <string name="device_admin_disable_warning">Desativar o Saidatela vai remover o controle parental deste dispositivo. Os responsáveis serão avisados.</string>
     <string name="device_admin_explanation">O Saidatela precisa de permissão de administrador do dispositivo para que a criança não consiga remover o controle parental.</string>

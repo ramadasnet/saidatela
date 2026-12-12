@@ -32,6 +32,7 @@ import {
     listFamiliesPendingPromoExpiry,
     listNotifications,
     listPendingCommands,
+    listTopAppUsage,
     markNotificationsRead,
     promoExpiryClaimLeaseMs,
     releasePromoExpiryClaim,
@@ -410,6 +411,10 @@ describe("D1 constraints", () => {
         )
         const usage = await listAppUsage(childId, ["a", "b"], "2026-10-04", "2026-10-04")
         expect(usage.map((row) => row.usedSeconds).sort((left, right) => left - right)).toEqual([9, 10])
+        expect(await listTopAppUsage(childId, "2026-10-04", "2026-10-04")).toEqual([
+            {appId: "a", usedSeconds: 10},
+            {appId: "b", usedSeconds: 9}
+        ])
         const many = Array.from({length: 20}, (_, index) => ({appId: `app-${index}`, usedSeconds: index + 1}))
         await upsertAppUsage(familyId, childId, deviceId, "2026-10-04", many, now)
         expect(
