@@ -7,6 +7,7 @@ import {insertNotification, listNotifications, markNotificationsRead} from "../.
 import {isUniqueViolation} from "../../data/sql"
 import {currentLocale, tr} from "../../utils/i18n"
 import logger from "../../utils/logger"
+import {sendGuardianPush} from "./push"
 
 // Title and message are translation keys under `server.notifications`, filled with `params`.
 export interface NotificationInput {
@@ -25,8 +26,9 @@ export async function addNotification(familyId: string, input: NotificationInput
     const {title, message, params, ...rest} = input
     const i18n: NotificationI18n = {title, message, params}
     const english = renderNotification(i18n, defaultLocale, "UTC")
+    const id = dedupeKey ?? createId()
     try {
-        await insertNotification({_id: dedupeKey ?? createId(), familyId, ...rest, ...english, i18n, createdAt: new Date()})
+        await insertNotification({_id: id, familyId, ...rest, ...english, i18n, createdAt: new Date()})
     } catch (error: unknown) {
         if (dedupeKey && isUniqueViolation(error)) {
             return
@@ -34,6 +36,9 @@ export async function addNotification(familyId: string, input: NotificationInput
         throw error
     }
     logger.info("Notifications.add", `Family ${familyId}`, input.type, english.title)
+    await sendGuardianPush(familyId, id, input.type, input.childId).catch(() => {
+        logger.warn("Notifications.push", "Could not deliver dashboard notifications")
+    })
 }
 
 // Render stored keys in a language. A number param with a plural sibling key of the message (for

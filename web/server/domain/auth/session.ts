@@ -6,6 +6,7 @@ import type {SessionUser} from "~~/shared/types/api"
 import type {FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
+import {removeSessionPushSubscription} from "../../data/push-subscriptions"
 import {deleteSessionByTokenHash, getSessionAccount, getUser, insertSession, setLastLogin, updateUserPreferences} from "../../data/records"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
@@ -112,11 +113,15 @@ export async function requireOwner(event: H3Event): Promise<AuthContext> {
 }
 
 // Remove the current session record and clear the browser cookie.
-export async function destroySession(event: H3Event): Promise<void> {
+export async function destroySession(event: H3Event, pushEndpoint?: string): Promise<void> {
     const cookieName = getSettings().auth.session.cookie
     const token = getCookie(event, cookieName)
     if (token) {
-        const deleted = await deleteSessionByTokenHash(hashSecret(token))
+        const tokenHash = hashSecret(token)
+        if (pushEndpoint) {
+            await removeSessionPushSubscription(tokenHash, pushEndpoint)
+        }
+        const deleted = await deleteSessionByTokenHash(tokenHash)
         logger.info("Session.destroy", deleted ? "Session deleted" : "Session was already absent")
     }
     deleteCookie(event, cookieName, {path: "/"})

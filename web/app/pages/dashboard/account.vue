@@ -133,6 +133,11 @@ async function revoke(connection: McpConnectionSummary) {
             </div>
 
             <div class="grid grid-2" style="margin-bottom: 16px">
+                <DashboardPush />
+                <DashboardInstall />
+            </div>
+
+            <div class="grid grid-2" style="margin-bottom: 16px">
                 <div v-if="family" class="card">
                     <div class="card-header">
                         <h3>{{ t("dashboard.account.aiAdvice") }}</h3>

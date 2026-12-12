@@ -163,6 +163,12 @@
         "secure": true,
         "user": "api_token"
     },
+    "webPush": {
+        // VAPID keys for guardian dashboard notifications; empty keys disable Web Push.
+        "publicKey": "",
+        "privateKey": "",
+        "subject": ""
+    },
     "mapbox": {
         "defaultCenter": [13.405, 52.52],
         "serverToken": "",

@@ -172,6 +172,7 @@ export const settingsSchema = z.object({
         password: str,
         from: str
     }),
+    webPush: z.object({publicKey: str, privateKey: str, subject: str}),
     devices: z.object({
         pairing: z.object({codeLength: int.min(6).max(16), codeMinutes: int.min(1)}),
         // Guardian codes (TOTP) that devices verify offline: see docs/device-api.md.

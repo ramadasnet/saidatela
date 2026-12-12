@@ -1,9 +1,11 @@
 // D1 SQL behavior that the screen-time and time-request flows depend on.
-import {afterAll, beforeAll, describe, expect, test} from "bun:test"
+import {afterAll, beforeAll, describe, expect, spyOn, test} from "bun:test"
 import {existsSync, mkdtempSync, rmSync} from "node:fs"
 import {tmpdir} from "node:os"
 import path from "node:path"
+import webPush from "web-push"
 import {createId} from "../server/data/ids"
+import {hasPushSubscription, savePushSubscription, removeSessionPushSubscription} from "../server/data/push-subscriptions"
 import {
     claimPromoExpiry,
     clearSchedulesIfUnentitled,
@@ -54,6 +56,8 @@ import {listFamilyDevices, setDeviceForceBlock} from "../server/domain/devices/m
 import {serializeDevice} from "../server/domain/devices/serialize"
 import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
+import {addNotification} from "../server/domain/notifications/notify"
+import {pushEndpointSchema} from "../server/domain/notifications/push"
 import {createTimeRequest} from "../server/domain/time-requests/requests"
 import {getSettings, resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
@@ -100,6 +104,69 @@ afterAll(async () => {
 })
 
 describe("D1 constraints", () => {
+    test("guardian push is opt-in by browser, follows current family and locale, and prunes only expired endpoints", async () => {
+        const now = new Date()
+        const familyId = createId()
+        const userId = createId()
+        const otherUserId = createId()
+        const endpoints = ["live", "expired", "retry", "other", "logged-out"].map((id) => `https://fcm.googleapis.com/fcm/send/${id}`)
+        const keys = {p256dh: "test-key", auth: "test-auth"}
+        await insertUser({_id: userId, email: `${userId}@example.com`, familyId, preferences: {locale: "de"}, providers: [], createdAt: now, updatedAt: now})
+        await insertUser({_id: otherUserId, email: `${otherUserId}@example.com`, familyId: createId(), providers: [], createdAt: now, updatedAt: now})
+        for (const [i, endpoint] of endpoints.entries()) {
+            await savePushSubscription(i === 3 ? otherUserId : userId, endpoint, keys)
+        }
+        const tokenHash = createId()
+        await insertSession({_id: createId(), userId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        await removeSessionPushSubscription(tokenHash, endpoints[3]!)
+        await removeSessionPushSubscription(tokenHash, endpoints[4]!)
+        expect(await hasPushSubscription(otherUserId, endpoints[3]!)).toBe(true)
+        expect(await hasPushSubscription(userId, endpoints[4]!)).toBe(false)
+
+        const previousPublicKey = process.env.SDT_webPush_publicKey
+        const previousPrivateKey = process.env.SDT_webPush_privateKey
+        const vapid = webPush.generateVAPIDKeys()
+        process.env.SDT_webPush_publicKey = vapid.publicKey
+        process.env.SDT_webPush_privateKey = vapid.privateKey
+        resetSettings()
+        const send = spyOn(webPush, "sendNotification").mockImplementation(async ({endpoint}) => {
+            if (endpoint === endpoints[1] || endpoint === endpoints[2]) {
+                throw Object.assign(new Error("Push delivery failed"), {statusCode: endpoint === endpoints[1] ? 410 : 503})
+            }
+            return {statusCode: 201, body: "", headers: {}}
+        })
+        try {
+            const input = {type: "time_requested", title: "server.notifications.timeRequested.title", message: "server.notifications.timeRequested.message", params: {child: "Private name", minutes: 5}, childId: "child-test"} as const
+            const id = createId()
+            await addNotification(familyId, input, id)
+            await addNotification(familyId, input, id)
+            expect(send.mock.calls.map(([subscription]) => subscription.endpoint).sort()).toEqual(endpoints.slice(0, 3).sort())
+            const payload = JSON.parse(String(send.mock.calls[0]?.[1]))
+            expect(payload).toMatchObject({title: "Saidatela", url: "/dashboard/children/child-test?tab=time", id})
+            expect(payload.body).toContain("Bildschirmzeit")
+            expect(JSON.stringify(payload)).not.toContain("Private name")
+            expect(await hasPushSubscription(userId, endpoints[1]!)).toBe(false)
+            expect(await hasPushSubscription(userId, endpoints[2]!)).toBe(true)
+        } finally {
+            send.mockRestore()
+            for (const [key, value] of Object.entries({SDT_webPush_publicKey: previousPublicKey, SDT_webPush_privateKey: previousPrivateKey})) {
+                if (value === undefined) {
+                    delete process.env[key]
+                } else {
+                    process.env[key] = value
+                }
+            }
+            resetSettings()
+        }
+    })
+
+    test("Web Push cannot send requests to a user-controlled host", () => {
+        expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com/fcm/send/test").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://web.push.apple.com/test").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com.attacker.example/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com@127.0.0.1/fcm/send/test").success).toBe(false)
+    })
+
     test("schema initialization records a fingerprint only after applying schema", async () => {
         const index = () => one("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'events_child'")
         await execute("DELETE FROM app_schema")

@@ -1,5 +1,19 @@
 // English texts of the parents dashboard.
 export default {
+    pwa: {
+        installTitle: "Dashboard app",
+        installHelp: "Open your dashboard directly from your home screen or desktop.",
+        installIos: "In Safari, tap Share, then Add to Home Screen.",
+        install: "Install app",
+        installed: "Saidatela is installed on this device.",
+        installFailed: "The app couldn't be installed. Try installing it from your browser menu.",
+        pushTitle: "Push notifications",
+        pushHelp: "Get extra-time requests and other dashboard alerts on this device, even when Saidatela is closed.",
+        pushUnsupported: "This browser doesn't support push notifications here. On iPhone or iPad, add Saidatela to your Home Screen and open it from there.",
+        pushUnconfigured: "Push notifications aren't currently available. You can still see alerts in your dashboard.",
+        pushBlocked: "Notifications are blocked. Allow them in your browser or device settings.",
+        pushFailed: "Couldn't update push notifications. Try again."
+    },
     privacy: {
         autoLocationPlan: "Automatic location tracking requires Plus or Max.",
         title: "Privacy mode",

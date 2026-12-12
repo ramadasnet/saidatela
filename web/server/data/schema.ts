@@ -223,6 +223,13 @@ export const schemaStatements = [
     `CREATE INDEX IF NOT EXISTS notifications_family ON notifications (family_id, created_at)`,
     `CREATE INDEX IF NOT EXISTS notifications_created ON notifications (created_at)`,
     `CREATE INDEX IF NOT EXISTS notifications_read ON notifications (read_at)`,
+    `CREATE TABLE IF NOT EXISTS push_subscriptions (
+        endpoint TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions (user_id)`,
     `CREATE TABLE IF NOT EXISTS webhook_events (
         id TEXT PRIMARY KEY,
         event_id TEXT NOT NULL UNIQUE,

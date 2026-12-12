@@ -116,6 +116,7 @@ const server: Messages["server"] = {
         }
     },
     notifications: {
+        push: {activity: "Öffne dein Dashboard, um zu sehen, was es Neues gibt.", timeRequest: "Ein Kind bittet um mehr Bildschirmzeit. Öffne dein Dashboard, um zu antworten."},
         devicePaired: {title: "Gerät gekoppelt", message: "{device} ist jetzt durch Saidatela geschützt.", messageWithChild: "{device} wurde {child} zugeordnet und ist jetzt durch Saidatela geschützt."},
         memberJoined: {title: "Erziehungsberechtigte Person beigetreten", message: "{name} ist deiner Familie beigetreten"},
         planChanged: {title: "Tarif aktualisiert", message: "Deine Familie nutzt jetzt den {plan}-Tarif."},

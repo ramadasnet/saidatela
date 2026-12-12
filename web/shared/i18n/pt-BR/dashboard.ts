@@ -2,6 +2,20 @@
 import type {Messages} from "../en"
 
 const dashboard: Messages["dashboard"] = {
+    pwa: {
+        installTitle: "App do painel",
+        installHelp: "Abra o painel diretamente da tela inicial ou da área de trabalho.",
+        installIos: "No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.",
+        install: "Instalar app",
+        installed: "O Saidatela está instalado neste dispositivo.",
+        installFailed: "Não foi possível instalar o app. Tente instalá-lo pelo menu do navegador.",
+        pushTitle: "Notificações push",
+        pushHelp: "Receba pedidos de tempo extra e outros alertas do painel neste dispositivo, mesmo com o Saidatela fechado.",
+        pushUnsupported: "Este navegador não oferece notificações push aqui. No iPhone ou iPad, adicione o Saidatela à Tela de Início e abra o app por lá.",
+        pushUnconfigured: "As notificações push não estão disponíveis no momento. Você ainda pode ver os alertas no painel.",
+        pushBlocked: "As notificações estão bloqueadas. Permita-as nas configurações do navegador ou do dispositivo.",
+        pushFailed: "Não foi possível atualizar as notificações push. Tente novamente."
+    },
     privacy: {
         autoLocationPlan: "A localização automática requer Plus ou Max.",
         title: "Modo de privacidade",

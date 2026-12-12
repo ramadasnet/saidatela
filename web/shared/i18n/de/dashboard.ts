@@ -2,6 +2,20 @@
 import type {Messages} from "../en"
 
 const dashboard: Messages["dashboard"] = {
+    pwa: {
+        installTitle: "Dashboard-App",
+        installHelp: "Öffne dein Dashboard direkt vom Home-Bildschirm oder Desktop.",
+        installIos: "Tippe in Safari auf Teilen und dann auf Zum Home-Bildschirm.",
+        install: "App installieren",
+        installed: "Saidatela ist auf diesem Gerät installiert.",
+        installFailed: "Die App konnte nicht installiert werden. Versuche es über das Browsermenü.",
+        pushTitle: "Push-Mitteilungen",
+        pushHelp: "Erhalte Anfragen für zusätzliche Bildschirmzeit und andere Dashboard-Hinweise auf diesem Gerät, auch wenn Saidatela geschlossen ist.",
+        pushUnsupported: "Dieser Browser unterstützt hier keine Push-Mitteilungen. Füge Saidatela auf dem iPhone oder iPad zum Home-Bildschirm hinzu und öffne die App von dort.",
+        pushUnconfigured: "Push-Mitteilungen sind derzeit nicht verfügbar. Du kannst die Hinweise weiterhin im Dashboard sehen.",
+        pushBlocked: "Mitteilungen sind blockiert. Erlaube sie in den Browser- oder Geräteeinstellungen.",
+        pushFailed: "Push-Mitteilungen konnten nicht aktualisiert werden. Versuche es erneut."
+    },
     privacy: {
         autoLocationPlan: "Automatische Standortverfolgung erfordert Plus oder Max.",
         title: "Privatsphäre-Modus",
