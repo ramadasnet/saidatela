@@ -170,7 +170,8 @@ export const settingsSchema = z.object({
         secure: bool,
         user: str,
         password: str,
-        from: str
+        from: str,
+        noreplyFrom: str
     }),
     webPush: z.object({publicKey: str, privateKey: str, subject: str}),
     devices: z.object({

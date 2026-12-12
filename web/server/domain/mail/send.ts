@@ -1,10 +1,11 @@
-// Deliver transactional email when SMTP is configured.
+// Deliver email when SMTP is configured.
 import nodemailer from "nodemailer"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 
 export interface OutboundEmail {
     to: string
+    sender: "default" | "noreply"
     subject: string
     text: string
     html: string
@@ -29,7 +30,8 @@ export async function sendMail(message: OutboundEmail): Promise<boolean> {
         secure: mail.secure || mail.port === 465,
         auth: mail.user && mail.password ? {user: mail.user, pass: mail.password} : undefined
     })
-    await transporter.sendMail({from: mail.from, to: message.to, subject: message.subject, text: message.text, html: message.html})
+    const from = message.sender === "noreply" ? mail.noreplyFrom.trim() || mail.from : mail.from
+    await transporter.sendMail({from, to: message.to, subject: message.subject, text: message.text, html: message.html})
     logger.info("Mail.send", `To ${message.to}`, message.subject)
     return true
 }

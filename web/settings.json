@@ -158,6 +158,7 @@
         "from": "Saidatela <info@saidatela.com>",
         // Cloudflare Email Service SMTP: set only the password (a Cloudflare API token with email sending permission).
         "host": "smtp.mx.cloudflare.net",
+        "noreplyFrom": "",
         "password": "",
         "port": 465,
         "secure": true,

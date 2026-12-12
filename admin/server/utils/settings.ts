@@ -97,7 +97,8 @@ const groups: GroupDefinition[] = [
             {key: "mail.secure", label: "TLS", type: "boolean"},
             {key: "mail.user", label: "Username"},
             {key: "mail.password", label: "Password", secret: true},
-            {key: "mail.from", label: "From address", hint: "Name <address@domain>"}
+            {key: "mail.from", label: "From address", hint: "For messages that can receive replies, in Name <address@domain> format"},
+            {key: "mail.noreplyFrom", label: "No-reply from address", hint: "For automated messages. Leave blank to use the default From address"}
         ]
     },
     {

@@ -21,6 +21,7 @@ describe("parseSettings", () => {
         expect(settings.app.support.email).toBe("info@saidatela.com")
         expect(settings.app.analytics.umami).toEqual({scriptUrl: "https://todeolho.ramadas.net/script.js", websiteId: "7dff42c6-7d73-497a-96c6-5ac18b9e0628"})
         expect(settings.mail.from).toBe("Saidatela <info@saidatela.com>")
+        expect(settings.mail.noreplyFrom).toBe("")
         expect(settings.admin.url).toBe("")
         expect(settings.database.sqlite.path).toBe("")
         expect(settings.security).toEqual({checkOrigin: true, sessionSecret: ""})

@@ -11,6 +11,7 @@ import type {SettingsUpdateResponse} from "../shared/contracts"
 
 test("settings save persists to Infisical but leaves the running settings unchanged", async () => {
     const key = "mail_host"
+    const senderKey = "mail_noreplyFrom"
     const aiKey = "ai_provider_baseUrl"
     const dir = mkdtempSync(path.join(tmpdir(), "saidatela-admin-settings-"))
     const previous = {
@@ -22,6 +23,7 @@ test("settings save persists to Infisical but leaves the running settings unchan
         SDT_security_sessionSecret: process.env.SDT_security_sessionSecret
     }
     let storedHost = "smtp.startup.example"
+    let storedSender = ""
     let storedBaseUrl = "https://openrouter.ai/api/v1"
     const vault = Bun.serve({
         hostname: "127.0.0.1",
@@ -32,6 +34,7 @@ test("settings save persists to Infisical but leaves the running settings unchan
             if (path === "/api/v4/secrets/batch" && request.method === "PATCH") {
                 const {secrets} = (await request.json()) as {secrets: {secretKey: string; secretValue: string}[]}
                 storedHost = secrets.find(({secretKey}) => secretKey === key)!.secretValue
+                storedSender = secrets.find(({secretKey}) => secretKey === senderKey)!.secretValue
                 storedBaseUrl = secrets.find(({secretKey}) => secretKey === aiKey)!.secretValue
                 return Response.json({})
             }
@@ -39,6 +42,7 @@ test("settings save persists to Infisical but leaves the running settings unchan
                 return Response.json({
                     secrets: [
                         {secretKey: key, secretValue: storedHost},
+                        {secretKey: senderKey, secretValue: storedSender},
                         {secretKey: aiKey, secretValue: storedBaseUrl},
                         {secretKey: "mapbox_serverToken", secretValue: "mapbox-server-test"}
                     ]
@@ -62,6 +66,7 @@ test("settings save persists to Infisical but leaves the running settings unchan
         const startupSettings = getSettings()
         const view = await getSettingsView()
         expect(view.groups.flatMap(({fields}) => fields).find(({key}) => key === "mail.host")).toMatchObject({env: key, source: "infisical", value: "smtp.startup.example"})
+        expect(view.groups.flatMap(({fields}) => fields).find(({key}) => key === "mail.noreplyFrom")).toMatchObject({env: senderKey, source: "infisical", secret: false, value: ""})
         expect(view.groups.flatMap(({fields}) => fields).find(({key}) => key === "mapbox.serverToken")).toMatchObject({
             env: "mapbox_serverToken",
             source: "infisical",
@@ -80,14 +85,16 @@ test("settings save persists to Infisical but leaves the running settings unchan
             new Request("http://localhost/api/settings", {
                 method: "PATCH",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({revision, changes: {"mail.host": "smtp.saved.example", "ai.provider.baseUrl": "https://provider.example.test/v1"}})
+                body: JSON.stringify({revision, changes: {"mail.host": "smtp.saved.example", "mail.noreplyFrom": "Saidatela <noreply@example.test>", "ai.provider.baseUrl": "https://provider.example.test/v1"}})
             })
         )
         expect(response.status).toBe(200)
         const result = (await response.json()) as SettingsUpdateResponse
         expect(storedHost).toBe("smtp.saved.example")
+        expect(storedSender).toBe("Saidatela <noreply@example.test>")
         expect(storedBaseUrl).toBe("https://provider.example.test/v1")
         expect(result.groups.flatMap(({fields}) => fields).find(({key}) => key === "mail.host")?.value).toBe(storedHost)
+        expect(result.groups.flatMap(({fields}) => fields).find(({key}) => key === "mail.noreplyFrom")?.value).toBe(storedSender)
         expect(result.groups.flatMap(({fields}) => fields).find(({key}) => key === "ai.provider.baseUrl")?.value).toBe(storedBaseUrl)
         expect(getSettings()).toBe(startupSettings)
         expect(result.restartRequired).toBe(true)
