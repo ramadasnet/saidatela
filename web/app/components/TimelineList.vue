@@ -46,7 +46,7 @@ async function load(more = false) {
     const id = ++requestId
     const searching = Boolean(search.value.trim())
     const oldest = events.value.at(-1)
-    const params = more ? {before: oldest?.at ?? recentStart().toISOString(), beforeId: oldest?.id, limit: pageSize} : searching ? {limit: pageSize} : {after: recentStart().toISOString(), limit: recentLimit}
+    const params = more ? {before: oldest?.at ?? recentStart().toISOString(), beforeId: oldest?.id, limit: pageSize} : searching ? {limit: pageSize} : {after: new Date(recentStart().getTime() - 1).toISOString(), limit: recentLimit}
     loading.value = true
     failed.value = false
     try {
@@ -76,7 +76,7 @@ async function refresh() {
     }
     const id = requestId
     try {
-        const after = oldest ? new Date(new Date(oldest).getTime() - 1).toISOString() : recentStart().toISOString()
+        const after = new Date((oldest ? new Date(oldest).getTime() : recentStart().getTime()) - 1).toISOString()
         const page = await fetchEvents({after, limit: recentLimit})
         if (id === requestId) {
             const merged = new Map([...page, ...events.value].map((event) => [event.id, event]))
