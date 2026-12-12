@@ -172,10 +172,11 @@ async function emailParents(family: Doc<FamilyDocument>, child: Doc<ChildDocumen
         return
     }
     const {approveUrl, denyUrl} = timeRequestLinks(token)
+    const dashboardUrl = `${getSettings().app.url}/dashboard/children/${encodeURIComponent(child._id)}?tab=time`
     const expiryMinutes = getSettings().screenTime.timeRequestExpiryMinutes
     await Promise.all(
         parents.map((parent) =>
-            sendMail({to: parent.email, ...timeRequestEmail(child.name, device.name, request.minutes, approveUrl, denyUrl, expiryMinutes, preferredLocale(parent.preferences?.locale))}).catch((error) =>
+            sendMail({to: parent.email, ...timeRequestEmail(child.name, device.name, request.minutes, approveUrl, denyUrl, dashboardUrl, expiryMinutes, preferredLocale(parent.preferences?.locale))}).catch((error) =>
                 logger.warn("TimeRequests.email", `To ${parent.email}`, String(error))
             )
         )

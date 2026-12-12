@@ -82,6 +82,7 @@ export default {
         aiActionNotFound: "Recommended action not found"
     },
     mail: {
+        footer: "This email was sent by Saidatela.",
         linkFallback: "If the button does not work, open this link: {url}",
         magicLink: {
             subject: "Sign in to {app}",
@@ -102,9 +103,12 @@ export default {
             title: "{child} asks for {minutes} more minutes",
             body: "{child} ran out of screen time and asks for {minutes} more minutes. Use one of the buttons below: the request can only be decided once.",
             bodyOnDevice: "{child} ran out of screen time on {device} and asks for {minutes} more minutes. Use one of the buttons below: the request can only be decided once.",
+            text: "{child} ran out of screen time and asks for {minutes} more minutes. Use one of the links below: the request can only be decided once.",
+            textOnDevice: "{child} ran out of screen time on {device} and asks for {minutes} more minutes. Use one of the links below: the request can only be decided once.",
             expires: "The links expire in {expiry} minutes.",
             approve: "Approve {minutes} min",
             deny: "Deny request",
+            dashboardAction: "Manage this child in the dashboard",
             approveLink: "Approve ({minutes} min): {url}",
             denyLink: "Deny: {url}"
         }
