@@ -33,9 +33,11 @@ class UsageStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun appMillis(date: String): Map<String, Long> {
         val prefs = dataStore.data.first()
-        return if (prefs[KEY_DATE] == date) {
-            prefs[KEY_APPS]?.let { AppJson.decodeFromString(appMillisSerializer, it) } ?: emptyMap()
-        } else {
+        if (prefs[KEY_DATE] != date) return emptyMap()
+        val raw = prefs[KEY_APPS] ?: return emptyMap()
+        return try {
+            AppJson.decodeFromString(appMillisSerializer, raw)
+        } catch (ignored: Exception) {
             emptyMap()
         }
     }
