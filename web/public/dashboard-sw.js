@@ -18,8 +18,14 @@ self.addEventListener("notificationclick", (event) => {
                 return
             }
             const windows = await self.clients.matchAll({type: "window", includeUncontrolled: true})
-            const dashboard = windows.find((client) => isDashboard(new URL(client.url)))
-            const navigated = await dashboard?.navigate(target.href)
+            const dashboard = windows.find((client) => {
+                try {
+                    return isDashboard(new URL(client.url))
+                } catch {
+                    return false
+                }
+            })
+            const navigated = await dashboard?.navigate(target.href).catch(() => null)
             if (navigated) {
                 await navigated.focus()
             } else {
