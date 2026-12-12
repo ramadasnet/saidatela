@@ -261,7 +261,7 @@ const resumedKeys: Record<string, MessageKey> = {
             </ul>
         </template>
     </div>
-    <div v-if="hasMore && events.length && !failed" class="timeline-more">
+    <div v-if="hasMore && (events.length || !loading) && !failed" class="timeline-more">
         <button class="button" type="button" :disabled="loading" @click="load(true)">{{ t("dashboard.timeline.loadMore") }}</button>
     </div>
 </template>
