@@ -95,9 +95,11 @@ onBeforeUnmount(() => map?.remove())
 </script>
 
 <template>
-    <div v-if="tilesUnavailable" class="alert alert-warn" role="status">{{ t("dashboard.map.tilesUnavailable") }}</div>
     <div class="map-frame">
         <div v-if="!config.public.mapboxToken" class="empty" style="height: 100%; display: grid; place-items: center">{{ t("dashboard.map.noToken") }}</div>
         <div v-else ref="container" class="map-inner" />
+        <div v-if="tilesUnavailable" class="map-toasts" role="status">
+            <p class="alert alert-warn">{{ t("dashboard.map.tilesUnavailable") }}</p>
+        </div>
     </div>
 </template>

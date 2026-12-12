@@ -2890,6 +2890,7 @@ main {
     }
 }
 .map-frame {
+    position: relative;
     height: min(68vh, 620px);
     border-radius: var(--radius);
     overflow: hidden;
