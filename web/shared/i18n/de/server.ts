@@ -84,6 +84,7 @@ const server: Messages["server"] = {
         aiActionNotFound: "Empfohlene Aktion nicht gefunden"
     },
     mail: {
+        footer: "Diese E-Mail wurde von Saidatela gesendet.",
         linkFallback: "Falls der Button nicht funktioniert, öffne diesen Link: {url}",
         magicLink: {
             subject: "Bei {app} anmelden",
@@ -107,6 +108,7 @@ const server: Messages["server"] = {
             expires: "Die Links laufen in {expiry} Minuten ab.",
             approve: "{minutes} Min. genehmigen",
             deny: "Anfrage ablehnen",
+            dashboardAction: "Dieses Kind im Dashboard verwalten",
             approveLink: "Genehmigen ({minutes} Min.): {url}",
             denyLink: "Ablehnen: {url}"
         }

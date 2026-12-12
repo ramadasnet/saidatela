@@ -82,6 +82,7 @@ export default {
         aiActionNotFound: "Recommended action not found"
     },
     mail: {
+        footer: "This email was sent by Saidatela.",
         linkFallback: "If the button does not work, open this link: {url}",
         magicLink: {
             subject: "Sign in to {app}",
@@ -105,6 +106,7 @@ export default {
             expires: "The links expire in {expiry} minutes.",
             approve: "Approve {minutes} min",
             deny: "Deny request",
+            dashboardAction: "Manage this child in the dashboard",
             approveLink: "Approve ({minutes} min): {url}",
             denyLink: "Deny: {url}"
         }
