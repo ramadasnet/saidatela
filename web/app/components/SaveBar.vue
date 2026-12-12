@@ -1,19 +1,27 @@
 <script setup lang="ts">
 // Sticky bar with a single "Save changes" button, shown while any dashboard form has unsaved edits.
-// Successful feedback fades out; failed feedback stays until another save attempt.
+// Successful feedback fades out; failed feedback stays until another save attempt or the forms are no longer dirty.
 const {saving, hasUnsavedChanges, saveAll} = useUnsavedChanges()
 const {t} = useI18n()
 const dirty = computed(() => hasUnsavedChanges())
 const result = ref<{ok: boolean; message: string} | null>(null)
 let timer: ReturnType<typeof setTimeout> | undefined
 
+watch(dirty, (isDirty) => {
+    if (!isDirty && result.value && !result.value.ok) {
+        result.value = null
+    }
+})
+
 async function save() {
     clearTimeout(timer)
     result.value = null
     const {ok, error} = await saveAll()
-    result.value = {ok, message: ok ? t("dashboard.saveBar.saved") : error || t("dashboard.saveBar.failed")}
     if (ok) {
+        result.value = {ok: true, message: t("dashboard.saveBar.saved")}
         timer = setTimeout(() => (result.value = null), 1000)
+    } else if (dirty.value) {
+        result.value = {ok: false, message: error || t("dashboard.saveBar.failed")}
     }
 }
 
