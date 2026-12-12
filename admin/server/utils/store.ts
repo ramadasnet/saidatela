@@ -50,6 +50,7 @@ const statements = [
             WHERE EXISTS (SELECT 1 FROM families WHERE id = ${ownerFamily} AND stripe_subscription_status IN (${[...renewingStatuses].map((status) => `'${status}'`).join(", ")}));
         DELETE FROM mcp_connections WHERE user_id = OLD.id;
         DELETE FROM oauth_authorizations WHERE user_id = OLD.id;
+        DELETE FROM push_subscriptions WHERE user_id = OLD.id;
         DELETE FROM sessions WHERE user_id = OLD.id;
         DELETE FROM login_tokens WHERE email = OLD.email;
         ${familyTables.map((table) => `DELETE FROM ${table} WHERE family_id = ${ownerFamily};`).join("\n        ")}
@@ -61,6 +62,11 @@ const statements = [
 /** Apply the web schema (idempotent) and the admin tables. */
 export async function ensureAdminSchema(): Promise<void> {
     await ensureSchema()
+    // CREATE TRIGGER IF NOT EXISTS keeps an older body, so replace a trigger that predates push_subscriptions.
+    const trigger = await one<{sql: string}>(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'admin_delete_user'`)
+    if (trigger && !trigger.sql.includes("DELETE FROM push_subscriptions")) {
+        await execute(`DROP TRIGGER IF EXISTS admin_delete_user`)
+    }
     for (const statement of statements) {
         await execute(statement)
     }

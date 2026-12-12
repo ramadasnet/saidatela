@@ -59,6 +59,7 @@ import {countUnprotectedDevices, planLimits} from "../server/domain/family/entit
 import {addNotification} from "../server/domain/notifications/notify"
 import {pushEndpointSchema} from "../server/domain/notifications/push"
 import {createTimeRequest} from "../server/domain/time-requests/requests"
+import {removeMember} from "../server/domain/family/account"
 import {getSettings, resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
 import {localDate, minutesToClock} from "../shared/time"
@@ -201,6 +202,28 @@ describe("D1 constraints", () => {
         await closeDatabase()
         await ensureSchema()
         expect(await index()).toEqual({name: "events_child"})
+    })
+
+    test("removing a parent signs them out and stops their guardian push", async () => {
+        const now = new Date()
+        const familyId = createId()
+        const ownerId = createId()
+        const memberId = createId()
+        await insertFamily({_id: familyId, name: "Push family", ownerUserId: ownerId, timezone: "UTC", plan: "max", createdAt: now, updatedAt: now})
+        await insertUser({_id: ownerId, email: `${ownerId}@example.com`, familyId, providers: [], createdAt: now, updatedAt: now})
+        await insertUser({_id: memberId, email: `${memberId}@example.com`, familyId, providers: [], createdAt: now, updatedAt: now})
+        const keys = {p256dh: "test-key", auth: "test-auth"}
+        const ownerEndpoint = `https://fcm.googleapis.com/fcm/send/${ownerId}`
+        const memberEndpoint = `https://fcm.googleapis.com/fcm/send/${memberId}`
+        await savePushSubscription(ownerId, ownerEndpoint, keys)
+        await savePushSubscription(memberId, memberEndpoint, keys)
+        const tokenHash = createId()
+        await insertSession({_id: createId(), userId: memberId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+
+        await removeMember((await getFamily(familyId))!, memberId)
+        expect(await getSessionAccount(tokenHash, now)).toBeNull()
+        expect(await hasPushSubscription(memberId, memberEndpoint)).toBe(false)
+        expect(await hasPushSubscription(ownerId, ownerEndpoint)).toBe(true)
     })
 
     test("support access is shown and revoked at family level, and does not follow a parent", async () => {
