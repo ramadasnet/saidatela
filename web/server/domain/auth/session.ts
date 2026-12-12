@@ -124,7 +124,11 @@ export async function destroySession(event: H3Event, pushEndpoint?: string): Pro
     if (token) {
         const tokenHash = hashSecret(token)
         if (pushEndpoint) {
-            await removeSessionPushSubscription(tokenHash, pushEndpoint)
+            try {
+                await removeSessionPushSubscription(tokenHash, pushEndpoint)
+            } catch (error) {
+                logger.warn("Session.destroy", "Push subscription removal failed", error)
+            }
         }
         const deleted = await deleteSessionByTokenHash(tokenHash)
         logger.info("Session.destroy", deleted ? "Session deleted" : "Session was already absent")
