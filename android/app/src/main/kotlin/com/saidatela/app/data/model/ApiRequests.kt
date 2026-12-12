@@ -34,8 +34,12 @@ data class HeartbeatRequest(
     val appVersion: String? = null,
     val osVersion: String? = null,
     val missingPermissions: List<String>? = null,
-    val dnsMode: String? = null
+    val dnsMode: String? = null,
+    val appUsage: List<AppUsageEntry>? = null
 )
+
+@Serializable
+data class AppUsageEntry(val appId: String, val usedSeconds: Int)
 
 /** Network description in the heartbeat. */
 @Serializable
@@ -70,6 +74,7 @@ data class DeviceEvent(
         const val VPN_CONNECTED = "vpn_connected"
         const val PROTECTION_DISABLED = "protection_disabled"
         const val PROTECTION_ENABLED = "protection_enabled"
+        const val APP_USED = "app_used"
     }
 }
 

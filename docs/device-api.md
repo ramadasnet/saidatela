@@ -232,6 +232,7 @@ Rules:
 - `vpn_connected`: whenever a VPN other than Saidatela's own DNS tunnel becomes active.
 - `protection_disabled` / `protection_enabled`: the server records these itself when it handles `/api/device/protection` (and the heartbeat `protection` report), so clients must **not** send them for code, auto or manual transitions. Clients only send `protection_disabled` for **tampering** they detect, with `data.method` set to `device_admin_removed` (Android device administrator deactivated), `accessibility_disabled` (Android accessibility service turned off) `authorization_revoked` (iOS Screen Time authorization revoked) or `service_stopped` (Windows Saidatela service stopped, macOS guard daemon turned off). The server notifies the parents dashboard for these.
 - `app_installed` events are generated **by the server** when `PUT /api/device/apps` reports an app that was not in the previous list. Clients must not send them.
+- Android reports `app_used` once when an uninterrupted foreground session exceeds five minutes, with `data: {"appId":"com.whatsapp","name":"WhatsApp"}`. App usage totals and these events are suppressed in privacy mode.
 - `bonus_used` events are generated **by the server** when `POST /api/device/bonus` succeeds. Clients must not send them.
 - `app_blocked` and `apps_allowed` events are generated **by the server** when a parent blocks an app or allows all apps through MCP. Clients must not send them.
 - `privacy_mode_changed` events are generated **by the server** when a parent turns privacy mode on or off. Clients must not send them.

@@ -9,6 +9,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.PowerManager
 import android.util.Log
+import java.time.Instant
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
@@ -26,6 +27,7 @@ import com.saidatela.app.data.model.DeviceEvent
 import com.saidatela.app.data.store.UsageStore
 import com.saidatela.app.domain.AllowanceNotices
 import com.saidatela.app.domain.Decision
+import com.saidatela.app.domain.PolicyInput
 import com.saidatela.app.domain.TimeRules
 import com.saidatela.app.system.ChildNotifications
 import com.saidatela.app.system.NetworkMonitor
@@ -48,6 +50,7 @@ class MonitorService : LifecycleService() {
     private var heartbeatJob: Job? = null
     private var lastHeartbeatTick = 0L
     private var lastPermissionCheck = 0L
+    private var launcherPackages = emptySet<String>()
     private val foregroundNotification = ForegroundNotificationDeduper()
 
     /** Screen on / off and package change broadcasts. */
@@ -59,6 +62,7 @@ class MonitorService : LifecycleService() {
                 Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REMOVED, Intent.ACTION_PACKAGE_REPLACED, Intent.ACTION_PACKAGE_CHANGED -> {
                     if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false) && intent.action != Intent.ACTION_PACKAGE_REPLACED) return
                     graph.sync.invalidateAppInventory()
+                    launcherPackages = graph.inventory.launcherPackages()
                     WorkScheduler.enqueueAppsSync(context)
                 }
             }
@@ -82,6 +86,7 @@ class MonitorService : LifecycleService() {
             trackPrivateDns = { NextDns.enabledCode(graph.stateStore.current?.config?.nextDns) != null }
         )
         usageStatsForeground = UsageStatsForeground(this)
+        launcherPackages = graph.inventory.launcherPackages()
         graph.networkSnapshotProvider = { network.snapshot.value }
 
         registerReceivers()
@@ -215,6 +220,7 @@ class MonitorService : LifecycleService() {
         graph.enforcement.clearActiveBlock()
         graph.settingsGuard.finishPermissionRequest()
         lifecycleScope.launch {
+            sampleApp(null)
             graph.usageSession.persist()
             graph.sync.heartbeat("screen-off")
         }
@@ -227,13 +233,19 @@ class MonitorService : LifecycleService() {
         usage.tick()
 
         // Foreground package: accessibility service when connected, UsageStats otherwise.
-        val foregroundPackage = if (graph.foreground.accessibilityConnected) {
+        val accessibilityConnected = graph.foreground.accessibilityConnected
+        val foregroundPackage = if (accessibilityConnected) {
             graph.foreground.current.value
         } else {
             usageStatsForeground.current()?.also { graph.foreground.update(it) }
         }
 
         val locked = isKeyguardLocked()
+        val usagePackage = if (accessibilityConnected) graph.foreground.usagePackage() else foregroundPackage
+        sampleApp(usagePackage?.takeIf {
+            !locked && it != packageName && it !in launcherPackages &&
+                it.length <= 200 && it !in PolicyInput.DEFAULT_EXEMPT_PACKAGES
+        })
         if (locked) graph.settingsGuard.finishPermissionRequest()
         val decision = graph.enforcement.onForegroundTick(foregroundPackage.takeUnless { locked })
 
@@ -277,6 +289,20 @@ class MonitorService : LifecycleService() {
                 graph.sync.heartbeat("tick")
                 graph.sync.syncApps(force = false)
             }
+        }
+    }
+
+    private suspend fun sampleApp(appId: String?) {
+        if (!graph.secureStore.isPaired) return
+        val tracking = graph.stateStore.current?.config?.privacyMode == false
+        val used = graph.usageSession.sampleApp(appId.takeIf { tracking }, graph.foreground.focusGeneration) ?: return
+        if (tracking) {
+            graph.queueStore.enqueueEvent(DeviceEvent(
+                type = DeviceEvent.APP_USED,
+                at = Instant.now().toString(),
+                data = mapOf("appId" to used, "name" to graph.inventory.label(used).take(120))
+            ))
+            lifecycleScope.launch { graph.events.flush() }
         }
     }
 

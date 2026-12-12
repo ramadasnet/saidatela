@@ -9,6 +9,8 @@ test("privacy mode keeps only critical events", () => {
     const critical = ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "bonus_used", "privacy_mode_changed"] as const
     const other = ["wifi_connected", "vpn_connected", "app_installed", "location_updated", "time_requested", "time_request_decided", "app_blocked", "apps_allowed"] as const
     for (const type of critical) expect(privacyAllowsEvent(true, type)).toBe(true)
+    expect(privacyAllowsEvent(true, "app_used")).toBe(false)
+    expect(privacyAllowsEvent(false, "app_used")).toBe(true)
     for (const type of other) {
         expect(privacyAllowsEvent(true, type)).toBe(false)
         expect(privacyAllowsEvent(false, type)).toBe(true)

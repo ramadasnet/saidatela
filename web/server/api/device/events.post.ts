@@ -14,7 +14,18 @@ const eventSchema = z.object({
     data: z.record(z.string(), z.unknown()).default({})
 })
 
-const bodySchema = z.object({events: z.array(eventSchema).min(1).max(100)})
+const appUsedSchema = z.object({
+    type: z.literal("app_used"),
+    at: z.coerce.date(),
+    data: z.object({appId: z.string().trim().min(1).max(200), name: z.string().trim().max(120).optional()})
+})
+
+const bodySchema = z.object({
+    events: z
+        .array(z.discriminatedUnion("type", [eventSchema, appUsedSchema]))
+        .min(1)
+        .max(100)
+})
 
 // Notification text of each tamper method a client may report.
 const tamperMethods: Record<string, MessageKey> = {
@@ -34,7 +45,10 @@ export default defineEventHandler(async (event) => {
         const currentSsid = fresh?.lastSsid ?? device.lastSsid
         // Server-side Wi-Fi dedupe: only connecting to a different SSID than the last recorded one is an
         // event. The batch is processed in order so repeated entries collapse onto the last connection.
-        const {events: reported, lastSsid} = filterWifiConnections(currentSsid, body.events)
+        const {events: reported, lastSsid} = filterWifiConnections(
+            currentSsid,
+            body.events.filter((entry) => entry.type !== "app_used" || device.platform === "android")
+        )
         const accepted = await recordEvents(
             family._id,
             device.childId,
@@ -45,7 +59,7 @@ export default defineEventHandler(async (event) => {
         }
         // Protection disabled by tampering deserves an immediate parent notification.
         for (const entry of reported) {
-            const method = entry.type === "protection_disabled" ? String(entry.data.method ?? "") : ""
+            const method = entry.type === "protection_disabled" && "method" in entry.data ? String(entry.data.method ?? "") : ""
             if (tamperMethods[method]) {
                 await addNotification(family._id, {type: "protection_tampered", title: "server.notifications.tampered.title", message: tamperMethods[method], params: {device: device.name}, childId: device.childId, deviceId: device._id})
             }

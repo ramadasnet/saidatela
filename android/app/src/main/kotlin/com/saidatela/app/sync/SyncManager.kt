@@ -128,10 +128,11 @@ class SyncManager(
                 val nextDns = cached?.config?.nextDns
                 val dnsCode = NextDns.enabledCode(nextDns)
                 val dnsHostname = dnsCode?.let { NextDns.privateDnsNetwork(context)?.hostname }
+                val date = usage.effectiveDate
                 val request = HeartbeatRequest(
-                    date = usage.effectiveDate,
+                    date = date,
                     usedSecondsToday = usage.usedSeconds(),
-                    foregroundApp = foreground.current.value,
+                    foregroundApp = if (privacyMode) null else foreground.current.value,
                     batteryLevel = deviceInfo.batteryLevel(),
                     network = network?.let { NetworkInfo(type = it.type, ssid = it.ssid) },
                     vpn = network?.let { VpnInfo(active = it.vpnActive, name = it.vpnName) },
@@ -139,7 +140,8 @@ class SyncManager(
                     appVersion = deviceInfo.appVersion,
                     osVersion = deviceInfo.osVersion,
                     missingPermissions = permissions.missingPermissions(nextDns),
-                    dnsMode = NextDns.mode(dnsCode, dnsHostname, DnsVpnService.isRunning)
+                    dnsMode = NextDns.mode(dnsCode, dnsHostname, DnsVpnService.isRunning),
+                    appUsage = if (privacyMode) null else usage.appUsage(date).takeIf { it.isNotEmpty() }
                 )
                 val startedAt = SystemClock.elapsedRealtimeNanos()
                 val state = api.heartbeat(request)

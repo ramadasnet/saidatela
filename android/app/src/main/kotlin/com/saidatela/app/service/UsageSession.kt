@@ -7,6 +7,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.saidatela.app.data.store.StateStore
 import com.saidatela.app.data.store.UsageStore
+import com.saidatela.app.data.model.AppUsageEntry
+import com.saidatela.app.domain.ForegroundAppUsage
 import com.saidatela.app.domain.TimeRules
 import com.saidatela.app.domain.UsageTracker
 
@@ -21,8 +23,10 @@ class UsageSession(
 ) {
     private val mutex = Mutex()
     private val tracker = UsageTracker()
+    private val foregroundUsage = ForegroundAppUsage()
     private var lastPersistedSeconds = -1
     private var lastPersistAt = 0L
+    private var lastAppPersistAt = 0L
 
     @Volatile
     private var isRestored = false
@@ -59,9 +63,11 @@ class UsageSession(
         date = today
         if (stored.date == today) {
             tracker.reset(stored.usedSeconds, SystemClock.elapsedRealtime())
+            foregroundUsage.restore(usageStore.appMillis(today))
             usedAtSync = stored.localUsedAtSync
         } else {
             tracker.reset(0, SystemClock.elapsedRealtime())
+            foregroundUsage.reset()
             usedAtSync = 0
             usageStore.setUsedSeconds(today, 0)
         }
@@ -73,6 +79,32 @@ class UsageSession(
     fun setCounting(counting: Boolean) {
         val now = SystemClock.elapsedRealtime()
         if (counting) tracker.start(now) else tracker.stop(now)
+    }
+
+    /** Records a foreground sample and returns any app that just crossed the Timeline threshold. */
+    suspend fun sampleApp(appId: String?, focusGeneration: Long): String? = mutex.withLock {
+        if (!isRestored) restoreLocked()
+        val now = SystemClock.elapsedRealtime()
+        val wall = TimeRules.now(stateStore.current?.timezone, clock())
+        val today = TimeRules.formatDate(wall.toLocalDate())
+        if (today != date) rolloverLocked(today)
+        val midnight = wall.toLocalDate().atStartOfDay(wall.zone).toInstant()
+        val dayStartedAt = now - (wall.toInstant().toEpochMilli() - midnight.toEpochMilli())
+        val session = foregroundUsage.sample(appId, now, dayStartedAt, focusGeneration)
+        if (now - lastAppPersistAt >= PERSIST_INTERVAL_MILLIS && (appId != null || session != null)) {
+            persistLocked(now)
+        }
+        session
+    }
+
+    /** Takes the app totals atomically with the date they belong to. */
+    suspend fun appUsage(reportDate: String): List<AppUsageEntry> = mutex.withLock {
+        if (date != reportDate) return@withLock emptyList()
+        foregroundUsage.totalsMillis().entries
+            .map { AppUsageEntry(it.key, (it.value / 1000).coerceAtMost(86_400).toInt()) }
+            .filter { it.usedSeconds > 0 }
+            .sortedByDescending { it.usedSeconds }
+            .take(500)
     }
 
     /** Called every second by the monitor: handles midnight rollover and persists periodically. */
@@ -92,10 +124,15 @@ class UsageSession(
     /** Writes the counter to disk. Restores first when called before [restore], so an unrestored session can never wipe the stored day. */
     suspend fun persist() = mutex.withLock {
         if (!isRestored) restoreLocked()
-        val seconds = tracker.snapshot(SystemClock.elapsedRealtime())
-        usageStore.setUsedSeconds(date, seconds)
+        persistLocked(SystemClock.elapsedRealtime())
+    }
+
+    private suspend fun persistLocked(now: Long) {
+        val seconds = tracker.snapshot(now)
+        usageStore.setUsedSeconds(date, seconds, foregroundUsage.totalsMillis())
         lastPersistedSeconds = seconds
-        lastPersistAt = SystemClock.elapsedRealtime()
+        lastPersistAt = now
+        lastAppPersistAt = now
     }
 
     /** Records the sync anchors after a heartbeat that returned an allowance for the current date. */
@@ -115,15 +152,22 @@ class UsageSession(
         date = ""
         usedAtSync = 0
         tracker.reset(0, SystemClock.elapsedRealtime())
+        foregroundUsage.reset()
+        lastAppPersistAt = 0L
         lastPersistedSeconds = -1
         usageStore.clear()
     }
 
     /** Resets the counter for a new family day. */
     private suspend fun rollover(newDate: String) = mutex.withLock {
+        if (newDate != date) rolloverLocked(newDate)
+    }
+
+    private suspend fun rolloverLocked(newDate: String) {
         date = newDate
         usedAtSync = 0
         tracker.reset(0, SystemClock.elapsedRealtime())
+        foregroundUsage.newDay()
         usageStore.setUsedSeconds(newDate, 0)
         lastPersistedSeconds = 0
         lastPersistAt = SystemClock.elapsedRealtime()

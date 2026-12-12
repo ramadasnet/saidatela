@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
     // device cannot inflate the shared counter and lock the child out on every device.
     if (body.date === today) {
         await recordDeviceUsage(family._id, child._id, device._id, today, body.usedSecondsToday, secondsSinceLocalMidnight(now, family.timezone))
-        if (body.appUsage?.length) {
+        if (!child.config.privacyMode && body.appUsage?.length) {
             await recordAppUsage(family._id, child._id, device._id, today, body.appUsage)
         }
     } else {
@@ -50,7 +50,7 @@ export default defineEventHandler(async (event) => {
     await updateDevice(device._id, {
         lastSeenAt: now,
         lastHeartbeat: {
-            foregroundApp: body.foregroundApp,
+            foregroundApp: child.config.privacyMode ? undefined : body.foregroundApp,
             batteryLevel: body.batteryLevel,
             network: body.network,
             vpn: body.vpn,
