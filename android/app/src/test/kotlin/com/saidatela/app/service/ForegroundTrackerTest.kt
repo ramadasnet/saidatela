@@ -1,8 +1,10 @@
 package com.saidatela.app.service
 
 import android.view.accessibility.AccessibilityWindowInfo
+import com.saidatela.app.domain.ForegroundAppUsage
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Test
 
@@ -40,6 +42,28 @@ class ForegroundTrackerTest {
         assertFalse(tracker.isTransient(SYSTEM_UI))
         tracker.update(null, transient = true)
         assertFalse(tracker.isTransient(null))
+    }
+
+    @Test
+    fun `visible focused app keeps its usage session under an overlay`() {
+        val tracker = ForegroundTracker()
+        val usage = ForegroundAppUsage()
+        val app = "com.example.reader"
+        tracker.update(app)
+        tracker.updateVisible(setOf(app))
+        for (now in 0L..299_000L step 1_000) {
+            assertNull(usage.sample(tracker.usagePackage(), now, generation = tracker.focusGeneration))
+        }
+
+        tracker.update(SYSTEM_UI, transient = true)
+        assertNull(usage.sample(tracker.usagePackage(), 300_000, generation = tracker.focusGeneration))
+        assertEquals(app, usage.sample(tracker.usagePackage(), 301_000, generation = tracker.focusGeneration))
+        assertEquals(mapOf(app to 301_000L), usage.totalsMillis())
+
+        tracker.updateVisible(setOf("com.example.other"))
+        assertNull(tracker.usagePackage())
+        tracker.update("com.example.other")
+        assertEquals("com.example.other", tracker.usagePackage())
     }
 
     companion object {

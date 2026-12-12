@@ -2,13 +2,22 @@
 // App policies (always allow / block), system app blocks and NextDNS.
 import {Search} from "lucide-vue-next"
 import {shouldWarnAboutPrivateDnsAfterDisable} from "~~/shared/next-dns"
+import {formatDuration} from "~~/shared/time"
 import type {AppPolicyOption, ChildSummary} from "~~/shared/types/api"
 import type {AppPolicyEntry} from "~~/shared/types/domain"
+import {appsWithPolicy} from "~/utils/app-policies"
 
 const props = defineProps<{child: ChildSummary}>()
 const children = useChildrenStore()
 const {t} = useI18n()
 const {error, run} = useApiAction()
+const {data: usage, refresh: refreshUsage} = useFetch<{appId: string; usedSeconds: number}[]>(() => `/api/children/${props.child.id}/app-usage`, {server: false, lazy: true})
+const appSeconds = computed(() => new Map(usage.value?.map((entry) => [entry.appId, entry.usedSeconds])))
+defineExpose({refreshUsage})
+
+function formatAppUsage(seconds: number): string {
+    return seconds < 60 ? `${seconds}s` : formatDuration(seconds)
+}
 
 const search = ref("")
 const showPrivateDnsDisableAlert = ref(false)
@@ -40,13 +49,7 @@ function setPolicy(appId: string, event: Event) {
 
 // Apps known from the devices plus any app that has a policy but is no longer installed, except Settings.
 const apps = computed(() => {
-    const known = new Map(props.child.apps.filter((app) => !settingsAppIds.has(app.appId)).map((app) => [app.appId, app]))
-    for (const entry of props.child.config.apps) {
-        if (!known.has(entry.appId) && !settingsAppIds.has(entry.appId)) {
-            known.set(entry.appId, {appId: entry.appId, name: entry.appId, platforms: []})
-        }
-    }
-    return [...known.values()].sort((a, b) => a.name.localeCompare(b.name))
+    return appsWithPolicy(props.child.apps, props.child.config.apps).filter((app) => !settingsAppIds.has(app.appId))
 })
 const filteredApps = computed(() => {
     const matches = wildcardMatcher(search.value)
@@ -142,6 +145,7 @@ registerUnsavedForm(
                         <td class="app-cell">
                             <strong>{{ app.name }}</strong>
                             <span class="muted mono app-id">{{ app.appId }}</span>
+                            <small v-if="!child.config.privacyMode && appSeconds.has(app.appId)" class="muted">{{ t("dashboard.apps.usedToday", {used: formatAppUsage(appSeconds.get(app.appId)!)}) }}</small>
                         </td>
                         <td class="platforms-cell">
                             <div class="platforms">

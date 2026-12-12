@@ -927,7 +927,7 @@ export async function listAppUsage(childId: string, appIds: string[], from: stri
 }
 
 // Top used apps for a child over a date range, aggregated across all devices.
-export async function listTopAppUsage(childId: string, from: string, to: string, limit: number): Promise<{appId: string; usedSeconds: number}[]> {
+export async function listTopAppUsage(childId: string, from: string, to: string, limit = -1): Promise<{appId: string; usedSeconds: number}[]> {
     const result = await query<{app_id: string; used_seconds: number}>(
         `SELECT app_id, SUM(used_seconds) AS used_seconds FROM app_usage WHERE child_id = ? AND date >= ? AND date <= ? GROUP BY app_id HAVING SUM(used_seconds) > 0 ORDER BY used_seconds DESC LIMIT ?`,
         [childId, from, to, limit]
@@ -1111,9 +1111,13 @@ export async function insertEvent(event: Doc<EventDocument>): Promise<void> {
     await execute(eventInsert, eventParams(event))
 }
 
+// Batch inserts skip rows whose dedupe key is already stored, so a retried device batch never writes an event twice.
+// Rows without a key never conflict, because SQLite treats every NULL as distinct.
+const eventInsertOnce = `${eventInsert} ON CONFLICT(dedupe_key) DO NOTHING`
+
 // Insert many events in one transaction. Callers can pass the full device batch instead of one round trip per row.
 export async function insertEvents(events: Doc<EventDocument>[]): Promise<void> {
-    await batch(events.map((event) => ({sql: eventInsert, params: eventParams(event)})))
+    await batch(events.map((event) => ({sql: eventInsertOnce, params: eventParams(event)})))
 }
 
 // Events of a child, newest first. `search` matches the event type, any value of its data or the device name.

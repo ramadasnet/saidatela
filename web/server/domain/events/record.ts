@@ -12,6 +12,8 @@ export interface EventInput {
     data?: Record<string, unknown>
     at?: Date
     deviceId?: string
+    // Events with an already stored key are skipped, which makes retried device batches idempotent.
+    dedupeKey?: string
 }
 
 // Privacy mode keeps only protection, pairing, extra-time and privacy mode changes.
@@ -19,7 +21,7 @@ export function privacyAllowsEvent(privacyMode: boolean, type: EventType): boole
     return !privacyMode || ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "bonus_used", "privacy_mode_changed"].includes(type)
 }
 
-// Store one or more events for a child.
+// Store one or more events for a child. Inputs whose `dedupeKey` is already stored are skipped silently.
 export async function recordEvents(familyId: string, childId: string, inputs: EventInput[]): Promise<number> {
     if (inputs.length) {
         const child = await getChild(childId)
@@ -29,7 +31,7 @@ export async function recordEvents(familyId: string, childId: string, inputs: Ev
         return 0
     }
     const now = new Date()
-    const documents: Doc<EventDocument>[] = inputs.map((input) => ({_id: createId(), familyId, childId, deviceId: input.deviceId, type: input.type, data: input.data ?? {}, at: input.at ?? now, createdAt: now}))
+    const documents: Doc<EventDocument>[] = inputs.map((input) => ({_id: createId(), familyId, childId, deviceId: input.deviceId, type: input.type, data: input.data ?? {}, at: input.at ?? now, createdAt: now, dedupeKey: input.dedupeKey}))
     await insertEvents(documents)
     logger.info("Events.record", `Child ${childId}`, documents.map((document) => document.type).join(", "))
     return documents.length
@@ -57,6 +59,13 @@ export async function recordEventOnce(familyId: string, childId: string, input: 
     }
     logger.info("Events.record", `Child ${childId}`, input.type)
     return true
+}
+
+// Devices resend a whole batch when the response is lost, so an app_used event is identified by its device,
+// timestamp and app. Other device event types are not keyed: Wi-Fi changes are deduped by SSID instead.
+export function deviceEventDedupeKey(deviceId: string, entry: {type: string; at: Date; data: Record<string, unknown>}): string | undefined {
+    if (entry.type !== "app_used" || typeof entry.data.appId !== "string") return undefined
+    return `app_used:${deviceId}:${entry.at.toISOString()}:${entry.data.appId}`
 }
 
 // Server-side Wi-Fi dedupe (docs/device-api.md): only a connection to a different SSID than the

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Timeline of a child: today's and yesterday's events first, older ones on demand, and a search over the whole history.
-import {Ban, Download, Eye, EyeOff, Gift, KeyRound, LockOpen, MapPin, Package, Plus, Search, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
+import {Ban, Clock, Download, Eye, EyeOff, Gift, KeyRound, LockOpen, MapPin, Package, Plus, Search, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
 import type {MessageKey} from "~~/shared/i18n"
 import type {TimelineEvent} from "~~/shared/types/api"
 
@@ -136,6 +136,7 @@ const groups = computed(() => {
 // Icon component and tone for each event type.
 const icons: Record<string, {icon: unknown; tone: string}> = {
     app_installed: {icon: Download, tone: ""},
+    app_used: {icon: Clock, tone: ""},
     wifi_connected: {icon: Wifi, tone: ""},
     vpn_connected: {icon: ShieldOff, tone: "warn"},
     protection_disabled: {icon: ShieldOff, tone: "danger"},
@@ -168,6 +169,8 @@ function describe(event: TimelineEvent): string {
     switch (event.type) {
         case "app_installed":
             return t("dashboard.timeline.events.appInstalled", {app: String(data.name || data.appId)})
+        case "app_used":
+            return t("dashboard.timeline.events.appUsed", {app: String(data.name || data.appId)})
         case "wifi_connected":
             return t("dashboard.timeline.events.wifiConnected", {ssid: String(data.ssid || t("dashboard.timeline.events.unknownNetwork"))})
         case "vpn_connected":

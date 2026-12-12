@@ -6,7 +6,7 @@ import {updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
 import {applyProtectionReport} from "../../domain/devices/protection"
 import {buildDeviceState} from "../../domain/devices/state"
-import {recordAppUsage} from "../../domain/usage/app-usage"
+import {appUsageMatchesChild, recordAppUsage} from "../../domain/usage/app-usage"
 import {recordDeviceUsage} from "../../domain/usage/usage"
 import logger from "../../utils/logger"
 
@@ -25,6 +25,7 @@ const bodySchema = z.object({
         .array(z.object({appId: z.string().trim().min(1).max(200), usedSeconds: z.number().min(0).max(86_400)}))
         .max(500)
         .optional(),
+    appUsageChildId: z.string().max(200).optional(),
     missingPermissions: z.array(z.enum(devicePermissions)).max(12).optional(),
     dnsMode: z.enum(dnsModes).optional()
 })
@@ -39,7 +40,7 @@ export default defineEventHandler(async (event) => {
     // device cannot inflate the shared counter and lock the child out on every device.
     if (body.date === today) {
         await recordDeviceUsage(family._id, child._id, device._id, today, body.usedSecondsToday, secondsSinceLocalMidnight(now, family.timezone))
-        if (body.appUsage?.length) {
+        if (!child.config.privacyMode && body.appUsage?.length && appUsageMatchesChild(device, body.appUsageChildId)) {
             await recordAppUsage(family._id, child._id, device._id, today, body.appUsage)
         }
     } else {
@@ -50,7 +51,7 @@ export default defineEventHandler(async (event) => {
     await updateDevice(device._id, {
         lastSeenAt: now,
         lastHeartbeat: {
-            foregroundApp: body.foregroundApp,
+            foregroundApp: child.config.privacyMode ? undefined : body.foregroundApp,
             batteryLevel: body.batteryLevel,
             network: body.network,
             vpn: body.vpn,

@@ -286,6 +286,7 @@ export default {
         noMatches: 'No apps match "{term}".',
         app: "App",
         platforms: "Platforms",
+        usedToday: "{used} used today",
         policy: "Policy",
         policyFor: "Policy for {app}",
         default: "Allowed",
@@ -381,7 +382,8 @@ export default {
         located: "Located {ago}",
         noLocation: "No location yet",
         empty: "Pair a device first to see it on the map.",
-        noToken: "Configure the Mapbox token (mapbox.token) to display the map."
+        noToken: "Configure the Mapbox token (mapbox.token) to display the map.",
+        tilesUnavailable: "Mapbox denied access to the map. Check the browser token’s permissions and allowed website URLs."
     },
     timeline: {
         title: "Timeline",
@@ -399,6 +401,7 @@ export default {
         yesterday: "Yesterday",
         events: {
             appInstalled: "Installed {app}",
+            appUsed: "Used {app} for more than 5 minutes in a row",
             wifiConnected: "Connected to Wi-Fi {ssid}",
             unknownNetwork: "unknown network",
             vpnConnected: "VPN connected",

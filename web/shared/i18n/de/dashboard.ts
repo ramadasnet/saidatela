@@ -286,6 +286,7 @@ const dashboard: Messages["dashboard"] = {
         noMatches: "Keine Apps passen zu „{term}“.",
         app: "App",
         platforms: "Plattformen",
+        usedToday: "Heute {used} genutzt",
         policy: "Regel",
         policyFor: "Regel für {app}",
         default: "Erlaubt",
@@ -381,7 +382,8 @@ const dashboard: Messages["dashboard"] = {
         located: "Geortet {ago}",
         noLocation: "Noch kein Standort",
         empty: "Kopple zuerst ein Gerät, um es auf der Karte zu sehen.",
-        noToken: "Konfiguriere den Mapbox-Token (mapbox.token), um die Karte anzuzeigen."
+        noToken: "Konfiguriere den Mapbox-Token (mapbox.token), um die Karte anzuzeigen.",
+        tilesUnavailable: "Mapbox hat den Zugriff auf die Karte verweigert. Prüfe die Berechtigungen und die erlaubten Website-URLs des Browser-Tokens."
     },
     timeline: {
         title: "Verlauf",
@@ -399,6 +401,7 @@ const dashboard: Messages["dashboard"] = {
         yesterday: "Gestern",
         events: {
             appInstalled: "{app} installiert",
+            appUsed: "{app} länger als 5 Minuten am Stück genutzt",
             wifiConnected: "Mit WLAN {ssid} verbunden",
             unknownNetwork: "unbekanntes Netzwerk",
             vpnConnected: "VPN verbunden",

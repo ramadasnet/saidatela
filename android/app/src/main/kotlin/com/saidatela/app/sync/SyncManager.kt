@@ -128,10 +128,13 @@ class SyncManager(
                 val nextDns = cached?.config?.nextDns
                 val dnsCode = NextDns.enabledCode(nextDns)
                 val dnsHostname = dnsCode?.let { NextDns.privateDnsNetwork(context)?.hostname }
+                val date = usage.effectiveDate
+                val appUsageChildId = cached?.device?.childId?.takeIf { it.isNotBlank() && !privacyMode }
+                val appUsage = appUsageChildId?.let { usage.appUsage(date, it).takeIf { entries -> entries.isNotEmpty() } }
                 val request = HeartbeatRequest(
-                    date = usage.effectiveDate,
+                    date = date,
                     usedSecondsToday = usage.usedSeconds(),
-                    foregroundApp = foreground.current.value,
+                    foregroundApp = if (privacyMode) null else foreground.current.value,
                     batteryLevel = deviceInfo.batteryLevel(),
                     network = network?.let { NetworkInfo(type = it.type, ssid = it.ssid) },
                     vpn = network?.let { VpnInfo(active = it.vpnActive, name = it.vpnName) },
@@ -139,7 +142,9 @@ class SyncManager(
                     appVersion = deviceInfo.appVersion,
                     osVersion = deviceInfo.osVersion,
                     missingPermissions = permissions.missingPermissions(nextDns),
-                    dnsMode = NextDns.mode(dnsCode, dnsHostname, DnsVpnService.isRunning)
+                    dnsMode = NextDns.mode(dnsCode, dnsHostname, DnsVpnService.isRunning),
+                    appUsage = appUsage,
+                    appUsageChildId = appUsageChildId.takeIf { appUsage != null }
                 )
                 val startedAt = SystemClock.elapsedRealtimeNanos()
                 val state = api.heartbeat(request)
@@ -215,7 +220,7 @@ class SyncManager(
      * `reportedUsage = false` and keeps the last reported usage anchor.
      */
     suspend fun applyState(server: DeviceState, reportedUsage: Boolean = true) {
-        val merged = stateStore.saveServerState(server.copy(commands = emptyList()))
+        val merged = usage.saveServerState(server.copy(commands = emptyList()))
         protection.syncAlarm(merged.protection)
 
         if (reportedUsage && merged.allowance.date == usage.date) {
