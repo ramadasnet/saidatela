@@ -28,6 +28,9 @@ async function load() {
     mode.value = "loading"
     try {
         registration = await $registerDashboardWorker()
+        if (!registration.active) {
+            registration = await navigator.serviceWorker.ready
+        }
         const subscription = await registration.pushManager.getSubscription()
         const status = await api<{publicKey: string | null; subscribed: boolean}>(endpoint, {method: "POST", body: {endpoint: subscription?.endpoint}})
         publicKey = status.publicKey ?? ""
