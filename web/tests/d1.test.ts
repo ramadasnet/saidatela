@@ -162,7 +162,9 @@ describe("D1 constraints", () => {
 
     test("Web Push accepts subscription URLs from Chrome, Firefox, Safari and Edge", () => {
         expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com/fcm/send/test").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com/wp/test-token").success).toBe(true)
         expect(pushEndpointSchema.safeParse("https://jmt17.google.com/fcm/send/device:token").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com/wp/device:token").success).toBe(true)
         expect(pushEndpointSchema.safeParse("https://jmt42.google.com/fcm/send/device%3Atoken").success).toBe(true)
         expect(pushEndpointSchema.safeParse("https://updates.push.services.mozilla.com/wpush/v2/test").success).toBe(true)
         expect(pushEndpointSchema.safeParse("https://web.push.apple.com/test").success).toBe(true)
@@ -181,6 +183,7 @@ describe("D1 constraints", () => {
         expect(pushEndpointSchema.safeParse("https://jmt17.google.com:8080/fcm/send/test").success).toBe(false)
         expect(pushEndpointSchema.safeParse("https://jmt17.google.com/search").success).toBe(false)
         expect(pushEndpointSchema.safeParse("https://jmt17.google.com/fcm/send/%2e%2e%2fsearch").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com/wp/%2e%2e%2fsearch").success).toBe(false)
     })
 
     test("schema initialization records a fingerprint only after applying schema", async () => {
