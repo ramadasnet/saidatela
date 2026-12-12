@@ -105,6 +105,8 @@ const server: Messages["server"] = {
             title: "{child} pede mais {minutes} minutos",
             body: "O tempo de tela de {child} acabou e ele(a) pede mais {minutes} minutos. Use um dos botões abaixo: o pedido só pode ser decidido uma vez.",
             bodyOnDevice: "O tempo de tela de {child} acabou no {device} e ele(a) pede mais {minutes} minutos. Use um dos botões abaixo: o pedido só pode ser decidido uma vez.",
+            text: "O tempo de tela de {child} acabou e ele(a) pede mais {minutes} minutos. Use um dos links abaixo: o pedido só pode ser decidido uma vez.",
+            textOnDevice: "O tempo de tela de {child} acabou no {device} e ele(a) pede mais {minutes} minutos. Use um dos links abaixo: o pedido só pode ser decidido uma vez.",
             expires: "Os links expiram em {expiry} minutos.",
             approve: "Aprovar {minutes} min",
             deny: "Recusar pedido",

@@ -103,6 +103,8 @@ export default {
             title: "{child} asks for {minutes} more minutes",
             body: "{child} ran out of screen time and asks for {minutes} more minutes. Use one of the buttons below: the request can only be decided once.",
             bodyOnDevice: "{child} ran out of screen time on {device} and asks for {minutes} more minutes. Use one of the buttons below: the request can only be decided once.",
+            text: "{child} ran out of screen time and asks for {minutes} more minutes. Use one of the links below: the request can only be decided once.",
+            textOnDevice: "{child} ran out of screen time on {device} and asks for {minutes} more minutes. Use one of the links below: the request can only be decided once.",
             expires: "The links expire in {expiry} minutes.",
             approve: "Approve {minutes} min",
             deny: "Deny request",

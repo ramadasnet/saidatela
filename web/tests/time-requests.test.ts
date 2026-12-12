@@ -28,6 +28,9 @@ describe("time requests", () => {
         expect(email.subject).toContain("30")
         expect(email.text).toContain("https://app/approve")
         expect(email.text).toContain("https://app/deny")
+        expect(email.text).toContain("links below")
+        expect(email.text).not.toContain("buttons below")
+        expect(email.html).toContain("buttons below")
         expect(email.html).toContain("https://app/approve")
         expect(email.html).toContain("https://app/deny")
         expect(email.text).toContain(dashboardUrl)
@@ -43,6 +46,8 @@ describe("time requests", () => {
         expect(email.html).toContain("&lt;b&gt;Lia&lt;/b&gt;")
         expect(email.html).not.toContain("<b>Lia</b>")
         expect(email.text).toContain("<b>Lia</b>")
+        expect(email.text).toContain("Links unten")
+        expect(email.text).not.toContain("Buttons unten")
     })
 
     test.each([

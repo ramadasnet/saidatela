@@ -73,12 +73,13 @@ export function timeRequestEmail(childName: string, deviceName: string, minutes:
     const params = {app: appName, child: childName, device: deviceName, minutes, expiry: expiryMinutes}
     const html = escapeParams(params)
     const bodyKey = deviceName ? "server.mail.timeRequest.bodyOnDevice" : "server.mail.timeRequest.body"
+    const textKey = deviceName ? "server.mail.timeRequest.textOnDevice" : "server.mail.timeRequest.text"
     const t = (key: MessageKey, values: MessageParams = params) => tr(key, values, locale)
     const dashboardLabel = t("server.mail.timeRequest.dashboardAction")
     return email(
         locale,
         t("server.mail.timeRequest.subject"),
-        `${t(bodyKey)}\n\n${t("server.mail.timeRequest.approveLink", {minutes, url: approveUrl})}\n${t("server.mail.timeRequest.denyLink", {url: denyUrl})}\n\n${t("server.mail.timeRequest.expires")}\n\n${dashboardLabel}: ${dashboardUrl}`,
+        `${t(textKey)}\n\n${t("server.mail.timeRequest.approveLink", {minutes, url: approveUrl})}\n${t("server.mail.timeRequest.denyLink", {url: denyUrl})}\n\n${t("server.mail.timeRequest.expires")}\n\n${dashboardLabel}: ${dashboardUrl}`,
         t("server.mail.timeRequest.title", html),
         `${t(bodyKey, html)} ${t("server.mail.timeRequest.expires", html)}`,
         `<p style="margin:0 0 12px"><a href="${escapeHtml(approveUrl)}" style="display:inline-block;background:#16a394;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600">${t("server.mail.timeRequest.approve", html)}</a></p>
