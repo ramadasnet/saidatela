@@ -34,6 +34,7 @@ const server: Messages["server"] = {
         inviteFamilyGone: "Die einladende Familie existiert nicht mehr",
         inviteFamilyFull: "Die einladende Familie hat ihr Limit an Konten für Erziehungsberechtigte erreicht",
         leaveFamilyFirst: "Entferne deine Kinder und die anderen Erziehungsberechtigten aus deiner aktuellen Familie, bevor du einer anderen beitrittst",
+        cancelSubscriptionFirst: "Kündige das Abo deiner Familie, bevor du einer anderen Familie beitrittst",
         ownerCannotBeRemoved: "Der Familienverwalter kann nicht entfernt werden",
         parentNotFound: "Erziehungsberechtigte Person in dieser Familie nicht gefunden",
         inviteNotFound: "Einladung nicht gefunden",

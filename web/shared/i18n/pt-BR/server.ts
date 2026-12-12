@@ -34,6 +34,7 @@ const server: Messages["server"] = {
         inviteFamilyGone: "A família que enviou o convite não existe mais",
         inviteFamilyFull: "A família que enviou o convite atingiu o limite de contas de responsáveis",
         leaveFamilyFirst: "Remova seus filhos e os outros responsáveis da sua família atual antes de entrar em outra",
+        cancelSubscriptionFirst: "Cancele a assinatura da sua família antes de entrar em outra",
         ownerCannotBeRemoved: "O responsável principal da família não pode ser removido",
         parentNotFound: "Responsável não encontrado nesta família",
         inviteNotFound: "Convite não encontrado",
