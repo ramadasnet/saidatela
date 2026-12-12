@@ -84,6 +84,7 @@ const server: Messages["server"] = {
         aiActionNotFound: "Empfohlene Aktion nicht gefunden"
     },
     mail: {
+        footer: "Diese E-Mail wurde von Saidatela gesendet.",
         linkFallback: "Falls der Button nicht funktioniert, öffne diesen Link: {url}",
         magicLink: {
             subject: "Bei {app} anmelden",
@@ -104,9 +105,12 @@ const server: Messages["server"] = {
             title: "{child} bittet um {minutes} Minuten mehr",
             body: "Die Bildschirmzeit von {child} ist aufgebraucht und {child} bittet um {minutes} Minuten mehr. Nutze einen der Buttons unten: Über die Anfrage kann nur einmal entschieden werden.",
             bodyOnDevice: "Die Bildschirmzeit von {child} auf {device} ist aufgebraucht und {child} bittet um {minutes} Minuten mehr. Nutze einen der Buttons unten: Über die Anfrage kann nur einmal entschieden werden.",
+            text: "Die Bildschirmzeit von {child} ist aufgebraucht und {child} bittet um {minutes} Minuten mehr. Nutze einen der Links unten: Über die Anfrage kann nur einmal entschieden werden.",
+            textOnDevice: "Die Bildschirmzeit von {child} auf {device} ist aufgebraucht und {child} bittet um {minutes} Minuten mehr. Nutze einen der Links unten: Über die Anfrage kann nur einmal entschieden werden.",
             expires: "Die Links laufen in {expiry} Minuten ab.",
             approve: "{minutes} Min. genehmigen",
             deny: "Anfrage ablehnen",
+            dashboardAction: "Dieses Kind im Dashboard verwalten",
             approveLink: "Genehmigen ({minutes} Min.): {url}",
             denyLink: "Ablehnen: {url}"
         }
