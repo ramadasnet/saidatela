@@ -21,6 +21,7 @@ export const useAuthStore = defineStore("auth", {
             const registration = await navigator.serviceWorker?.getRegistration("/dashboard").catch(() => undefined)
             const subscription = await registration?.pushManager?.getSubscription().catch(() => null)
             await api("/api/auth/logout", {method: "POST", body: {pushEndpoint: subscription?.endpoint}})
+            await subscription?.unsubscribe().catch(() => false)
             this.setUser(null)
             await navigateTo(redirect)
         }

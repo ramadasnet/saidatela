@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {decodePushKey, syncPushSubscription, usesPushKey} from "../utils/dashboard-push"
+
 const {t} = useI18n()
 const {$registerDashboardWorker} = useNuxtApp()
 const endpoint = "/api/notifications/push"
@@ -10,14 +12,8 @@ const failed = ref(false)
 let publicKey = ""
 let registration: ServiceWorkerRegistration
 
-function applicationServerKey() {
-    return Uint8Array.from(atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0))
-}
-
-function usesCurrentKey(subscription: PushSubscription) {
-    const key = new Uint8Array(subscription.options.applicationServerKey ?? [])
-    const current = applicationServerKey()
-    return key.length === current.length && key.every((byte, index) => byte === current[index])
+function saveSubscription(body: PushSubscriptionJSON) {
+    return api(endpoint, {method: "PUT", body})
 }
 
 async function load() {
@@ -35,7 +31,7 @@ async function load() {
         const status = await api<{publicKey: string | null; subscribed: boolean}>(endpoint, {method: "POST", body: {endpoint: subscription?.endpoint}})
         publicKey = status.publicKey ?? ""
         blocked.value = Notification.permission === "denied"
-        enabled.value = Boolean(status.subscribed && subscription)
+        enabled.value = await syncPushSubscription(subscription, status, Notification.permission, saveSubscription)
         mode.value = publicKey ? "ready" : "unconfigured"
     } catch {
         mode.value = "error"
@@ -56,17 +52,17 @@ async function toggle() {
         let subscription = await registration.pushManager.getSubscription()
         if (enabled.value) {
             if (subscription) {
+                await subscription.unsubscribe()
                 await api(endpoint, {method: "DELETE", body: {endpoint: subscription.endpoint}})
-                await subscription.unsubscribe().catch(() => false)
             }
             enabled.value = false
         } else {
-            if (subscription && !usesCurrentKey(subscription)) {
+            if (subscription && !usesPushKey(subscription, publicKey)) {
                 await subscription.unsubscribe()
                 subscription = null
             }
-            subscription ??= await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: applicationServerKey()})
-            await api(endpoint, {method: "PUT", body: subscription.toJSON()})
+            subscription ??= await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: decodePushKey(publicKey)})
+            await saveSubscription(subscription.toJSON())
             enabled.value = true
         }
     } catch {
