@@ -31,32 +31,33 @@ class EventReporter(
         val now = System.currentTimeMillis()
         if (!force && now < nextAttemptAt) return false
         val pending = queueStore.pendingEvents()
-        if (pending.isEmpty()) return true
-        try {
-            api.sendEvents(EventsRequest(pending))
-            queueStore.removeEvents(pending)
-            backoffMillis = MIN_BACKOFF
-            nextAttemptAt = 0L
-            true
-        } catch (error: ApiException) {
-            if (error.isUnauthorized) {
-                onUnauthorized()
+        for (batch in pending.chunked(MAX_BATCH_SIZE)) {
+            try {
+                api.sendEvents(EventsRequest(batch))
+                queueStore.removeEvents(batch)
+                backoffMillis = MIN_BACKOFF
+                nextAttemptAt = 0L
+            } catch (error: ApiException) {
+                if (error.isUnauthorized) {
+                    onUnauthorized()
+                    return false
+                }
+                if (error.statusCode == 429) {
+                    scheduleRetry((error.retryAfterSeconds ?: 60) * 1000L)
+                } else if (error.statusCode in 400..499) {
+                    // The batch is rejected for good: drop it instead of retrying forever.
+                    Log.w(TAG, "Events rejected by the server (${error.statusCode}), dropping ${batch.size} events")
+                    queueStore.removeEvents(batch)
+                } else {
+                    scheduleRetry(backoffMillis)
+                }
+                return false
+            } catch (error: Exception) {
+                scheduleRetry(backoffMillis)
                 return false
             }
-            if (error.statusCode == 429) {
-                scheduleRetry((error.retryAfterSeconds ?: 60) * 1000L)
-            } else if (error.statusCode in 400..499) {
-                // The batch is rejected for good: drop it instead of retrying forever.
-                Log.w(TAG, "Events rejected by the server (${error.statusCode}), dropping ${pending.size} events")
-                queueStore.removeEvents(pending)
-            } else {
-                scheduleRetry(backoffMillis)
-            }
-            false
-        } catch (error: Exception) {
-            scheduleRetry(backoffMillis)
-            false
         }
+        true
     }
 
     /** Postpones the next attempt and doubles the backoff up to the maximum. */
@@ -67,6 +68,7 @@ class EventReporter(
 
     companion object {
         private const val TAG = "EventReporter"
+        private const val MAX_BATCH_SIZE = 100
         private const val MIN_BACKOFF = 30_000L
         private const val MAX_BACKOFF = 30 * 60_000L
     }
