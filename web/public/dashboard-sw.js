@@ -9,6 +9,31 @@ self.addEventListener("push", (event) => {
     }
 })
 
+// Browsers may rotate or expire a subscription in the background: store the replacement for the signed-in
+// guardian right away instead of waiting for the next visit to Account settings.
+self.addEventListener("pushsubscriptionchange", (event) => {
+    event.waitUntil(
+        (async () => {
+            const api = "/api/notifications/push"
+            const headers = {"Content-Type": "application/json"}
+            let subscription = event.newSubscription ?? (await self.registration.pushManager.getSubscription())
+            if (!subscription) {
+                const response = await fetch(api, {method: "POST", headers, body: "{}"})
+                const {publicKey} = response.ok ? await response.json() : {}
+                if (!publicKey) {
+                    return
+                }
+                subscription = await self.registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: publicKey})
+            }
+            await fetch(api, {method: "PUT", headers, body: JSON.stringify(subscription.toJSON())})
+            const old = event.oldSubscription?.endpoint
+            if (old && old !== subscription.endpoint) {
+                await fetch(api, {method: "DELETE", headers, body: JSON.stringify({endpoint: old})})
+            }
+        })().catch(() => undefined)
+    )
+})
+
 self.addEventListener("notificationclick", (event) => {
     event.notification.close()
     event.waitUntil(

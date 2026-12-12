@@ -66,6 +66,18 @@ describe("parseSettings", () => {
         expect(() => parseSettings(raw)).toThrow()
     })
 
+    test("accepts only an empty, mailto: or https:// Web Push subject", () => {
+        const raw = loadJson("settings.json") as Record<string, Record<string, unknown>>
+        for (const subject of ["", "mailto:info@example.com", "https://saidatela.com"]) {
+            raw.webPush = {...raw.webPush, subject}
+            expect(parseSettings(raw).webPush.subject).toBe(subject)
+        }
+        for (const subject of ["info@example.com", "http://saidatela.com", "mailto:"]) {
+            raw.webPush = {...raw.webPush, subject}
+            expect(() => parseSettings(raw)).toThrow()
+        }
+    })
+
     test("environment variables override file settings", () => {
         process.env.SDT_screenTime_extraTimePresets = "20,40"
         resetSettings()

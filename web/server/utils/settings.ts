@@ -173,7 +173,8 @@ export const settingsSchema = z.object({
         from: str,
         noreplyFrom: str
     }),
-    webPush: z.object({publicKey: str, privateKey: str, subject: str}),
+    // web-push only accepts a mailto: or https: subject. Empty falls back to `mailto:<app.support.email>`.
+    webPush: z.object({publicKey: str, privateKey: str, subject: str.pipe(z.union([z.literal(""), z.string().regex(/^(?:mailto:\S+|https:\/\/\S+)$/, "Expected a mailto: or https:// URI")]))}),
     devices: z.object({
         pairing: z.object({codeLength: int.min(6).max(16), codeMinutes: int.min(1)}),
         // Guardian codes (TOTP) that devices verify offline: see docs/device-api.md.

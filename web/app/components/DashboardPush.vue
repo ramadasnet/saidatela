@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {decodePushKey, syncPushSubscription, usesPushKey} from "../utils/dashboard-push"
+import {decodePushKey, isPushConflict, syncPushSubscription, usesPushKey} from "../utils/dashboard-push"
 
 const {t} = useI18n()
 const {$registerDashboardWorker} = useNuxtApp()
@@ -38,6 +38,10 @@ async function load() {
     }
 }
 
+function subscribe() {
+    return registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: decodePushKey(publicKey)})
+}
+
 async function toggle() {
     if (busy.value || mode.value !== "ready") {
         return
@@ -61,8 +65,17 @@ async function toggle() {
                 await subscription.unsubscribe()
                 subscription = null
             }
-            subscription ??= await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: decodePushKey(publicKey)})
-            await saveSubscription(subscription.toJSON())
+            subscription ??= await subscribe()
+            try {
+                await saveSubscription(subscription.toJSON())
+            } catch (error: unknown) {
+                if (!isPushConflict(error)) {
+                    throw error
+                }
+                // Another account still owns this browser's endpoint: replace it with a fresh one.
+                await subscription.unsubscribe()
+                await saveSubscription((await subscribe()).toJSON())
+            }
             enabled.value = true
         }
     } catch {

@@ -20,7 +20,12 @@ test("settings save persists to Infisical but leaves the running settings unchan
         SDT_INFISICAL_PROJECT_ID: process.env.SDT_INFISICAL_PROJECT_ID,
         SDT_INFISICAL_SITE_URL: process.env.SDT_INFISICAL_SITE_URL,
         SDT_database_sqlite_path: process.env.SDT_database_sqlite_path,
-        SDT_security_sessionSecret: process.env.SDT_security_sessionSecret
+        SDT_security_sessionSecret: process.env.SDT_security_sessionSecret,
+        // Ambient overrides of the Infisical-backed values below would change their source and value.
+        SDT_mail_host: process.env.SDT_mail_host,
+        SDT_mail_noreplyFrom: process.env.SDT_mail_noreplyFrom,
+        SDT_ai_provider_baseUrl: process.env.SDT_ai_provider_baseUrl,
+        SDT_mapbox_serverToken: process.env.SDT_mapbox_serverToken
     }
     let storedHost = "smtp.startup.example"
     let storedSender = ""
@@ -53,6 +58,9 @@ test("settings save persists to Infisical but leaves the running settings unchan
     })
 
     try {
+        for (const name of ["SDT_mail_host", "SDT_mail_noreplyFrom", "SDT_ai_provider_baseUrl", "SDT_mapbox_serverToken"]) {
+            delete process.env[name]
+        }
         process.env.SDT_database_sqlite_path = path.join(dir, "test.sqlite")
         process.env.SDT_security_sessionSecret = "test-session-secret"
         resetSettings()

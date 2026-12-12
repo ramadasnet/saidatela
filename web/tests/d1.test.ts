@@ -5,7 +5,7 @@ import {tmpdir} from "node:os"
 import path from "node:path"
 import webPush from "web-push"
 import {createId} from "../server/data/ids"
-import {hasPushSubscription, savePushSubscription, removeSessionPushSubscription} from "../server/data/push-subscriptions"
+import {hasPushSubscription, maxPushSubscriptionsPerUser, savePushSubscription, removeSessionPushSubscription} from "../server/data/push-subscriptions"
 import {
     claimPromoExpiry,
     clearSchedulesIfUnentitled,
@@ -47,7 +47,7 @@ import {
     updateUserPreferences,
     upsertAppUsage
 } from "../server/data/records"
-import {closeDatabase, ensureSchema, execute, isDuplicateColumnError, isUniqueViolation, one, pingDatabase, purgeExpired} from "../server/data/sql"
+import {closeDatabase, ensureSchema, execute, isDuplicateColumnError, isUniqueViolation, one, pingDatabase, purgeExpired, query} from "../server/data/sql"
 import {serializeAccount, setPreferences, setSupportAccess} from "../server/domain/account/preferences"
 import {serializeUser} from "../server/domain/auth/session"
 import {createChildEntry, updateChildEntry} from "../server/domain/children/manage"
@@ -57,7 +57,7 @@ import {listFamilyDevices, setDeviceForceBlock} from "../server/domain/devices/m
 import {serializeDevice} from "../server/domain/devices/serialize"
 import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
-import {addNotification} from "../server/domain/notifications/notify"
+import {addNotification, settleGuardianPushes} from "../server/domain/notifications/notify"
 import {pushEndpointSchema} from "../server/domain/notifications/push"
 import {createTimeRequest} from "../server/domain/time-requests/requests"
 import {removeMember} from "../server/domain/family/account"
@@ -144,6 +144,7 @@ describe("D1 constraints", () => {
             const id = createId()
             await addNotification(familyId, input, id)
             await addNotification(familyId, input, id)
+            await settleGuardianPushes()
             expect(send.mock.calls.map(([subscription]) => subscription.endpoint).sort()).toEqual(endpoints.slice(0, 3).sort())
             const payload = JSON.parse(String(send.mock.calls[0]?.[1]))
             expect(payload).toMatchObject({title: "Saidatela", url: "/dashboard/children/child-test?tab=time", id})
@@ -243,16 +244,46 @@ describe("D1 constraints", () => {
         await insertUser({_id: userId, familyId, email: `${userId}@example.com`, providers: [], createdAt: now, updatedAt: now})
         await insertSession({_id: createId(), userId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
         await insertSession({_id: createId(), userId, tokenHash: expiredTokenHash, createdAt: now, expiresAt: now})
-        expect(await savePushSubscription(userId, expiredTokenHash, endpoint, keys)).toBe(false)
-        expect(await savePushSubscription(userId, tokenHash, endpoint, keys)).toBe(true)
-        expect(await savePushSubscription(userId, tokenHash, endpoint, keys)).toBe(true)
+        expect(await savePushSubscription(userId, expiredTokenHash, endpoint, keys)).toBe("unauthorized")
+        expect(await savePushSubscription(userId, tokenHash, endpoint, keys)).toBe("saved")
+        expect(await savePushSubscription(userId, tokenHash, endpoint, keys)).toBe("saved")
 
         const account = await getSessionAccount(tokenHash, now)
         expect(account?.user?._id).toBe(userId)
         await deleteSessionsForUser(userId)
         expect(await hasPushSubscription(userId, endpoint)).toBe(false)
-        expect(await savePushSubscription(account!.user!._id, tokenHash, endpoint, keys)).toBe(false)
+        expect(await savePushSubscription(account!.user!._id, tokenHash, endpoint, keys)).toBe("unauthorized")
         expect(await hasPushSubscription(userId, endpoint)).toBe(false)
+    })
+
+    test("guardian push never takes over another user's endpoint and keeps a bounded number per user", async () => {
+        const now = new Date()
+        const [userId, otherUserId] = [createId(), createId()]
+        const [tokenHash, otherTokenHash] = [createId(), createId()]
+        for (const [id, hash] of [
+            [userId, tokenHash],
+            [otherUserId, otherTokenHash]
+        ] as const) {
+            await insertUser({_id: id, familyId: createId(), email: `${id}@example.com`, providers: [], createdAt: now, updatedAt: now})
+            await insertSession({_id: createId(), userId: id, tokenHash: hash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        }
+        const keys = {p256dh: "test-key", auth: "test-auth"}
+        const shared = `https://fcm.googleapis.com/fcm/send/shared-${userId}`
+        expect(await savePushSubscription(userId, tokenHash, shared, keys)).toBe("saved")
+        expect(await savePushSubscription(otherUserId, otherTokenHash, shared, {p256dh: "other-key", auth: "other-auth"})).toBe("conflict")
+        expect(await hasPushSubscription(userId, shared)).toBe(true)
+        expect(await hasPushSubscription(otherUserId, shared)).toBe(false)
+        expect(await one(`SELECT p256dh, auth FROM push_subscriptions WHERE endpoint = ?`, [shared])).toEqual(keys)
+
+        const endpoints = Array.from({length: maxPushSubscriptionsPerUser + 1}, (_, i) => `https://fcm.googleapis.com/fcm/send/${userId}-${i}`)
+        for (const endpoint of endpoints) {
+            expect(await savePushSubscription(userId, tokenHash, endpoint, keys)).toBe("saved")
+        }
+        const stored = await query<{endpoint: string}>(`SELECT endpoint FROM push_subscriptions WHERE user_id = ?`, [userId])
+        expect(stored.rows.map(({endpoint}) => endpoint).sort()).toEqual(endpoints.slice(-maxPushSubscriptionsPerUser).sort())
+        // Re-saving the oldest kept endpoint never prunes that endpoint itself.
+        expect(await savePushSubscription(userId, tokenHash, endpoints[1]!, keys)).toBe("saved")
+        expect(await hasPushSubscription(userId, endpoints[1]!)).toBe(true)
     })
 
     test("support access is shown and revoked at family level, and does not follow a parent", async () => {

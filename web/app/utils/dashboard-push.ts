@@ -8,10 +8,22 @@ export function usesPushKey(subscription: PushSubscription, publicKey: string) {
     return key.length === current.length && key.every((byte, index) => byte === current[index])
 }
 
+// The server answers 409 when this browser's endpoint is stored for another account (a shared browser).
+export function isPushConflict(error: unknown) {
+    return Boolean(error && typeof error === "object" && "statusCode" in error && error.statusCode === 409)
+}
+
+// Whether pushes reach this browser for the signed-in guardian. A subscription made with an older VAPID key
+// cannot receive pushes even when the server still stores it, so it shows as off and is replaced on enable.
 export async function syncPushSubscription(subscription: PushSubscription | null, status: {publicKey: string | null; subscribed: boolean}, permission: NotificationPermission, save: (body: PushSubscriptionJSON) => Promise<unknown>): Promise<boolean> {
-    if (!subscription || !status.publicKey) return false
+    if (!subscription || !status.publicKey || !usesPushKey(subscription, status.publicKey)) return false
     if (status.subscribed) return true
-    if (permission !== "granted" || !usesPushKey(subscription, status.publicKey)) return false
-    await save(subscription.toJSON())
+    if (permission !== "granted") return false
+    try {
+        await save(subscription.toJSON())
+    } catch (error: unknown) {
+        if (isPushConflict(error)) return false
+        throw error
+    }
     return true
 }

@@ -174,18 +174,18 @@ test("revoking a parent's sessions also stops their guardian push", async () => 
     const ownerTokenHash = createId()
     await insertSession({_id: createId(), userId: memberId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
     await insertSession({_id: createId(), userId: ownerId, tokenHash: ownerTokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
-    expect(await savePushSubscription(memberId, tokenHash, pushEndpoint(memberId), pushKeys)).toBe(true)
-    expect(await savePushSubscription(ownerId, ownerTokenHash, pushEndpoint(ownerId), pushKeys)).toBe(true)
+    expect(await savePushSubscription(memberId, tokenHash, pushEndpoint(memberId), pushKeys)).toBe("saved")
+    expect(await savePushSubscription(ownerId, ownerTokenHash, pushEndpoint(ownerId), pushKeys)).toBe("saved")
     expect((await fetch(`${baseUrl}/revoke/${memberId}`, {method: "POST"})).status).toBe(200)
     expect(await one(`SELECT 1 FROM sessions WHERE user_id = ?`, [memberId])).toBeNull()
-    expect(await savePushSubscription(memberId, tokenHash, pushEndpoint(memberId), pushKeys)).toBe(false)
+    expect(await savePushSubscription(memberId, tokenHash, pushEndpoint(memberId), pushKeys)).toBe("unauthorized")
     expect(await hasPushSubscription(memberId, pushEndpoint(memberId))).toBe(false)
     expect(await hasPushSubscription(ownerId, pushEndpoint(ownerId))).toBe(true)
 })
 
-test("an admin_delete_user trigger from before push subscriptions is replaced", async () => {
+test("an admin_delete_user trigger with any other definition is replaced", async () => {
     await execute(`DROP TRIGGER admin_delete_user`)
-    await execute(`CREATE TRIGGER admin_delete_user INSTEAD OF DELETE ON admin_deletable_users BEGIN DELETE FROM users WHERE id = OLD.id; END`)
+    await execute(`CREATE TRIGGER admin_delete_user INSTEAD OF DELETE ON admin_deletable_users BEGIN DELETE FROM push_subscriptions WHERE user_id = OLD.id; DELETE FROM users WHERE id = OLD.id; END`)
     await ensureAdminSchema()
     const trigger = await one<{sql: string}>(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'admin_delete_user'`)
     expect(trigger?.sql).toContain("DELETE FROM push_subscriptions WHERE user_id = OLD.id")
@@ -211,7 +211,7 @@ describe("deleteUserAccount", () => {
         await updateFamily(otherFamilyId, {stripeSubscriptionStatus: "canceled", updatedAt: now})
         const tokenHash = createId()
         await insertSession({_id: createId(), userId: otherOwnerId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
-        expect(await savePushSubscription(otherOwnerId, tokenHash, pushEndpoint(otherOwnerId), pushKeys)).toBe(true)
+        expect(await savePushSubscription(otherOwnerId, tokenHash, pushEndpoint(otherOwnerId), pushKeys)).toBe("saved")
         await execute(`CREATE TRIGGER test_abort_user_delete BEFORE DELETE ON users WHEN OLD.email = 'other@example.com' BEGIN SELECT RAISE(ABORT, 'test delete failed'); END`)
         const remove = () => fetch(`${baseUrl}/delete/${otherOwnerId}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({confirmEmail: "other@example.com"})})
         try {

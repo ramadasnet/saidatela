@@ -10,7 +10,12 @@ export default defineEventHandler(async (event) => {
     }
     const {endpoint, keys} = await readValidatedBody(event, pushSubscriptionSchema.parse)
     const tokenHash = getSessionTokenHash(event)
-    if (!tokenHash || !(await savePushSubscription(user._id, tokenHash, endpoint, keys))) {
+    const result = tokenHash ? await savePushSubscription(user._id, tokenHash, endpoint, keys) : "unauthorized"
+    if (result === "conflict") {
+        // The browser must replace its subscription; another account's endpoint is never taken over.
+        throw createError({statusCode: 409, statusMessage: "Push subscription belongs to another account"})
+    }
+    if (result === "unauthorized") {
         throw localizedError(401, "server.errors.authRequired")
     }
     return {ok: true}
