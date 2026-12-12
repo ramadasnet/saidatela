@@ -111,6 +111,22 @@ Only the browser token is sent to the client. If the server token is empty or un
 
 If pins appear over a blank map, check the browser Network panel for the style's Mapbox TileJSON and vector tile requests, not just the style request. A style can return 200 while the tile requests return 401 or 403. In that case, check that the deployed browser token has the default public scopes (including `styles:tiles`) and that its URL restrictions allow the dashboard origin; do not substitute a server or secret token.
 
+### Guardian dashboard app and Web Push
+
+The dashboard is installable over HTTPS (or on localhost). In dashboard **Account**, use **Install app** when offered by the browser. On iPhone and iPad, use Safari's **Share → Add to Home Screen**, then open the installed app. The dashboard requires an internet connection; its service worker does not cache pages or family data.
+
+To enable optional push notifications, generate a VAPID key pair with `bunx web-push generate-vapid-keys` and configure:
+
+| Setting                                                 | Environment variable     | Infisical secret     |
+| ------------------------------------------------------- | ------------------------ | -------------------- |
+| `webPush.publicKey`                                     | `SDT_webPush_publicKey`  | `webPush_publicKey`  |
+| `webPush.privateKey`                                    | `SDT_webPush_privateKey` | `webPush_privateKey` |
+| `webPush.subject` (optional `mailto:` or HTTPS contact) | `SDT_webPush_subject`    | `webPush_subject`    |
+
+Restart the web app after changing settings. If either key is unset, the app remains installable but push is unavailable. The default contact is `mailto:<app.support.email>`. Keep the VAPID pair stable and private keys out of source control. After rotating the pair, guardians need to turn their browser's notifications off and on again.
+
+Guardians opt in separately on each browser or installed app via **Account → Push notifications**. Push mirrors existing dashboard notifications without showing names or activity details on the lock screen; time request emails are unchanged. Signing out removes the subscription for that browser only, and providers' expired endpoints are pruned automatically. The additive `push_subscriptions` table is created by the usual D1 schema bootstrap. To roll back, unset the VAPID settings or deploy the previous version; the unused table can be left in place.
+
 ## Development
 
 ```bash

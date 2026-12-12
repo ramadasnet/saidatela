@@ -17,6 +17,7 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 
 ## Features
 
+- Install the guardian dashboard from Account on supported browsers and opt into push notifications for time requests and other dashboard alerts.
 - Daily screen time budget per child, synced across every device, with 10/20/30/45/60 minute extensions.
 - Children can ask for more time from the block screen when time is up; parents get an email with one-click approve / deny links (a request is decided exactly once).
 - Time bonuses: a number of self-service bonuses per week or month (for example 5 × 30 minutes per month, at most 2 per day) the child uses on the block screen; once they are used up the child cannot ask for more time (guardians can also turn requests off entirely while bonuses are on), and guardians are warned before giving extra time.
