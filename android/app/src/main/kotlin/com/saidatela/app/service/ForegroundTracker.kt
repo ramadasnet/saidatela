@@ -29,9 +29,17 @@ class ForegroundTracker {
 
     @Volatile
     private var currentTransient: Boolean = false
+    @Volatile
     private var lastFocusedPackage: String? = null
+    @Volatile
     var focusGeneration: Long = 0
         private set
+
+    /** The focused app for usage tracking, including while an overlay leaves it visible. */
+    fun usagePackage(): String? {
+        val currentPackage = current.value
+        return if (isTransient(currentPackage)) lastFocusedPackage?.takeIf { it in visible.value } else currentPackage
+    }
 
     /**
      * Updates the foreground package. `transient` marks a temporary system window drawn over the app underneath

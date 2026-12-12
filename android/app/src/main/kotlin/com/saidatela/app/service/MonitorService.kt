@@ -233,15 +233,17 @@ class MonitorService : LifecycleService() {
         usage.tick()
 
         // Foreground package: accessibility service when connected, UsageStats otherwise.
-        val foregroundPackage = if (graph.foreground.accessibilityConnected) {
+        val accessibilityConnected = graph.foreground.accessibilityConnected
+        val foregroundPackage = if (accessibilityConnected) {
             graph.foreground.current.value
         } else {
             usageStatsForeground.current()?.also { graph.foreground.update(it) }
         }
 
         val locked = isKeyguardLocked()
-        sampleApp(foregroundPackage?.takeIf {
-            !locked && !graph.foreground.isTransient(it) && it != packageName && it !in launcherPackages &&
+        val usagePackage = if (accessibilityConnected) graph.foreground.usagePackage() else foregroundPackage
+        sampleApp(usagePackage?.takeIf {
+            !locked && it != packageName && it !in launcherPackages &&
                 it.length <= 200 && it !in PolicyInput.DEFAULT_EXEMPT_PACKAGES
         })
         if (locked) graph.settingsGuard.finishPermissionRequest()
