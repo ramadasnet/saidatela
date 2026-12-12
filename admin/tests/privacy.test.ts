@@ -171,11 +171,14 @@ const pushEndpoint = (userId: string) => `https://fcm.googleapis.com/fcm/send/${
 
 test("revoking a parent's sessions also stops their guardian push", async () => {
     const tokenHash = createId()
+    const ownerTokenHash = createId()
     await insertSession({_id: createId(), userId: memberId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
-    await savePushSubscription(memberId, pushEndpoint(memberId), pushKeys)
-    await savePushSubscription(ownerId, pushEndpoint(ownerId), pushKeys)
+    await insertSession({_id: createId(), userId: ownerId, tokenHash: ownerTokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+    expect(await savePushSubscription(memberId, tokenHash, pushEndpoint(memberId), pushKeys)).toBe(true)
+    expect(await savePushSubscription(ownerId, ownerTokenHash, pushEndpoint(ownerId), pushKeys)).toBe(true)
     expect((await fetch(`${baseUrl}/revoke/${memberId}`, {method: "POST"})).status).toBe(200)
     expect(await one(`SELECT 1 FROM sessions WHERE user_id = ?`, [memberId])).toBeNull()
+    expect(await savePushSubscription(memberId, tokenHash, pushEndpoint(memberId), pushKeys)).toBe(false)
     expect(await hasPushSubscription(memberId, pushEndpoint(memberId))).toBe(false)
     expect(await hasPushSubscription(ownerId, pushEndpoint(ownerId))).toBe(true)
 })
@@ -206,7 +209,9 @@ describe("deleteUserAccount", () => {
 
     test("rolls back a failed owner deletion and can retry without orphaning a parent", async () => {
         await updateFamily(otherFamilyId, {stripeSubscriptionStatus: "canceled", updatedAt: now})
-        await savePushSubscription(otherOwnerId, pushEndpoint(otherOwnerId), pushKeys)
+        const tokenHash = createId()
+        await insertSession({_id: createId(), userId: otherOwnerId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        expect(await savePushSubscription(otherOwnerId, tokenHash, pushEndpoint(otherOwnerId), pushKeys)).toBe(true)
         await execute(`CREATE TRIGGER test_abort_user_delete BEFORE DELETE ON users WHEN OLD.email = 'other@example.com' BEGIN SELECT RAISE(ABORT, 'test delete failed'); END`)
         const remove = () => fetch(`${baseUrl}/delete/${otherOwnerId}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({confirmEmail: "other@example.com"})})
         try {

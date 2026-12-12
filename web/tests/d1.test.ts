@@ -13,6 +13,7 @@ import {
     countBonusUses,
     completePromoExpiry,
     deleteSessionByTokenHash,
+    deleteSessionsForUser,
     deleteUsageByChild,
     findUserByProvider,
     getChild,
@@ -114,11 +115,13 @@ describe("D1 constraints", () => {
         const keys = {p256dh: "test-key", auth: "test-auth"}
         await insertUser({_id: userId, email: `${userId}@example.com`, familyId, preferences: {locale: "de"}, providers: [], createdAt: now, updatedAt: now})
         await insertUser({_id: otherUserId, email: `${otherUserId}@example.com`, familyId: createId(), providers: [], createdAt: now, updatedAt: now})
-        for (const [i, endpoint] of endpoints.entries()) {
-            await savePushSubscription(i === 3 ? otherUserId : userId, endpoint, keys)
-        }
         const tokenHash = createId()
+        const otherTokenHash = createId()
         await insertSession({_id: createId(), userId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        await insertSession({_id: createId(), userId: otherUserId, tokenHash: otherTokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        for (const [i, endpoint] of endpoints.entries()) {
+            await savePushSubscription(i === 3 ? otherUserId : userId, i === 3 ? otherTokenHash : tokenHash, endpoint, keys)
+        }
         await removeSessionPushSubscription(tokenHash, endpoints[3]!)
         await removeSessionPushSubscription(tokenHash, endpoints[4]!)
         expect(await hasPushSubscription(otherUserId, endpoints[3]!)).toBe(true)
@@ -215,15 +218,41 @@ describe("D1 constraints", () => {
         const keys = {p256dh: "test-key", auth: "test-auth"}
         const ownerEndpoint = `https://fcm.googleapis.com/fcm/send/${ownerId}`
         const memberEndpoint = `https://fcm.googleapis.com/fcm/send/${memberId}`
-        await savePushSubscription(ownerId, ownerEndpoint, keys)
-        await savePushSubscription(memberId, memberEndpoint, keys)
         const tokenHash = createId()
+        const ownerTokenHash = createId()
         await insertSession({_id: createId(), userId: memberId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        await insertSession({_id: createId(), userId: ownerId, tokenHash: ownerTokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        await savePushSubscription(ownerId, ownerTokenHash, ownerEndpoint, keys)
+        await savePushSubscription(memberId, tokenHash, memberEndpoint, keys)
 
         await removeMember((await getFamily(familyId))!, memberId)
         expect(await getSessionAccount(tokenHash, now)).toBeNull()
         expect(await hasPushSubscription(memberId, memberEndpoint)).toBe(false)
         expect(await hasPushSubscription(ownerId, ownerEndpoint)).toBe(true)
+    })
+
+    test("guardian push writes require the same unexpired session even after initial authentication", async () => {
+        const now = new Date()
+        const userId = createId()
+        const familyId = createId()
+        const tokenHash = createId()
+        const expiredTokenHash = createId()
+        const endpoint = `https://fcm.googleapis.com/fcm/send/${userId}`
+        const keys = {p256dh: "test-key", auth: "test-auth"}
+        await insertFamily({_id: familyId, ownerUserId: userId, name: "Push family", timezone: "UTC", plan: "free", createdAt: now, updatedAt: now})
+        await insertUser({_id: userId, familyId, email: `${userId}@example.com`, providers: [], createdAt: now, updatedAt: now})
+        await insertSession({_id: createId(), userId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        await insertSession({_id: createId(), userId, tokenHash: expiredTokenHash, createdAt: now, expiresAt: now})
+        expect(await savePushSubscription(userId, expiredTokenHash, endpoint, keys)).toBe(false)
+        expect(await savePushSubscription(userId, tokenHash, endpoint, keys)).toBe(true)
+        expect(await savePushSubscription(userId, tokenHash, endpoint, keys)).toBe(true)
+
+        const account = await getSessionAccount(tokenHash, now)
+        expect(account?.user?._id).toBe(userId)
+        await deleteSessionsForUser(userId)
+        expect(await hasPushSubscription(userId, endpoint)).toBe(false)
+        expect(await savePushSubscription(account!.user!._id, tokenHash, endpoint, keys)).toBe(false)
+        expect(await hasPushSubscription(userId, endpoint)).toBe(false)
     })
 
     test("support access is shown and revoked at family level, and does not follow a parent", async () => {

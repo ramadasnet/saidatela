@@ -382,8 +382,8 @@ export async function deleteSession(id: string): Promise<void> {
 
 /** Sign the user out everywhere, including the browsers that receive their guardian push alerts. */
 export async function deleteSessionsForUser(userId: string): Promise<void> {
-    await execute(`DELETE FROM push_subscriptions WHERE user_id = ?`, [userId])
     await execute(`DELETE FROM sessions WHERE user_id = ?`, [userId])
+    await execute(`DELETE FROM push_subscriptions WHERE user_id = ?`, [userId])
 }
 
 // Preserve the distinction between an invalid token, a deleted user, and a missing family.

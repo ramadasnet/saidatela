@@ -65,17 +65,22 @@ async function syncLocale(event: H3Event, userId: string): Promise<void> {
     }
 }
 
+export function getSessionTokenHash(event: H3Event): string | null {
+    const {auth, security} = getSettings()
+    const token = getCookie(event, auth.session.cookie)
+    return token && security.sessionSecret ? hashSecret(token) : null
+}
+
 // Load the session behind the dashboard cookie. Unknown and expired tokens are cleared from the cookie.
 export async function getAuthContext(event: H3Event): Promise<AuthContext | null> {
-    const cookieName = getSettings().auth.session.cookie
-    const token = getCookie(event, cookieName)
-    if (!token || !getSettings().security.sessionSecret) {
+    const tokenHash = getSessionTokenHash(event)
+    if (!tokenHash) {
         return null
     }
-    const session = await getSessionAccount(hashSecret(token), new Date())
+    const session = await getSessionAccount(tokenHash, new Date())
     if (!session) {
         logger.warn("Session.getCurrentUser", "Expired or unknown session cookie")
-        deleteCookie(event, cookieName, {path: "/"})
+        deleteCookie(event, getSettings().auth.session.cookie, {path: "/"})
         return null
     }
     const {user, family} = session

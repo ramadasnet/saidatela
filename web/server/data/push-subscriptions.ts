@@ -5,12 +5,15 @@ export interface PushSubscriptionKeys {
     auth: string
 }
 
-export async function savePushSubscription(userId: string, endpoint: string, keys: PushSubscriptionKeys): Promise<void> {
-    await execute(
-        `INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth) VALUES (?, ?, ?, ?)
+export async function savePushSubscription(userId: string, tokenHash: string, endpoint: string, keys: PushSubscriptionKeys): Promise<boolean> {
+    const changes = await execute(
+        `INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth)
+         SELECT ?, user_id, ?, ? FROM sessions
+         WHERE token_hash = ? AND user_id = ? AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
-        [endpoint, userId, keys.p256dh, keys.auth]
+        [endpoint, keys.p256dh, keys.auth, tokenHash, userId]
     )
+    return changes > 0
 }
 
 export async function hasPushSubscription(userId: string, endpoint: string): Promise<boolean> {
