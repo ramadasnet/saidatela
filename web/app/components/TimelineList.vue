@@ -1,11 +1,110 @@
 <script setup lang="ts">
-// Render timeline events with an icon and a readable description.
-import {Ban, Download, Eye, EyeOff, Gift, KeyRound, LockOpen, MapPin, Package, Plus, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
+// Timeline of a child: today's and yesterday's events first, older ones on demand, and a search over the whole history.
+import {Ban, Download, Eye, EyeOff, Gift, KeyRound, LockOpen, MapPin, Package, Plus, Search, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
 import type {MessageKey} from "~~/shared/i18n"
 import type {TimelineEvent} from "~~/shared/types/api"
 
-const props = defineProps<{events: TimelineEvent[]; showChild?: boolean; childNames?: Record<string, string>; privacyMode?: boolean}>()
+const props = defineProps<{childId: string; deviceId?: string; privacyMode?: boolean}>()
 const {t, locale, dateTime} = useI18n()
+
+// Older events are loaded in pages of this size; the first page covers today and yesterday, up to the API maximum.
+const pageSize = 50
+const recentLimit = 200
+const events = ref<TimelineEvent[]>([])
+const search = ref("")
+const loading = ref(false)
+const failed = ref(false)
+const hasMore = ref(true)
+// Ignores answers of requests that were superseded by a newer filter or search.
+let requestId = 0
+
+// Local midnight of yesterday, where the default view starts.
+function recentStart(): Date {
+    const date = new Date()
+    date.setHours(0, 0, 0, 0)
+    date.setDate(date.getDate() - 1)
+    return date
+}
+
+function fetchEvents(params: {before?: string; beforeId?: string; after?: string; limit: number}): Promise<TimelineEvent[]> {
+    const term = search.value.trim()
+    const query = {...params, ...(props.deviceId ? {deviceId: props.deviceId} : {}), ...(term ? {q: term} : {})}
+    return $fetch<TimelineEvent[]>(`/api/children/${props.childId}/events`, {query})
+}
+
+// Drop the rows of the previous filter. A load always follows, so `loading` hides the empty state meanwhile.
+function resetFilter() {
+    requestId++
+    events.value = []
+    loading.value = true
+    failed.value = false
+    hasMore.value = true
+}
+
+// Load the first page (`more` false) or the page after the oldest loaded event.
+async function load(more = false) {
+    const id = ++requestId
+    const searching = Boolean(search.value.trim())
+    const oldest = events.value.at(-1)
+    const params = more ? {before: oldest?.at ?? recentStart().toISOString(), beforeId: oldest?.id, limit: pageSize} : searching ? {limit: pageSize} : {after: new Date(recentStart().getTime() - 1).toISOString(), limit: recentLimit}
+    loading.value = true
+    failed.value = false
+    try {
+        const page = await fetchEvents(params)
+        if (id !== requestId) {
+            return
+        }
+        events.value = more ? [...events.value, ...page] : page
+        // The recent window does not tell whether older events exist, so "Load more" stays until a page comes back short.
+        hasMore.value = !more && !searching ? true : page.length === params.limit
+    } catch {
+        if (id === requestId) {
+            failed.value = true
+        }
+    } finally {
+        if (id === requestId) {
+            loading.value = false
+        }
+    }
+}
+
+// Reconcile the displayed interval so late-uploaded events keep their occurrence time and position.
+async function refresh() {
+    const oldest = events.value.at(-1)?.at
+    if (loading.value || (!events.value.length && search.value.trim())) {
+        return
+    }
+    const id = requestId
+    try {
+        const after = new Date((oldest ? new Date(oldest).getTime() : recentStart().getTime()) - 1).toISOString()
+        const page = await fetchEvents({after, limit: recentLimit})
+        if (id === requestId) {
+            failed.value = false
+            const merged = new Map([...page, ...events.value].map((event) => [event.id, event]))
+            events.value = [...merged.values()].sort((a, b) => (a.at === b.at ? (a.id < b.id ? 1 : -1) : a.at < b.at ? 1 : -1))
+        }
+    } catch {
+        // A failed background refresh keeps the current list.
+    }
+}
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch(search, () => {
+    clearTimeout(searchTimer)
+    resetFilter()
+    searchTimer = setTimeout(() => load(), 300)
+})
+watch(
+    () => [props.childId, props.deviceId],
+    () => {
+        clearTimeout(searchTimer)
+        resetFilter()
+        void load()
+    }
+)
+onMounted(() => load())
+onBeforeUnmount(() => clearTimeout(searchTimer))
+defineExpose({refresh})
 
 // Day label such as "Today", "Yesterday" or "Monday, 12 October".
 function dayLabel(value: string): string {
@@ -24,7 +123,7 @@ function dayLabel(value: string): string {
 // Events are already sorted newest first, so consecutive grouping keeps the order.
 const groups = computed(() => {
     const result: {label: string; events: TimelineEvent[]}[] = []
-    for (const event of props.events) {
+    for (const event of events.value) {
         const label = dayLabel(event.at)
         if (result.at(-1)?.label !== label) {
             result.push({label, events: []})
@@ -136,8 +235,13 @@ const resumedKeys: Record<string, MessageKey> = {
 
 <template>
     <p v-if="privacyMode" class="alert alert-info timeline-privacy-notice"><EyeOff :size="16" /> {{ t("dashboard.privacy.timelineNotice") }}</p>
-    <div v-if="!events.length" class="empty">{{ t("dashboard.timeline.empty") }}</div>
-    <div v-else>
+    <label class="timeline-search">
+        <Search :size="16" aria-hidden="true" />
+        <input v-model="search" class="input" type="search" :placeholder="t('dashboard.timeline.searchHint')" :aria-label="t('dashboard.timeline.search')" />
+    </label>
+    <p v-if="failed" class="alert alert-error">{{ t("dashboard.timeline.loadFailed") }}</p>
+    <div v-else-if="!events.length && !loading" class="empty">{{ t(search.trim() ? "dashboard.timeline.noMatches" : hasMore ? "dashboard.timeline.emptyRecent" : "dashboard.timeline.empty") }}</div>
+    <div v-if="events.length">
         <template v-for="group in groups" :key="group.label">
             <p class="timeline-day">{{ group.label }}</p>
             <ul class="timeline">
@@ -147,7 +251,6 @@ const resumedKeys: Record<string, MessageKey> = {
                     </span>
                     <div>
                         <div>
-                            <strong v-if="showChild && childNames?.[event.childId]">{{ childNames[event.childId] }} · </strong>
                             <span>{{ describe(event) }}</span>
                             <small v-if="event.type === 'location_updated' && event.data?.address"> · {{ t(event.data.trigger === "auto" ? "dashboard.timeline.events.automatic" : "dashboard.timeline.events.requested") }}</small>
                         </div>
@@ -158,6 +261,9 @@ const resumedKeys: Record<string, MessageKey> = {
                 </li>
             </ul>
         </template>
+    </div>
+    <div v-if="hasMore && (events.length || !loading) && !failed" class="timeline-more">
+        <button class="button" type="button" :disabled="loading" @click="load(true)">{{ t("dashboard.timeline.loadMore") }}</button>
     </div>
 </template>
 
@@ -170,5 +276,25 @@ const resumedKeys: Record<string, MessageKey> = {
 }
 .timeline-privacy-notice svg {
     flex-shrink: 0;
+}
+.timeline-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-bottom: 16px;
+}
+.timeline-search svg {
+    position: absolute;
+    left: 12px;
+    color: var(--ink-2);
+    pointer-events: none;
+}
+.timeline-search .input {
+    padding-left: 36px;
+}
+.timeline-more {
+    display: flex;
+    justify-content: center;
+    margin-top: 16px;
 }
 </style>

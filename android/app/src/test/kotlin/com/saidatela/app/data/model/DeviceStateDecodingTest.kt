@@ -49,6 +49,10 @@ class DeviceStateDecodingTest {
         assertEquals(2, bonuses.remaining)
         assertEquals(1, bonuses.availableToday)
         assertFalse(bonuses.isWeekly)
+        // A missing timeRequests (older servers) means the child may still ask for more time.
+        assertTrue(state.config.bonuses!!.timeRequests)
+        val disabled = AppJson.decodeFromString(DeviceState.serializer(), """{"config": {"bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2, "timeRequests": false}}}""")
+        assertFalse(disabled.config.bonuses!!.timeRequests)
     }
 
     @Test

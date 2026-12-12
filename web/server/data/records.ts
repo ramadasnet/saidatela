@@ -1116,7 +1116,8 @@ export async function insertEvents(events: Doc<EventDocument>[]): Promise<void> 
     await batch(events.map((event) => ({sql: eventInsert, params: eventParams(event)})))
 }
 
-export async function listEvents(filter: {familyId: string; childId: string; deviceId?: string; before?: Date}, limit: number): Promise<Doc<EventDocument>[]> {
+// Events of a child, newest first. `search` matches the event type, any value of its data or the device name.
+export async function listEvents(filter: {familyId: string; childId: string; deviceId?: string; before?: Date; beforeId?: string; after?: Date; search?: string}, limit: number): Promise<Doc<EventDocument>[]> {
     const clauses = ["family_id = ?", "child_id = ?"]
     const params: SqlValue[] = [filter.familyId, filter.childId]
     if (filter.deviceId) {
@@ -1124,11 +1125,28 @@ export async function listEvents(filter: {familyId: string; childId: string; dev
         params.push(filter.deviceId)
     }
     if (filter.before) {
-        clauses.push("at < ?")
-        params.push(iso(filter.before))
+        if (filter.beforeId) {
+            // The redundant `at <= ?` lets SQLite range-scan the (family_id, child_id, at) index instead of testing every row.
+            clauses.push("at <= ?", "(at < ? OR (at = ? AND id < ?))")
+            params.push(iso(filter.before), iso(filter.before), iso(filter.before), filter.beforeId)
+        } else {
+            clauses.push("at < ?")
+            params.push(iso(filter.before))
+        }
+    }
+    if (filter.after) {
+        clauses.push("at > ?")
+        params.push(iso(filter.after))
+    }
+    if (filter.search) {
+        const pattern = `%${filter.search.replace(/[\\%_]/g, "\\$&")}%`
+        clauses.push(
+            "(type LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM json_each(events.data) WHERE CAST(json_each.value AS TEXT) LIKE ? ESCAPE '\\') OR device_id IN (SELECT id FROM devices WHERE child_id = events.child_id AND name LIKE ? ESCAPE '\\'))"
+        )
+        params.push(pattern, pattern, pattern)
     }
     params.push(limit)
-    const result = await query<EventRow>(`SELECT * FROM events WHERE ${clauses.join(" AND ")} ORDER BY at DESC LIMIT ?`, params)
+    const result = await query<EventRow>(`SELECT * FROM events WHERE ${clauses.join(" AND ")} ORDER BY at DESC, id DESC LIMIT ?`, params)
     return result.rows.map(eventFromRow)
 }
 

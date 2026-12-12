@@ -8,7 +8,7 @@ import type {AppPolicyEntry} from "~~/shared/types/domain"
 const props = defineProps<{child: ChildSummary}>()
 const children = useChildrenStore()
 const {t} = useI18n()
-const {busy, error, success, run} = useApiAction()
+const {error, run} = useApiAction()
 
 const search = ref("")
 const showPrivateDnsDisableAlert = ref(false)
@@ -66,9 +66,8 @@ async function save(): Promise<boolean> {
     entries.push(...props.child.config.apps.filter((entry) => settingsAppIds.has(entry.appId) && entry.policy === "allow_always"))
     const sent = JSON.parse(JSON.stringify(form.value))
     const wasNextDnsEnabled = props.child.config.nextDns?.enabled === true
-    const updated = await run(
-        () => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {apps: entries, system: form.value.system, nextDns: form.value.nextDns.enabled || form.value.nextDns.code ? form.value.nextDns : null}}}),
-        t("dashboard.apps.saved")
+    const updated = await run(() =>
+        $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {apps: entries, system: form.value.system, nextDns: form.value.nextDns.enabled || form.value.nextDns.code ? form.value.nextDns : null}}})
     )
     if (updated) {
         if (updated.config.nextDns?.enabled) {
@@ -84,7 +83,13 @@ async function save(): Promise<boolean> {
 }
 
 const formEl = ref<HTMLFormElement | null>(null)
-registerUnsavedForm(dirty, save, reset, formEl)
+registerUnsavedForm(
+    dirty,
+    save,
+    reset,
+    formEl,
+    computed(() => formError.value || error.value)
+)
 </script>
 
 <template>
@@ -160,11 +165,8 @@ registerUnsavedForm(dirty, save, reset, formEl)
                 </tbody>
             </table>
         </div>
-        <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy || !dirty || Boolean(formError)">{{ t("dashboard.apps.save") }}</button>
-            <span v-if="formError" class="alert alert-error">{{ formError }}</span>
-            <span v-if="success" class="alert alert-success">{{ success }}</span>
-            <span v-if="error" class="alert alert-error">{{ error }}</span>
+        <div v-if="formError" class="form-actions">
+            <span class="alert alert-error">{{ formError }}</span>
         </div>
     </form>
 </template>

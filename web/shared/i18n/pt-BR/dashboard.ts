@@ -71,6 +71,11 @@ const dashboard: Messages["dashboard"] = {
         saveAndLeave: "Salvar alterações",
         discard: "Sair sem salvar"
     },
+    saveBar: {
+        save: "Salvar alterações",
+        saved: "Alterações salvas",
+        failed: "Não foi possível salvar as alterações"
+    },
     timeRequestBanner: {
         approved: "Tempo extra aprovado e enviado aos dispositivos da criança.",
         denied: "O pedido de tempo extra foi recusado.",
@@ -122,6 +127,8 @@ const dashboard: Messages["dashboard"] = {
     },
     timeBudget: {
         timesUp: "Acabou o tempo",
+        blockedUntil: "Bloqueado até {time}",
+        blockedUntilOn: "Bloqueado até {time} em {date}",
         left: "restantes",
         used: "{used} usados",
         usedOf: "{used} usados de {total}",
@@ -173,6 +180,7 @@ const dashboard: Messages["dashboard"] = {
         deleteNote: "Excluir {name} remove todos os dispositivos (os apps se desvinculam sozinhos), o histórico de uso e os eventos.",
         deleteChild: "Excluir filho",
         deleteConfirm: "Excluir {name} e todos os dispositivos, dados de uso e eventos? Isso não pode ser desfeito.",
+        deleteTypeName: "Digite {name} para confirmar.",
         notFound: "Filho não encontrado."
     },
     weekLimits: {
@@ -185,9 +193,7 @@ const dashboard: Messages["dashboard"] = {
         dayHours: "{day}, horas",
         dayMinutes: "{day}, minutos",
         dayStart: "{day}, início",
-        dayEnd: "{day}, fim",
-        save: "Salvar tempo de tela",
-        saved: "Tempo de tela salvo. Os dispositivos serão atualizados em até um minuto."
+        dayEnd: "{day}, fim"
     },
     locationSchedules: {
         title: "Horários por localização",
@@ -225,9 +231,7 @@ const dashboard: Messages["dashboard"] = {
         allowedApps: {zero: "Apps permitidos (nenhum selecionado)", one: "Apps permitidos ({count} selecionado)", other: "Apps permitidos ({count} selecionados)"},
         noApps: "Os dispositivos ainda não informaram nenhum app. No iOS, escolha os apps deste agendamento no próprio dispositivo.",
         newName: "Novo agendamento",
-        fallbackName: "Agendamento",
-        save: "Salvar agendamentos",
-        saved: "Agendamentos salvos."
+        fallbackName: "Agendamento"
     },
     bonuses: {
         title: "Bônus de tempo",
@@ -240,13 +244,12 @@ const dashboard: Messages["dashboard"] = {
         perWeek: "por semana",
         perMonth: "por mês",
         maxPerDay: "no máximo por dia",
+        timeRequests: "A criança também pode pedir mais tempo a você (até usar todos os bônus do período)",
         usageWeek: "{used} de {count} usados nesta semana, {today} hoje.",
         usageMonth: "{used} de {count} usados neste mês, {today} hoje.",
         invalidCount: "Use entre 1 e 100 bônus, e pelo menos 1 por dia.",
         invalidMinutes: "Um bônus dura entre 5 e 240 minutos.",
         maxPerDayTooHigh: "O máximo diário não pode ser maior que os bônus por período.",
-        save: "Salvar bônus de tempo",
-        saved: "Bônus de tempo salvos.",
         usedUpTitle: "Todos os bônus de tempo usados",
         giveAnyway: "Dar tempo extra",
         usedUpWeek: "{name} já usou todos os bônus de tempo desta semana. Dar tempo extra mesmo assim?",
@@ -261,9 +264,7 @@ const dashboard: Messages["dashboard"] = {
         endDate: "Data de término",
         dailyLimit: "Limite diário",
         allowedHours: "Horários permitidos",
-        anyTime: "Qualquer hora",
-        save: "Salvar modo férias",
-        saved: "Modo férias salvo."
+        anyTime: "Qualquer hora"
     },
     apps: {
         systemTitle: "Apps do sistema e DNS",
@@ -289,9 +290,7 @@ const dashboard: Messages["dashboard"] = {
         policyFor: "Regra para {app}",
         default: "Permitido",
         alwaysAllow: "Sempre permitido",
-        alwaysBlock: "Sempre bloqueado",
-        save: "Salvar regras de apps",
-        saved: "Regras de apps salvas."
+        alwaysBlock: "Sempre bloqueado"
     },
     devices: {
         addTitle: "Adicionar um dispositivo",
@@ -391,6 +390,12 @@ const dashboard: Messages["dashboard"] = {
         noChildren: "Adicione um filho para ver a atividade dele aqui.",
         child: "Filho",
         empty: "Nenhum evento ainda. Instalações, redes e mudanças na proteção aparecem aqui.",
+        emptyRecent: "Nenhum evento hoje ou ontem.",
+        search: "Buscar eventos",
+        searchHint: "Buscar apps, redes, lugares, dispositivos...",
+        noMatches: "Nenhum evento corresponde à busca.",
+        loadMore: "Carregar mais",
+        loadFailed: "Não foi possível carregar a linha do tempo. Tente novamente mais tarde.",
         today: "Hoje",
         yesterday: "Ontem",
         events: {
@@ -446,7 +451,6 @@ const dashboard: Messages["dashboard"] = {
         familyName: "Nome da família",
         timezone: "Fuso horário",
         timezoneHelp: "Todos os limites, horários e agendamentos seguem este fuso horário.",
-        saved: "Configurações da família salvas.",
         plan: "Plano",
         children: "Filhos",
         parents: "Responsáveis",

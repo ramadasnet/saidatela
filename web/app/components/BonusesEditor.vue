@@ -7,7 +7,7 @@ import type {BonusPeriod} from "~~/shared/types/domain"
 const props = defineProps<{child: ChildSummary}>()
 const children = useChildrenStore()
 const {t} = useI18n()
-const {busy, error, success, run} = useApiAction()
+const {error, run} = useApiAction()
 
 function toForm() {
     const bonuses = props.child.config.bonuses
@@ -16,7 +16,8 @@ function toForm() {
         count: bonuses?.count ?? 5,
         period: bonuses?.period ?? ("month" as BonusPeriod),
         minutes: bonuses?.minutes ?? 30,
-        maxPerDay: bonuses?.maxPerDay ?? 2
+        maxPerDay: bonuses?.maxPerDay ?? 2,
+        timeRequests: bonuses?.timeRequests !== false
     }
 }
 
@@ -40,10 +41,10 @@ async function save(): Promise<boolean> {
     if (formError.value) {
         return false
     }
-    const {enabled, count, period, minutes, maxPerDay} = form.value
-    const bonuses = enabled ? {count, period, minutes, maxPerDay} : null
+    const {enabled, count, period, minutes, maxPerDay, timeRequests} = form.value
+    const bonuses = enabled ? {count, period, minutes, maxPerDay, timeRequests} : null
     const sent = {...form.value}
-    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {bonuses}}}), t("dashboard.bonuses.saved"))
+    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {bonuses}}}))
     if (updated) {
         children.upsert(updated)
         saved(sent)
@@ -53,7 +54,13 @@ async function save(): Promise<boolean> {
 }
 
 const formEl = ref<HTMLFormElement | null>(null)
-registerUnsavedForm(dirty, save, reset, formEl)
+registerUnsavedForm(
+    dirty,
+    save,
+    reset,
+    formEl,
+    computed(() => formError.value || error.value)
+)
 </script>
 
 <template>
@@ -81,12 +88,12 @@ registerUnsavedForm(dirty, save, reset, formEl)
                 <input v-model.number="form.maxPerDay" class="input compact" type="number" min="1" :max="form.count" style="width: 72px" :aria-label="t('dashboard.bonuses.maxPerDay')" />
                 {{ t("dashboard.bonuses.maxPerDay") }}
             </div>
+            <div class="form-row" style="margin-top: 16px">
+                <label class="checkbox"><input v-model="form.timeRequests" type="checkbox" /> {{ t("dashboard.bonuses.timeRequests") }}</label>
+            </div>
         </template>
-        <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy || !dirty || Boolean(formError)">{{ t("dashboard.bonuses.save") }}</button>
-            <span v-if="formError" class="alert alert-error">{{ formError }}</span>
-            <span v-if="success" class="alert alert-success">{{ success }}</span>
-            <span v-if="error" class="alert alert-error">{{ error }}</span>
+        <div v-if="formError" class="form-actions">
+            <span class="alert alert-error">{{ formError }}</span>
         </div>
     </form>
 </template>

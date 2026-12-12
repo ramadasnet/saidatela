@@ -275,7 +275,8 @@ export function actionToConfigPatch(current: ChildConfig, change: AiActionChange
             return {schedules: exists ? current.schedules : [...current.schedules, added]}
         }
         case "set_bonuses":
-            return {bonuses: change.bonuses}
+            // The AI never decides about time requests: keep the guardians' choice.
+            return {bonuses: change.bonuses && {...change.bonuses, timeRequests: current.bonuses?.timeRequests}}
     }
 }
 

@@ -20,7 +20,10 @@ struct BlockedView: View {
                         if let bonuses = model.state?.bonuses {
                             TimeBonusSection(bonuses: bonuses).glassCard()
                         }
-                        if model.state?.bonuses?.periodUsedUp ?? false {
+                        // With requests turned off by the guardians, the time bonuses are the only way to get more time.
+                        if !(model.state?.bonuses?.timeRequests ?? true) {
+                            EmptyView()
+                        } else if model.state?.bonuses?.periodUsedUp ?? false {
                             Text(bonusesUsedUpMessage).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         } else if !(model.state?.config.extraTimePresets.isEmpty ?? true) {
                             TimeRequestSection().glassCard()

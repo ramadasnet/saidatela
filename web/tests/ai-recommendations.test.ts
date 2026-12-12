@@ -407,6 +407,9 @@ describe("AI recommendations", () => {
 
         const bonuses = actionToConfigPatch(base, {type: "set_bonuses", bonuses: {count: 3, period: "week", minutes: 15, maxPerDay: 1}})
         expect(bonuses.bonuses).toEqual({count: 3, period: "week", minutes: 15, maxPerDay: 1})
+        // The guardians' choice about time requests survives an AI bonus change.
+        const noRequests = {...base, bonuses: {count: 5, period: "month" as const, minutes: 30, maxPerDay: 2, timeRequests: false}}
+        expect(actionToConfigPatch(noRequests, {type: "set_bonuses", bonuses: {count: 3, period: "week", minutes: 15, maxPerDay: 1}}).bonuses?.timeRequests).toBe(false)
     })
 
     test("works with any OpenAI-compatible provider and retries without response_format on 400", async () => {

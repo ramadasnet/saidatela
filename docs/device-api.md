@@ -109,7 +109,7 @@ Returned by `GET /api/device/state` and by every `POST /api/device/heartbeat`. T
         ],
         "system": {"settingsBlocked": false, "storeBlocked": true},
         "nextDns": {"enabled": true, "code": "abc123"},
-        "bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2},
+        "bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2, "timeRequests": true},
         "extraTimePresets": [10, 20, 30, 45, 60],
         "schedules": [
             {"id": "sch_1", "name": "Homework", "days": ["mon", "tue", "wed", "thu", "fri"], "start": "15:00", "end": "17:00", "action": "allow_only", "apps": ["com.google.android.apps.classroom"]},
@@ -120,7 +120,7 @@ Returned by `GET /api/device/state` and by every `POST /api/device/heartbeat`. T
     "allowAllAppsUntil": null,
     "forceBlocked": false,
     "forceBlockedUntil": null,
-    "bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2, "periodStart": "2026-09-01", "periodEnd": "2026-09-30", "usedInPeriod": 3, "usedToday": 1, "remaining": 2, "availableToday": 1},
+    "bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2, "timeRequests": true, "periodStart": "2026-09-01", "periodEnd": "2026-09-30", "usedInPeriod": 3, "usedToday": 1, "remaining": 2, "availableToday": 1},
     "guardianCode": {"secret": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI", "digits": 8, "periodSeconds": 60, "toleranceSteps": 3}
 }
 ```
@@ -323,7 +323,7 @@ minutes by default) and the app calls:
 
 ### `POST /api/device/time-request`
 
-Body `{"minutes": 30}`. `400` when the amount is not a configured preset. `409` when the child has [time bonuses](#time-bonuses) and every bonus of the current period is used. When a pending request for
+Body `{"minutes": 30}`. `400` when the amount is not a configured preset. `409` when the child has [time bonuses](#time-bonuses) and either the guardians turned requests off (`bonuses.timeRequests` is `false`) or every bonus of the current period is used. When a pending request for
 today already exists the server returns it with `200` instead of creating (and emailing) a duplicate. Expired
 requests are returned with `status: "expired"` and no longer prevent creating a new request.
 Otherwise `201` with the request summary:
@@ -370,9 +370,11 @@ Body `{}`. Uses one bonus now: adds `minutes` to today's `allowance.extraSeconds
 
 Bonuses need connectivity (the server counts them across all devices). While `bonuses.remaining` is `0`, the child cannot ask the guardians for more time either: the block screen hides "Ask for more time" and `POST /api/device/time-request` answers `409`. Guardians can still give extra time from the dashboard (it warns them first).
 
+Guardians can also turn requests off altogether while bonuses are on: `bonuses.timeRequests` (and `config.bonuses.timeRequests`) is then `false`, the block screen offers only the time bonuses (no "Ask for more time" and no used-up note about requests) and `POST /api/device/time-request` answers `409`. Clients must treat a missing `timeRequests` as `true`.
+
 ## Blocked screen
 
-Whenever an app is blocked for any reason the app shows a full screen "Blocked" view stating the reason (time is up, outside allowed hours, app blocked by parents, schedule). A visible "Guardian area" button reveals the guardian code form with the 10 minutes / 1 hour / 24 hours resume choice. A correct code follows the [Deactivation](#deactivation) rules. When the reason is exhausted allowance, the blocked view additionally offers the [time bonuses](#time-bonuses) (when configured) and "Ask parents for more time" following [Extra-time requests](#extra-time-requests), unless every bonus of the period is used; other block reasons never show them.
+Whenever an app is blocked for any reason the app shows a full screen "Blocked" view stating the reason (time is up, outside allowed hours, app blocked by parents, schedule). A visible "Guardian area" button reveals the guardian code form with the 10 minutes / 1 hour / 24 hours resume choice. A correct code follows the [Deactivation](#deactivation) rules. When the reason is exhausted allowance, the blocked view additionally offers the [time bonuses](#time-bonuses) (when configured) and "Ask parents for more time" following [Extra-time requests](#extra-time-requests), unless every bonus of the period is used or the guardians turned requests off (`bonuses.timeRequests` is `false`); other block reasons never show them.
 
 ## Unlinking
 

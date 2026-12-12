@@ -47,6 +47,7 @@ export default {
         bonusDailyLimit: "The daily maximum of time bonuses is reached. More bonuses tomorrow",
         timeRequestBonusesUsedUpWeek: "All time bonuses of this week are used, so asking for more time is not possible until next week",
         timeRequestBonusesUsedUpMonth: "All time bonuses of this month are used, so asking for more time is not possible until next month",
+        timeRequestsDisabled: "Asking for more time is turned off while time bonuses are on",
         childNotFound: "Child not found",
         deviceNotFound: "Device not found",
         requestNotFound: "Request not found",

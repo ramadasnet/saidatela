@@ -107,6 +107,8 @@ export interface BonusConfig {
     period: BonusPeriod
     minutes: number
     maxPerDay: number
+    // Whether the child may still ask the guardians for more time (missing on older configs means yes).
+    timeRequests?: boolean
 }
 
 export interface ProtectionState {

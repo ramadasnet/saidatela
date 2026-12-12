@@ -160,12 +160,25 @@ public struct BonusConfig: Codable, Equatable, Sendable {
     public var period: BonusPeriod
     public var minutes: Int
     public var maxPerDay: Int
+    /// False when the guardians turned off "Ask for more time" while bonuses are on.
+    public var timeRequests: Bool
 
-    public init(count: Int, period: BonusPeriod, minutes: Int, maxPerDay: Int) {
+    public init(count: Int, period: BonusPeriod, minutes: Int, maxPerDay: Int, timeRequests: Bool = true) {
         self.count = count
         self.period = period
         self.minutes = minutes
         self.maxPerDay = maxPerDay
+        self.timeRequests = timeRequests
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        count = try container.decode(Int.self, forKey: .count)
+        period = try container.decode(BonusPeriod.self, forKey: .period)
+        minutes = try container.decode(Int.self, forKey: .minutes)
+        maxPerDay = try container.decode(Int.self, forKey: .maxPerDay)
+        // Missing on older servers and cached states: requests stay enabled.
+        timeRequests = try container.decodeIfPresent(Bool.self, forKey: .timeRequests) ?? true
     }
 }
 

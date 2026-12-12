@@ -125,4 +125,128 @@ describe("useUnsavedChanges", () => {
         expect(saveCalls).toBe(1)
         scope.stop()
     })
+
+    test("save and leave waits for the save already started by the bar", async () => {
+        const scope = effectScope()
+        let finishSave!: () => void
+        let saveCalls = 0
+        const savePending = new Promise<void>((resolve) => (finishSave = resolve))
+        const sync = scope.run(() => {
+            const form = useFormSync(() => ({name: "Ada"}))
+            registerUnsavedForm(
+                form.dirty,
+                async () => {
+                    saveCalls++
+                    await savePending
+                    form.saved({...form.form.value})
+                    return true
+                },
+                form.reset
+            )
+            return form
+        })!
+        sync.form.value.name = "Bea"
+
+        const bar = useUnsavedChanges()
+        const navigation = useUnsavedChanges()
+        const barSave = bar.saveAll()
+        await Promise.resolve()
+        const leave = navigation.confirmLeave()
+        const decision = navigation.decide("save")
+        finishSave()
+
+        await decision
+        expect(await leave).toBe(true)
+        expect(await barSave).toMatchObject({ok: true, canLeave: true})
+        expect(saveCalls).toBe(1)
+        scope.stop()
+    })
+
+    test("discard waits for an active save and skips queued forms", async () => {
+        const scope = effectScope()
+        const childId = ref("child-a")
+        let finishFirst!: () => void
+        let firstCalls = 0
+        let queuedCalls = 0
+        const firstPending = new Promise<void>((resolve) => (finishFirst = resolve))
+        const forms = scope.run(() => {
+            const first = useFormSync(() => ({name: "Ada"}))
+            const queued = useFormSync(() => ({name: "Bea"}))
+            registerUnsavedForm(
+                first.dirty,
+                async () => {
+                    firstCalls++
+                    await firstPending
+                    first.saved({...first.form.value})
+                    return true
+                },
+                first.reset,
+                undefined,
+                undefined,
+                childId
+            )
+            registerUnsavedForm(
+                queued.dirty,
+                () => {
+                    queuedCalls++
+                    queued.saved({...queued.form.value})
+                    return true
+                },
+                queued.reset,
+                undefined,
+                undefined,
+                childId
+            )
+            return {first, queued}
+        })!
+        forms.first.form.value.name = "Changed Ada"
+        forms.queued.form.value.name = "Changed Bea"
+
+        const bar = useUnsavedChanges()
+        const navigation = useUnsavedChanges()
+        const barSave = bar.saveAll()
+        await Promise.resolve()
+        const leave = navigation.confirmLeave()
+        const decision = navigation.decide("discard")
+        finishFirst()
+
+        await decision
+        expect(await leave).toBe(true)
+        expect(await barSave).toMatchObject({ok: true, canLeave: false})
+        expect(firstCalls).toBe(1)
+        expect(queuedCalls).toBe(0)
+        expect(forms.first.dirty.value).toBe(false)
+        expect(forms.queued.dirty.value).toBe(false)
+        scope.stop()
+    })
+
+    test("reports a successful save separately from edits made while it was pending", async () => {
+        const scope = effectScope()
+        let finishSave!: () => void
+        const savePending = new Promise<void>((resolve) => (finishSave = resolve))
+        const form = scope.run(() => {
+            const sync = useFormSync(() => ({name: "Ada"}))
+            registerUnsavedForm(
+                sync.dirty,
+                async () => {
+                    const sent = {...sync.form.value}
+                    await savePending
+                    sync.saved(sent)
+                    return true
+                },
+                sync.reset
+            )
+            return sync
+        })!
+        form.form.value.name = "Bea"
+
+        const save = useUnsavedChanges().saveAll()
+        await Promise.resolve()
+        form.form.value.name = "Cleo"
+        finishSave()
+
+        expect(await save).toMatchObject({ok: true, canLeave: false})
+        expect(form.dirty.value).toBe(true)
+        scope.stop()
+    })
 })

@@ -139,7 +139,7 @@ export interface ChildSummary {
     color: string
     config: ChildConfig
     devices: DeviceSummary[]
-    today: {date: string; weekday: Weekday; dailyLimitMinutes: number | null; window: ClockWindow | null; holiday: boolean; usedSeconds: number; extraMinutes: number; remainingSeconds: number | null}
+    today: {date: string; weekday: Weekday; dailyLimitMinutes: number | null; window: ClockWindow | null; holiday: boolean; usedSeconds: number; extraMinutes: number; remainingSeconds: number | null; blockedUntil: {date: string; time: string} | null}
     apps: {appId: string; name: string; platforms: Platform[]}[]
     bonuses: BonusStatus | null
     createdAt: string
@@ -246,6 +246,7 @@ export interface DeviceState {
 
 // Time bonus configuration plus the counters of the current week or month (family timezone).
 export type BonusStatus = BonusConfig & {
+    timeRequests: boolean
     periodStart: string
     periodEnd: string
     usedInPeriod: number

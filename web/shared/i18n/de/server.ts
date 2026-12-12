@@ -49,6 +49,7 @@ const server: Messages["server"] = {
         bonusDailyLimit: "Das Tageslimit für Zeitboni ist erreicht. Weitere Boni gibt es morgen",
         timeRequestBonusesUsedUpWeek: "Alle Zeitboni dieser Woche sind aufgebraucht, daher kannst du erst nächste Woche wieder um mehr Zeit bitten",
         timeRequestBonusesUsedUpMonth: "Alle Zeitboni dieses Monats sind aufgebraucht, daher kannst du erst nächsten Monat wieder um mehr Zeit bitten",
+        timeRequestsDisabled: "Um mehr Zeit bitten ist ausgeschaltet, solange Zeitboni aktiv sind",
         childNotFound: "Kind nicht gefunden",
         deviceNotFound: "Gerät nicht gefunden",
         requestNotFound: "Anfrage nicht gefunden",

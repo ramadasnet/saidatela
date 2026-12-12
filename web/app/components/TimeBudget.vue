@@ -3,7 +3,7 @@
 import type {ChildSummary} from "~~/shared/types/api"
 
 const props = defineProps<{today: ChildSummary["today"]}>()
-const {t} = useI18n()
+const {t, locale} = useI18n()
 
 const totalSeconds = computed(() => (props.today.dailyLimitMinutes === null ? null : (props.today.dailyLimitMinutes + props.today.extraMinutes) * 60))
 const percent = computed(() => (totalSeconds.value ? Math.min(100, Math.round((props.today.usedSeconds / totalSeconds.value) * 100)) : 0))
@@ -11,12 +11,24 @@ const percent = computed(() => (totalSeconds.value ? Math.min(100, Math.round((p
 const extraPercent = computed(() => (totalSeconds.value && props.today.extraMinutes ? Math.min(100, (props.today.extraMinutes * 60 * 100) / totalSeconds.value) : 0))
 const over = computed(() => props.today.remainingSeconds !== null && props.today.remainingSeconds <= 0)
 const warn = computed(() => props.today.remainingSeconds !== null && props.today.remainingSeconds < 15 * 60)
+const blockedUntil = computed(() => {
+    const reopening = props.today.blockedUntil
+    if (!reopening) {
+        return ""
+    }
+    if (reopening.date === props.today.date) {
+        return t("dashboard.timeBudget.blockedUntil", {time: reopening.time})
+    }
+    const date = new Date(`${reopening.date}T12:00:00Z`).toLocaleDateString(locale.value, {weekday: "short", day: "numeric", month: "short", timeZone: "UTC"})
+    return t("dashboard.timeBudget.blockedUntilOn", {time: reopening.time, date})
+})
 </script>
 
 <template>
     <div class="time-ring">
         <div class="time-head">
-            <span v-if="today.remainingSeconds === null" class="time-left">{{ t("common.time.unlimited") }}</span>
+            <span v-if="today.blockedUntil" class="time-left">{{ blockedUntil }}</span>
+            <span v-else-if="today.remainingSeconds === null" class="time-left">{{ t("common.time.unlimited") }}</span>
             <span v-else-if="over" class="time-left">{{ t("dashboard.timeBudget.timesUp") }}</span>
             <span v-else class="time-left"
                 >{{ formatDuration(today.remainingSeconds) }}<small>{{ t("dashboard.timeBudget.left") }}</small></span
