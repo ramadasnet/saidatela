@@ -1111,9 +1111,13 @@ export async function insertEvent(event: Doc<EventDocument>): Promise<void> {
     await execute(eventInsert, eventParams(event))
 }
 
+// Batch inserts skip rows whose dedupe key is already stored, so a retried device batch never writes an event twice.
+// Rows without a key never conflict, because SQLite treats every NULL as distinct.
+const eventInsertOnce = `${eventInsert} ON CONFLICT(dedupe_key) DO NOTHING`
+
 // Insert many events in one transaction. Callers can pass the full device batch instead of one round trip per row.
 export async function insertEvents(events: Doc<EventDocument>[]): Promise<void> {
-    await batch(events.map((event) => ({sql: eventInsert, params: eventParams(event)})))
+    await batch(events.map((event) => ({sql: eventInsertOnce, params: eventParams(event)})))
 }
 
 // Events of a child, newest first. `search` matches the event type, any value of its data or the device name.

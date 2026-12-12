@@ -58,7 +58,7 @@ import {createTimeRequest} from "../server/domain/time-requests/requests"
 import {getSettings, resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
 import {localDate, minutesToClock} from "../shared/time"
-import {recordEvents, recordEventOnce, childTimeline} from "../server/domain/events/record"
+import {recordEvents, recordEventOnce, childTimeline, deviceEventDedupeKey} from "../server/domain/events/record"
 
 const dir = mkdtempSync(path.join(tmpdir(), "saidatela-d1-"))
 const previousAppEnv = process.env.APP_ENV
@@ -300,6 +300,32 @@ describe("D1 constraints", () => {
         expect(await childTimeline(createId(), childId, {}, 10)).toEqual([])
         await updateChild(childId, {config, updatedAt: now})
         expect(await recordEvents(familyId, childId, [{type: "location_updated"}])).toBe(1)
+    })
+    test("a retried app_used batch does not duplicate timeline entries", async () => {
+        const now = new Date()
+        const childId = createId()
+        const familyId = createId()
+        const deviceId = createId()
+        const otherDeviceId = createId()
+        await insertChild({_id: childId, familyId, name: "Retry", color: "#2f5bea", config, createdAt: now, updatedAt: now})
+        const at = new Date("2026-03-02T10:00:00.000Z")
+        const reported = [
+            {type: "app_used" as const, at, data: {appId: "com.example.game"}},
+            {type: "app_used" as const, at, data: {appId: "com.example.chat"}},
+            {type: "wifi_connected" as const, at, data: {ssid: "Home"}}
+        ]
+        const keyed = (device: string, entries: typeof reported) => entries.map((entry) => ({...entry, deviceId: device, dedupeKey: deviceEventDedupeKey(device, entry)}))
+        const appUsed = async () => (await childTimeline(familyId, childId, {}, 20)).filter((entry) => entry.type === "app_used")
+        expect(deviceEventDedupeKey(deviceId, reported[2]!)).toBeUndefined()
+        await recordEvents(familyId, childId, keyed(deviceId, reported))
+        // The device resends the exact same batch after losing the response.
+        await recordEvents(familyId, childId, keyed(deviceId, reported))
+        expect((await appUsed()).map((entry) => entry.data.appId).sort()).toEqual(["com.example.chat", "com.example.game"])
+        expect((await childTimeline(familyId, childId, {}, 20)).filter((entry) => entry.type === "wifi_connected")).toHaveLength(2)
+        // Another device, or a later use of the same app, is still a new entry.
+        await recordEvents(familyId, childId, keyed(otherDeviceId, [reported[0]!]))
+        await recordEvents(familyId, childId, keyed(deviceId, [{...reported[0]!, at: new Date(at.getTime() + 1000)}]))
+        expect(await appUsed()).toHaveLength(4)
     })
     test("timeline pagination includes events tied at the timestamp boundary", async () => {
         const now = new Date()

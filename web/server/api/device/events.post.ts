@@ -3,7 +3,7 @@ import type {MessageKey} from "~~/shared/i18n"
 import {z} from "zod"
 import {getDevice, updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
-import {filterWifiConnections, recordEvents} from "../../domain/events/record"
+import {deviceEventDedupeKey, filterWifiConnections, recordEvents} from "../../domain/events/record"
 import {addNotification} from "../../domain/notifications/notify"
 import {serializeByKey} from "../../utils/device-lock"
 
@@ -52,7 +52,7 @@ export default defineEventHandler(async (event) => {
         const accepted = await recordEvents(
             family._id,
             device.childId,
-            reported.map((entry) => ({type: entry.type, at: entry.at, data: entry.data, deviceId: device._id}))
+            reported.map((entry) => ({type: entry.type, at: entry.at, data: entry.data, deviceId: device._id, dedupeKey: deviceEventDedupeKey(device._id, entry)}))
         )
         if (lastSsid !== currentSsid) {
             await updateDevice(device._id, {lastSsid: lastSsid ?? "", updatedAt: new Date()})
