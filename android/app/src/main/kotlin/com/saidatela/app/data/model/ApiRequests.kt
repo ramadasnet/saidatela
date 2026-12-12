@@ -35,7 +35,8 @@ data class HeartbeatRequest(
     val osVersion: String? = null,
     val missingPermissions: List<String>? = null,
     val dnsMode: String? = null,
-    val appUsage: List<AppUsageEntry>? = null
+    val appUsage: List<AppUsageEntry>? = null,
+    val appUsageChildId: String? = null
 )
 
 @Serializable

@@ -129,6 +129,8 @@ class SyncManager(
                 val dnsCode = NextDns.enabledCode(nextDns)
                 val dnsHostname = dnsCode?.let { NextDns.privateDnsNetwork(context)?.hostname }
                 val date = usage.effectiveDate
+                val appUsageChildId = cached?.device?.childId?.takeIf { it.isNotBlank() && !privacyMode }
+                val appUsage = appUsageChildId?.let { usage.appUsage(date, it).takeIf { entries -> entries.isNotEmpty() } }
                 val request = HeartbeatRequest(
                     date = date,
                     usedSecondsToday = usage.usedSeconds(),
@@ -141,7 +143,8 @@ class SyncManager(
                     osVersion = deviceInfo.osVersion,
                     missingPermissions = permissions.missingPermissions(nextDns),
                     dnsMode = NextDns.mode(dnsCode, dnsHostname, DnsVpnService.isRunning),
-                    appUsage = if (privacyMode) null else usage.appUsage(date).takeIf { it.isNotEmpty() }
+                    appUsage = appUsage,
+                    appUsageChildId = appUsageChildId.takeIf { appUsage != null }
                 )
                 val startedAt = SystemClock.elapsedRealtimeNanos()
                 val state = api.heartbeat(request)
@@ -217,7 +220,7 @@ class SyncManager(
      * `reportedUsage = false` and keeps the last reported usage anchor.
      */
     suspend fun applyState(server: DeviceState, reportedUsage: Boolean = true) {
-        val merged = stateStore.saveServerState(server.copy(commands = emptyList()))
+        val merged = usage.saveServerState(server.copy(commands = emptyList()))
         protection.syncAlarm(merged.protection)
 
         if (reportedUsage && merged.allowance.date == usage.date) {

@@ -42,6 +42,10 @@ class UsageStore(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    suspend fun clearAppMillis() {
+        dataStore.edit { it.remove(KEY_APPS) }
+    }
+
     /**
      * Sets the counted seconds for `date`. When the date changes (family midnight) the counters restart from zero
      * and the sync anchors are reset.

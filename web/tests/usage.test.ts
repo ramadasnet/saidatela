@@ -4,7 +4,16 @@ import {describe, expect, test} from "bun:test"
 process.env.SDT_security_sessionSecret = "test-secret"
 
 const {clampUsageReport, projectDeviceUsage} = await import("../server/domain/usage/usage")
+const {appUsageMatchesChild} = await import("../server/domain/usage/app-usage")
 const {secondsSinceLocalMidnight} = await import("../shared/time")
+
+test("Android app usage must match the current child without making existing Windows reports invalid", () => {
+    const android = {platform: "android", childId: "new-child"} as const
+    expect(appUsageMatchesChild(android, "old-child")).toBe(false)
+    expect(appUsageMatchesChild(android)).toBe(false)
+    expect(appUsageMatchesChild(android, "new-child")).toBe(true)
+    expect(appUsageMatchesChild({...android, platform: "windows"})).toBe(true)
+})
 
 describe("clampUsageReport", () => {
     test("never records negative time", () => {

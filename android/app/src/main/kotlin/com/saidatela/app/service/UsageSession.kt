@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.withLock
 import com.saidatela.app.data.store.StateStore
 import com.saidatela.app.data.store.UsageStore
 import com.saidatela.app.data.model.AppUsageEntry
+import com.saidatela.app.data.model.DeviceState
 import com.saidatela.app.domain.ForegroundAppUsage
 import com.saidatela.app.domain.TimeRules
 import com.saidatela.app.domain.UsageTracker
@@ -97,14 +98,23 @@ class UsageSession(
         session
     }
 
-    /** Takes the app totals atomically with the date they belong to. */
-    suspend fun appUsage(reportDate: String): List<AppUsageEntry> = mutex.withLock {
-        if (date != reportDate) return@withLock emptyList()
+    /** Takes the app totals only for the date and child in the heartbeat snapshot. */
+    suspend fun appUsage(reportDate: String, childId: String): List<AppUsageEntry> = mutex.withLock {
+        if (date != reportDate || stateStore.read()?.device?.childId != childId) return@withLock emptyList()
         foregroundUsage.totalsMillis().entries
             .map { AppUsageEntry(it.key, (it.value / 1000).coerceAtMost(86_400).toInt()) }
             .filter { it.usedSeconds > 0 }
             .sortedByDescending { it.usedSeconds }
             .take(500)
+    }
+
+    /** Discards per-app totals before making a new assignment visible to the uploader. */
+    suspend fun saveServerState(server: DeviceState): DeviceState = mutex.withLock {
+        if (stateStore.read()?.device?.childId != server.device.childId) {
+            foregroundUsage.reset()
+            usageStore.clearAppMillis()
+        }
+        stateStore.saveServerState(server)
     }
 
     /** Called every second by the monitor: handles midnight rollover and persists periodically. */
