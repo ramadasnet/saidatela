@@ -101,6 +101,10 @@ final class ModelDecodingTests: XCTestCase {
         let noRequests = Fixtures.deviceStateJSON
             .replacingOccurrences(of: "\"remaining\": 2, \"availableToday\": 1", with: "\"remaining\": 2, \"availableToday\": 1, \"timeRequests\": false")
         XCTAssertEqual(try JSONCoding.decoder.decode(DeviceState.self, from: Data(noRequests.utf8)).bonuses?.timeRequests, false)
+        XCTAssertEqual(state.config.bonuses?.timeRequests, true)
+        let configNoRequests = Fixtures.deviceStateJSON
+            .replacingOccurrences(of: "\"minutes\": 30, \"maxPerDay\": 2},", with: "\"minutes\": 30, \"maxPerDay\": 2, \"timeRequests\": false},")
+        XCTAssertEqual(try JSONCoding.decoder.decode(DeviceState.self, from: Data(configNoRequests.utf8)).config.bonuses?.timeRequests, false)
 
         let week = Fixtures.deviceStateJSON
             .replacingOccurrences(of: "\"period\": \"month\"", with: "\"period\": \"week\"")

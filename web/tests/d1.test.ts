@@ -53,6 +53,7 @@ import {listFamilyDevices, setDeviceForceBlock} from "../server/domain/devices/m
 import {serializeDevice} from "../server/domain/devices/serialize"
 import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
+import {createTimeRequest} from "../server/domain/time-requests/requests"
 import {getSettings, resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
 import {localDate, minutesToClock} from "../shared/time"
@@ -81,6 +82,7 @@ beforeAll(async () => {
     process.env.SDT_database_d1_accountId = ""
     process.env.SDT_database_d1_databaseId = ""
     process.env.SDT_database_d1_apiToken = ""
+    process.env.SDT_security_sessionSecret ??= "d1-test-secret"
     resetSettings()
     await closeDatabase()
 })
@@ -591,6 +593,43 @@ describe("heartbeat missingPermissions", () => {
             true
         )
         expect(await countBonusUses(childId, "2026-11-01", "2026-11-30", "2026-11-05")).toEqual({inPeriod: 3, onDate: 2})
+    })
+
+    test("a retried time request reuses the pending one after guardians turn requests off", async () => {
+        const now = new Date()
+        const family = {_id: createId(), ownerUserId: createId(), name: "Requests", timezone: "UTC", plan: "free" as const, createdAt: now, updatedAt: now}
+        const bonuses = {count: 5, period: "month" as const, minutes: 30, maxPerDay: 2, timeRequests: true}
+        const child = {_id: createId(), familyId: family._id, name: "Ada", color: "#2f5bea", config: {...config, bonuses}, createdAt: now, updatedAt: now}
+        const other = {...child, _id: createId(), name: "Ben"}
+        const device = {
+            _id: createId(),
+            familyId: family._id,
+            childId: child._id,
+            name: "Tablet",
+            platform: "android" as const,
+            status: "active" as const,
+            protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+            apps: [],
+            createdAt: now,
+            updatedAt: now
+        }
+        await insertFamily(family)
+        await insertChild(child)
+        await insertChild(other)
+        await insertDevice(device)
+        const minutes = getSettings().screenTime.extraTimePresets[0]!
+
+        const first = await createTimeRequest(family, child, device, minutes)
+        expect(first.created).toBe(true)
+
+        const disabled = {...config, bonuses: {...bonuses, timeRequests: false}}
+        await updateChild(child._id, {config: disabled, updatedAt: new Date()})
+        await updateChild(other._id, {config: disabled, updatedAt: new Date()})
+        const retry = await createTimeRequest(family, {...child, config: disabled}, device, minutes)
+        expect(retry).toMatchObject({created: false, token: null})
+        expect(retry.request._id).toBe(first.request._id)
+        // A new request is still refused while requests are off.
+        await expect(createTimeRequest(family, {...other, config: disabled}, {...device, childId: other._id}, minutes)).rejects.toMatchObject({statusCode: 409})
     })
 })
 

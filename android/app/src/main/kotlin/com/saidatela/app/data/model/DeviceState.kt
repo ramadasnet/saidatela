@@ -36,7 +36,9 @@ data class BonusConfig(
     /** "week" or "month". */
     val period: String = PERIOD_MONTH,
     val minutes: Int = 0,
-    val maxPerDay: Int = 0
+    val maxPerDay: Int = 0,
+    /** False when the guardians turned off "Ask for more time" while bonuses are on. */
+    val timeRequests: Boolean = true
 ) {
     companion object {
         const val PERIOD_WEEK = "week"

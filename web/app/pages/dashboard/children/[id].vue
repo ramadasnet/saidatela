@@ -14,7 +14,7 @@ const {data: family} = await useFamily()
 
 const {t, locale} = useI18n()
 const {confirm} = useConfirm()
-const {confirmLeave} = useUnsavedChanges()
+const {confirmLeave, saving, saveAll} = useUnsavedChanges()
 useSeoMeta({title: () => child.value?.name ?? t("dashboard.child.fallbackTitle")})
 
 const tabs = ["time", "apps", "schedules", "holiday", "devices", "timeline", "settings"] as const
@@ -48,8 +48,11 @@ const addingDevice = ref(false)
 const deviceLimitReached = computed(() => !!family.value && !!child.value && child.value.devices.length >= family.value.limits.devicesPerChild)
 // Next plan up from the current one, none on the highest plan.
 const upgradePlan = computed(() => family.value && planIds[planIds.indexOf(family.value.plan) + 1])
-const {error, run} = useApiAction()
+const {busy: savingPrivacy, error: privacyError, run: runPrivacy} = useApiAction()
+const {busy: savingSettings, error: settingsError, run: runSettings} = useApiAction()
 const {busy: deleting, error: deleteError, run: runDelete} = useApiAction()
+// Saving and deleting the child exclude each other, so a PATCH never races the DELETE.
+const settingsBusy = computed(() => saving.value || savingPrivacy.value || savingSettings.value)
 const settingsValidationError = ref("")
 // Local profile buffer: only follows the store copy while untouched, so the 60s poll cannot reset it mid-typing.
 const {
@@ -67,9 +70,12 @@ const {form: privacy, dirty: privacyDirty, saved: privacySaved, reset: resetPriv
 watch(childId, () => resetPrivacy())
 
 async function savePrivacy(): Promise<boolean> {
+    if (deleting.value) {
+        return false
+    }
     const targetChildId = childId.value
     const sent = {...privacy.value}
-    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${targetChildId}`, {method: "PATCH", body: {config: sent}}))
+    const updated = await runPrivacy(() => $fetch<ChildSummary>(`/api/children/${targetChildId}`, {method: "PATCH", body: {config: sent}}))
     if (updated) {
         if (children.byId(targetChildId)) {
             children.upsert(updated)
@@ -101,6 +107,9 @@ async function reload() {
 }
 
 async function saveSettings(): Promise<boolean> {
+    if (deleting.value) {
+        return false
+    }
     const targetChildId = childId.value
     settingsValidationError.value = ""
     if (!settings.value.name.trim()) {
@@ -124,7 +133,7 @@ async function saveSettings(): Promise<boolean> {
         ...(birthdayChanged ? (birthday ?? {birthMonth: null, birthYear: null}) : {}),
         color: settings.value.color
     }
-    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${targetChildId}`, {method: "PATCH", body: payload}))
+    const updated = await runSettings(() => $fetch<ChildSummary>(`/api/children/${targetChildId}`, {method: "PATCH", body: payload}))
     if (updated) {
         if (children.byId(targetChildId)) {
             children.upsert(updated)
@@ -137,7 +146,8 @@ async function saveSettings(): Promise<boolean> {
 
 const privacyFormEl = ref<HTMLFormElement | null>(null)
 const settingsFormEl = ref<HTMLFormElement | null>(null)
-registerUnsavedForm(privacyDirty, savePrivacy, resetPrivacy, privacyFormEl, error, childId)
+const settingsFormError = computed(() => settingsValidationError.value || settingsError.value)
+registerUnsavedForm(privacyDirty, savePrivacy, resetPrivacy, privacyFormEl, privacyError, childId)
 registerUnsavedForm(
     settingsDirty,
     saveSettings,
@@ -146,14 +156,21 @@ registerUnsavedForm(
         resetSettings()
     },
     settingsFormEl,
-    computed(() => settingsValidationError.value || error.value),
+    settingsFormError,
     childId
 )
+
+// Enter in the profile form runs the shared save of the save bar, so it joins the same save lock.
+function submitSettings() {
+    if (!deleting.value) {
+        void saveAll()
+    }
+}
 
 async function removeChild() {
     const name = child.value?.name ?? ""
     const request = {title: t("dashboard.child.deleteChild"), message: t("dashboard.child.deleteConfirm", {name}), danger: true, typeToConfirm: {text: name, label: t("dashboard.child.deleteTypeName", {name})}}
-    if (!child.value || !(await confirm(request))) {
+    if (!child.value || settingsBusy.value || !(await confirm(request)) || settingsBusy.value || deleting.value) {
         return
     }
     const result = await runDelete(() => api(`/api/children/${childId.value}`, {method: "DELETE"}))
@@ -257,7 +274,7 @@ onBeforeUnmount(() => clearInterval(timer))
                 <p class="card-note">{{ t("dashboard.privacy.note") }}</p>
                 <p v-if="family && !family.limits.autoLocation" class="card-note">{{ t("dashboard.privacy.autoLocationPlan") }}</p>
             </form>
-            <form ref="settingsFormEl" class="card" @submit.prevent="saveSettings">
+            <form ref="settingsFormEl" class="card" @submit.prevent="submitSettings">
                 <div class="card-header">
                     <h3>{{ t("dashboard.child.profile") }}</h3>
                 </div>
@@ -290,8 +307,8 @@ onBeforeUnmount(() => clearInterval(timer))
                         </div>
                     </div>
                 </div>
-                <div v-if="settingsValidationError" class="form-actions">
-                    <span class="alert alert-error">{{ settingsValidationError }}</span>
+                <div v-if="settingsFormError" class="form-actions">
+                    <span class="alert alert-error">{{ settingsFormError }}</span>
                 </div>
             </form>
             <div class="card">
@@ -300,7 +317,7 @@ onBeforeUnmount(() => clearInterval(timer))
                 </div>
                 <p class="card-note">{{ t("dashboard.child.deleteNote", {name: child.name}) }}</p>
                 <div class="form-actions">
-                    <button class="button button-danger" type="button" :disabled="deleting" @click="removeChild"><Trash2 :size="16" /> {{ t("dashboard.child.deleteChild") }}</button>
+                    <button class="button button-danger" type="button" :disabled="deleting || settingsBusy" @click="removeChild"><Trash2 :size="16" /> {{ t("dashboard.child.deleteChild") }}</button>
                     <span v-if="deleteError" class="alert alert-error">{{ deleteError }}</span>
                 </div>
             </div>

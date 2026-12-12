@@ -114,6 +114,9 @@ public class DeviceApiTest
         }));
         var state = await api.UseBonus();
         Assert.Equal(new BonusConfig(5, "week", 30, 2), state.Config.Bonuses);
+        Assert.True(state.Config.Bonuses!.TimeRequests);
+        var disabled = JsonSerializer.Deserialize<DeviceState>("""{"config":{"bonuses":{"count":5,"period":"week","minutes":30,"maxPerDay":2,"timeRequests":false}}}""", JsonConfig.Options)!;
+        Assert.False(disabled.Config.Bonuses!.TimeRequests);
         Assert.Equal(new BonusStatus(5, "week", 30, 2, "2026-09-14", "2026-09-20", 3, 1, 2, 1), state.Bonuses);
         var legacy = JsonSerializer.Deserialize<DeviceState>("""{"config":{"bonuses":null},"bonuses":null}""", JsonConfig.Options)!;
         Assert.Null(legacy.Config.Bonuses);
