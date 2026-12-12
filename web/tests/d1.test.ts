@@ -160,11 +160,27 @@ describe("D1 constraints", () => {
         }
     })
 
-    test("Web Push cannot send requests to a user-controlled host", () => {
+    test("Web Push accepts subscription URLs from Chrome, Firefox, Safari and Edge", () => {
         expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com/fcm/send/test").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com/fcm/send/device:token").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://jmt42.google.com/fcm/send/device%3Atoken").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://updates.push.services.mozilla.com/wpush/v2/test").success).toBe(true)
         expect(pushEndpointSchema.safeParse("https://web.push.apple.com/test").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://wns2-par02p.notify.windows.com/w/?token=test").success).toBe(true)
+    })
+
+    test("Web Push rejects non-HTTPS, private and lookalike hosts and non-FCM Google URLs", () => {
+        expect(pushEndpointSchema.safeParse("http://jmt17.google.com/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://localhost/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://10.0.0.1/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://[::1]/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com.attacker.example/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://notgoogle.com/fcm/send/test").success).toBe(false)
         expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com.attacker.example/fcm/send/test").success).toBe(false)
         expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com@127.0.0.1/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com:8080/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com/search").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com/fcm/send/%2e%2e%2fsearch").success).toBe(false)
     })
 
     test("schema initialization records a fingerprint only after applying schema", async () => {

@@ -16,12 +16,8 @@ export const pushEndpointSchema = z
             return false
         }
         const {hostname, pathname} = url
-        return (
-            (hostname === "fcm.googleapis.com" && pathname.startsWith("/fcm/send/")) ||
-            (hostname === "updates.push.services.mozilla.com" && pathname.startsWith("/wpush/")) ||
-            hostname === "web.push.apple.com" ||
-            hostname.endsWith(".notify.windows.com")
-        )
+        const fcm = hostname === "fcm.googleapis.com" || hostname.endsWith(".google.com")
+        return (fcm && /^\/fcm\/send\/(?:[\w.=:~+-]|%3[aA])+$/.test(pathname)) || (hostname === "updates.push.services.mozilla.com" && pathname.startsWith("/wpush/")) || hostname === "web.push.apple.com" || hostname.endsWith(".notify.windows.com")
     })
 
 export const pushSubscriptionSchema = z.object({
