@@ -79,6 +79,7 @@ async function refresh() {
         const after = new Date((oldest ? new Date(oldest).getTime() : recentStart().getTime()) - 1).toISOString()
         const page = await fetchEvents({after, limit: recentLimit})
         if (id === requestId) {
+            failed.value = false
             const merged = new Map([...page, ...events.value].map((event) => [event.id, event]))
             events.value = [...merged.values()].sort((a, b) => (a.at === b.at ? (a.id < b.id ? 1 : -1) : a.at < b.at ? 1 : -1))
         }
