@@ -57,7 +57,7 @@ registerUnsavedForm(
     save,
     reset,
     formEl,
-    computed(() => formError.value || error.value)
+    computed(() => formError.value || (!props.limits.customSchedules && schedules.value.length > 0 ? t("dashboard.schedules.requiresPlan") : error.value))
 )
 </script>
 
