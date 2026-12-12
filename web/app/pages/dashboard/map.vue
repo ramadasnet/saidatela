@@ -28,7 +28,7 @@ const {busy, error, success, run} = useApiAction()
 
 const colors = computed(() => Object.fromEntries(children.list.map((child) => [child.id, child.color])))
 const names = computed(() => Object.fromEntries(children.list.map((child) => [child.id, child.name])))
-const active = computed(() => (devices.value ?? children.list.flatMap((child) => child.devices)).filter((device) => device.status === "active"))
+const active = computed(() => (devices.value ?? (status.value === "error" ? [] : children.list.flatMap((child) => child.devices))).filter((device) => device.status === "active"))
 
 async function locate(device: DeviceSummary) {
     await run(() => api(`/api/devices/${device.id}/locate`, {method: "POST"}), t("dashboard.map.asked", {name: device.name}))
@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
                 </Transition>
             </div>
         </div>
-        <div v-if="devices || children.loaded" class="map-legend">
+        <div v-if="devices || (children.loaded && status !== 'error')" class="map-legend">
             <div v-for="device in active" :key="device.id" class="legend-item">
                 <ChildAvatar :name="names[device.childId] || device.name" :color="colors[device.childId]" :style="{width: '30px', height: '30px', fontSize: '0.7rem'}" />
                 <div>
