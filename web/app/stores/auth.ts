@@ -13,7 +13,7 @@ export const useAuthStore = defineStore("auth", {
             this.user = user
             this.loaded = true
         },
-        async logout() {
+        async logout(redirect = "/") {
             const {confirmLeave} = useUnsavedChanges()
             if (!(await confirmLeave())) {
                 return
@@ -22,7 +22,7 @@ export const useAuthStore = defineStore("auth", {
             const subscription = await registration?.pushManager?.getSubscription().catch(() => null)
             await api("/api/auth/logout", {method: "POST", body: {pushEndpoint: subscription?.endpoint}})
             this.setUser(null)
-            await navigateTo("/")
+            await navigateTo(redirect)
         }
     }
 })
