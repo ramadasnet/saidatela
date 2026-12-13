@@ -116,9 +116,11 @@ class MonitorService : LifecycleService() {
         lifecycleScope.launch {
             graph.usageSession.restore()
             graph.stateStore.read()?.let { graph.sync.syncDns(it) }
-            checkDeviceSettings()
             if (isScreenInteractive()) onScreenOn() else onScreenOff()
         }
+
+        // Runs on its own so a slow settings check never delays monitoring startup.
+        lifecycleScope.launch { checkDeviceSettings() }
 
         lifecycleScope.launch {
             graph.stateStore.state.map { NextDns.enabledCode(it?.config?.nextDns) }.distinctUntilChanged().collect {
@@ -399,18 +401,26 @@ class MonitorService : LifecycleService() {
 
     /**
      * Records a `setting_changed` event for each device setting (location, Wi-Fi, mobile data) whose state differs
-     * from the last one seen. The first read only stores the baseline, and privacy mode records nothing.
+     * from the last one seen. The first read only stores the baseline, and privacy mode records nothing. Events are
+     * only queued under the lock; sending them happens afterwards in its own coroutine, so network I/O never holds
+     * the lock. Privacy mode comes from the persisted state, which is set even before the in-memory state is loaded.
      */
-    private suspend fun checkDeviceSettings() = deviceSettingsMutex.withLock {
-        val privacyMode = graph.stateStore.current?.config?.privacyMode == true
-        for ((setting, on) in deviceSettings.read()) {
-            val last = graph.queueStore.deviceSetting(setting)
-            if (last == on) continue
-            graph.queueStore.setDeviceSetting(setting, on)
-            if (last != null && !privacyMode) {
-                graph.events.record(DeviceEvent.SETTING_CHANGED, mapOf("setting" to setting, "state" to if (on) "on" else "off"))
+    private suspend fun checkDeviceSettings() {
+        val queued = deviceSettingsMutex.withLock {
+            val privacyMode = graph.stateStore.read()?.config?.privacyMode == true
+            var queued = false
+            for ((setting, on) in deviceSettings.read()) {
+                val last = graph.queueStore.deviceSetting(setting)
+                if (last == on) continue
+                graph.queueStore.setDeviceSetting(setting, on)
+                if (last != null && !privacyMode) {
+                    graph.events.enqueue(DeviceEvent.SETTING_CHANGED, mapOf("setting" to setting, "state" to if (on) "on" else "off"))
+                    queued = true
+                }
             }
+            queued
         }
+        if (queued) lifecycleScope.launch { graph.events.flush() }
     }
 
     /** True when the screen is on. */

@@ -103,7 +103,8 @@ const androidTamperPermissions: DevicePermission[] = ["device_admin", "accessibi
 // pairing (or the first that reports permissions) never floods the timeline.
 export function heartbeatEvents(platform: Platform, previous: DeviceHeartbeatInfo | undefined, next: {batteryLevel?: number; missingPermissions?: DevicePermission[]}, lowPercent: number): EventInput[] {
     const events: EventInput[] = []
-    if (previous?.batteryLevel !== undefined && next.batteryLevel !== undefined && previous.batteryLevel > lowPercent && next.batteryLevel <= lowPercent) {
+    const previousBattery = batteryBaseline(previous)
+    if (previousBattery !== undefined && next.batteryLevel !== undefined && previousBattery > lowPercent && next.batteryLevel <= lowPercent) {
         events.push({type: "battery_low", data: {level: next.batteryLevel}})
     }
     if (previous?.missingPermissions && next.missingPermissions) {
@@ -114,6 +115,19 @@ export function heartbeatEvents(platform: Platform, previous: DeviceHeartbeatInf
         }
     }
     return events
+}
+
+// Battery level the low-battery threshold is compared against: the last reported level, kept across
+// heartbeats that omit it so a gap in reports does not reset threshold tracking.
+export function batteryBaseline(heartbeat: DeviceHeartbeatInfo | undefined): number | undefined {
+    return heartbeat?.batteryLevel ?? heartbeat?.lastBatteryLevel
+}
+
+// Heartbeat-derived events are keyed by device and the previous heartbeat they were compared against, so a
+// retried heartbeat that sees the same baseline (its device update failed) cannot store the transition twice.
+export function heartbeatEventDedupeKey(deviceId: string, previousAt: Date, entry: EventInput): string {
+    const permission = typeof entry.data?.permission === "string" ? `:${entry.data.permission}` : ""
+    return `${entry.type}:${deviceId}:${previousAt.toISOString()}${permission}`
 }
 
 // Timeline of a child, optionally filtered by device, time range and search term, newest first. Shared by the route and MCP.

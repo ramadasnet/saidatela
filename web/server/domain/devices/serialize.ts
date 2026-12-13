@@ -1,6 +1,6 @@
 // Build the device payload shown on the dashboard.
 import type {DeviceSummary, ProtectionSummary} from "~~/shared/types/api"
-import type {DeviceDocument, ProtectionState} from "~~/shared/types/domain"
+import type {DeviceDocument, DeviceHeartbeatInfo, ProtectionState} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {getSettings} from "../../utils/settings"
 import {isForceBlockActive} from "./force-block"
@@ -43,7 +43,7 @@ export function serializeDevice(device: Doc<DeviceDocument>, pairing?: PairingIn
         online: isDeviceOnline(device, now),
         protection: serializeProtection(device.protection, now),
         lastSeenAt: device.lastSeenAt?.toISOString(),
-        lastHeartbeat: device.lastHeartbeat ? {...device.lastHeartbeat, at: device.lastHeartbeat.at.toISOString()} : undefined,
+        lastHeartbeat: device.lastHeartbeat ? serializeHeartbeat(device.lastHeartbeat) : undefined,
         lastLocation: device.lastLocation ? {...device.lastLocation, at: device.lastLocation.at.toISOString()} : undefined,
         locationRequestedAt: device.locationRequestedAt?.toISOString(),
         appsCount: device.apps?.length ?? 0,
@@ -52,4 +52,9 @@ export function serializeDevice(device: Doc<DeviceDocument>, pairing?: PairingIn
         forceBlockedUntil: forceBlocked && device.forceBlockedUntil ? device.forceBlockedUntil.toISOString() : undefined,
         pairing
     }
+}
+
+// Device status shown to guardians. The battery baseline is internal and a stale level is never displayed.
+function serializeHeartbeat({lastBatteryLevel: _baseline, ...heartbeat}: DeviceHeartbeatInfo): NonNullable<DeviceSummary["lastHeartbeat"]> {
+    return {...heartbeat, at: heartbeat.at.toISOString()}
 }

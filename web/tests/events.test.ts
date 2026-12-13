@@ -3,7 +3,7 @@ import {describe, expect, test} from "bun:test"
 
 process.env.SDT_security_sessionSecret = "test-secret"
 
-const {deviceEventDedupeKey, filterWifiConnections, heartbeatEvents, privacyAllowsEvent} = await import("../server/domain/events/record")
+const {batteryBaseline, deviceEventDedupeKey, filterWifiConnections, heartbeatEventDedupeKey, heartbeatEvents, privacyAllowsEvent} = await import("../server/domain/events/record")
 
 test("privacy mode keeps only critical events", () => {
     const critical = ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "bonus_used", "privacy_mode_changed"] as const
@@ -73,6 +73,19 @@ describe("heartbeatEvents", () => {
         expect(heartbeatEvents("ios", {batteryLevel: 11, at}, {batteryLevel: 10}, 10)).toEqual([{type: "battery_low", data: {level: 10}}])
         expect(heartbeatEvents("ios", {batteryLevel: 10, at}, {batteryLevel: 9}, 10)).toEqual([])
         expect(heartbeatEvents("ios", undefined, {batteryLevel: 5}, 10)).toEqual([])
+    })
+
+    test("a heartbeat without a battery level keeps the last known level as baseline", () => {
+        const omitted = {lastBatteryLevel: batteryBaseline({batteryLevel: 11, at}), at}
+        expect(omitted.lastBatteryLevel).toBe(11)
+        expect(heartbeatEvents("ios", omitted, {batteryLevel: 5}, 10)).toEqual([{type: "battery_low", data: {level: 5}}])
+        expect(heartbeatEvents("ios", {batteryLevel: 9, lastBatteryLevel: 11, at}, {batteryLevel: 5}, 10)).toEqual([])
+    })
+
+    test("derived events are keyed by the previous heartbeat so retries are idempotent", () => {
+        const previousAt = new Date("2026-12-13T17:20:00.000Z")
+        expect(heartbeatEventDedupeKey("dev-1", previousAt, {type: "battery_low", data: {level: 5}})).toBe("battery_low:dev-1:2026-12-13T17:20:00.000Z")
+        expect(heartbeatEventDedupeKey("dev-1", previousAt, {type: "permission_removed", data: {permission: "location"}})).toBe("permission_removed:dev-1:2026-12-13T17:20:00.000Z:location")
     })
 
     test("only newly missing permissions are recorded, without a first report or Android tamper duplicates", () => {

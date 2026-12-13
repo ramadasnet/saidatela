@@ -331,6 +331,8 @@ export interface AiRecommendationDocument {
 export interface DeviceHeartbeatInfo {
     foregroundApp?: string
     batteryLevel?: number
+    // Last reported battery level, kept when a heartbeat omits it. Server-only baseline for the low-battery event.
+    lastBatteryLevel?: number
     network?: {type: string; ssid?: string | null}
     vpn?: {active: boolean; name?: string | null}
     missingPermissions?: DevicePermission[]
