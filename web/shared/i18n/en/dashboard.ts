@@ -86,6 +86,7 @@ export default {
     // Sticky bar that saves every edited form of the page.
     saveBar: {
         save: "Save changes",
+        saving: "Saving…",
         saved: "Changes saved",
         failed: "Could not save the changes"
     },

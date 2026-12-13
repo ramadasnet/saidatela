@@ -87,6 +87,7 @@ const dashboard: Messages["dashboard"] = {
     },
     saveBar: {
         save: "Salvar alterações",
+        saving: "Salvando…",
         saved: "Alterações salvas",
         failed: "Não foi possível salvar as alterações"
     },
