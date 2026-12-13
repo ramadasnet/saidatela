@@ -55,7 +55,7 @@ export default defineEventHandler(async (event) => {
         // event. The batch is processed in order so repeated entries collapse onto the last connection.
         const {events: reported, lastSsid} = filterWifiConnections(
             currentSsid,
-            body.events.filter((entry) => entry.type !== "app_used" || device.platform === "android")
+            body.events.filter((entry) => (entry.type !== "app_used" && entry.type !== "setting_changed") || device.platform === "android")
         )
         const accepted = await recordEvents(
             family._id,
