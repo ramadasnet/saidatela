@@ -86,6 +86,7 @@ export default {
     // Sticky bar that saves every edited form of the page.
     saveBar: {
         save: "Save changes",
+        saving: "Saving…",
         saved: "Changes saved",
         failed: "Could not save the changes"
     },
@@ -142,7 +143,6 @@ export default {
     timeBudget: {
         timesUp: "Time's up",
         blockedUntil: "Blocked till {time}",
-        blockedUntilOn: "Blocked till {time} on {date}",
         left: "left",
         used: "{used} used",
         usedOf: "{used} used of {total}",

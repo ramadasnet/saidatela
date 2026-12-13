@@ -87,6 +87,7 @@ const dashboard: Messages["dashboard"] = {
     },
     saveBar: {
         save: "Salvar alterações",
+        saving: "Salvando…",
         saved: "Alterações salvas",
         failed: "Não foi possível salvar as alterações"
     },
@@ -142,7 +143,6 @@ const dashboard: Messages["dashboard"] = {
     timeBudget: {
         timesUp: "Acabou o tempo",
         blockedUntil: "Bloqueado até {time}",
-        blockedUntilOn: "Bloqueado até {time} em {date}",
         left: "restantes",
         used: "{used} usados",
         usedOf: "{used} usados de {total}",

@@ -95,6 +95,7 @@ const dashboard: Messages["dashboard"] = {
     },
     saveBar: {
         save: "Änderungen speichern",
+        saving: "Wird gespeichert…",
         saved: "Änderungen gespeichert",
         failed: "Die Änderungen konnten nicht gespeichert werden"
     },
@@ -142,7 +143,6 @@ const dashboard: Messages["dashboard"] = {
     timeBudget: {
         timesUp: "Zeit ist um",
         blockedUntil: "Gesperrt bis {time}",
-        blockedUntilOn: "Gesperrt bis {time} am {date}",
         left: "übrig",
         used: "{used} genutzt",
         usedOf: "{used} von {total} genutzt",
