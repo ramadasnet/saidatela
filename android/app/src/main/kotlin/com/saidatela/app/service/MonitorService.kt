@@ -6,8 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.database.ContentObserver
+import android.location.LocationManager
+import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import android.util.Log
 import java.time.Instant
 import androidx.core.app.ServiceCompat
@@ -21,6 +27,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.saidatela.app.AppGraph
 import com.saidatela.app.BuildConfig
 import com.saidatela.app.data.model.DeviceEvent
@@ -30,6 +38,7 @@ import com.saidatela.app.domain.Decision
 import com.saidatela.app.domain.PolicyInput
 import com.saidatela.app.domain.TimeRules
 import com.saidatela.app.system.ChildNotifications
+import com.saidatela.app.system.DeviceSettingsReader
 import com.saidatela.app.system.NetworkMonitor
 import com.saidatela.app.system.NetworkSnapshot
 import com.saidatela.app.system.NextDns
@@ -52,6 +61,15 @@ class MonitorService : LifecycleService() {
     private var lastPermissionCheck = 0L
     private var launcherPackages = emptySet<String>()
     private val foregroundNotification = ForegroundNotificationDeduper()
+    private lateinit var deviceSettings: DeviceSettingsReader
+    private val deviceSettingsMutex = Mutex()
+
+    /** Mobile data has no broadcast: its global setting is observed instead (the periodic check covers other SIMs). */
+    private val mobileDataObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            lifecycleScope.launch { checkDeviceSettings() }
+        }
+    }
 
     /** Screen on / off and package change broadcasts. */
     private val receiver = object : BroadcastReceiver() {
@@ -59,6 +77,8 @@ class MonitorService : LifecycleService() {
             when (intent.action) {
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> onScreenOn()
                 Intent.ACTION_SCREEN_OFF -> onScreenOff()
+                WifiManager.WIFI_STATE_CHANGED_ACTION, LocationManager.MODE_CHANGED_ACTION, LocationManager.PROVIDERS_CHANGED_ACTION ->
+                    lifecycleScope.launch { checkDeviceSettings() }
                 Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REMOVED, Intent.ACTION_PACKAGE_REPLACED, Intent.ACTION_PACKAGE_CHANGED -> {
                     if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false) && intent.action != Intent.ACTION_PACKAGE_REPLACED) return
                     graph.sync.invalidateAppInventory()
@@ -87,6 +107,7 @@ class MonitorService : LifecycleService() {
         )
         usageStatsForeground = UsageStatsForeground(this)
         launcherPackages = graph.inventory.launcherPackages()
+        deviceSettings = DeviceSettingsReader(this)
         graph.networkSnapshotProvider = { network.snapshot.value }
 
         registerReceivers()
@@ -95,6 +116,7 @@ class MonitorService : LifecycleService() {
         lifecycleScope.launch {
             graph.usageSession.restore()
             graph.stateStore.read()?.let { graph.sync.syncDns(it) }
+            checkDeviceSettings()
             if (isScreenInteractive()) onScreenOn() else onScreenOff()
         }
 
@@ -151,6 +173,7 @@ class MonitorService : LifecycleService() {
         tickJob?.cancel()
         graph.sync.setAppInventoryObserverActive(false)
         runCatching { unregisterReceiver(receiver) }
+        runCatching { contentResolver.unregisterContentObserver(mobileDataObserver) }
         network.stop()
         graph.location.syncAutoTracking(false)
         graph.location.syncEnforcementTracking(false)
@@ -191,6 +214,14 @@ class MonitorService : LifecycleService() {
             addDataScheme("package")
         }
         ContextCompat.registerReceiver(this, receiver, packageFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
+
+        val settingsFilter = IntentFilter().apply {
+            addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
+            addAction(LocationManager.MODE_CHANGED_ACTION)
+            addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
+        }
+        ContextCompat.registerReceiver(this, receiver, settingsFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        runCatching { contentResolver.registerContentObserver(Settings.Global.getUriFor(MOBILE_DATA_SETTING), false, mobileDataObserver) }
         graph.sync.setAppInventoryObserverActive(true)
     }
 
@@ -278,6 +309,8 @@ class MonitorService : LifecycleService() {
         if (now - lastPermissionCheck >= PERMISSION_CHECK_MILLIS) {
             lastPermissionCheck = now
             checkPermissions()
+            // Launched apart so a slow event upload never delays the one second tick.
+            lifecycleScope.launch { checkDeviceSettings() }
         }
 
         checkNotifications()
@@ -364,6 +397,22 @@ class MonitorService : LifecycleService() {
         graph.events.record(DeviceEvent.WIFI_CONNECTED, mapOf("ssid" to ssid))
     }
 
+    /**
+     * Records a `setting_changed` event for each device setting (location, Wi-Fi, mobile data) whose state differs
+     * from the last one seen. The first read only stores the baseline, and privacy mode records nothing.
+     */
+    private suspend fun checkDeviceSettings() = deviceSettingsMutex.withLock {
+        val privacyMode = graph.stateStore.current?.config?.privacyMode == true
+        for ((setting, on) in deviceSettings.read()) {
+            val last = graph.queueStore.deviceSetting(setting)
+            if (last == on) continue
+            graph.queueStore.setDeviceSetting(setting, on)
+            if (last != null && !privacyMode) {
+                graph.events.record(DeviceEvent.SETTING_CHANGED, mapOf("setting" to setting, "state" to if (on) "on" else "off"))
+            }
+        }
+    }
+
     /** True when the screen is on. */
     private fun isScreenInteractive(): Boolean = (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
 
@@ -374,6 +423,7 @@ class MonitorService : LifecycleService() {
         private const val TAG = "MonitorService"
         private const val TICK_MILLIS = 1_000L
         private const val PERMISSION_CHECK_MILLIS = 60_000L
+        private const val MOBILE_DATA_SETTING = "mobile_data"
         private const val ACTION_REFRESH_NOTIFICATION = "com.saidatela.app.action.REFRESH_NOTIFICATION"
         const val ACTION_HEARTBEAT = "com.saidatela.app.action.HEARTBEAT"
 
