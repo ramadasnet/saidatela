@@ -471,7 +471,7 @@ const dashboard: Messages["dashboard"] = {
         permissions: {
             usage_access: "Acesso ao uso",
             accessibility: "Acessibilidade",
-            overlay: "Sobrepor a outros apps",
+            overlay: "Sobreposição a outros apps",
             device_admin: "Administrador do dispositivo",
             notifications: "Notificações",
             location: "Localização",
