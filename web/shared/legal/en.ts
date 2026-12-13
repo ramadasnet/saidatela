@@ -108,7 +108,7 @@ export default {
     },
     privacy: {
         title: "Privacy Policy",
-        updated: "2026-12-11",
+        updated: "2026-12-12",
         intro: "{app} handles information about families and children, so we collect only what the features need. We show no ads, sell no data, and set no tracking cookies. We count visits to the public pages of the website, and anonymously which dashboard sections are used (no identifiers, names or account data), with cookieless statistics that we run ourselves. This policy explains what we process when you use {url}, the guardian dashboard and the child apps.",
         sections: [
             {
@@ -122,6 +122,7 @@ export default {
                         "Account: email address, name and picture from the sign-in provider, sign-in identifier, language, units and time of the last login.",
                         "Family: name, timezone, linked guardians and invitations.",
                         "Sign-in: session and one-time tokens, stored only as hashes.",
+                        "Optional dashboard push: your browser's delivery address and encryption keys, linked to your account while push is enabled on that browser.",
                         "Subscription: plan, status, renewal date and the identifiers of the customer, subscription and product at Stripe. Payment details stay with Stripe.",
                         "AI assistants you connect: their name, granted access and hashed tokens.",
                         "Support messages you send by email or in the support chat."
@@ -175,6 +176,7 @@ export default {
                     "Other services receive data only when you use the feature that depends on them:",
                     [
                         "Google, Microsoft or Apple: when you sign in with them.",
+                        "Your browser's push service: when you enable dashboard push, it receives the delivery address and an encrypted alert, without names or family activity details.",
                         "Mapbox: the map in the dashboard, and turning coordinates into an address when the device cannot do so itself.",
                         "NextDNS: only if you configure it. The device then sends its DNS queries to the NextDNS profile you chose."
                     ],

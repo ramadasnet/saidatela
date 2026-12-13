@@ -21,6 +21,7 @@ describe("parseSettings", () => {
         expect(settings.app.support.email).toBe("info@saidatela.com")
         expect(settings.app.analytics.umami).toEqual({scriptUrl: "https://todeolho.ramadas.net/script.js", websiteId: "7dff42c6-7d73-497a-96c6-5ac18b9e0628"})
         expect(settings.mail.from).toBe("Saidatela <info@saidatela.com>")
+        expect(settings.mail.noreplyFrom).toBe("")
         expect(settings.admin.url).toBe("")
         expect(settings.database.sqlite.path).toBe("")
         expect(settings.security).toEqual({checkOrigin: true, sessionSecret: ""})
@@ -63,6 +64,18 @@ describe("parseSettings", () => {
         const raw = loadJson("settings.json") as Record<string, Record<string, unknown>>
         raw.screenTime!.defaults = {...(raw.screenTime!.defaults as object), window: {start: "8:00", end: "21:00"}}
         expect(() => parseSettings(raw)).toThrow()
+    })
+
+    test("accepts only an empty, mailto: or https:// Web Push subject", () => {
+        const raw = loadJson("settings.json") as Record<string, Record<string, unknown>>
+        for (const subject of ["", "mailto:info@example.com", "https://saidatela.com"]) {
+            raw.webPush = {...raw.webPush, subject}
+            expect(parseSettings(raw).webPush.subject).toBe(subject)
+        }
+        for (const subject of ["info@example.com", "http://saidatela.com", "mailto:"]) {
+            raw.webPush = {...raw.webPush, subject}
+            expect(() => parseSettings(raw)).toThrow()
+        }
     })
 
     test("environment variables override file settings", () => {

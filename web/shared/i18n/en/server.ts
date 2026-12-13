@@ -114,6 +114,7 @@ export default {
         }
     },
     notifications: {
+        push: {activity: "Open your dashboard to see what's new.", timeRequest: "A child asked for more screen time. Open your dashboard to respond."},
         devicePaired: {title: "Device paired", message: "{device} is now protected by Saidatela.", messageWithChild: "{device} was assigned to {child} and is now protected by Saidatela."},
         memberJoined: {title: "Guardian joined", message: "{name} joined your family"},
         planChanged: {title: "Plan updated", message: "Your family is now on the {plan} plan."},

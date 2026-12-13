@@ -37,7 +37,7 @@ export async function requestMagicLink(event: H3Event, email: string, redirect: 
         expiresAt: new Date(now.getTime() + settings.auth.magicLinkMinutes * 60 * 1000)
     })
     const link = `${settings.app.url}/api/auth/magic-link/verify?token=${encodeURIComponent(token)}`
-    await sendMail({to: normalized, ...magicLinkEmail(link, settings.auth.magicLinkMinutes, currentLocale())})
+    await sendMail({to: normalized, sender: "noreply", ...magicLinkEmail(link, settings.auth.magicLinkMinutes, currentLocale())})
     logger.info("MagicLink.request", `Sent to ${normalized}`)
 }
 

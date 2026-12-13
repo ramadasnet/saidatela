@@ -39,6 +39,7 @@ Parental-control platform: native child apps for Android, iOS, Windows and macOS
 - Billing is Stripe with Managed Payments (merchant of record); each paid plan is a Stripe product with one yearly price, prices fetched live at startup, checkout is a Stripe-hosted Checkout Session
 - Legal texts live in `web/shared/legal` per locale; the Impressum exists only for visitors from DE/AT (`CF-IPCountry`)
 - Push hints to devices go over Firebase Cloud Messaging HTTP v1
+- Separate guardian Web Push mirrors dashboard notifications; VAPID settings and opt-in behavior are documented in `web/README.md`.
 
 ## Pointers
 

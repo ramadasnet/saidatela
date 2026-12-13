@@ -108,7 +108,7 @@ export default {
     },
     privacy: {
         title: "Datenschutzerklärung",
-        updated: "2026-12-11",
+        updated: "2026-12-12",
         intro: "{app} verarbeitet Informationen über Familien und Kinder. Deshalb erheben wir nur, was die Funktionen brauchen. Wir zeigen keine Werbung, verkaufen keine Daten und setzen keine Tracking-Cookies. Besuche der öffentlichen Seiten der Website und anonym die Nutzung der Dashboard-Bereiche (ohne Kennungen, Namen oder Kontodaten) zählen wir mit einer cookielosen Statistik, die wir selbst betreiben. Diese Erklärung beschreibt, was wir verarbeiten, wenn du {url}, das Eltern-Dashboard und die Kinder-Apps nutzt.",
         sections: [
             {
@@ -122,6 +122,7 @@ export default {
                         "Konto: E-Mail-Adresse, Name und Bild vom Anmeldedienst, Anmeldekennung, Sprache, Einheiten und Zeitpunkt der letzten Anmeldung.",
                         "Familie: Name, Zeitzone, verbundene Sorgeberechtigte und Einladungen.",
                         "Anmeldung: Sitzungs- und Einmal-Token, gespeichert nur als Hash.",
+                        "Optionale Push-Mitteilungen: Zustelladresse und Verschlüsselungsschlüssel deines Browsers, die mit deinem Konto verknüpft sind, solange Push in diesem Browser aktiviert ist.",
                         "Abo: Tarif, Status, Verlängerungsdatum und die Kennungen von Kunde, Abo und Produkt bei Stripe. Zahlungsdaten bleiben bei Stripe.",
                         "Verbundene KI-Assistenten: Name, erteilter Zugriff und gehashte Token.",
                         "Support-Nachrichten, die du per E-Mail oder im Support-Chat sendest."
@@ -175,6 +176,7 @@ export default {
                     "Andere Dienste erhalten Daten nur, wenn du die jeweilige Funktion nutzt:",
                     [
                         "Google, Microsoft oder Apple: wenn du dich damit anmeldest.",
+                        "Push-Dienst deines Browsers: Wenn du Push-Mitteilungen aktivierst, erhält er die Zustelladresse und einen verschlüsselten Hinweis ohne Namen oder Details zu Familienaktivitäten.",
                         "Mapbox: Karte im Dashboard und Umwandlung von Koordinaten in eine Adresse, wenn das Gerät dies nicht selbst kann.",
                         "NextDNS: nur wenn du es einrichtest. Das Gerät sendet dann seine DNS-Anfragen an das von dir gewählte NextDNS-Profil."
                     ],

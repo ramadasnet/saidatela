@@ -108,7 +108,7 @@ export default {
     },
     privacy: {
         title: "Política de Privacidade",
-        updated: "2026-12-11",
+        updated: "2026-12-12",
         intro: "O {app} trata informações sobre famílias e crianças, por isso coletamos apenas o que os recursos precisam. Não exibimos anúncios, não vendemos dados e não usamos cookies de rastreamento. Contamos as visitas às páginas públicas do site e, de forma anônima, o uso das seções do painel (sem identificadores, nomes ou dados da conta) com estatísticas sem cookies, operadas por nós. Esta política explica o que tratamos quando você usa {url}, o painel dos responsáveis e os aplicativos infantis.",
         sections: [
             {
@@ -122,6 +122,7 @@ export default {
                         "Conta: email, nome e foto do provedor de login, identificador de login, idioma, unidades e horário do último acesso.",
                         "Família: nome, fuso horário, responsáveis vinculados e convites.",
                         "Login: tokens de sessão e de uso único, guardados apenas como hash.",
+                        "Notificações push opcionais: endereço de entrega e chaves de criptografia do navegador, vinculados à sua conta enquanto o push estiver ativo nele.",
                         "Assinatura: plano, status, data de renovação e os identificadores do cliente, da assinatura e do produto na Stripe. Os dados de pagamento ficam com a Stripe.",
                         "Assistentes de IA conectados: nome, acesso concedido e tokens em hash.",
                         "Mensagens de suporte enviadas por email ou pelo chat de suporte."
@@ -175,6 +176,7 @@ export default {
                     "Outros serviços recebem dados somente quando você usa o recurso que depende deles:",
                     [
                         "Google, Microsoft ou Apple: quando você entra com eles.",
+                        "Serviço de push do navegador: ao ativar as notificações push, ele recebe o endereço de entrega e um alerta criptografado, sem nomes nem detalhes das atividades da família.",
                         "Mapbox: o mapa do painel e a conversão de coordenadas em endereço quando o dispositivo não consegue fazer isso.",
                         "NextDNS: somente se você configurar. O dispositivo então envia as consultas DNS ao perfil NextDNS escolhido."
                     ],

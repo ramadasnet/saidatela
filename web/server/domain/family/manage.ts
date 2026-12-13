@@ -47,7 +47,7 @@ export async function inviteParent(context: AuthContext, email: string): Promise
     await createInvite(family, user._id, email, token)
     const link = `${getSettings().app.url}/invite?token=${encodeURIComponent(token)}`
     if (isMailConfigured()) {
-        await sendMail({to: email, ...inviteEmail(link, user.displayName || user.email, family.name, currentLocale())})
+        await sendMail({to: email, sender: "noreply", ...inviteEmail(link, user.displayName || user.email, family.name, currentLocale())})
     }
     return {family: await serializeFamily(family), link: isMailConfigured() ? undefined : link}
 }

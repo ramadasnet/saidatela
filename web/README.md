@@ -98,6 +98,17 @@ Instead of putting every secret in `settings.secret.json`, the app can load them
 
 Settings are loaded by SetMeUp: the settings files, then `loadFromInfisical` (run once when the settings module is first imported, so also by the Nuxt config during dev, builds and typechecks when the variables are set), then the `SDT_` environment variables. Any defined `SDT_` environment variable (including an empty string) wins over the vault, which wins over settings files. A `CLOUDFLARE_API_TOKEN` secret in the vault is used when the `CLOUDFLARE_API_TOKEN` environment variable is unset or empty (see above), and `make cron-deploy` passes it to wrangler. Use HTTPS for Infisical except on localhost. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the app to apply it. Tests never contact Infisical.
 
+### Email senders
+
+Both senders use the same SMTP connection and credentials. Set the addresses in **Email** in the admin settings, or configure:
+
+| Setting            | Environment variable   | Infisical secret   | Used for                                                                                                          |
+| ------------------ | ---------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `mail.from`        | `SDT_mail_from`        | `mail_from`        | Messages that can receive replies (default: `Saidatela <info@saidatela.com>`).                                    |
+| `mail.noreplyFrom` | `SDT_mail_noreplyFrom` | `mail_noreplyFrom` | Magic sign-in links, guardian invitations and extra-time requests (example: `Saidatela <noreply@saidatela.com>`). |
+
+If `mail.noreplyFrom` is empty, automated emails use `mail.from`. Make sure the SMTP provider authorizes both addresses. Use a mailbox or alias configured not to accept replies if you need to reject replies outright. The app does not send welcome or billing emails through SMTP; any Stripe billing emails are configured in Stripe.
+
 ### Mapbox tokens
 
 Create two distinct [Mapbox public access tokens](https://docs.mapbox.com/help/dive-deeper/access-tokens/) with the default public scopes. Neither token needs secret scopes.
@@ -110,6 +121,22 @@ Create two distinct [Mapbox public access tokens](https://docs.mapbox.com/help/d
 Only the browser token is sent to the client. If the server token is empty or unset, reverse geocoding uses `mapbox.token` for compatibility. Set the server token before URL-restricting the browser token, then restart the web app to load the new settings.
 
 If pins appear over a blank map, check the browser Network panel for the style's Mapbox TileJSON and vector tile requests, not just the style request. A style can return 200 while the tile requests return 401 or 403. In that case, check that the deployed browser token has the default public scopes (including `styles:tiles`) and that its URL restrictions allow the dashboard origin; do not substitute a server or secret token.
+
+### Guardian dashboard app and Web Push
+
+The dashboard is installable over HTTPS (or on localhost). In dashboard **Account**, use **Install app** when offered by the browser. On iPhone and iPad, use Safari's **Share → Add to Home Screen**, then open the installed app. The dashboard requires an internet connection; its service worker does not cache pages or family data.
+
+Web Push VAPID keys are generated automatically on first use and stored in D1 (`app_state`), so push notifications work out of the box with no manual setup. To supply or rotate your own key pair or override the VAPID contact, optionally configure:
+
+| Setting                                                 | Environment variable     | Infisical secret     |
+| ------------------------------------------------------- | ------------------------ | -------------------- |
+| `webPush.publicKey`                                     | `SDT_webPush_publicKey`  | `webPush_publicKey`  |
+| `webPush.privateKey`                                    | `SDT_webPush_privateKey` | `webPush_privateKey` |
+| `webPush.subject` (optional `mailto:` or HTTPS contact) | `SDT_webPush_subject`    | `webPush_subject`    |
+
+The default contact is `mailto:<app.support.email>`. Keep any custom private keys out of source control. After rotating the pair, guardians need to turn their browser's notifications off and on again.
+
+Guardians opt in separately on each browser or installed app via **Account → Push notifications**. Push mirrors existing dashboard notifications without showing names or activity details on the lock screen; time request emails are unchanged. Signing out removes the subscription for that browser only, and providers' expired endpoints are pruned automatically. The additive `push_subscriptions` and `app_state` tables are created by the usual D1 schema bootstrap.
 
 ## Development
 

@@ -1,6 +1,6 @@
 {
     "name": "@saidatela/web",
-    "version": "26.506.141",
+    "version": "26.506.2258",
     "type": "module",
     "private": true,
     "scripts": {
@@ -27,12 +27,14 @@
         "stripe": "23.2.0",
         "vue": "^3.5.47",
         "vue-router": "^5.6.1",
+        "web-push": "^3.6.7",
         "zod": "^4.6.7"
     },
     "devDependencies": {
         "@types/node": "^26.6.11",
         "@types/nodemailer": "^8.0.2",
         "@types/qrcode": "^1.5.6",
+        "@types/web-push": "^3.6.4",
         "typescript": "6",
         "vue-tsc": "^3.4.1"
     }

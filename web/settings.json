@@ -158,10 +158,17 @@
         "from": "Saidatela <info@saidatela.com>",
         // Cloudflare Email Service SMTP: set only the password (a Cloudflare API token with email sending permission).
         "host": "smtp.mx.cloudflare.net",
+        "noreplyFrom": "",
         "password": "",
         "port": 465,
         "secure": true,
         "user": "api_token"
+    },
+    "webPush": {
+        // Optional VAPID keys for guardian dashboard notifications; generated and stored in D1 on first use when empty.
+        "publicKey": "",
+        "privateKey": "",
+        "subject": ""
     },
     "mapbox": {
         "defaultCenter": [13.405, 52.52],

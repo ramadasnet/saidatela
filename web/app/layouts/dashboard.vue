@@ -49,6 +49,14 @@ import type {Component} from "vue"
 import type {MessageKey} from "~~/shared/i18n"
 
 const {t} = useI18n()
+const {$registerDashboardWorker} = useNuxtApp()
+useHead({link: [{rel: "manifest", href: "/dashboard.webmanifest"}]})
+onMounted(() => {
+    if ("serviceWorker" in navigator) {
+        void $registerDashboardWorker().catch(() => {})
+    }
+})
+
 // The mobile bottom bar uses the short labels.
 const navItems: {to: string; label: MessageKey; short: MessageKey; icon: Component}[] = [
     {to: "/dashboard", label: "dashboard.nav.overview", short: "dashboard.nav.overviewShort", icon: LayoutDashboard},
