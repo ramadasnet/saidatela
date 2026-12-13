@@ -30,8 +30,15 @@ export type EventType =
     | "apps_allowed"
     | "bonus_used"
     | "privacy_mode_changed"
+    | "setting_changed"
+    | "battery_low"
+    | "permission_removed"
 export type NotificationType = "protection_paused" | "bonus_used" | "protection_tampered" | "device_paired" | "plan_changed" | "member_joined" | "time_requested" | "time_request_decided" | "ai_advice_disabled"
 export type TimeRequestStatus = "pending" | "approved" | "denied" | "expired"
+
+// Device settings whose on / off changes the clients report as `setting_changed` events.
+export const deviceSettings = ["location", "wifi", "mobile_data"] as const
+export type DeviceSetting = (typeof deviceSettings)[number]
 
 export const devicePermissions = ["usage_access", "accessibility", "overlay", "device_admin", "notifications", "location", "background_location", "battery", "vpn", "screen_time", "next_dns", "background_service", "standard_account"] as const
 export type DevicePermission = (typeof devicePermissions)[number]

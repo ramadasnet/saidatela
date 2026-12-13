@@ -180,6 +180,8 @@ export const settingsSchema = z.object({
         // Guardian codes (TOTP) that devices verify offline: see docs/device-api.md.
         guardianCode: z.object({digits: int.min(6).max(10), periodSeconds: int.min(30), toleranceSteps: int.min(0).max(10)}),
         heartbeat: z.object({activeSeconds: int.min(10), idleMinutes: int.min(1), offlineAfterMinutes: int.min(1)}),
+        // A heartbeat whose battery level drops to or below this percentage records a `battery_low` event.
+        batteryLowPercent: int.min(1).max(99),
         retention: z.object({eventsDays: int.min(1), usageDays: int.min(1)})
     }),
     screenTime: z.object({

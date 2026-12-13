@@ -122,6 +122,7 @@
         // Guardian codes: 8 digits, a new one every minute, accepted 3 minutes before and after (clock drift).
         "guardianCode": {"digits": 8, "periodSeconds": 60, "toleranceSteps": 3},
         "heartbeat": {"activeSeconds": 60, "idleMinutes": 15, "offlineAfterMinutes": 20},
+        "batteryLowPercent": 10,
         "retention": {"eventsDays": 180, "usageDays": 400}
     },
     "devtools": {

@@ -1,6 +1,7 @@
 // Accept a batch of timeline events from a device.
 import type {MessageKey} from "~~/shared/i18n"
 import {z} from "zod"
+import {deviceSettings} from "~~/shared/types/domain"
 import {getDevice, updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
 import {deviceEventDedupeKey, filterWifiConnections, recordEvents} from "../../domain/events/record"
@@ -20,9 +21,16 @@ const appUsedSchema = z.object({
     data: z.object({appId: z.string().trim().min(1).max(200), name: z.string().trim().max(120).optional()})
 })
 
+// A device setting (location services, Wi-Fi, mobile data) turned on or off.
+const settingChangedSchema = z.object({
+    type: z.literal("setting_changed"),
+    at: z.coerce.date(),
+    data: z.object({setting: z.enum(deviceSettings), state: z.enum(["on", "off"])})
+})
+
 const bodySchema = z.object({
     events: z
-        .array(z.discriminatedUnion("type", [eventSchema, appUsedSchema]))
+        .array(z.discriminatedUnion("type", [eventSchema, appUsedSchema, settingChangedSchema]))
         .min(1)
         .max(100)
 })

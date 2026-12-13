@@ -1,6 +1,6 @@
 // Persist timeline events and expose them to the dashboard.
 import type {TimelineEvent} from "~~/shared/types/api"
-import type {EventDocument, EventType} from "~~/shared/types/domain"
+import type {DeviceHeartbeatInfo, DevicePermission, EventDocument, EventType, Platform} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
 import {deviceNames, getChild, insertEvent, insertEvents, listEvents} from "../../data/records"
@@ -88,6 +88,27 @@ export function filterWifiConnections<T extends {type: string; data: Record<stri
         }
     }
     return {events: kept, lastSsid: ssid}
+}
+
+// Permissions whose loss Android already reports as a `protection_disabled` tamper event.
+const androidTamperPermissions: DevicePermission[] = ["device_admin", "accessibility"]
+
+// Timeline events derived from two consecutive heartbeats: the battery crossing the low threshold and
+// newly missing permissions. Nothing is derived without a previous report, so the first heartbeat after
+// pairing (or the first that reports permissions) never floods the timeline.
+export function heartbeatEvents(platform: Platform, previous: DeviceHeartbeatInfo | undefined, next: {batteryLevel?: number; missingPermissions?: DevicePermission[]}, lowPercent: number): EventInput[] {
+    const events: EventInput[] = []
+    if (previous?.batteryLevel !== undefined && next.batteryLevel !== undefined && previous.batteryLevel > lowPercent && next.batteryLevel <= lowPercent) {
+        events.push({type: "battery_low", data: {level: next.batteryLevel}})
+    }
+    if (previous?.missingPermissions && next.missingPermissions) {
+        for (const permission of next.missingPermissions) {
+            if (!previous.missingPermissions.includes(permission) && !(platform === "android" && androidTamperPermissions.includes(permission))) {
+                events.push({type: "permission_removed", data: {permission}})
+            }
+        }
+    }
+    return events
 }
 
 // Timeline of a child, optionally filtered by device, time range and search term, newest first. Shared by the route and MCP.

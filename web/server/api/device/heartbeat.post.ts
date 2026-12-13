@@ -6,9 +6,11 @@ import {updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
 import {applyProtectionReport} from "../../domain/devices/protection"
 import {buildDeviceState} from "../../domain/devices/state"
+import {heartbeatEvents, recordEvents} from "../../domain/events/record"
 import {appUsageMatchesChild, recordAppUsage} from "../../domain/usage/app-usage"
 import {recordDeviceUsage} from "../../domain/usage/usage"
 import logger from "../../utils/logger"
+import {getSettings} from "../../utils/settings"
 
 const bodySchema = z.object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -48,6 +50,14 @@ export default defineEventHandler(async (event) => {
     }
     // Converge the server side protection view with what the device actually enforces.
     const protection = body.protection ? await applyProtectionReport(device, body.protection, now) : device.protection
+    const missingPermissions = body.missingPermissions === undefined ? undefined : [...new Set(body.missingPermissions)]
+    // Low battery and lost permissions are derived from the previous heartbeat; privacy mode drops them in recordEvents.
+    const derived = heartbeatEvents(device.platform, device.lastHeartbeat, {batteryLevel: body.batteryLevel, missingPermissions}, getSettings().devices.batteryLowPercent)
+    await recordEvents(
+        family._id,
+        child._id,
+        derived.map((entry) => ({...entry, at: now, deviceId: device._id}))
+    )
     await updateDevice(device._id, {
         lastSeenAt: now,
         lastHeartbeat: {
@@ -55,7 +65,7 @@ export default defineEventHandler(async (event) => {
             batteryLevel: body.batteryLevel,
             network: body.network,
             vpn: body.vpn,
-            missingPermissions: body.missingPermissions === undefined ? undefined : [...new Set(body.missingPermissions)],
+            missingPermissions,
             dnsMode: device.platform === "android" ? body.dnsMode : undefined,
             at: now
         },

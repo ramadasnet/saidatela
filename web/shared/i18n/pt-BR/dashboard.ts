@@ -457,7 +457,31 @@ const dashboard: Messages["dashboard"] = {
             privacyEnabled: "Modo de privacidade ativado",
             privacyEnabledBy: "Modo de privacidade ativado por {by}",
             privacyDisabled: "Modo de privacidade desativado",
-            privacyDisabledBy: "Modo de privacidade desativado por {by}"
+            privacyDisabledBy: "Modo de privacidade desativado por {by}",
+            locationOn: "Serviços de localização ativados",
+            locationOff: "Serviços de localização desativados",
+            wifiOn: "Wi-Fi ativado",
+            wifiOff: "Wi-Fi desativado",
+            mobileDataOn: "Dados móveis ativados",
+            mobileDataOff: "Dados móveis desativados",
+            batteryLow: "Bateria fraca ({level}%)",
+            permissionRemoved: "Permissão removida: {permission}"
+        },
+        // Short permission names for `permission_removed` events.
+        permissions: {
+            usage_access: "Acesso ao uso",
+            accessibility: "Acessibilidade",
+            overlay: "Sobrepor a outros apps",
+            device_admin: "Administrador do dispositivo",
+            notifications: "Notificações",
+            location: "Localização",
+            background_location: "Localização em segundo plano",
+            battery: "Exceção da otimização de bateria",
+            vpn: "Filtro de DNS (VPN)",
+            screen_time: "Tempo de Uso",
+            next_dns: "Perfil do NextDNS",
+            background_service: "Proteção em segundo plano",
+            standard_account: "Conta padrão"
         }
     },
     family: {
