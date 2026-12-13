@@ -51,12 +51,10 @@ onBeforeUnmount(() => clearTimeout(timer))
     bottom: calc(20px + env(safe-area-inset-bottom));
     z-index: 20;
     display: flex;
-    align-self: flex-end;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 10px 14px;
-    max-width: 100%;
     margin: auto 0 calc(-76px + env(safe-area-inset-bottom));
     padding: 10px 12px;
     background: color-mix(in srgb, var(--surface) 92%, transparent);
