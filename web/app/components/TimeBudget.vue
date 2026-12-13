@@ -3,7 +3,7 @@
 import type {ChildSummary} from "~~/shared/types/api"
 
 const props = defineProps<{today: ChildSummary["today"]}>()
-const {t, locale} = useI18n()
+const {t, dateTime} = useI18n()
 
 const totalSeconds = computed(() => (props.today.dailyLimitMinutes === null ? null : (props.today.dailyLimitMinutes + props.today.extraMinutes) * 60))
 const percent = computed(() => (totalSeconds.value ? Math.min(100, Math.round((props.today.usedSeconds / totalSeconds.value) * 100)) : 0))
@@ -16,11 +16,8 @@ const blockedUntil = computed(() => {
     if (!reopening) {
         return ""
     }
-    if (reopening.date === props.today.date) {
-        return t("dashboard.timeBudget.blockedUntil", {time: reopening.time})
-    }
-    const date = new Date(`${reopening.date}T12:00:00Z`).toLocaleDateString(locale.value, {weekday: "short", day: "numeric", month: "short", timeZone: "UTC"})
-    return t("dashboard.timeBudget.blockedUntilOn", {time: reopening.time, date})
+    const time = dateTime(`${reopening.date}T${reopening.time}:00Z`, {timeStyle: "short", timeZone: "UTC"})
+    return t("dashboard.timeBudget.blockedUntil", {time})
 })
 </script>
 

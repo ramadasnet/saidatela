@@ -4,6 +4,7 @@
 const {saving, hasUnsavedChanges, saveAll} = useUnsavedChanges()
 const {t} = useI18n()
 const dirty = computed(() => hasUnsavedChanges())
+const submitting = ref(false)
 const result = ref<{ok: boolean; message: string} | null>(null)
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -14,14 +15,19 @@ watch(dirty, (isDirty) => {
 })
 
 async function save() {
+    submitting.value = true
     clearTimeout(timer)
     result.value = null
-    const {ok, error} = await saveAll()
-    if (ok) {
-        result.value = {ok: true, message: t("dashboard.saveBar.saved")}
-        timer = setTimeout(() => (result.value = null), 1000)
-    } else if (dirty.value) {
-        result.value = {ok: false, message: error || t("dashboard.saveBar.failed")}
+    try {
+        const {ok, error} = await saveAll()
+        if (ok) {
+            result.value = {ok: true, message: t("dashboard.saveBar.saved")}
+            timer = setTimeout(() => (result.value = null), 1000)
+        } else if (dirty.value) {
+            result.value = {ok: false, message: error || t("dashboard.saveBar.failed")}
+        }
+    } finally {
+        submitting.value = false
     }
 }
 
@@ -30,53 +36,53 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <template>
     <Transition name="save-bar">
-        <div v-if="dirty || saving || result" class="save-bar">
+        <div v-if="dirty || saving || submitting || result" class="save-bar">
             <Transition name="fade">
                 <span v-if="result" class="alert" :class="result.ok ? 'alert-success' : 'alert-error'" role="status">{{ result.message }}</span>
             </Transition>
-            <button class="button button-primary" type="button" :disabled="saving || !dirty" @click="save">{{ t("dashboard.saveBar.save") }}</button>
+            <button class="button button-primary" type="button" :disabled="saving || submitting || !dirty" @click="save">{{ t("dashboard.saveBar.save") }}</button>
         </div>
     </Transition>
 </template>
 
 <style scoped>
-/* Sticks to the bottom of the dashboard content column (pushed down by `margin-top: auto` on short pages), bleeding over its side padding. */
 .save-bar {
     position: sticky;
-    bottom: 0;
+    bottom: calc(20px + env(safe-area-inset-bottom));
     z-index: 20;
     display: flex;
+    align-self: flex-end;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 10px 14px;
-    margin: auto -40px -96px;
-    padding: 12px 40px;
+    max-width: 100%;
+    margin: auto 0 calc(-76px + env(safe-area-inset-bottom));
+    padding: 10px 12px;
     background: color-mix(in srgb, var(--surface) 92%, transparent);
     backdrop-filter: saturate(1.4) blur(14px);
     -webkit-backdrop-filter: saturate(1.4) blur(14px);
-    border-top: 1px solid var(--line);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-2);
 }
 .save-bar .alert {
     padding-block: 7px;
+    overflow-wrap: anywhere;
 }
-/* Phones: full width, right above the bottom tab bar. */
+/* Keep the bar clear of the mobile tabs. */
 @media (max-width: 920px) {
     .save-bar {
-        bottom: calc(64px + env(safe-area-inset-bottom));
-        margin: auto -16px -32px;
-        padding: 10px 16px;
+        bottom: calc(76px + env(safe-area-inset-bottom));
+        margin-bottom: -20px;
     }
 }
 .save-bar-enter-active,
 .save-bar-leave-active {
-    transition:
-        transform 0.2s,
-        opacity 0.2s;
+    transition: opacity 0.2s;
 }
 .save-bar-enter-from,
 .save-bar-leave-to {
-    transform: translateY(100%);
     opacity: 0;
 }
 .fade-leave-active {
@@ -84,5 +90,12 @@ onBeforeUnmount(() => clearTimeout(timer))
 }
 .fade-leave-to {
     opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .save-bar-enter-active,
+    .save-bar-leave-active,
+    .fade-leave-active {
+        transition: none;
+    }
 }
 </style>

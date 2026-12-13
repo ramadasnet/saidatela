@@ -142,7 +142,6 @@ export default {
     timeBudget: {
         timesUp: "Time's up",
         blockedUntil: "Blocked till {time}",
-        blockedUntilOn: "Blocked till {time} on {date}",
         left: "left",
         used: "{used} used",
         usedOf: "{used} used of {total}",
