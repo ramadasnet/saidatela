@@ -2,13 +2,16 @@
 import {z} from "zod"
 import {localDate, secondsSinceLocalMidnight} from "~~/shared/time"
 import {devicePermissions, dnsModes} from "~~/shared/types/domain"
-import {updateDevice} from "../../data/records"
+import {getDevice, updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
 import {applyProtectionReport} from "../../domain/devices/protection"
 import {buildDeviceState} from "../../domain/devices/state"
+import {batteryBaseline, heartbeatEventDedupeKey, heartbeatEvents, recordEvents} from "../../domain/events/record"
 import {appUsageMatchesChild, recordAppUsage} from "../../domain/usage/app-usage"
 import {recordDeviceUsage} from "../../domain/usage/usage"
+import {serializeByKey} from "../../utils/device-lock"
 import logger from "../../utils/logger"
+import {getSettings} from "../../utils/settings"
 
 const bodySchema = z.object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -48,19 +51,35 @@ export default defineEventHandler(async (event) => {
     }
     // Converge the server side protection view with what the device actually enforces.
     const protection = body.protection ? await applyProtectionReport(device, body.protection, now) : device.protection
-    await updateDevice(device._id, {
-        lastSeenAt: now,
-        lastHeartbeat: {
-            foregroundApp: child.config.privacyMode ? undefined : body.foregroundApp,
-            batteryLevel: body.batteryLevel,
-            network: body.network,
-            vpn: body.vpn,
-            missingPermissions: body.missingPermissions === undefined ? undefined : [...new Set(body.missingPermissions)],
-            dnsMode: device.platform === "android" ? body.dnsMode : undefined,
-            at: now
-        },
-        ...(body.appVersion ? {appVersion: body.appVersion} : {}),
-        ...(body.osVersion ? {osVersion: body.osVersion} : {})
+    const missingPermissions = body.missingPermissions === undefined ? undefined : [...new Set(body.missingPermissions)]
+    // Low battery and lost permissions are derived from the previous heartbeat; privacy mode drops them in recordEvents.
+    // One heartbeat at a time per device, compared against a fresh read, so overlapping posts cannot both
+    // derive events from the same baseline. The dedupe keys are tied to that baseline, so a retry after a
+    // failed device update does not write the same events twice.
+    await serializeByKey(`heartbeat:${device._id}`, async () => {
+        const fresh = await getDevice(device._id)
+        const previous = fresh ? fresh.lastHeartbeat : device.lastHeartbeat
+        const derived = heartbeatEvents(device.platform, previous, {batteryLevel: body.batteryLevel, missingPermissions}, getSettings().devices.batteryLowPercent)
+        await recordEvents(
+            family._id,
+            child._id,
+            derived.map((entry) => ({...entry, at: now, deviceId: device._id, dedupeKey: previous ? heartbeatEventDedupeKey(device._id, previous.at, entry) : undefined}))
+        )
+        await updateDevice(device._id, {
+            lastSeenAt: now,
+            lastHeartbeat: {
+                foregroundApp: child.config.privacyMode ? undefined : body.foregroundApp,
+                batteryLevel: body.batteryLevel,
+                lastBatteryLevel: body.batteryLevel ?? batteryBaseline(previous),
+                network: body.network,
+                vpn: body.vpn,
+                missingPermissions,
+                dnsMode: device.platform === "android" ? body.dnsMode : undefined,
+                at: now
+            },
+            ...(body.appVersion ? {appVersion: body.appVersion} : {}),
+            ...(body.osVersion ? {osVersion: body.osVersion} : {})
+        })
     })
     return buildDeviceState({...device, protection, lastSeenAt: now}, child, family)
 })

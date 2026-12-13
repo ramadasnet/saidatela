@@ -1,6 +1,6 @@
 // Persist timeline events and expose them to the dashboard.
 import type {TimelineEvent} from "~~/shared/types/api"
-import type {EventDocument, EventType} from "~~/shared/types/domain"
+import type {DeviceHeartbeatInfo, DevicePermission, EventDocument, EventType, Platform} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
 import {deviceNames, getChild, insertEvent, insertEvents, listEvents} from "../../data/records"
@@ -61,11 +61,16 @@ export async function recordEventOnce(familyId: string, childId: string, input: 
     return true
 }
 
-// Devices resend a whole batch when the response is lost, so an app_used event is identified by its device,
-// timestamp and app. Other device event types are not keyed: Wi-Fi changes are deduped by SSID instead.
+// Devices resend a whole batch when the response is lost, so app_used and setting_changed events are
+// keyed by device, timestamp and payload. Other device event types are not keyed: Wi-Fi changes are deduped by SSID instead.
 export function deviceEventDedupeKey(deviceId: string, entry: {type: string; at: Date; data: Record<string, unknown>}): string | undefined {
-    if (entry.type !== "app_used" || typeof entry.data.appId !== "string") return undefined
-    return `app_used:${deviceId}:${entry.at.toISOString()}:${entry.data.appId}`
+    if (entry.type === "app_used" && typeof entry.data.appId === "string") {
+        return `app_used:${deviceId}:${entry.at.toISOString()}:${entry.data.appId}`
+    }
+    if (entry.type === "setting_changed" && typeof entry.data.setting === "string" && typeof entry.data.state === "string") {
+        return `setting_changed:${deviceId}:${entry.at.toISOString()}:${entry.data.setting}:${entry.data.state}`
+    }
+    return undefined
 }
 
 // Server-side Wi-Fi dedupe (docs/device-api.md): only a connection to a different SSID than the
@@ -88,6 +93,41 @@ export function filterWifiConnections<T extends {type: string; data: Record<stri
         }
     }
     return {events: kept, lastSsid: ssid}
+}
+
+// Permissions whose loss Android already reports as a `protection_disabled` tamper event.
+const androidTamperPermissions: DevicePermission[] = ["device_admin", "accessibility"]
+
+// Timeline events derived from two consecutive heartbeats: the battery crossing the low threshold and
+// newly missing permissions. Nothing is derived without a previous report, so the first heartbeat after
+// pairing (or the first that reports permissions) never floods the timeline.
+export function heartbeatEvents(platform: Platform, previous: DeviceHeartbeatInfo | undefined, next: {batteryLevel?: number; missingPermissions?: DevicePermission[]}, lowPercent: number): EventInput[] {
+    const events: EventInput[] = []
+    const previousBattery = batteryBaseline(previous)
+    if (previousBattery !== undefined && next.batteryLevel !== undefined && previousBattery > lowPercent && next.batteryLevel <= lowPercent) {
+        events.push({type: "battery_low", data: {level: next.batteryLevel}})
+    }
+    if (previous?.missingPermissions && next.missingPermissions) {
+        for (const permission of next.missingPermissions) {
+            if (!previous.missingPermissions.includes(permission) && !(platform === "android" && androidTamperPermissions.includes(permission))) {
+                events.push({type: "permission_removed", data: {permission}})
+            }
+        }
+    }
+    return events
+}
+
+// Battery level the low-battery threshold is compared against: the last reported level, kept across
+// heartbeats that omit it so a gap in reports does not reset threshold tracking.
+export function batteryBaseline(heartbeat: DeviceHeartbeatInfo | undefined): number | undefined {
+    return heartbeat?.batteryLevel ?? heartbeat?.lastBatteryLevel
+}
+
+// Heartbeat-derived events are keyed by device and the previous heartbeat they were compared against, so a
+// retried heartbeat that sees the same baseline (its device update failed) cannot store the transition twice.
+export function heartbeatEventDedupeKey(deviceId: string, previousAt: Date, entry: EventInput): string {
+    const permission = typeof entry.data?.permission === "string" ? `:${entry.data.permission}` : ""
+    return `${entry.type}:${deviceId}:${previousAt.toISOString()}${permission}`
 }
 
 // Timeline of a child, optionally filtered by device, time range and search term, newest first. Shared by the route and MCP.

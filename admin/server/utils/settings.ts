@@ -151,6 +151,7 @@ const groups: GroupDefinition[] = [
             {key: "devices.heartbeat.activeSeconds", label: "Heartbeat (seconds)", type: "number"},
             {key: "devices.heartbeat.idleMinutes", label: "Idle heartbeat (minutes)", type: "number"},
             {key: "devices.heartbeat.offlineAfterMinutes", label: "Offline after (minutes)", type: "number"},
+            {key: "devices.batteryLowPercent", label: "Low battery event (%)", type: "number"},
             {key: "devices.pairing.codeMinutes", label: "Pairing code lifetime (minutes)", type: "number"},
             {key: "devices.retention.eventsDays", label: "Timeline retention (days)", type: "number"},
             {key: "devices.retention.usageDays", label: "Usage retention (days)", type: "number"},

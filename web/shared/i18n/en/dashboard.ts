@@ -456,7 +456,31 @@ export default {
             privacyEnabled: "Privacy mode turned on",
             privacyEnabledBy: "Privacy mode turned on by {by}",
             privacyDisabled: "Privacy mode turned off",
-            privacyDisabledBy: "Privacy mode turned off by {by}"
+            privacyDisabledBy: "Privacy mode turned off by {by}",
+            locationOn: "Location services turned on",
+            locationOff: "Location services turned off",
+            wifiOn: "Wi-Fi turned on",
+            wifiOff: "Wi-Fi turned off",
+            mobileDataOn: "Mobile data turned on",
+            mobileDataOff: "Mobile data turned off",
+            batteryLow: "Battery low ({level}%)",
+            permissionRemoved: "Permission removed: {permission}"
+        },
+        // Short permission names for `permission_removed` events.
+        permissions: {
+            usage_access: "Usage access",
+            accessibility: "Accessibility",
+            overlay: "Display over other apps",
+            device_admin: "Device admin",
+            notifications: "Notifications",
+            location: "Location",
+            background_location: "Background location",
+            battery: "Battery optimization exception",
+            vpn: "DNS filtering (VPN)",
+            screen_time: "Screen Time",
+            next_dns: "NextDNS profile",
+            background_service: "Background guard",
+            standard_account: "Standard account"
         }
     },
     family: {

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Timeline of a child: today's and yesterday's events first, older ones on demand, and a search over the whole history.
-import {Ban, Clock, Download, Eye, EyeOff, Gift, KeyRound, LockOpen, MapPin, Package, Plus, Search, ShieldCheck, ShieldOff, Trash2, Wifi} from "lucide-vue-next"
+import {Ban, BatteryLow, Clock, Download, Eye, EyeOff, Gift, KeyRound, LockOpen, MapPin, MapPinOff, Package, Plus, Search, ShieldAlert, ShieldCheck, ShieldOff, Signal, SignalZero, Trash2, Wifi, WifiOff} from "lucide-vue-next"
 import type {MessageKey} from "~~/shared/i18n"
 import type {TimelineEvent} from "~~/shared/types/api"
+import {devicePermissions, type DevicePermission} from "~~/shared/types/domain"
 
 const props = defineProps<{childId: string; deviceId?: string; privacyMode?: boolean}>()
 const {t, locale, dateTime} = useI18n()
@@ -150,15 +151,33 @@ const icons: Record<string, {icon: unknown; tone: string}> = {
     app_blocked: {icon: Ban, tone: "danger"},
     apps_allowed: {icon: LockOpen, tone: "ok"},
     bonus_used: {icon: Gift, tone: "ok"},
-    privacy_mode_changed: {icon: EyeOff, tone: ""}
+    privacy_mode_changed: {icon: EyeOff, tone: ""},
+    battery_low: {icon: BatteryLow, tone: "warn"},
+    permission_removed: {icon: ShieldAlert, tone: "danger"}
 }
 
-// Turning privacy mode off shows an open eye instead of the closed one.
+// On / off icons and texts of each device setting reported as `setting_changed`.
+const settings: Record<string, {on: unknown; off: unknown; onKey: MessageKey; offKey: MessageKey}> = {
+    location: {on: MapPin, off: MapPinOff, onKey: "dashboard.timeline.events.locationOn", offKey: "dashboard.timeline.events.locationOff"},
+    wifi: {on: Wifi, off: WifiOff, onKey: "dashboard.timeline.events.wifiOn", offKey: "dashboard.timeline.events.wifiOff"},
+    mobile_data: {on: Signal, off: SignalZero, onKey: "dashboard.timeline.events.mobileDataOn", offKey: "dashboard.timeline.events.mobileDataOff"}
+}
+
+// Turning privacy mode off shows an open eye instead of the closed one; settings show their on / off icon.
 function iconOf(event: TimelineEvent): unknown {
     if (event.type === "privacy_mode_changed" && !event.data?.enabled) {
         return Eye
     }
+    const setting = event.type === "setting_changed" ? settings[String(event.data?.setting)] : undefined
+    if (setting) {
+        return event.data?.state === "off" ? setting.off : setting.on
+    }
     return icons[event.type]?.icon ?? KeyRound
+}
+
+// A setting turned off is a warning; other events use the tone of their type.
+function toneOf(event: TimelineEvent): string {
+    return event.type === "setting_changed" ? (event.data?.state === "off" ? "warn" : "") : (icons[event.type]?.tone ?? "")
 }
 
 // Human readable sentence for an event; the "By" variants name the parent who acted.
@@ -223,6 +242,17 @@ function describe(event: TimelineEvent): string {
             return by ? t("dashboard.timeline.events.privacyDisabledBy", {by}) : t("dashboard.timeline.events.privacyDisabled")
         case "apps_allowed":
             return by ? t("dashboard.timeline.events.appsAllowedBy", {by}) : t("dashboard.timeline.events.appsAllowed")
+        case "setting_changed": {
+            const setting = settings[String(data.setting)]
+            return setting ? t(data.state === "off" ? setting.offKey : setting.onKey) : event.type
+        }
+        case "battery_low":
+            return t("dashboard.timeline.events.batteryLow", {level: Number(data.level ?? 0)})
+        case "permission_removed": {
+            const permission = String(data.permission)
+            const name = (devicePermissions as readonly string[]).includes(permission) ? t(`dashboard.timeline.permissions.${permission as DevicePermission}`) : permission
+            return t("dashboard.timeline.events.permissionRemoved", {permission: name})
+        }
         default:
             return event.type
     }
@@ -249,7 +279,7 @@ const resumedKeys: Record<string, MessageKey> = {
             <p class="timeline-day">{{ group.label }}</p>
             <ul class="timeline">
                 <li v-for="event in group.events" :key="event.id">
-                    <span class="icon" :class="icons[event.type]?.tone">
+                    <span class="icon" :class="toneOf(event)">
                         <component :is="iconOf(event)" :size="16" />
                     </span>
                     <div>

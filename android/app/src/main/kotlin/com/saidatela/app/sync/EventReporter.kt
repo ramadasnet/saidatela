@@ -22,8 +22,13 @@ class EventReporter(
 
     /** Queues an event with the current timestamp and tries to flush right away. */
     suspend fun record(type: String, data: Map<String, String?> = emptyMap()) {
-        queueStore.enqueueEvent(DeviceEvent(type = type, at = Instant.now().toString(), data = data))
+        enqueue(type, data)
         flush()
+    }
+
+    /** Queues an event with the current timestamp without sending it, for callers that must not wait on the network. */
+    suspend fun enqueue(type: String, data: Map<String, String?> = emptyMap()) {
+        queueStore.enqueueEvent(DeviceEvent(type = type, at = Instant.now().toString(), data = data))
     }
 
     /** Sends the queued events when the backoff allows it. Returns true when the queue is empty afterwards. */

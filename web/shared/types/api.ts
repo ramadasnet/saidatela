@@ -117,7 +117,7 @@ export interface DeviceSummary {
     online: boolean
     protection: ProtectionSummary
     lastSeenAt?: string
-    lastHeartbeat?: Omit<DeviceHeartbeatInfo, "at"> & {at: string}
+    lastHeartbeat?: Omit<DeviceHeartbeatInfo, "at" | "lastBatteryLevel"> & {at: string}
     lastLocation?: {latitude: number; longitude: number; accuracyMeters: number; at: string; address?: string}
     locationRequestedAt?: string
     appsCount: number

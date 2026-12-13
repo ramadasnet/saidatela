@@ -76,6 +76,7 @@ data class DeviceEvent(
         const val PROTECTION_DISABLED = "protection_disabled"
         const val PROTECTION_ENABLED = "protection_enabled"
         const val APP_USED = "app_used"
+        const val SETTING_CHANGED = "setting_changed"
     }
 }
 
