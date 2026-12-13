@@ -3,7 +3,7 @@ import {describe, expect, test} from "bun:test"
 
 process.env.SDT_security_sessionSecret = "test-secret"
 
-const {filterWifiConnections, heartbeatEvents, privacyAllowsEvent} = await import("../server/domain/events/record")
+const {deviceEventDedupeKey, filterWifiConnections, heartbeatEvents, privacyAllowsEvent} = await import("../server/domain/events/record")
 
 test("privacy mode keeps only critical events", () => {
     const critical = ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "bonus_used", "privacy_mode_changed"] as const
@@ -80,5 +80,15 @@ describe("heartbeatEvents", () => {
         expect(heartbeatEvents("macos", {missingPermissions: [], at}, {missingPermissions: ["background_service"]}, 10)).toHaveLength(1)
         expect(heartbeatEvents("android", {at}, {missingPermissions: ["location"]}, 10)).toEqual([])
         expect(heartbeatEvents("android", {missingPermissions: [], at}, {}, 10)).toEqual([])
+    })
+})
+
+describe("deviceEventDedupeKey", () => {
+    const at = new Date("2026-12-13T17:20:00.000Z")
+
+    test("keys setting_changed events by device, timestamp, setting and state so retries are idempotent", () => {
+        expect(deviceEventDedupeKey("dev-1", {type: "setting_changed", at, data: {setting: "wifi", state: "off"}})).toBe("setting_changed:dev-1:2026-12-13T17:20:00.000Z:wifi:off")
+        expect(deviceEventDedupeKey("dev-1", {type: "setting_changed", at, data: {setting: "wifi", state: "on"}})).toBe("setting_changed:dev-1:2026-12-13T17:20:00.000Z:wifi:on")
+        expect(deviceEventDedupeKey("dev-1", {type: "wifi_connected", at, data: {ssid: "Home"}})).toBeUndefined()
     })
 })

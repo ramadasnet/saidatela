@@ -61,11 +61,16 @@ export async function recordEventOnce(familyId: string, childId: string, input: 
     return true
 }
 
-// Devices resend a whole batch when the response is lost, so an app_used event is identified by its device,
-// timestamp and app. Other device event types are not keyed: Wi-Fi changes are deduped by SSID instead.
+// Devices resend a whole batch when the response is lost, so app_used and setting_changed events are
+// keyed by device, timestamp and payload. Other device event types are not keyed: Wi-Fi changes are deduped by SSID instead.
 export function deviceEventDedupeKey(deviceId: string, entry: {type: string; at: Date; data: Record<string, unknown>}): string | undefined {
-    if (entry.type !== "app_used" || typeof entry.data.appId !== "string") return undefined
-    return `app_used:${deviceId}:${entry.at.toISOString()}:${entry.data.appId}`
+    if (entry.type === "app_used" && typeof entry.data.appId === "string") {
+        return `app_used:${deviceId}:${entry.at.toISOString()}:${entry.data.appId}`
+    }
+    if (entry.type === "setting_changed" && typeof entry.data.setting === "string" && typeof entry.data.state === "string") {
+        return `setting_changed:${deviceId}:${entry.at.toISOString()}:${entry.data.setting}:${entry.data.state}`
+    }
+    return undefined
 }
 
 // Server-side Wi-Fi dedupe (docs/device-api.md): only a connection to a different SSID than the
