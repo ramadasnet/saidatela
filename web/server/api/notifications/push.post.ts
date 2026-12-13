@@ -8,7 +8,7 @@ const bodySchema = z.object({endpoint: pushEndpointSchema.optional()})
 export default defineEventHandler(async (event) => {
     const {user} = await requireAuth(event)
     const {endpoint} = await readValidatedBody(event, bodySchema.parse)
-    const config = guardianPushConfig()
+    const config = await guardianPushConfig()
     setHeader(event, "Cache-Control", "no-store")
-    return {publicKey: config?.publicKey ?? null, subscribed: Boolean(config && endpoint && (await hasPushSubscription(user._id, endpoint)))}
+    return {publicKey: config.publicKey, subscribed: Boolean(endpoint && (await hasPushSubscription(user._id, endpoint)))}
 })

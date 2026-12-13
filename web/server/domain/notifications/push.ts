@@ -1,7 +1,7 @@
 import webPush from "web-push"
 import {z} from "zod"
 import type {NotificationType} from "~~/shared/types/domain"
-import {listFamilyPushSubscriptions, removePushSubscription} from "../../data/push-subscriptions"
+import {getOrCreateVapidKeys, listFamilyPushSubscriptions, removePushSubscription} from "../../data/push-subscriptions"
 import {preferredLocale, tr} from "../../utils/i18n"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
@@ -33,23 +33,25 @@ export const pushSubscriptionSchema = z.object({
     })
 })
 
-export function guardianPushConfig() {
-    const {webPush, app} = getSettings()
-    if (!webPush.publicKey || !webPush.privateKey) {
-        return null
+export async function guardianPushConfig() {
+    const {webPush: config, app} = getSettings()
+    const subject = config.subject || `mailto:${app.support.email}`
+    if (config.publicKey && config.privateKey) {
+        return {publicKey: config.publicKey, privateKey: config.privateKey, subject}
     }
-    return {...webPush, subject: webPush.subject || `mailto:${app.support.email}`}
+    const keys = await getOrCreateVapidKeys(() => webPush.generateVAPIDKeys())
+    return {...keys, subject}
 }
 
 // OS notifications may be shown on a locked screen. Keep names and activity details in the dashboard.
 export async function sendGuardianPush(familyId: string, id: string, type: NotificationType, childId?: string): Promise<void> {
-    const vapidDetails = guardianPushConfig()
-    if (!vapidDetails) {
+    const subscriptions = await listFamilyPushSubscriptions(familyId)
+    if (subscriptions.length === 0) {
         return
     }
+    const vapidDetails = await guardianPushConfig()
     const timeRequest = type === "time_requested"
     const url = timeRequest && childId ? `/dashboard/children/${encodeURIComponent(childId)}?tab=time` : "/dashboard/notifications"
-    const subscriptions = await listFamilyPushSubscriptions(familyId)
     await Promise.all(
         subscriptions.map(async ({endpoint, auth, p256dh, userId, locale}) => {
             const language = preferredLocale(locale)

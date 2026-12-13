@@ -5,6 +5,44 @@ export interface PushSubscriptionKeys {
     auth: string
 }
 
+export interface VapidKeyPair {
+    publicKey: string
+    privateKey: string
+}
+
+const VAPID_STATE_KEY = "vapid"
+let cachedVapidKeys: Promise<VapidKeyPair> | null = null
+
+// Shared VAPID key pair stored in D1 and cached in memory after first load.
+export function getOrCreateVapidKeys(generate: () => VapidKeyPair): Promise<VapidKeyPair> {
+    if (!cachedVapidKeys) {
+        cachedVapidKeys = loadOrCreateVapidKeys(generate).catch((error) => {
+            cachedVapidKeys = null
+            throw error
+        })
+    }
+    return cachedVapidKeys
+}
+
+export function resetVapidKeysCache(): void {
+    cachedVapidKeys = null
+}
+
+async function loadOrCreateVapidKeys(generate: () => VapidKeyPair): Promise<VapidKeyPair> {
+    const existing = await one<{value: string}>(`SELECT value FROM app_state WHERE key = ?`, [VAPID_STATE_KEY])
+    if (existing) {
+        return JSON.parse(existing.value) as VapidKeyPair
+    }
+    const created = generate()
+    // INSERT OR IGNORE ensures concurrent instances converge on the first key pair written.
+    await execute(`INSERT OR IGNORE INTO app_state (key, value, created_at) VALUES (?, ?, ?)`, [VAPID_STATE_KEY, JSON.stringify(created), new Date().toISOString()])
+    const stored = await one<{value: string}>(`SELECT value FROM app_state WHERE key = ?`, [VAPID_STATE_KEY])
+    if (!stored) {
+        throw new Error("VAPID keys could not be stored")
+    }
+    return JSON.parse(stored.value) as VapidKeyPair
+}
+
 // Browsers a guardian can receive dashboard pushes on. Older registrations are pruned past this.
 export const maxPushSubscriptionsPerUser = 10
 

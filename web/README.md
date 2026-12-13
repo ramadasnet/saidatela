@@ -126,7 +126,7 @@ If pins appear over a blank map, check the browser Network panel for the style's
 
 The dashboard is installable over HTTPS (or on localhost). In dashboard **Account**, use **Install app** when offered by the browser. On iPhone and iPad, use Safari's **Share → Add to Home Screen**, then open the installed app. The dashboard requires an internet connection; its service worker does not cache pages or family data.
 
-To enable optional push notifications, generate a VAPID key pair with `bunx web-push generate-vapid-keys` and configure:
+Web Push VAPID keys are generated automatically on first use and stored in D1 (`app_state`), so push notifications work out of the box with no manual setup. To supply or rotate your own key pair or override the VAPID contact, optionally configure:
 
 | Setting                                                 | Environment variable     | Infisical secret     |
 | ------------------------------------------------------- | ------------------------ | -------------------- |
@@ -134,9 +134,9 @@ To enable optional push notifications, generate a VAPID key pair with `bunx web-
 | `webPush.privateKey`                                    | `SDT_webPush_privateKey` | `webPush_privateKey` |
 | `webPush.subject` (optional `mailto:` or HTTPS contact) | `SDT_webPush_subject`    | `webPush_subject`    |
 
-Restart the web app after changing settings. If either key is unset, the app remains installable but push is unavailable. The default contact is `mailto:<app.support.email>`. Keep the VAPID pair stable and private keys out of source control. After rotating the pair, guardians need to turn their browser's notifications off and on again.
+The default contact is `mailto:<app.support.email>`. Keep any custom private keys out of source control. After rotating the pair, guardians need to turn their browser's notifications off and on again.
 
-Guardians opt in separately on each browser or installed app via **Account → Push notifications**. Push mirrors existing dashboard notifications without showing names or activity details on the lock screen; time request emails are unchanged. Signing out removes the subscription for that browser only, and providers' expired endpoints are pruned automatically. The additive `push_subscriptions` table is created by the usual D1 schema bootstrap. To roll back, unset the VAPID settings or deploy the previous version; the unused table can be left in place.
+Guardians opt in separately on each browser or installed app via **Account → Push notifications**. Push mirrors existing dashboard notifications without showing names or activity details on the lock screen; time request emails are unchanged. Signing out removes the subscription for that browser only, and providers' expired endpoints are pruned automatically. The additive `push_subscriptions` and `app_state` tables are created by the usual D1 schema bootstrap.
 
 ## Development
 

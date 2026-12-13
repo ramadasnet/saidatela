@@ -230,6 +230,11 @@ export const schemaStatements = [
         auth TEXT NOT NULL
     )`,
     `CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions (user_id)`,
+    `CREATE TABLE IF NOT EXISTS app_state (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )`,
     `CREATE TABLE IF NOT EXISTS webhook_events (
         id TEXT PRIMARY KEY,
         event_id TEXT NOT NULL UNIQUE,

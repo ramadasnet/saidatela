@@ -5,9 +5,7 @@ import {localizedError} from "../../utils/i18n"
 
 export default defineEventHandler(async (event) => {
     const {user} = await requireAuth(event)
-    if (!guardianPushConfig()) {
-        throw createError({statusCode: 503, statusMessage: "Web Push is not configured"})
-    }
+    await guardianPushConfig()
     const {endpoint, keys} = await readValidatedBody(event, pushSubscriptionSchema.parse)
     const tokenHash = getSessionTokenHash(event)
     const result = tokenHash ? await savePushSubscription(user._id, tokenHash, endpoint, keys) : "unauthorized"

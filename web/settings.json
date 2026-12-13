@@ -165,7 +165,7 @@
         "user": "api_token"
     },
     "webPush": {
-        // VAPID keys for guardian dashboard notifications; empty keys disable Web Push.
+        // Optional VAPID keys for guardian dashboard notifications; generated and stored in D1 on first use when empty.
         "publicKey": "",
         "privateKey": "",
         "subject": ""

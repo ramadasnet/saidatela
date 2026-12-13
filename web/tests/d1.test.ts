@@ -165,6 +165,36 @@ describe("D1 constraints", () => {
         }
     })
 
+    test("Web Push auto-generates and persists a VAPID key pair in D1 when settings are empty", async () => {
+        const {guardianPushConfig} = await import("../server/domain/notifications/push")
+        const {resetVapidKeysCache} = await import("../server/data/push-subscriptions")
+        const previousPublicKey = process.env.SDT_webPush_publicKey
+        const previousPrivateKey = process.env.SDT_webPush_privateKey
+        delete process.env.SDT_webPush_publicKey
+        delete process.env.SDT_webPush_privateKey
+        resetSettings()
+        resetVapidKeysCache()
+        try {
+            const first = await guardianPushConfig()
+            expect(first.publicKey).toBeTruthy()
+            expect(first.privateKey).toBeTruthy()
+            resetVapidKeysCache()
+            const second = await guardianPushConfig()
+            expect(second.publicKey).toBe(first.publicKey)
+            expect(second.privateKey).toBe(first.privateKey)
+        } finally {
+            for (const [key, value] of Object.entries({SDT_webPush_publicKey: previousPublicKey, SDT_webPush_privateKey: previousPrivateKey})) {
+                if (value === undefined) {
+                    delete process.env[key]
+                } else {
+                    process.env[key] = value
+                }
+            }
+            resetSettings()
+            resetVapidKeysCache()
+        }
+    })
+
     test("Web Push accepts subscription URLs from Chrome, Firefox, Safari and Edge", () => {
         expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com/fcm/send/test").success).toBe(true)
         expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com/wp/test-token").success).toBe(true)
