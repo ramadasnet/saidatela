@@ -63,6 +63,8 @@ class MonitorService : LifecycleService() {
     private val foregroundNotification = ForegroundNotificationDeduper()
     private lateinit var deviceSettings: DeviceSettingsReader
     private val deviceSettingsMutex = Mutex()
+    // Keeps Wi-Fi loss and connection updates of the last reported SSID in callback order.
+    private val wifiMutex = Mutex()
 
     /** Mobile data has no broadcast: its global setting is observed instead (the periodic check covers other SIMs). */
     private val mobileDataObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -96,6 +98,7 @@ class MonitorService : LifecycleService() {
         network = NetworkMonitor(
             context = this,
             onWifiConnected = { ssid -> lifecycleScope.launch { reportWifi(ssid) } },
+            onWifiLost = { lifecycleScope.launch { wifiMutex.withLock { graph.queueStore.clearLastSsid() } } },
             onVpnConnected = { name ->
                 lifecycleScope.launch {
                     if (graph.stateStore.current?.config?.privacyMode != true) {
@@ -391,11 +394,16 @@ class MonitorService : LifecycleService() {
         }
     }
 
-    /** Records a wifi_connected event when the SSID differs from the last reported one. */
+    /**
+     * Records a wifi_connected event when the SSID differs from the last reported one. Losing Wi-Fi clears the last
+     * reported SSID, so a reconnection to the same network is reported too (the server uses it to confirm outages).
+     */
     private suspend fun reportWifi(ssid: String) {
-        if (graph.stateStore.current?.config?.privacyMode == true) return
-        if (graph.queueStore.lastSsid() == ssid) return
-        graph.queueStore.setLastSsid(ssid)
+        wifiMutex.withLock {
+            if (graph.stateStore.current?.config?.privacyMode == true) return
+            if (graph.queueStore.lastSsid() == ssid) return
+            graph.queueStore.setLastSsid(ssid)
+        }
         graph.events.record(DeviceEvent.WIFI_CONNECTED, mapOf("ssid" to ssid))
     }
 

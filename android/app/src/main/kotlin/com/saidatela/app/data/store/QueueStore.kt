@@ -92,6 +92,11 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { prefs -> prefs[KEY_LAST_SSID] = ssid }
     }
 
+    /** Forgets the last reported SSID after Wi-Fi is lost, so reconnecting to the same network is reported again. */
+    suspend fun clearLastSsid() {
+        dataStore.edit { prefs -> prefs.remove(KEY_LAST_SSID) }
+    }
+
     /** Last known on / off state of a device setting (see DeviceSettingsReader), null before the first read. */
     suspend fun deviceSetting(setting: String): Boolean? = dataStore.data.first()[deviceSettingKey(setting)]
 
