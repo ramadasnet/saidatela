@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Manage one device: pairing, protection, codes, rename and removal. Locate opens the map, which asks the device.
-import {KeyRound, Laptop, Lock, LockOpen, MapPin, Pencil, QrCode, ShieldCheck, Smartphone, Trash2} from "lucide-vue-next"
+import {KeyRound, Laptop, Lock, LockOpen, MapPin, Pencil, QrCode, ShieldCheck, Smartphone, Tablet, Trash2} from "lucide-vue-next"
 import {privateDnsRecommendation} from "~~/shared/next-dns"
 import type {DeviceSummary} from "~~/shared/types/api"
 import type {NextDnsConfig} from "~~/shared/types/domain"
@@ -65,6 +65,7 @@ async function remove() {
         <div class="device-head">
             <span class="icon-chip">
                 <Laptop v-if="device.platform === 'windows' || device.platform === 'macos'" :size="20" />
+                <Tablet v-else-if="device.model?.toLowerCase().includes('pad') || device.model?.toLowerCase().includes('tab')" :size="20" />
                 <Smartphone v-else :size="20" />
             </span>
             <div class="device-identity">
