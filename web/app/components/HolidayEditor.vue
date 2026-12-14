@@ -25,15 +25,16 @@ function toForm() {
 
 const {form, dirty, saved, reset} = useFormSync(toForm)
 
+function datesError(startDate: string, endDate: string) {
+    if (!startDate || !endDate) {
+        return "dashboard.validation.dateMissing" as const
+    }
+    return endDate < startDate ? ("dashboard.validation.endBeforeStart" as const) : ""
+}
+
 // Inline validation for the date range, the daily limit and the allowed hours.
 const formError = computed(() => {
-    if (!form.value.startDate || !form.value.endDate) {
-        return t("dashboard.validation.dateMissing")
-    }
-    if (form.value.endDate < form.value.startDate) {
-        return t("dashboard.validation.endBeforeStart")
-    }
-    const problem = (form.value.limited ? limitError(form.value.hours, form.value.minutes) : "") || (form.value.restricted ? windowError(form.value.start, form.value.end) : "")
+    const problem = datesError(form.value.startDate, form.value.endDate) || (form.value.limited ? limitError(form.value.hours, form.value.minutes) : "") || (form.value.restricted ? windowError(form.value.start, form.value.end) : "")
     return problem ? t(problem) : ""
 })
 
@@ -42,7 +43,16 @@ async function save(): Promise<boolean> {
         return false
     }
     const draft = {...form.value}
-    const sent = formError.value ? {...toForm(), enabled: false} : draft
+    const fallback = formError.value ? toForm() : null
+    const sent = fallback
+        ? {
+              ...draft,
+              enabled: false,
+              ...(datesError(draft.startDate, draft.endDate) ? {startDate: fallback.startDate, endDate: fallback.endDate} : {}),
+              ...(draft.limited && limitError(draft.hours, draft.minutes) ? {limited: fallback.limited, hours: fallback.hours, minutes: fallback.minutes} : {}),
+              ...(draft.restricted && windowError(draft.start, draft.end) ? {restricted: fallback.restricted, start: fallback.start, end: fallback.end} : {})
+          }
+        : draft
     const holiday = {
         enabled: sent.enabled,
         startDate: sent.startDate,
