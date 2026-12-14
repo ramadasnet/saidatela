@@ -1015,7 +1015,7 @@ main {
 .page-heading {
     margin-bottom: 28px;
 }
-.page-heading h1 {
+.page-heading h1:not(.eyebrow) {
     font-size: clamp(2.2rem, 5vw, 3.6rem);
     margin-bottom: 18px;
 }
