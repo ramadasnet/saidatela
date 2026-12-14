@@ -418,7 +418,7 @@ const dashboard: Messages["dashboard"] = {
         yesterday: "Ontem",
         events: {
             appInstalled: "{app} instalado",
-            appUsed: "Usou {app} por mais de 5 minutos seguidos",
+            appUsed: "Usou {app} por um longo período sem pausa",
             wifiConnected: "Conectado ao Wi-Fi {ssid}",
             wifiDisconnected: "Desconectado do Wi-Fi {ssid}",
             unknownNetwork: "rede desconhecida",
