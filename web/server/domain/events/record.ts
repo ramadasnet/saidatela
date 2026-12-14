@@ -73,12 +73,23 @@ export function deviceEventDedupeKey(deviceId: string, entry: {type: string; at:
     return undefined
 }
 
+type WifiTimeline = NonNullable<DeviceHeartbeatInfo["wifiTimeline"]>
+
 // Server-side Wi-Fi dedupe (docs/device-api.md): only a connection to a different SSID than the
 // device's last recorded one becomes a timeline event; reconnecting to the same network does not.
 // Events without a usable SSID cannot be compared and always pass. The returned `lastSsid` is the
 // SSID to persist on the device record after the batch is stored.
-export function filterWifiConnections<T extends {type: string; data: Record<string, unknown>}>(lastSsid: string | null | undefined, events: T[]): {events: T[]; lastSsid: string | null | undefined} {
+// The heartbeat Wi-Fi baseline (`timeline`) is reconciled too, so heartbeats and client reports never
+// both record the same connection: after a recorded `wifi_disconnected`, the first reported connection
+// at or after the outage is recorded even to the same SSID, and any recorded connection at or after the
+// outage start ends the outage. The returned `timeline` is the baseline to persist.
+export function filterWifiConnections<T extends {type: string; at?: Date; data: Record<string, unknown>}>(
+    lastSsid: string | null | undefined,
+    events: T[],
+    timeline?: WifiTimeline
+): {events: T[]; lastSsid: string | null | undefined; timeline?: WifiTimeline} {
     let ssid = lastSsid
+    let baseline = timeline
     const kept: T[] = []
     for (const entry of events) {
         if (entry.type !== "wifi_connected") {
@@ -87,12 +98,14 @@ export function filterWifiConnections<T extends {type: string; data: Record<stri
         }
         // Keep the SSID exactly as reported. Trimming would merge distinct networks such as "Home" and " Home ".
         const reported = typeof entry.data.ssid === "string" ? entry.data.ssid : ""
-        if (!reported || reported !== ssid) {
+        const endsOutage = Boolean(reported) && baseline?.awaySince !== undefined && entry.at !== undefined && entry.at.getTime() >= baseline.awaySince
+        if (!reported || reported !== ssid || (endsOutage && baseline?.disconnected)) {
             ssid = reported || ssid
             kept.push(entry)
+            if (endsOutage) baseline = {ssid: reported}
         }
     }
-    return {events: kept, lastSsid: ssid}
+    return {events: kept, lastSsid: ssid, timeline: baseline}
 }
 
 // Permissions whose loss Android already reports as a `protection_disabled` tamper event.
@@ -123,14 +136,11 @@ export function batteryBaseline(heartbeat: DeviceHeartbeatInfo | undefined): num
     return heartbeat?.batteryLevel ?? heartbeat?.lastBatteryLevel
 }
 
-// Confirm a sustained outage on an off-Wi-Fi report or on return to the same SSID.
-export function wifiHeartbeatTransition(
-    previous: DeviceHeartbeatInfo | undefined,
-    network: DeviceHeartbeatInfo["network"],
-    lastReportedSsid: string | null | undefined,
-    now: Date,
-    delaySeconds: number
-): {baseline?: DeviceHeartbeatInfo["wifiTimeline"]; events: EventInput[]} {
+// Confirm a sustained outage on an off-Wi-Fi report or on return to the same SSID. A same-SSID return
+// after a recorded outage is recorded here unless a client report already ended the outage (see
+// filterWifiConnections). `lastSsid` is set when a connection is recorded, so the device's last recorded
+// SSID stays in step and a later client report of the same connection is deduplicated.
+export function wifiHeartbeatTransition(previous: DeviceHeartbeatInfo | undefined, network: DeviceHeartbeatInfo["network"], now: Date, delaySeconds: number): {baseline?: WifiTimeline; events: EventInput[]; lastSsid?: string} {
     const before = previous?.wifiTimeline ?? (previous?.network?.type === "wifi" && previous.network.ssid ? {ssid: previous.network.ssid} : undefined)
     const events: EventInput[] = []
     if (!network || !before) return {baseline: network?.type === "wifi" && network.ssid ? {ssid: network.ssid} : before, events}
@@ -139,19 +149,21 @@ export function wifiHeartbeatTransition(
     const disconnect: EventInput = {type: "wifi_disconnected", data: {ssid: before.ssid}, at: new Date(awaySince)}
     if (network.type === "wifi") {
         const ssid = network.ssid
-        if (!ssid) return {baseline: {ssid: before.ssid, disconnected: before.disconnected}, events}
+        if (!ssid) return {baseline: before.disconnected ? before : {ssid: before.ssid}, events}
         if (ssid === before.ssid) {
             const confirmedOnReturn = !before.disconnected && before.awaySince !== undefined && sustained
             if (confirmedOnReturn) events.push(disconnect)
-            if (confirmedOnReturn || (before.disconnected && ssid === lastReportedSsid)) {
+            if (confirmedOnReturn || before.disconnected) {
                 events.push({type: "wifi_connected", data: {ssid}, at: now})
+                return {baseline: {ssid}, events, lastSsid: ssid}
             }
         }
         return {baseline: {ssid}, events}
     }
     if (before.disconnected) return {baseline: before, events}
     if (!sustained) return {baseline: {ssid: before.ssid, awaySince}, events}
-    return {baseline: {ssid: before.ssid, disconnected: true}, events: [disconnect]}
+    // The outage start is kept so client reports can tell a reconnection from a stale queued connection.
+    return {baseline: {ssid: before.ssid, awaySince, disconnected: true}, events: [disconnect]}
 }
 
 // Heartbeat-derived events are keyed by device and the previous heartbeat they were compared against, so a

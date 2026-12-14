@@ -61,7 +61,7 @@ export default defineEventHandler(async (event) => {
         const fresh = await getDevice(device._id)
         const previous = fresh ? fresh.lastHeartbeat : device.lastHeartbeat
         const network = child.config.privacyMode ? undefined : body.network
-        const wifi = child.config.privacyMode ? {events: []} : wifiHeartbeatTransition(previous, network, (fresh ?? device).lastSsid, now, settings.timeline.wifiDisconnectAfterSeconds)
+        const wifi: ReturnType<typeof wifiHeartbeatTransition> = child.config.privacyMode ? {events: []} : wifiHeartbeatTransition(previous, network, now, settings.timeline.wifiDisconnectAfterSeconds)
         const derived = heartbeatEvents(device.platform, previous, {batteryLevel: body.batteryLevel, missingPermissions}, settings.batteryLowPercent)
         derived.push(...wifi.events)
         await recordEvents(
@@ -82,6 +82,8 @@ export default defineEventHandler(async (event) => {
                 dnsMode: device.platform === "android" ? body.dnsMode : undefined,
                 at: now
             },
+            // A connection recorded here becomes the last recorded SSID, so the client's own report of it is deduplicated.
+            ...(wifi.lastSsid ? {lastSsid: wifi.lastSsid} : {}),
             ...(body.appVersion ? {appVersion: body.appVersion} : {}),
             ...(body.osVersion ? {osVersion: body.osVersion} : {})
         })

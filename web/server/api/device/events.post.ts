@@ -51,19 +51,31 @@ export default defineEventHandler(async (event) => {
     return serializeByKey(device._id, async () => {
         const fresh = await getDevice(device._id)
         const currentSsid = fresh?.lastSsid ?? device.lastSsid
+        const heartbeat = fresh ? fresh.lastHeartbeat : device.lastHeartbeat
         // Server-side Wi-Fi dedupe: only connecting to a different SSID than the last recorded one is an
         // event. The batch is processed in order so repeated entries collapse onto the last connection.
-        const {events: reported, lastSsid} = filterWifiConnections(
+        // The heartbeat Wi-Fi baseline is reconciled in the same pass (same per-device lock as heartbeats).
+        const {
+            events: reported,
+            lastSsid,
+            timeline
+        } = filterWifiConnections(
             currentSsid,
-            body.events.filter((entry) => (entry.type !== "app_used" && entry.type !== "setting_changed") || device.platform === "android")
+            body.events.filter((entry) => (entry.type !== "app_used" && entry.type !== "setting_changed") || device.platform === "android"),
+            heartbeat?.wifiTimeline
         )
         const accepted = await recordEvents(
             family._id,
             device.childId,
             reported.map((entry) => ({type: entry.type, at: entry.at, data: entry.data, deviceId: device._id, dedupeKey: deviceEventDedupeKey(device._id, entry)}))
         )
-        if (lastSsid !== currentSsid) {
-            await updateDevice(device._id, {lastSsid: lastSsid ?? "", updatedAt: new Date()})
+        const timelineChanged = Boolean(heartbeat) && timeline !== heartbeat?.wifiTimeline
+        if (lastSsid !== currentSsid || timelineChanged) {
+            await updateDevice(device._id, {
+                ...(lastSsid !== currentSsid ? {lastSsid: lastSsid ?? ""} : {}),
+                ...(heartbeat && timelineChanged ? {lastHeartbeat: {...heartbeat, wifiTimeline: timeline}} : {}),
+                updatedAt: new Date()
+            })
         }
         // Protection disabled by tampering deserves an immediate parent notification.
         for (const entry of reported) {
