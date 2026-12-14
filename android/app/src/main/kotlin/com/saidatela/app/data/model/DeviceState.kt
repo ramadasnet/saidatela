@@ -131,7 +131,8 @@ data class DeviceConfig(
     val extraTimePresets: List<Int> = emptyList(),
     /** Self-service time bonuses, null when the guardians configured none. */
     val bonuses: BonusConfig? = null,
-    val locationSchedules: List<LocationSchedule> = emptyList()
+    val locationSchedules: List<LocationSchedule> = emptyList(),
+    val appUsedAfterSeconds: Int = 300
 )
 
 /** Holiday mode: a date range with its own allowance and window. */

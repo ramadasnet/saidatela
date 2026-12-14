@@ -111,6 +111,7 @@ Returned by `GET /api/device/state` and by every `POST /api/device/heartbeat`. T
         "nextDns": {"enabled": true, "code": "abc123"},
         "bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2, "timeRequests": true},
         "extraTimePresets": [10, 20, 30, 45, 60],
+        "appUsedAfterSeconds": 300,
         "schedules": [
             {"id": "sch_1", "name": "Homework", "days": ["mon", "tue", "wed", "thu", "fri"], "start": "15:00", "end": "17:00", "action": "allow_only", "apps": ["com.google.android.apps.classroom"]},
             {"id": "sch_2", "name": "Night", "days": ["sun"], "start": "20:00", "end": "21:00", "action": "block_all", "apps": []}
@@ -135,6 +136,7 @@ Field semantics:
 - `config` is the full weekly configuration, so the client can enforce offline across midnight and on following days. A `null` weekday limit means unlimited, a `null` weekday window means unrestricted.
 - A device the family plan does not cover receives `restricted: false` plus a config that restricts nothing: no limits, windows, app policies, system blocks, NextDNS or schedules. It stays paired and keeps sending heartbeats.
 - `config.extraTimePresets` is the configured set of minute amounts accepted by `POST /api/device/time-request`. Clients must use this array for the blocked-screen choices rather than hard-coding values.
+- `config.appUsedAfterSeconds` is the continuous foreground time needed for Android's `app_used` timeline event. Older servers omit it; Android falls back to 300 seconds.
 - `config.apps` lists only apps with a non default policy. Anything not listed follows the default policy (allowed while the child still has allowance and is inside the window).
     - `allow_always`: usable even when the allowance is exhausted. Time of day windows and `block_all` schedules still apply.
     - `block`: must never open. If detected in the foreground it must be closed immediately and the block screen shown.
@@ -228,11 +230,12 @@ Batch of timeline events, sent as they happen (or queued while offline). Body:
 
 Rules:
 
-- `wifi_connected`: only when connecting to a **different** SSID than the last one reported. Reconnecting to the same network does not produce a new event. The server enforces this too (against the last SSID it recorded for the device), so duplicate entries in a queued batch are dropped.
+- `wifi_connected`: clients report when connecting to a **different** SSID than the last one reported. Android also reports a reconnection to the same SSID after the device lost Wi-Fi (its default network stopped being Wi-Fi). The server deduplicates these reports against the last SSID it recorded. After a recorded `wifi_disconnected`, the first connection at or after the outage is recorded once, even to the same SSID, whether the client report or the next heartbeat on that SSID arrives first.
+- `wifi_disconnected`: the server timestamps this at the first off-Wi-Fi heartbeat once the threshold in `devices.timeline.wifiDisconnectAfterSeconds` (default 300) is confirmed (or immediately on the first off-Wi-Fi heartbeat when set to `0`). Either a later heartbeat still off Wi-Fi confirms it, or a same-SSID `wifi_connected` report whose `at` shows the device was away that long (Android reports reconnections to the same network after losing Wi-Fi). A heartbeat back on Wi-Fi never confirms it, since it may arrive long after the reconnection. When the threshold is positive, brief same-network outages don't create an event.
 - `vpn_connected`: whenever a VPN other than Saidatela's own DNS tunnel becomes active.
 - `protection_disabled` / `protection_enabled`: the server records these itself when it handles `/api/device/protection` (and the heartbeat `protection` report), so clients must **not** send them for code, auto or manual transitions. Clients only send `protection_disabled` for **tampering** they detect, with `data.method` set to `device_admin_removed` (Android device administrator deactivated), `accessibility_disabled` (Android accessibility service turned off) `authorization_revoked` (iOS Screen Time authorization revoked) or `service_stopped` (Windows Saidatela service stopped, macOS guard daemon turned off). The server notifies the parents dashboard for these.
 - `app_installed` events are generated **by the server** when `PUT /api/device/apps` reports an app that was not in the previous list. Clients must not send them.
-- Android reports `app_used` once when an uninterrupted foreground session exceeds five minutes, with `data: {"appId":"com.whatsapp","name":"WhatsApp"}`. App usage totals and these events are suppressed in privacy mode.
+- Android reports `app_used` once when an uninterrupted foreground session exceeds `config.appUsedAfterSeconds`, with `data: {"appId":"com.whatsapp","name":"WhatsApp"}`. This threshold does not change app usage totals. Both are suppressed in privacy mode.
 - `bonus_used` events are generated **by the server** when `POST /api/device/bonus` succeeds. Clients must not send them.
 - `app_blocked` and `apps_allowed` events are generated **by the server** when a parent blocks an app or allows all apps through MCP. Clients must not send them.
 - `privacy_mode_changed` events are generated **by the server** when a parent turns privacy mode on or off. Clients must not send them.

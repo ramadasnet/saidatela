@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Child detail page with tabs for screen time, apps, schedules, holiday mode, devices, timeline and settings.
-import {EyeOff, Plus, Sparkles, Trash2} from "lucide-vue-next"
+import {ArrowLeftRight, EyeOff, Plus, Sparkles, Trash2} from "lucide-vue-next"
 import {planIds} from "~~/shared/plans"
 import type {ChildSummary, UsageDaySummary} from "~~/shared/types/api"
 
@@ -22,6 +22,8 @@ type TabId = (typeof tabs)[number]
 // A child without devices opens on the devices tab so the first device can be added right away.
 const initialTab = (): TabId => tabs.find((entry) => entry === route.query.tab) ?? (child.value && !child.value.devices.length ? "devices" : "time")
 const tab = ref<TabId>(initialTab())
+const switchingChild = ref(false)
+const otherChildren = computed(() => children.list.filter((entry) => entry.id !== childId.value))
 watch(tab, (value) => navigateTo({query: {...route.query, tab: value}}, {replace: true}))
 
 async function switchTab(next: TabId) {
@@ -29,6 +31,18 @@ async function switchTab(next: TabId) {
         return
     }
     tab.value = next
+}
+
+function selectTab(event: Event) {
+    const select = event.target as HTMLSelectElement
+    const next = tabs.find((entry) => entry === select.value)
+    select.value = tab.value
+    if (next) void switchTab(next)
+}
+
+async function switchChild(id: string) {
+    switchingChild.value = false
+    await navigateTo({path: `/dashboard/children/${id}`, query: {tab: tab.value}})
 }
 // The page is reused across children, and the children may load after hydration: pick the tab again then.
 watch(
@@ -206,9 +220,9 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <template>
     <div v-if="child">
-        <div class="page-heading row" style="gap: 16px">
+        <div class="page-heading row child-heading">
             <ChildAvatar class="avatar-large" :name="child.name" :color="child.color" />
-            <div>
+            <div class="child-heading-details">
                 <h2 class="child-name-row">
                     {{ child.name }}
                     <span v-if="child.config.privacyMode" class="privacy-icon" :title="t('dashboard.privacy.enabled')" :aria-label="t('dashboard.privacy.enabled')"><EyeOff :size="18" /></span>
@@ -217,8 +231,20 @@ onBeforeUnmount(() => clearInterval(timer))
                     >{{ t("dashboard.deviceCount", {count: child.devices.length}) }}<template v-if="family"> · {{ family.timezone }}</template></span
                 >
             </div>
+            <button v-if="otherChildren.length" type="button" class="button child-switch" :aria-label="t('dashboard.child.switchChild')" aria-haspopup="dialog" @click="switchingChild = true">
+                <ArrowLeftRight :size="20" aria-hidden="true" />
+            </button>
         </div>
 
+        <OverlayDialog v-if="switchingChild" :title="t('dashboard.child.switchChild')" @close="switchingChild = false">
+            <div class="stack">
+                <button v-for="entry in otherChildren" :key="entry.id" type="button" class="button child-switch-option" @click="switchChild(entry.id)"><ChildAvatar :name="entry.name" :color="entry.color" /> {{ entry.name }}</button>
+            </div>
+        </OverlayDialog>
+
+        <select class="select child-section" :aria-label="t('dashboard.child.section')" @change="selectTab">
+            <option v-for="entry in tabs" :key="entry" :value="entry" :selected="tab === entry">{{ t(`dashboard.child.tabs.${entry}`) }}</option>
+        </select>
         <div class="tabs" role="tablist">
             <button v-for="entry in tabs" :key="entry" type="button" role="tab" :aria-selected="tab === entry" :class="{active: tab === entry}" @click="switchTab(entry)">{{ t(`dashboard.child.tabs.${entry}`) }}</button>
         </div>
@@ -339,6 +365,41 @@ onBeforeUnmount(() => clearInterval(timer))
     </div>
     <div v-else class="empty">{{ t("dashboard.child.notFound") }}</div>
 </template>
+
+<style scoped>
+.child-heading {
+    gap: 16px;
+    flex-wrap: nowrap;
+}
+.child-heading-details {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.child-section,
+.child-switch {
+    display: none;
+}
+.child-switch-option {
+    justify-content: flex-start;
+}
+@media (max-width: 920px) {
+    .tabs {
+        display: none;
+    }
+    .child-section {
+        display: block;
+        margin-bottom: 24px;
+    }
+    .child-switch {
+        display: inline-flex;
+        margin-inline-start: auto;
+        padding: 0;
+        width: 44px;
+        min-height: 44px;
+        flex: none;
+    }
+}
+</style>
 
 <style scoped>
 .device-add {

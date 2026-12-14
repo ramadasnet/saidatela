@@ -102,12 +102,15 @@ registerUnsavedForm(
                 <h3>{{ t("dashboard.apps.systemTitle") }}</h3>
             </div>
             <div class="stack">
-                <label class="checkbox"
-                    ><input v-model="form.system.settingsBlocked" type="checkbox" /> {{ t("dashboard.apps.blockSettings") }} <small class="muted">{{ t("dashboard.apps.androidOnly") }}</small></label
-                >
+                <div class="row settings-block">
+                    <label class="checkbox"><input v-model="form.system.settingsBlocked" type="checkbox" aria-describedby="system-settings-platforms" /> {{ t("dashboard.apps.blockSettings") }}</label>
+                    <small id="system-settings-platforms" class="muted">{{ t("dashboard.apps.androidOnly") }}</small>
+                </div>
                 <label class="checkbox"><input v-model="form.system.storeBlocked" type="checkbox" /> {{ t("dashboard.apps.blockStore") }}</label>
                 <div class="row" style="margin-top: 8px">
-                    <label class="checkbox"><input v-model="form.nextDns.enabled" type="checkbox" /> <LinkedText :text="t('dashboard.apps.useNextDns')" /></label>
+                    <label class="checkbox"
+                        ><input v-model="form.nextDns.enabled" type="checkbox" /> <span><LinkedText :text="t('dashboard.apps.useNextDns')" /></span
+                    ></label>
                     <input v-model="form.nextDns.code" class="input compact" type="text" :placeholder="t('dashboard.apps.nextDnsId')" :required="form.nextDns.enabled" maxlength="12" />
                     <small class="muted"
                         >{{ t("dashboard.apps.nextDnsEndpoint") }} <span class="mono">https://dns.nextdns.io/{{ form.nextDns.code || "id" }}</span></small
@@ -174,6 +177,20 @@ registerUnsavedForm(
         </div>
     </form>
 </template>
+
+<style scoped>
+@media (max-width: 600px) {
+    .settings-block {
+        gap: 4px;
+    }
+    .settings-block .checkbox {
+        width: 100%;
+    }
+    .settings-block small {
+        margin-inline-start: 30px;
+    }
+}
+</style>
 
 <style scoped>
 .app-search {

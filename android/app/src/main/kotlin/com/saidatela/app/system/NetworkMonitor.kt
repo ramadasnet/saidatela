@@ -27,11 +27,13 @@ data class NetworkSnapshot(
 /**
  * Observes the default network (type + wifi SSID) and third party VPNs. Saidatela's own DNS tunnel is not reported
  * as a VPN. Listeners are notified through `snapshot`; the callbacks `onWifiConnected` / `onVpnConnected` fire on
- * transitions so the caller can produce timeline events.
+ * transitions so the caller can produce timeline events, and `onWifiLost` fires once when the default network stops
+ * being Wi-Fi, so a later reconnection to the same SSID is reported again.
  */
 class NetworkMonitor(
     private val context: Context,
     private val onWifiConnected: (ssid: String) -> Unit,
+    private val onWifiLost: () -> Unit,
     private val onVpnConnected: (name: String) -> Unit,
     private val trackPrivateDns: () -> Boolean
 ) {
@@ -45,6 +47,8 @@ class NetworkMonitor(
     private var defaultCallback: ConnectivityManager.NetworkCallback? = null
     private var vpnCallback: ConnectivityManager.NetworkCallback? = null
     private var lastWifiSsid: String? = null
+    private var lastWifiNetwork: Network? = null
+    private var offWifi = false
     private var thirdPartyVpnActive = false
 
     /** Registers the network callbacks. */
@@ -94,7 +98,12 @@ class NetworkMonitor(
     fun refresh() {
         val active = connectivity.activeNetwork
         val capabilities = active?.let { connectivity.getNetworkCapabilities(it) }
-        if (capabilities != null) handleDefaultNetwork(capabilities) else mutableSnapshot.update { it.copy(type = "none", ssid = null) }
+        if (active != null && capabilities != null) {
+            handleDefaultNetwork(active, capabilities)
+        } else {
+            mutableSnapshot.update { it.copy(type = "none", ssid = null) }
+            leaveWifi()
+        }
         if (trackPrivateDns()) updatePrivateDns(active?.let(connectivity::getLinkProperties)) else updatePrivateDns(null)
         handleVpnChange()
     }
@@ -108,24 +117,37 @@ class NetworkMonitor(
     }
 
     /** Updates the type / SSID from the default network capabilities and fires wifi transitions. */
-    private fun handleDefaultNetwork(capabilities: NetworkCapabilities) {
+    private fun handleDefaultNetwork(network: Network, capabilities: NetworkCapabilities) {
         val type = when {
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
             else -> "other"
         }
-        val ssid = if (type == "wifi") readSsid(capabilities) else null
+        // On Android 12+ only the location-aware callback sees the SSID; getNetworkCapabilities() in refresh() redacts it.
+        // Keep the SSID already read for the same network instead of clobbering it with null before each heartbeat.
+        val ssid = if (type == "wifi") readSsid(capabilities) ?: lastWifiSsid.takeIf { network == lastWifiNetwork } else null
         mutableSnapshot.update { it.copy(type = type, ssid = ssid) }
 
         if (type == "wifi") {
-            val effective = ssid ?: UNKNOWN_SSID
-            if (effective != lastWifiSsid) {
-                lastWifiSsid = effective
-                onWifiConnected(effective)
+            offWifi = false
+            if (ssid != null) lastWifiNetwork = network
+            if (ssid != null && ssid != lastWifiSsid) {
+                lastWifiSsid = ssid
+                onWifiConnected(ssid)
             }
         } else {
-            lastWifiSsid = null
+            leaveWifi()
+        }
+    }
+
+    /** Forgets the current Wi-Fi and fires `onWifiLost` once per stretch off Wi-Fi (also the first one after start). */
+    private fun leaveWifi() {
+        lastWifiSsid = null
+        lastWifiNetwork = null
+        if (!offWifi) {
+            offWifi = true
+            onWifiLost()
         }
     }
 
@@ -168,7 +190,7 @@ class NetworkMonitor(
         constructor(flags: Int) : super(flags)
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-            handleDefaultNetwork(capabilities)
+            handleDefaultNetwork(network, capabilities)
         }
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
@@ -176,13 +198,12 @@ class NetworkMonitor(
         }
 
         override fun onLost(network: Network) {
-            lastWifiSsid = null
+            leaveWifi()
             mutableSnapshot.update { it.copy(type = "none", ssid = null, privateDnsNetwork = null) }
         }
     }
 
     companion object {
-        const val UNKNOWN_SSID = "Unknown network"
         const val VPN_NAME = "VPN"
     }
 }

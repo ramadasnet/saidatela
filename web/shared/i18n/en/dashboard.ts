@@ -172,6 +172,8 @@ export default {
     },
     child: {
         fallbackTitle: "Child",
+        switchChild: "Switch child",
+        section: "Child section",
         tabs: {
             time: "Screen time",
             apps: "Apps",
@@ -415,8 +417,9 @@ export default {
         yesterday: "Yesterday",
         events: {
             appInstalled: "Installed {app}",
-            appUsed: "Used {app} for more than 5 minutes in a row",
+            appUsed: "Used {app} for a long stretch without a break",
             wifiConnected: "Connected to Wi-Fi {ssid}",
+            wifiDisconnected: "Disconnected from Wi-Fi {ssid}",
             unknownNetwork: "unknown network",
             vpnConnected: "VPN connected",
             vpnConnectedNamed: "VPN connected: {name}",

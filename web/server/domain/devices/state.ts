@@ -107,7 +107,8 @@ export async function buildDeviceState(device: Doc<DeviceDocument>, child: Doc<C
             schedules: schedulesForPlan(family, config.schedules),
             locationSchedules: locationSchedulesForDevice(family, device.platform, config.locationSchedules),
             bonuses: config.bonuses && {...config.bonuses, timeRequests: config.bonuses.timeRequests !== false},
-            extraTimePresets: getSettings().screenTime.extraTimePresets
+            extraTimePresets: getSettings().screenTime.extraTimePresets,
+            appUsedAfterSeconds: getSettings().devices.timeline.appUsedAfterSeconds
         },
         commands,
         allowAllAppsUntil: allowAllAppsUntil ? allowAllAppsUntil.toISOString() : null,

@@ -6,7 +6,7 @@ import {getDevice, updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
 import {applyProtectionReport} from "../../domain/devices/protection"
 import {buildDeviceState} from "../../domain/devices/state"
-import {batteryBaseline, heartbeatEventDedupeKey, heartbeatEvents, recordEvents} from "../../domain/events/record"
+import {batteryBaseline, heartbeatEventDedupeKey, heartbeatEvents, recordEvents, wifiHeartbeatTransition} from "../../domain/events/record"
 import {appUsageMatchesChild, recordAppUsage} from "../../domain/usage/app-usage"
 import {recordDeviceUsage} from "../../domain/usage/usage"
 import {serializeByKey} from "../../utils/device-lock"
@@ -37,6 +37,7 @@ export default defineEventHandler(async (event) => {
     const {device, child, family} = await requireDevice(event)
     const body = await readValidatedBody(event, bodySchema.parse)
     const now = new Date()
+    const settings = getSettings().devices
     const today = localDate(now, family.timezone)
     // Only count usage for the current family day; stale reports for other days are ignored. The
     // report is clamped to the seconds elapsed so far in the family day so a buggy or compromised
@@ -56,14 +57,17 @@ export default defineEventHandler(async (event) => {
     // One heartbeat at a time per device, compared against a fresh read, so overlapping posts cannot both
     // derive events from the same baseline. The dedupe keys are tied to that baseline, so a retry after a
     // failed device update does not write the same events twice.
-    await serializeByKey(`heartbeat:${device._id}`, async () => {
+    await serializeByKey(device._id, async () => {
         const fresh = await getDevice(device._id)
         const previous = fresh ? fresh.lastHeartbeat : device.lastHeartbeat
-        const derived = heartbeatEvents(device.platform, previous, {batteryLevel: body.batteryLevel, missingPermissions}, getSettings().devices.batteryLowPercent)
+        const network = child.config.privacyMode ? undefined : body.network
+        const wifi: ReturnType<typeof wifiHeartbeatTransition> = child.config.privacyMode ? {events: []} : wifiHeartbeatTransition(previous, network, now, settings.timeline.wifiDisconnectAfterSeconds)
+        const derived = heartbeatEvents(device.platform, previous, {batteryLevel: body.batteryLevel, missingPermissions}, settings.batteryLowPercent)
+        derived.push(...wifi.events)
         await recordEvents(
             family._id,
             child._id,
-            derived.map((entry) => ({...entry, at: now, deviceId: device._id, dedupeKey: previous ? heartbeatEventDedupeKey(device._id, previous.at, entry) : undefined}))
+            derived.map((entry) => ({...entry, at: entry.at ?? now, deviceId: device._id, dedupeKey: previous ? heartbeatEventDedupeKey(device._id, previous.at, entry) : undefined}))
         )
         await updateDevice(device._id, {
             lastSeenAt: now,
@@ -71,12 +75,15 @@ export default defineEventHandler(async (event) => {
                 foregroundApp: child.config.privacyMode ? undefined : body.foregroundApp,
                 batteryLevel: body.batteryLevel,
                 lastBatteryLevel: body.batteryLevel ?? batteryBaseline(previous),
-                network: body.network,
+                network,
+                wifiTimeline: wifi.baseline,
                 vpn: body.vpn,
                 missingPermissions,
                 dnsMode: device.platform === "android" ? body.dnsMode : undefined,
                 at: now
             },
+            // A connection recorded here becomes the last recorded SSID, so the client's own report of it is deduplicated.
+            ...(wifi.lastSsid ? {lastSsid: wifi.lastSsid} : {}),
             ...(body.appVersion ? {appVersion: body.appVersion} : {}),
             ...(body.osVersion ? {osVersion: body.osVersion} : {})
         })

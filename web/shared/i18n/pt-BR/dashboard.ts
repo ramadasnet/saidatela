@@ -172,6 +172,8 @@ const dashboard: Messages["dashboard"] = {
     },
     child: {
         fallbackTitle: "Filho",
+        switchChild: "Trocar de criança",
+        section: "Seção da criança",
         tabs: {
             time: "Tempo de tela",
             apps: "Apps",
@@ -416,8 +418,9 @@ const dashboard: Messages["dashboard"] = {
         yesterday: "Ontem",
         events: {
             appInstalled: "{app} instalado",
-            appUsed: "Usou {app} por mais de 5 minutos seguidos",
+            appUsed: "Usou {app} por um longo período sem pausa",
             wifiConnected: "Conectado ao Wi-Fi {ssid}",
+            wifiDisconnected: "Desconectado do Wi-Fi {ssid}",
             unknownNetwork: "rede desconhecida",
             vpnConnected: "VPN conectada",
             vpnConnectedNamed: "VPN conectada: {name}",

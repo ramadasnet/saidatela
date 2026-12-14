@@ -3,7 +3,7 @@ import {describe, expect, test} from "bun:test"
 
 process.env.SDT_security_sessionSecret = "test-secret"
 
-const {batteryBaseline, deviceEventDedupeKey, filterWifiConnections, heartbeatEventDedupeKey, heartbeatEvents, privacyAllowsEvent} = await import("../server/domain/events/record")
+const {batteryBaseline, deviceEventDedupeKey, filterWifiConnections, heartbeatEventDedupeKey, heartbeatEvents, privacyAllowsEvent, wifiHeartbeatTransition} = await import("../server/domain/events/record")
 
 test("privacy mode keeps only critical events", () => {
     const critical = ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "bonus_used", "privacy_mode_changed"] as const
@@ -11,6 +11,7 @@ test("privacy mode keeps only critical events", () => {
     for (const type of critical) expect(privacyAllowsEvent(true, type)).toBe(true)
     expect(privacyAllowsEvent(true, "app_used")).toBe(false)
     expect(privacyAllowsEvent(false, "app_used")).toBe(true)
+    expect(privacyAllowsEvent(true, "wifi_disconnected")).toBe(false)
     for (const type of other) {
         expect(privacyAllowsEvent(true, type)).toBe(false)
         expect(privacyAllowsEvent(false, type)).toBe(true)
@@ -96,6 +97,164 @@ describe("heartbeatEvents", () => {
     })
 })
 
+describe("Wi-Fi heartbeat events", () => {
+    const home = {type: "wifi", ssid: "Home"}
+    const away = {type: "cellular"}
+
+    test("brief repeated outages to the same SSID are silent", () => {
+        let previous = {at: new Date(0), wifiTimeline: {ssid: "Home"}}
+        for (const second of [60, 180, 320]) {
+            const lost = wifiHeartbeatTransition(previous, away, new Date(second * 1000), 300)
+            expect(lost.events).toEqual([])
+            expect(lost.baseline).toEqual({ssid: "Home", awaySince: second * 1000})
+            const returned = wifiHeartbeatTransition({at: new Date(second * 1000), wifiTimeline: lost.baseline}, home, new Date((second + 50) * 1000), 300)
+            expect(returned).toEqual({baseline: {ssid: "Home", awaySince: second * 1000, returnedAt: (second + 50) * 1000}, events: []})
+            previous = {at: new Date((second + 50) * 1000), wifiTimeline: returned.baseline!}
+        }
+    })
+
+    test("a heartbeat back on the same SSID never confirms the outage from its own arrival time", () => {
+        // A 30 second drop seen by an idle heartbeat, and the next heartbeat on Wi-Fi only 15 minutes later.
+        const initial = {at: new Date(0), network: home}
+        const pending = wifiHeartbeatTransition(initial, away, new Date(60_000), 300)
+        const returned = wifiHeartbeatTransition({at: new Date(60_000), wifiTimeline: pending.baseline}, home, new Date(960_000), 300)
+        expect(returned).toEqual({baseline: {ssid: "Home", awaySince: 60_000, returnedAt: 960_000}, events: []})
+        // Still on Wi-Fi: the first return is kept.
+        const still = wifiHeartbeatTransition({at: new Date(960_000), wifiTimeline: returned.baseline}, home, new Date(1_020_000), 300)
+        expect(still).toEqual({baseline: returned.baseline, events: []})
+        // Leaving again starts a new outage instead of measuring from the old one.
+        const left = wifiHeartbeatTransition({at: new Date(1_020_000), wifiTimeline: still.baseline}, away, new Date(1_080_000), 300)
+        expect(left).toEqual({baseline: {ssid: "Home", awaySince: 1_080_000}, events: []})
+    })
+
+    test("a Wi-Fi heartbeat without an SSID marks a pending outage as returned and keeps the last observation", () => {
+        const hidden = {type: "wifi", ssid: null}
+        expect(wifiHeartbeatTransition({at: new Date(1000), wifiTimeline: {ssid: "Home", awaySince: 1000}}, hidden, new Date(5000), 20)).toEqual({baseline: {ssid: "Home", awaySince: 1000, returnedAt: 5000}, events: []})
+        const seen = {ssid: "Home", observedAt: 1000}
+        expect(wifiHeartbeatTransition({at: new Date(1000), wifiTimeline: seen}, hidden, new Date(5000), 20).baseline).toBe(seen)
+    })
+
+    test("sustained outages use the configured delay, emit once, and permit same-network reconnection", () => {
+        const initial = {at: new Date(0), network: home}
+        const pending = wifiHeartbeatTransition(initial, away, new Date(1000), 20)
+        const next = {at: new Date(1000), wifiTimeline: pending.baseline}
+        expect(wifiHeartbeatTransition(next, away, new Date(20_999), 20).events).toEqual([])
+        expect(wifiHeartbeatTransition(next, undefined, new Date(21_000), 20).events).toEqual([])
+        const disconnected = wifiHeartbeatTransition(next, away, new Date(21_000), 20)
+        expect(disconnected.events).toEqual([{type: "wifi_disconnected", data: {ssid: "Home"}, at: new Date(1000)}])
+        const confirmed = {at: new Date(21_000), wifiTimeline: disconnected.baseline}
+        expect(wifiHeartbeatTransition(confirmed, away, new Date(30_000), 20).events).toEqual([])
+        expect(wifiHeartbeatTransition(confirmed, home, new Date(40_000), 20).events).toEqual([{type: "wifi_connected", data: {ssid: "Home"}, at: new Date(40_000)}])
+        expect(wifiHeartbeatTransition(confirmed, {type: "wifi", ssid: "Cafe"}, new Date(40_000), 20).events).toEqual([])
+    })
+
+    test("a zero delay records the outage on the first off-Wi-Fi heartbeat", () => {
+        const left = wifiHeartbeatTransition({at: new Date(0), wifiTimeline: {ssid: "Home", observedAt: 0}}, away, new Date(5000), 0)
+        expect(left).toEqual({baseline: {ssid: "Home", awaySince: 5000, disconnected: true}, events: [{type: "wifi_disconnected", data: {ssid: "Home"}, at: new Date(5000)}]})
+    })
+})
+
+describe("Wi-Fi heartbeat and client report reconciliation", () => {
+    const home = {type: "wifi", ssid: "Home"}
+    const away = {type: "cellular"}
+    const hidden = {type: "wifi", ssid: null}
+    const connected = (ssid: string, ms: number) => ({type: "wifi_connected", at: new Date(ms), data: {ssid}})
+    const disconnect = (ms: number) => ({type: "wifi_disconnected", at: new Date(ms), data: {ssid: "Home"}})
+    const disconnected = {ssid: "Home", awaySince: 1000, disconnected: true} as const
+    const pending = {ssid: "Home", awaySince: 1000}
+
+    test("client connections after a recorded outage end it, so the next heartbeat on the same SSID records nothing", () => {
+        const reported = filterWifiConnections("Home", [connected("Cafe", 30_000), connected("Home", 31_000)], disconnected, 20)
+        expect(reported.events.map((entry) => entry.data.ssid)).toEqual(["Cafe", "Home"])
+        expect(reported.lastSsid).toBe("Home")
+        expect(reported.timeline).toEqual({ssid: "Home", observedAt: 31_000})
+        expect(wifiHeartbeatTransition({at: new Date(21_000), wifiTimeline: reported.timeline}, home, new Date(40_000), 20)).toEqual({baseline: {ssid: "Home", observedAt: 40_000}, events: []})
+        // Leaving immediately after the batch attributes the new outage to Home, not the earlier Cafe entry.
+        const left = wifiHeartbeatTransition({at: new Date(21_000), wifiTimeline: reported.timeline}, away, new Date(35_000), 20)
+        expect(wifiHeartbeatTransition({at: new Date(35_000), wifiTimeline: left.baseline}, away, new Date(55_000), 20).events).toEqual([{type: "wifi_disconnected", data: {ssid: "Home"}, at: new Date(35_000)}])
+    })
+
+    test("client connections to another network during an unconfirmed outage end it silently", () => {
+        const reported = filterWifiConnections("Home", [connected("Cafe", 30_000), connected("Home", 31_000)], pending, 20)
+        expect(reported.events).toEqual([connected("Cafe", 30_000), connected("Home", 31_000)])
+        expect(reported.timeline).toEqual({ssid: "Home", observedAt: 31_000})
+        expect(wifiHeartbeatTransition({at: new Date(1000), wifiTimeline: reported.timeline}, home, new Date(400_000), 20).events).toEqual([])
+    })
+
+    test("a same-SSID client report after a recorded outage is the reconnection and the heartbeat does not repeat it", () => {
+        const reported = filterWifiConnections("Home", [connected("Home", 40_000), connected("Home", 41_000)], disconnected, 20)
+        expect(reported.events).toEqual([connected("Home", 40_000)])
+        expect(reported.timeline).toEqual({ssid: "Home", observedAt: 41_000})
+        expect(wifiHeartbeatTransition({at: new Date(21_000), wifiTimeline: reported.timeline}, home, new Date(42_000), 20).events).toEqual([])
+    })
+
+    test("a heartbeat that records the reconnection first moves the last SSID, so the client report is deduplicated", () => {
+        const returned = wifiHeartbeatTransition({at: new Date(21_000), wifiTimeline: disconnected}, home, new Date(40_000), 20)
+        expect(returned).toEqual({baseline: {ssid: "Home", observedAt: 40_000}, events: [{type: "wifi_connected", data: {ssid: "Home"}, at: new Date(40_000)}], lastSsid: "Home"})
+        const reported = filterWifiConnections(returned.lastSsid, [connected("Home", 39_000)], returned.baseline, 20)
+        expect(reported.events).toEqual([])
+        expect(reported.timeline).toBe(returned.baseline)
+    })
+
+    test("a connection queued before the outage does not end it, and the later reconnection is still recorded", () => {
+        // A heartbeat saw Home before the queued client report arrived, so the last recorded SSID is still Cafe.
+        const stale = filterWifiConnections("Cafe", [connected("Home", 500)], disconnected, 20)
+        expect(stale.events).toEqual([connected("Home", 500)])
+        expect(stale.lastSsid).toBe("Home")
+        expect(stale.timeline).toBe(disconnected)
+        const reconnected = filterWifiConnections(stale.lastSsid, [connected("Home", 40_000)], stale.timeline, 20)
+        expect(reconnected.events).toEqual([connected("Home", 40_000)])
+        expect(reconnected.timeline).toEqual({ssid: "Home", observedAt: 40_000})
+    })
+
+    test("a same-SSID reconnection report past the threshold confirms the outage with both timestamps", () => {
+        const reported = filterWifiConnections("Home", [connected("Home", 30_000)], pending, 20)
+        expect(reported.events).toEqual([disconnect(1000), connected("Home", 30_000)])
+        expect(reported.lastSsid).toBe("Home")
+        expect(reported.timeline).toEqual({ssid: "Home", observedAt: 30_000})
+        expect(wifiHeartbeatTransition({at: new Date(1000), wifiTimeline: reported.timeline}, home, new Date(31_000), 20).events).toEqual([])
+    })
+
+    test("a same-SSID reconnection report before the threshold ends the pending outage silently", () => {
+        const reported = filterWifiConnections("Home", [connected("Home", 10_000)], pending, 20)
+        expect(reported.events).toEqual([])
+        expect(reported.timeline).toEqual({ssid: "Home", observedAt: 10_000})
+        // A later off-Wi-Fi heartbeat past the threshold measures a new outage, not the stale one.
+        const left = wifiHeartbeatTransition({at: new Date(1000), wifiTimeline: reported.timeline}, away, new Date(60_000), 20)
+        expect(left).toEqual({baseline: {ssid: "Home", awaySince: 60_000}, events: []})
+    })
+
+    test("a reconnection report after the heartbeat that saw the return still uses its own timestamp", () => {
+        const returned = wifiHeartbeatTransition({at: new Date(1000), wifiTimeline: pending}, home, new Date(900_000), 20)
+        expect(returned.events).toEqual([])
+        expect(filterWifiConnections("Home", [connected("Home", 10_000)], returned.baseline, 20).events).toEqual([])
+        expect(filterWifiConnections("Home", [connected("Home", 30_000)], returned.baseline, 20).events).toEqual([disconnect(1000), connected("Home", 30_000)])
+        // The heartbeat bounds a report timestamped after it (device clock ahead).
+        expect(filterWifiConnections("Home", [connected("Home", 40_000)], {...pending, returnedAt: 15_000}, 20).events).toEqual([])
+    })
+
+    test("named reports seed the baseline for heartbeats without an SSID, so leaving Wi-Fi is recorded", () => {
+        const seeded = filterWifiConnections(undefined, [connected("Home", 5000)], undefined, 20)
+        expect(seeded.events).toEqual([connected("Home", 5000)])
+        expect(seeded.timeline).toEqual({ssid: "Home", observedAt: 5000})
+        const onWifi = wifiHeartbeatTransition({at: new Date(5000), wifiTimeline: seeded.timeline}, hidden, new Date(10_000), 20)
+        expect(onWifi.baseline).toBe(seeded.timeline)
+        const left = wifiHeartbeatTransition({at: new Date(10_000), wifiTimeline: onWifi.baseline}, away, new Date(20_000), 20)
+        const confirmed = wifiHeartbeatTransition({at: new Date(20_000), wifiTimeline: left.baseline}, away, new Date(45_000), 20)
+        expect(confirmed.events).toEqual([disconnect(20_000)])
+    })
+
+    test("a deduplicated named report still moves the baseline, but a queued older one does not", () => {
+        const seen = {ssid: "Home", observedAt: 10_000}
+        const moved = filterWifiConnections("Cafe", [connected("Cafe", 20_000)], seen, 20)
+        expect(moved.events).toEqual([])
+        expect(moved.timeline).toEqual({ssid: "Cafe", observedAt: 20_000})
+        const stale = filterWifiConnections("Home", [connected("Cafe", 5000)], seen, 20)
+        expect(stale.events).toEqual([connected("Cafe", 5000)])
+        expect(stale.timeline).toBe(seen)
+    })
+})
+
 describe("deviceEventDedupeKey", () => {
     const at = new Date("2026-12-13T17:20:00.000Z")
 
@@ -103,5 +262,9 @@ describe("deviceEventDedupeKey", () => {
         expect(deviceEventDedupeKey("dev-1", {type: "setting_changed", at, data: {setting: "wifi", state: "off"}})).toBe("setting_changed:dev-1:2026-12-13T17:20:00.000Z:wifi:off")
         expect(deviceEventDedupeKey("dev-1", {type: "setting_changed", at, data: {setting: "wifi", state: "on"}})).toBe("setting_changed:dev-1:2026-12-13T17:20:00.000Z:wifi:on")
         expect(deviceEventDedupeKey("dev-1", {type: "wifi_connected", at, data: {ssid: "Home"}})).toBeUndefined()
+    })
+
+    test("keys a report-derived wifi_disconnected by device and outage start so a retried batch records it once", () => {
+        expect(deviceEventDedupeKey("dev-1", {type: "wifi_disconnected", at, data: {ssid: "Home"}})).toBe("wifi_disconnected:dev-1:2026-12-13T17:20:00.000Z")
     })
 })

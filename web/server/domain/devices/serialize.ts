@@ -55,6 +55,6 @@ export function serializeDevice(device: Doc<DeviceDocument>, pairing?: PairingIn
 }
 
 // Device status shown to guardians. The battery baseline is internal and a stale level is never displayed.
-function serializeHeartbeat({lastBatteryLevel: _baseline, ...heartbeat}: DeviceHeartbeatInfo): NonNullable<DeviceSummary["lastHeartbeat"]> {
+function serializeHeartbeat({lastBatteryLevel: _baseline, wifiTimeline: _wifiTimeline, ...heartbeat}: DeviceHeartbeatInfo): NonNullable<DeviceSummary["lastHeartbeat"]> {
     return {...heartbeat, at: heartbeat.at.toISOString()}
 }

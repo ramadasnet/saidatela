@@ -139,6 +139,7 @@ const icons: Record<string, {icon: unknown; tone: string}> = {
     app_installed: {icon: Download, tone: ""},
     app_used: {icon: Clock, tone: ""},
     wifi_connected: {icon: Wifi, tone: ""},
+    wifi_disconnected: {icon: WifiOff, tone: ""},
     vpn_connected: {icon: ShieldOff, tone: "warn"},
     protection_disabled: {icon: ShieldOff, tone: "danger"},
     protection_enabled: {icon: ShieldCheck, tone: "ok"},
@@ -192,6 +193,8 @@ function describe(event: TimelineEvent): string {
             return t("dashboard.timeline.events.appUsed", {app: String(data.name || data.appId)})
         case "wifi_connected":
             return t("dashboard.timeline.events.wifiConnected", {ssid: String(data.ssid || t("dashboard.timeline.events.unknownNetwork"))})
+        case "wifi_disconnected":
+            return t("dashboard.timeline.events.wifiDisconnected", {ssid: String(data.ssid || t("dashboard.timeline.events.unknownNetwork"))})
         case "vpn_connected":
             return data.name ? t("dashboard.timeline.events.vpnConnectedNamed", {name: String(data.name)}) : t("dashboard.timeline.events.vpnConnected")
         case "protection_disabled": {
