@@ -62,8 +62,12 @@ export async function recordEventOnce(familyId: string, childId: string, input: 
 }
 
 // Devices resend a whole batch when the response is lost, so app_used and setting_changed events are
-// keyed by device, timestamp and payload. Other device event types are not keyed: Wi-Fi changes are deduped by SSID instead.
+// keyed by device, timestamp and payload, and a wifi_disconnected derived from a reconnection report by device and
+// outage start. Other device event types are not keyed: Wi-Fi changes are deduped by SSID instead.
 export function deviceEventDedupeKey(deviceId: string, entry: {type: string; at: Date; data: Record<string, unknown>}): string | undefined {
+    if (entry.type === "wifi_disconnected") {
+        return `wifi_disconnected:${deviceId}:${entry.at.toISOString()}`
+    }
     if (entry.type === "app_used" && typeof entry.data.appId === "string") {
         return `app_used:${deviceId}:${entry.at.toISOString()}:${entry.data.appId}`
     }
@@ -80,17 +84,21 @@ type WifiTimeline = NonNullable<DeviceHeartbeatInfo["wifiTimeline"]>
 // Events without a usable SSID cannot be compared and always pass. The returned `lastSsid` is the
 // SSID to persist on the device record after the batch is stored.
 // The heartbeat Wi-Fi baseline (`timeline`) is reconciled too, so heartbeats and client reports never
-// both record the same connection: after a recorded `wifi_disconnected`, the first reported connection
-// at or after the outage is recorded even to the same SSID, and any recorded connection at or after the
-// outage start ends the outage. The returned `timeline` is the baseline to persist.
+// both record the same connection. Every named report at or after what the baseline already reflects
+// (the outage start, else its last observation) becomes the baseline, which seeds it for clients whose
+// heartbeats carry no SSID; an older queued report never moves it back. After a recorded
+// `wifi_disconnected`, the first such report is recorded even to the same SSID. A same-SSID report during
+// an unconfirmed outage is the reconnection: it confirms the outage (recording both events) only when the
+// device was away for `delaySeconds`, and ends it silently otherwise. The returned `timeline` is the
+// baseline to persist.
 export function filterWifiConnections<T extends {type: string; at?: Date; data: Record<string, unknown>}>(
     lastSsid: string | null | undefined,
     events: T[],
-    timeline?: WifiTimeline
+    timeline?: WifiTimeline,
+    delaySeconds = 0
 ): {events: T[]; lastSsid: string | null | undefined; timeline?: WifiTimeline} {
     let ssid = lastSsid
     let baseline = timeline
-    let baselineAt = timeline?.awaySince
     const kept: T[] = []
     for (const entry of events) {
         if (entry.type !== "wifi_connected") {
@@ -100,15 +108,25 @@ export function filterWifiConnections<T extends {type: string; at?: Date; data: 
         // Keep the SSID exactly as reported. Trimming would merge distinct networks such as "Home" and " Home ".
         const reported = typeof entry.data.ssid === "string" ? entry.data.ssid : ""
         const atMs = entry.at?.getTime()
-        const afterOutage = Boolean(reported) && baselineAt !== undefined && atMs !== undefined && atMs >= baselineAt
-        const endsOutage = afterOutage && baseline?.awaySince !== undefined
-        if (!reported || reported !== ssid || (endsOutage && baseline?.disconnected)) {
+        const since = baseline?.awaySince ?? baseline?.observedAt
+        const current = Boolean(reported) && atMs !== undefined && (since === undefined || atMs >= since)
+        let reconnection = false
+        if (current && baseline?.disconnected) {
+            reconnection = true
+        } else if (current && baseline?.awaySince !== undefined && reported === baseline.ssid) {
+            // A heartbeat that already saw the device back bounds the reconnection time, whatever the device clock says.
+            const returnedAt = Math.min(atMs!, baseline.returnedAt ?? atMs!)
+            if (returnedAt - baseline.awaySince >= delaySeconds * 1000) {
+                kept.push({...entry, type: "wifi_disconnected", at: new Date(baseline.awaySince), data: {ssid: baseline.ssid}} as T)
+                reconnection = true
+            }
+        }
+        if (!reported || reported !== ssid || reconnection) {
             ssid = reported || ssid
             kept.push(entry)
-            if (afterOutage) {
-                baseline = {ssid: reported}
-                baselineAt = atMs
-            }
+        }
+        if (current) {
+            baseline = {ssid: reported, observedAt: atMs}
         }
     }
     return {events: kept, lastSsid: ssid, timeline: baseline}
@@ -142,34 +160,35 @@ export function batteryBaseline(heartbeat: DeviceHeartbeatInfo | undefined): num
     return heartbeat?.batteryLevel ?? heartbeat?.lastBatteryLevel
 }
 
-// Confirm a sustained outage on an off-Wi-Fi report or on return to the same SSID. A same-SSID return
-// after a recorded outage is recorded here unless a client report already ended the outage (see
-// filterWifiConnections). `lastSsid` is set when a connection is recorded, so the device's last recorded
-// SSID stays in step and a later client report of the same connection is deduplicated.
+// Confirm a sustained outage on a later off-Wi-Fi report. A heartbeat back on Wi-Fi never confirms one:
+// it may arrive long after the reconnection (idle heartbeats are minutes apart), so it only marks the
+// outage as returned, and the client's own reconnection report, with its timestamp, can still confirm it
+// (see filterWifiConnections). The next off-Wi-Fi report then starts a new outage. A same-SSID return
+// after a recorded outage is recorded here unless a client report already ended the outage. `lastSsid`
+// is set when a connection is recorded, so the device's last recorded SSID stays in step and a later
+// client report of the same connection is deduplicated.
 export function wifiHeartbeatTransition(previous: DeviceHeartbeatInfo | undefined, network: DeviceHeartbeatInfo["network"], now: Date, delaySeconds: number): {baseline?: WifiTimeline; events: EventInput[]; lastSsid?: string} {
+    const nowMs = now.getTime()
     const before = previous?.wifiTimeline ?? (previous?.network?.type === "wifi" && previous.network.ssid ? {ssid: previous.network.ssid} : undefined)
     const events: EventInput[] = []
-    if (!network || !before) return {baseline: network?.type === "wifi" && network.ssid ? {ssid: network.ssid} : before, events}
-    const awaySince = before.awaySince ?? now.getTime()
-    const sustained = now.getTime() - awaySince >= delaySeconds * 1000
-    const disconnect: EventInput = {type: "wifi_disconnected", data: {ssid: before.ssid}, at: new Date(awaySince)}
+    const named = network?.type === "wifi" && network.ssid ? network.ssid : undefined
+    if (!network || !before) return {baseline: named ? {ssid: named, observedAt: nowMs} : before, events}
+    const pending = before.awaySince !== undefined && !before.disconnected
     if (network.type === "wifi") {
-        const ssid = network.ssid
-        if (!ssid) return {baseline: before.disconnected ? before : {ssid: before.ssid}, events}
-        if (ssid === before.ssid) {
-            const confirmedOnReturn = !before.disconnected && before.awaySince !== undefined && sustained
-            if (confirmedOnReturn) events.push(disconnect)
-            if (confirmedOnReturn || before.disconnected) {
-                events.push({type: "wifi_connected", data: {ssid}, at: now})
-                return {baseline: {ssid}, events, lastSsid: ssid}
-            }
+        // Back on Wi-Fi (the same SSID, or one this heartbeat cannot name) during an unconfirmed outage.
+        if (pending && (!named || named === before.ssid)) return {baseline: {...before, returnedAt: before.returnedAt ?? nowMs}, events}
+        if (!named) return {baseline: before, events}
+        if (named === before.ssid && before.disconnected) {
+            events.push({type: "wifi_connected", data: {ssid: named}, at: now})
+            return {baseline: {ssid: named, observedAt: nowMs}, events, lastSsid: named}
         }
-        return {baseline: {ssid}, events}
+        return {baseline: {ssid: named, observedAt: nowMs}, events}
     }
     if (before.disconnected) return {baseline: before, events}
-    if (!sustained) return {baseline: {ssid: before.ssid, awaySince}, events}
+    const awaySince = pending && before.returnedAt === undefined ? before.awaySince! : nowMs
+    if (nowMs - awaySince < delaySeconds * 1000) return {baseline: {ssid: before.ssid, awaySince}, events}
     // The outage start is kept so client reports can tell a reconnection from a stale queued connection.
-    return {baseline: {ssid: before.ssid, awaySince, disconnected: true}, events: [disconnect]}
+    return {baseline: {ssid: before.ssid, awaySince, disconnected: true}, events: [{type: "wifi_disconnected", data: {ssid: before.ssid}, at: new Date(awaySince)}]}
 }
 
 // Heartbeat-derived events are keyed by device and the previous heartbeat they were compared against, so a

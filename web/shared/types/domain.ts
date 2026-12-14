@@ -335,8 +335,9 @@ export interface DeviceHeartbeatInfo {
     // Last reported battery level, kept when a heartbeat omits it. Server-only baseline for the low-battery event.
     lastBatteryLevel?: number
     network?: {type: string; ssid?: string | null}
-    // Server-only timeline baseline, carried across consecutive network reports.
-    wifiTimeline?: {ssid: string; awaySince?: number; disconnected?: true}
+    // Server-only timeline baseline, carried across consecutive network reports. `observedAt` is when the SSID was last
+    // seen, `awaySince` when an outage started and `returnedAt` when a heartbeat first saw the device back on Wi-Fi.
+    wifiTimeline?: {ssid: string; observedAt?: number; awaySince?: number; returnedAt?: number; disconnected?: true}
     vpn?: {active: boolean; name?: string | null}
     missingPermissions?: DevicePermission[]
     dnsMode?: DnsMode

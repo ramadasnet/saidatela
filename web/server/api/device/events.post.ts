@@ -7,6 +7,7 @@ import {requireDevice} from "../../domain/devices/auth"
 import {deviceEventDedupeKey, filterWifiConnections, recordEvents} from "../../domain/events/record"
 import {addNotification} from "../../domain/notifications/notify"
 import {serializeByKey} from "../../utils/device-lock"
+import {getSettings} from "../../utils/settings"
 
 // Devices may only report these types; the server derives the others itself.
 const eventSchema = z.object({
@@ -62,7 +63,8 @@ export default defineEventHandler(async (event) => {
         } = filterWifiConnections(
             currentSsid,
             body.events.filter((entry) => (entry.type !== "app_used" && entry.type !== "setting_changed") || device.platform === "android"),
-            heartbeat?.wifiTimeline
+            heartbeat?.wifiTimeline,
+            getSettings().devices.timeline.wifiDisconnectAfterSeconds
         )
         const accepted = await recordEvents(
             family._id,

@@ -45,6 +45,7 @@ class NetworkMonitor(
     private var defaultCallback: ConnectivityManager.NetworkCallback? = null
     private var vpnCallback: ConnectivityManager.NetworkCallback? = null
     private var lastWifiSsid: String? = null
+    private var lastWifiNetwork: Network? = null
     private var thirdPartyVpnActive = false
 
     /** Registers the network callbacks. */
@@ -94,7 +95,7 @@ class NetworkMonitor(
     fun refresh() {
         val active = connectivity.activeNetwork
         val capabilities = active?.let { connectivity.getNetworkCapabilities(it) }
-        if (capabilities != null) handleDefaultNetwork(capabilities) else mutableSnapshot.update { it.copy(type = "none", ssid = null) }
+        if (active != null && capabilities != null) handleDefaultNetwork(active, capabilities) else mutableSnapshot.update { it.copy(type = "none", ssid = null) }
         if (trackPrivateDns()) updatePrivateDns(active?.let(connectivity::getLinkProperties)) else updatePrivateDns(null)
         handleVpnChange()
     }
@@ -108,23 +109,27 @@ class NetworkMonitor(
     }
 
     /** Updates the type / SSID from the default network capabilities and fires wifi transitions. */
-    private fun handleDefaultNetwork(capabilities: NetworkCapabilities) {
+    private fun handleDefaultNetwork(network: Network, capabilities: NetworkCapabilities) {
         val type = when {
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
             else -> "other"
         }
-        val ssid = if (type == "wifi") readSsid(capabilities) else null
+        // On Android 12+ only the location-aware callback sees the SSID; getNetworkCapabilities() in refresh() redacts it.
+        // Keep the SSID already read for the same network instead of clobbering it with null before each heartbeat.
+        val ssid = if (type == "wifi") readSsid(capabilities) ?: lastWifiSsid.takeIf { network == lastWifiNetwork } else null
         mutableSnapshot.update { it.copy(type = type, ssid = ssid) }
 
         if (type == "wifi") {
+            if (ssid != null) lastWifiNetwork = network
             if (ssid != null && ssid != lastWifiSsid) {
                 lastWifiSsid = ssid
                 onWifiConnected(ssid)
             }
         } else {
             lastWifiSsid = null
+            lastWifiNetwork = null
         }
     }
 
@@ -167,7 +172,7 @@ class NetworkMonitor(
         constructor(flags: Int) : super(flags)
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-            handleDefaultNetwork(capabilities)
+            handleDefaultNetwork(network, capabilities)
         }
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
@@ -176,6 +181,7 @@ class NetworkMonitor(
 
         override fun onLost(network: Network) {
             lastWifiSsid = null
+            lastWifiNetwork = null
             mutableSnapshot.update { it.copy(type = "none", ssid = null, privateDnsNetwork = null) }
         }
     }
