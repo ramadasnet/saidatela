@@ -61,13 +61,13 @@ export default defineEventHandler(async (event) => {
         const fresh = await getDevice(device._id)
         const previous = fresh ? fresh.lastHeartbeat : device.lastHeartbeat
         const network = child.config.privacyMode ? undefined : body.network
-        const wifi = child.config.privacyMode ? {} : wifiHeartbeatTransition(previous, network, (fresh ?? device).lastSsid, now, settings.timeline.wifiDisconnectAfterSeconds)
+        const wifi = child.config.privacyMode ? {events: []} : wifiHeartbeatTransition(previous, network, (fresh ?? device).lastSsid, now, settings.timeline.wifiDisconnectAfterSeconds)
         const derived = heartbeatEvents(device.platform, previous, {batteryLevel: body.batteryLevel, missingPermissions}, settings.batteryLowPercent)
-        if (wifi.event) derived.push(wifi.event)
+        derived.push(...wifi.events)
         await recordEvents(
             family._id,
             child._id,
-            derived.map((entry) => ({...entry, at: now, deviceId: device._id, dedupeKey: previous ? heartbeatEventDedupeKey(device._id, previous.at, entry) : undefined}))
+            derived.map((entry) => ({...entry, at: entry.at ?? now, deviceId: device._id, dedupeKey: previous ? heartbeatEventDedupeKey(device._id, previous.at, entry) : undefined}))
         )
         await updateDevice(device._id, {
             lastSeenAt: now,

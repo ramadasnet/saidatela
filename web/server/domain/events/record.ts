@@ -123,26 +123,35 @@ export function batteryBaseline(heartbeat: DeviceHeartbeatInfo | undefined): num
     return heartbeat?.batteryLevel ?? heartbeat?.lastBatteryLevel
 }
 
-// Only a report still off Wi-Fi can confirm an outage; omitted reports cannot start a timer.
+// Confirm a sustained outage on an off-Wi-Fi report or on return to the same SSID.
 export function wifiHeartbeatTransition(
     previous: DeviceHeartbeatInfo | undefined,
     network: DeviceHeartbeatInfo["network"],
     lastReportedSsid: string | null | undefined,
     now: Date,
     delaySeconds: number
-): {baseline?: DeviceHeartbeatInfo["wifiTimeline"]; event?: EventInput} {
+): {baseline?: DeviceHeartbeatInfo["wifiTimeline"]; events: EventInput[]} {
     const before = previous?.wifiTimeline ?? (previous?.network?.type === "wifi" && previous.network.ssid ? {ssid: previous.network.ssid} : undefined)
-    if (!network) return {baseline: before}
+    const events: EventInput[] = []
+    if (!network || !before) return {baseline: network?.type === "wifi" && network.ssid ? {ssid: network.ssid} : before, events}
+    const awaySince = before.awaySince ?? now.getTime()
+    const sustained = now.getTime() - awaySince >= delaySeconds * 1000
+    const disconnect: EventInput = {type: "wifi_disconnected", data: {ssid: before.ssid}, at: new Date(awaySince)}
     if (network.type === "wifi") {
         const ssid = network.ssid
-        if (!ssid) return {baseline: before && {ssid: before.ssid, disconnected: before.disconnected}}
-        const reconnected = before?.disconnected && ssid === before.ssid && ssid === lastReportedSsid
-        return {baseline: {ssid}, event: reconnected ? {type: "wifi_connected", data: {ssid}} : undefined}
+        if (!ssid) return {baseline: {ssid: before.ssid, disconnected: before.disconnected}, events}
+        if (ssid === before.ssid) {
+            const confirmedOnReturn = !before.disconnected && before.awaySince !== undefined && sustained
+            if (confirmedOnReturn) events.push(disconnect)
+            if (confirmedOnReturn || (before.disconnected && ssid === lastReportedSsid)) {
+                events.push({type: "wifi_connected", data: {ssid}, at: now})
+            }
+        }
+        return {baseline: {ssid}, events}
     }
-    if (!before || before.disconnected) return {baseline: before}
-    const awaySince = before.awaySince ?? now.getTime()
-    if (now.getTime() - awaySince < delaySeconds * 1000) return {baseline: {ssid: before.ssid, awaySince}}
-    return {baseline: {ssid: before.ssid, disconnected: true}, event: {type: "wifi_disconnected", data: {ssid: before.ssid}}}
+    if (before.disconnected) return {baseline: before, events}
+    if (!sustained) return {baseline: {ssid: before.ssid, awaySince}, events}
+    return {baseline: {ssid: before.ssid, disconnected: true}, events: [disconnect]}
 }
 
 // Heartbeat-derived events are keyed by device and the previous heartbeat they were compared against, so a
