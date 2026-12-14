@@ -155,14 +155,18 @@ describe("Wi-Fi heartbeat and client report reconciliation", () => {
         const reported = filterWifiConnections("Home", [connected("Cafe", 30_000), connected("Home", 31_000)], disconnected)
         expect(reported.events.map((entry) => entry.data.ssid)).toEqual(["Cafe", "Home"])
         expect(reported.lastSsid).toBe("Home")
-        expect(reported.timeline).toEqual({ssid: "Cafe"})
+        expect(reported.timeline).toEqual({ssid: "Home"})
         expect(wifiHeartbeatTransition({at: new Date(21_000), wifiTimeline: reported.timeline}, home, new Date(40_000), 20)).toEqual({baseline: {ssid: "Home"}, events: []})
+        // Leaving immediately after the batch attributes the new outage to Home, not the earlier Cafe entry.
+        const away = {type: "cellular"}
+        const left = wifiHeartbeatTransition({at: new Date(21_000), wifiTimeline: reported.timeline}, away, new Date(35_000), 20)
+        expect(wifiHeartbeatTransition({at: new Date(35_000), wifiTimeline: left.baseline}, away, new Date(55_000), 20).events).toEqual([{type: "wifi_disconnected", data: {ssid: "Home"}, at: new Date(35_000)}])
     })
 
     test("client connections during an unconfirmed outage stop the heartbeat from confirming it on return", () => {
         const reported = filterWifiConnections("Home", [connected("Cafe", 30_000), connected("Home", 31_000)], pending)
         expect(reported.events).toHaveLength(2)
-        expect(reported.timeline).toEqual({ssid: "Cafe"})
+        expect(reported.timeline).toEqual({ssid: "Home"})
         expect(wifiHeartbeatTransition({at: new Date(1000), wifiTimeline: reported.timeline}, home, new Date(400_000), 20).events).toEqual([])
     })
 

@@ -90,6 +90,7 @@ export function filterWifiConnections<T extends {type: string; at?: Date; data: 
 ): {events: T[]; lastSsid: string | null | undefined; timeline?: WifiTimeline} {
     let ssid = lastSsid
     let baseline = timeline
+    let baselineAt = timeline?.awaySince
     const kept: T[] = []
     for (const entry of events) {
         if (entry.type !== "wifi_connected") {
@@ -98,11 +99,16 @@ export function filterWifiConnections<T extends {type: string; at?: Date; data: 
         }
         // Keep the SSID exactly as reported. Trimming would merge distinct networks such as "Home" and " Home ".
         const reported = typeof entry.data.ssid === "string" ? entry.data.ssid : ""
-        const endsOutage = Boolean(reported) && baseline?.awaySince !== undefined && entry.at !== undefined && entry.at.getTime() >= baseline.awaySince
+        const atMs = entry.at?.getTime()
+        const afterOutage = Boolean(reported) && baselineAt !== undefined && atMs !== undefined && atMs >= baselineAt
+        const endsOutage = afterOutage && baseline?.awaySince !== undefined
         if (!reported || reported !== ssid || (endsOutage && baseline?.disconnected)) {
             ssid = reported || ssid
             kept.push(entry)
-            if (endsOutage) baseline = {ssid: reported}
+            if (afterOutage) {
+                baseline = {ssid: reported}
+                baselineAt = atMs
+            }
         }
     }
     return {events: kept, lastSsid: ssid, timeline: baseline}
