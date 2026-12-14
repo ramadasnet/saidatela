@@ -17,6 +17,7 @@ export type EventType =
     | "app_installed"
     | "app_used"
     | "wifi_connected"
+    | "wifi_disconnected"
     | "vpn_connected"
     | "protection_disabled"
     | "protection_enabled"
@@ -334,6 +335,8 @@ export interface DeviceHeartbeatInfo {
     // Last reported battery level, kept when a heartbeat omits it. Server-only baseline for the low-battery event.
     lastBatteryLevel?: number
     network?: {type: string; ssid?: string | null}
+    // Server-only timeline baseline, carried across consecutive network reports.
+    wifiTimeline?: {ssid: string; awaySince?: number; disconnected?: true}
     vpn?: {active: boolean; name?: string | null}
     missingPermissions?: DevicePermission[]
     dnsMode?: DnsMode

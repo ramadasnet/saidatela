@@ -21,6 +21,8 @@ Nothing is hard coded. SetMeUp loads, in order:
 
 The tree is validated with a zod schema in `server/utils/settings.ts` at startup. Set `SDT_SETTINGS_DIR` when the settings files do not live in the working directory. Public values needed by the browser (app name, prices, Mapbox token, login providers) are derived from the same settings in `nuxt.config.ts`.
 
+The staff Devices settings control two deployment-wide Timeline thresholds, both 300 seconds by default: `devices.timeline.wifiDisconnectAfterSeconds` (confirmed off Wi-Fi via heartbeats) and `devices.timeline.appUsedAfterSeconds` (uninterrupted foreground use on Android). The same keys can be overridden through SetMeUp.
+
 | Previous override                         | SetMeUp override                                                 |
 | ----------------------------------------- | ---------------------------------------------------------------- |
 | `NUXT_DEVTOOLS`                           | `SDT_devtools_enabled`                                           |

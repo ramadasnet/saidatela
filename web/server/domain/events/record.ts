@@ -123,6 +123,28 @@ export function batteryBaseline(heartbeat: DeviceHeartbeatInfo | undefined): num
     return heartbeat?.batteryLevel ?? heartbeat?.lastBatteryLevel
 }
 
+// Only a report still off Wi-Fi can confirm an outage; omitted reports cannot start a timer.
+export function wifiHeartbeatTransition(
+    previous: DeviceHeartbeatInfo | undefined,
+    network: DeviceHeartbeatInfo["network"],
+    lastReportedSsid: string | null | undefined,
+    now: Date,
+    delaySeconds: number
+): {baseline?: DeviceHeartbeatInfo["wifiTimeline"]; event?: EventInput} {
+    const before = previous?.wifiTimeline ?? (previous?.network?.type === "wifi" && previous.network.ssid ? {ssid: previous.network.ssid} : undefined)
+    if (!network) return {baseline: before}
+    if (network.type === "wifi") {
+        const ssid = network.ssid
+        if (!ssid) return {baseline: before && {ssid: before.ssid, disconnected: before.disconnected}}
+        const reconnected = before?.disconnected && ssid === before.ssid && ssid === lastReportedSsid
+        return {baseline: {ssid}, event: reconnected ? {type: "wifi_connected", data: {ssid}} : undefined}
+    }
+    if (!before || before.disconnected) return {baseline: before}
+    const awaySince = before.awaySince ?? now.getTime()
+    if (now.getTime() - awaySince < delaySeconds * 1000) return {baseline: {ssid: before.ssid, awaySince}}
+    return {baseline: {ssid: before.ssid, disconnected: true}, event: {type: "wifi_disconnected", data: {ssid: before.ssid}}}
+}
+
 // Heartbeat-derived events are keyed by device and the previous heartbeat they were compared against, so a
 // retried heartbeat that sees the same baseline (its device update failed) cannot store the transition twice.
 export function heartbeatEventDedupeKey(deviceId: string, previousAt: Date, entry: EventInput): string {

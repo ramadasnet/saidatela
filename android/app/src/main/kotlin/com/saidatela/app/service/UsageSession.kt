@@ -91,7 +91,8 @@ class UsageSession(
         if (today != date) rolloverLocked(today)
         val midnight = wall.toLocalDate().atStartOfDay(wall.zone).toInstant()
         val dayStartedAt = now - (wall.toInstant().toEpochMilli() - midnight.toEpochMilli())
-        val session = foregroundUsage.sample(appId, now, dayStartedAt, focusGeneration)
+        val reportAfterMillis = (stateStore.current?.config?.appUsedAfterSeconds ?: 300) * 1000L
+        val session = foregroundUsage.sample(appId, now, dayStartedAt, focusGeneration, reportAfterMillis)
         if (now - lastAppPersistAt >= PERSIST_INTERVAL_MILLIS && (appId != null || session != null)) {
             persistLocked(now)
         }

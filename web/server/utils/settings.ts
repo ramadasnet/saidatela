@@ -182,6 +182,7 @@ export const settingsSchema = z.object({
         heartbeat: z.object({activeSeconds: int.min(10), idleMinutes: int.min(1), offlineAfterMinutes: int.min(1)}),
         // A heartbeat whose battery level drops to or below this percentage records a `battery_low` event.
         batteryLowPercent: int.min(1).max(99),
+        timeline: z.object({wifiDisconnectAfterSeconds: int.min(0).max(86_400), appUsedAfterSeconds: int.min(0).max(86_400)}),
         retention: z.object({eventsDays: int.min(1), usageDays: int.min(1)})
     }),
     screenTime: z.object({

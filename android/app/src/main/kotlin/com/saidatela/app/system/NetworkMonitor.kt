@@ -119,10 +119,9 @@ class NetworkMonitor(
         mutableSnapshot.update { it.copy(type = type, ssid = ssid) }
 
         if (type == "wifi") {
-            val effective = ssid ?: UNKNOWN_SSID
-            if (effective != lastWifiSsid) {
-                lastWifiSsid = effective
-                onWifiConnected(effective)
+            if (ssid != null && ssid != lastWifiSsid) {
+                lastWifiSsid = ssid
+                onWifiConnected(ssid)
             }
         } else {
             lastWifiSsid = null
@@ -182,7 +181,6 @@ class NetworkMonitor(
     }
 
     companion object {
-        const val UNKNOWN_SSID = "Unknown network"
         const val VPN_NAME = "VPN"
     }
 }

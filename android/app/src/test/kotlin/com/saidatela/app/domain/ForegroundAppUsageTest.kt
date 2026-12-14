@@ -6,6 +6,16 @@ import org.junit.Test
 
 class ForegroundAppUsageTest {
     @Test
+    fun usesTheConfiguredTimelineThresholdWithoutChangingTotals() {
+        val usage = ForegroundAppUsage()
+        assertNull(usage.sample("a", 0, reportAfterMillis = 2_000))
+        assertNull(usage.sample("a", 2_000, reportAfterMillis = 2_000))
+        assertEquals("a", usage.sample("a", 3_000, reportAfterMillis = 2_000))
+        assertNull(usage.sample("a", 4_000, reportAfterMillis = 2_000))
+        assertEquals(mapOf("a" to 4_000L), usage.totalsMillis())
+    }
+
+    @Test
     fun countsTimePerAppAndReportsOnlyOnceAfterStrictlyFiveConsecutiveMinutes() {
         val usage = ForegroundAppUsage()
         for (now in 0L..300_000L step 1_000) assertNull(usage.sample("a", now))

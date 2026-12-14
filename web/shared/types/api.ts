@@ -117,7 +117,7 @@ export interface DeviceSummary {
     online: boolean
     protection: ProtectionSummary
     lastSeenAt?: string
-    lastHeartbeat?: Omit<DeviceHeartbeatInfo, "at" | "lastBatteryLevel"> & {at: string}
+    lastHeartbeat?: Omit<DeviceHeartbeatInfo, "at" | "lastBatteryLevel" | "wifiTimeline"> & {at: string}
     lastLocation?: {latitude: number; longitude: number; accuracyMeters: number; at: string; address?: string}
     locationRequestedAt?: string
     appsCount: number
@@ -217,7 +217,7 @@ export interface DeviceCommand {
 }
 
 // Child configuration plus server-managed request choices, supplied on every device-state response.
-export type DeviceStateConfig = ChildConfig & {extraTimePresets: number[]; autoLocation: boolean}
+export type DeviceStateConfig = ChildConfig & {extraTimePresets: number[]; autoLocation: boolean; appUsedAfterSeconds: number}
 
 export interface DeviceState {
     revision: string

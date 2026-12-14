@@ -3,7 +3,7 @@ import {describe, expect, test} from "bun:test"
 
 process.env.SDT_security_sessionSecret = "test-secret"
 
-const {batteryBaseline, deviceEventDedupeKey, filterWifiConnections, heartbeatEventDedupeKey, heartbeatEvents, privacyAllowsEvent} = await import("../server/domain/events/record")
+const {batteryBaseline, deviceEventDedupeKey, filterWifiConnections, heartbeatEventDedupeKey, heartbeatEvents, privacyAllowsEvent, wifiHeartbeatTransition} = await import("../server/domain/events/record")
 
 test("privacy mode keeps only critical events", () => {
     const critical = ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "bonus_used", "privacy_mode_changed"] as const
@@ -11,6 +11,7 @@ test("privacy mode keeps only critical events", () => {
     for (const type of critical) expect(privacyAllowsEvent(true, type)).toBe(true)
     expect(privacyAllowsEvent(true, "app_used")).toBe(false)
     expect(privacyAllowsEvent(false, "app_used")).toBe(true)
+    expect(privacyAllowsEvent(true, "wifi_disconnected")).toBe(false)
     for (const type of other) {
         expect(privacyAllowsEvent(true, type)).toBe(false)
         expect(privacyAllowsEvent(false, type)).toBe(true)
@@ -93,6 +94,36 @@ describe("heartbeatEvents", () => {
         expect(heartbeatEvents("macos", {missingPermissions: [], at}, {missingPermissions: ["background_service"]}, 10)).toHaveLength(1)
         expect(heartbeatEvents("android", {at}, {missingPermissions: ["location"]}, 10)).toEqual([])
         expect(heartbeatEvents("android", {missingPermissions: [], at}, {}, 10)).toEqual([])
+    })
+})
+
+describe("Wi-Fi heartbeat events", () => {
+    const home = {type: "wifi", ssid: "Home"}
+    const away = {type: "cellular"}
+
+    test("brief repeated outages to the same SSID are silent", () => {
+        let previous = {at: new Date(0), wifiTimeline: {ssid: "Home"}}
+        for (const second of [60, 180, 320]) {
+            const lost = wifiHeartbeatTransition(previous, away, "Home", new Date(second * 1000), 300)
+            expect(lost.event).toBeUndefined()
+            const returned = wifiHeartbeatTransition({at: new Date(second * 1000), wifiTimeline: lost.baseline}, home, "Home", new Date((second + 50) * 1000), 300)
+            expect(returned).toEqual({baseline: {ssid: "Home"}, event: undefined})
+            previous = {at: new Date((second + 50) * 1000), wifiTimeline: returned.baseline!}
+        }
+    })
+
+    test("sustained outages use the configured delay, emit once, and permit same-network reconnection", () => {
+        const initial = {at: new Date(0), network: home}
+        const pending = wifiHeartbeatTransition(initial, away, "Home", new Date(1000), 20)
+        const next = {at: new Date(1000), wifiTimeline: pending.baseline}
+        expect(wifiHeartbeatTransition(next, away, "Home", new Date(20_999), 20).event).toBeUndefined()
+        expect(wifiHeartbeatTransition(next, undefined, "Home", new Date(21_000), 20).event).toBeUndefined()
+        const disconnected = wifiHeartbeatTransition(next, away, "Home", new Date(21_000), 20)
+        expect(disconnected.event).toEqual({type: "wifi_disconnected", data: {ssid: "Home"}})
+        const confirmed = {at: new Date(21_000), wifiTimeline: disconnected.baseline}
+        expect(wifiHeartbeatTransition(confirmed, away, "Home", new Date(30_000), 20).event).toBeUndefined()
+        expect(wifiHeartbeatTransition(confirmed, home, "Home", new Date(40_000), 20).event).toEqual({type: "wifi_connected", data: {ssid: "Home"}})
+        expect(wifiHeartbeatTransition(confirmed, {type: "wifi", ssid: "Cafe"}, "Cafe", new Date(40_000), 20).event).toBeUndefined()
     })
 })
 
