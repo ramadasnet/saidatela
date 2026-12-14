@@ -38,20 +38,24 @@ const formError = computed(() => {
 })
 
 async function save(): Promise<boolean> {
-    if (formError.value) {
+    if (form.value.enabled && formError.value) {
         return false
     }
+    const draft = {...form.value}
+    const sent = formError.value ? {...toForm(), enabled: false} : draft
     const holiday = {
-        enabled: form.value.enabled,
-        startDate: form.value.startDate,
-        endDate: form.value.endDate,
-        dailyLimitMinutes: form.value.limited ? form.value.hours * 60 + form.value.minutes : null,
-        window: form.value.restricted ? {start: form.value.start, end: form.value.end} : null
+        enabled: sent.enabled,
+        startDate: sent.startDate,
+        endDate: sent.endDate,
+        dailyLimitMinutes: sent.limited ? sent.hours * 60 + sent.minutes : null,
+        window: sent.restricted ? {start: sent.start, end: sent.end} : null
     }
-    const sent = JSON.parse(JSON.stringify(form.value))
     const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {holiday}}}))
     if (updated) {
         children.upsert(updated)
+        if (sent !== draft && JSON.stringify(form.value) === JSON.stringify(draft)) {
+            form.value = sent
+        }
         saved(sent)
         return true
     }
@@ -64,7 +68,7 @@ registerUnsavedForm(
     save,
     reset,
     formEl,
-    computed(() => formError.value || error.value)
+    computed(() => (form.value.enabled ? formError.value : "") || error.value)
 )
 </script>
 
@@ -76,27 +80,50 @@ registerUnsavedForm(
         </div>
         <p class="card-note">{{ t("dashboard.holiday.note") }}</p>
         <p v-if="child.today.holiday" class="alert alert-warn">{{ t("dashboard.holiday.activeToday") }}</p>
-        <div class="form-row">
-            <label class="field">{{ t("dashboard.holiday.startDate") }} <input v-model="form.startDate" class="input" type="date" required /></label>
-            <label class="field">{{ t("dashboard.holiday.endDate") }} <input v-model="form.endDate" class="input" type="date" required :min="form.startDate" /></label>
-        </div>
-        <div class="form-row" style="margin-top: 16px; align-items: center">
-            <label class="checkbox"><input v-model="form.limited" type="checkbox" /> {{ t("dashboard.holiday.dailyLimit") }}</label>
-            <template v-if="form.limited">
-                <input v-model.number="form.hours" class="input compact" type="number" min="0" max="24" style="width: 64px" :aria-label="t('dashboard.units.hoursLabel')" /> {{ t("dashboard.units.hours") }}
-                <input v-model.number="form.minutes" class="input compact" type="number" min="0" max="59" step="5" style="width: 64px" :aria-label="t('dashboard.units.minutesLabel')" /> {{ t("dashboard.units.minutes") }}
-            </template>
-            <span v-else class="muted">{{ t("common.time.unlimited") }}</span>
-        </div>
-        <div class="form-row" style="margin-top: 16px; align-items: center">
-            <label class="checkbox"><input v-model="form.restricted" type="checkbox" /> {{ t("dashboard.holiday.allowedHours") }}</label>
-            <template v-if="form.restricted">
-                <input v-model="form.start" class="input compact" type="time" :aria-label="t('dashboard.units.start')" /> – <input v-model="form.end" class="input compact" type="time" :aria-label="t('dashboard.units.end')" />
-            </template>
-            <span v-else class="muted">{{ t("dashboard.holiday.anyTime") }}</span>
-        </div>
-        <div v-if="formError" class="form-actions">
+        <fieldset class="holiday-fields" :disabled="!form.enabled">
+            <div class="form-row">
+                <label class="field">{{ t("dashboard.holiday.startDate") }} <input v-model="form.startDate" class="input" type="date" required /></label>
+                <label class="field">{{ t("dashboard.holiday.endDate") }} <input v-model="form.endDate" class="input" type="date" required :min="form.startDate" /></label>
+            </div>
+            <div class="form-row" style="margin-top: 16px; align-items: center">
+                <label class="checkbox"><input v-model="form.limited" type="checkbox" /> {{ t("dashboard.holiday.dailyLimit") }}</label>
+                <div v-if="form.limited" class="holiday-window">
+                    <input v-model.number="form.hours" class="input compact" type="number" min="0" max="24" style="width: 64px" :aria-label="t('dashboard.units.hoursLabel')" /> {{ t("dashboard.units.hours") }}
+                    <input v-model.number="form.minutes" class="input compact" type="number" min="0" max="59" step="5" style="width: 64px" :aria-label="t('dashboard.units.minutesLabel')" /> {{ t("dashboard.units.minutes") }}
+                </div>
+                <span v-else class="muted">{{ t("common.time.unlimited") }}</span>
+            </div>
+            <div class="form-row" style="margin-top: 16px; align-items: center">
+                <label class="checkbox"><input v-model="form.restricted" type="checkbox" /> {{ t("dashboard.holiday.allowedHours") }}</label>
+                <div v-if="form.restricted" class="holiday-window">
+                    <input v-model="form.start" class="input compact" type="time" :aria-label="t('dashboard.units.start')" /> – <input v-model="form.end" class="input compact" type="time" :aria-label="t('dashboard.units.end')" />
+                </div>
+                <span v-else class="muted">{{ t("dashboard.holiday.anyTime") }}</span>
+            </div>
+        </fieldset>
+        <div v-if="form.enabled && formError" class="form-actions">
             <span class="alert alert-error">{{ formError }}</span>
         </div>
     </form>
 </template>
+
+<style scoped>
+.holiday-fields {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.holiday-fields:disabled {
+    opacity: 0.55;
+}
+.holiday-window {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+}
+.holiday-window input {
+    min-width: 0;
+}
+</style>

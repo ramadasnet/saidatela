@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Manage one device: pairing, protection, codes, rename and removal. Locate opens the map, which asks the device.
-import {KeyRound, Lock, LockOpen, MapPin, Pencil, QrCode, ShieldCheck, Smartphone, Tablet, Trash2} from "lucide-vue-next"
+import {KeyRound, Laptop, Lock, LockOpen, MapPin, Pencil, QrCode, ShieldCheck, Smartphone, Trash2} from "lucide-vue-next"
 import {privateDnsRecommendation} from "~~/shared/next-dns"
 import type {DeviceSummary} from "~~/shared/types/api"
 import type {NextDnsConfig} from "~~/shared/types/domain"
@@ -64,24 +64,20 @@ async function remove() {
     <article class="card device-card" :class="{'device-card-blocked': device.forceBlocked && device.protection.active}">
         <div class="device-head">
             <span class="icon-chip">
-                <Tablet v-if="device.model?.toLowerCase().includes('pad') || device.model?.toLowerCase().includes('tab')" :size="20" />
+                <Laptop v-if="device.platform === 'windows' || device.platform === 'macos'" :size="20" />
                 <Smartphone v-else :size="20" />
             </span>
-            <div style="flex: 1; min-width: 0">
+            <div class="device-identity">
                 <form v-if="renaming" class="row" style="gap: 6px" @submit.prevent="rename">
                     <input v-model="name" class="input compact" type="text" required maxlength="60" :aria-label="t('dashboard.devices.name')" />
                     <button class="button button-small button-primary" type="submit" :disabled="busy || !name.trim() || name.trim() === device.name">{{ t("dashboard.actions.save") }}</button>
                     <button class="button button-small" type="button" @click="renaming = false">{{ t("dashboard.actions.cancel") }}</button>
                 </form>
                 <h3 v-else style="margin: 0">
-                    {{ device.name }}
+                    <span class="device-name" :title="device.name">{{ device.name }}</span>
+                    <span class="badge badge-gray">{{ t(`dashboard.devices.${device.platform}`) }}</span>
                     <button class="icon-button" type="button" :title="t('dashboard.devices.rename')" :aria-label="t('dashboard.devices.renameLabel')" @click="renaming = true"><Pencil :size="13" /></button>
                 </h3>
-                <div class="device-meta">
-                    <span class="badge badge-gray">{{ t(`dashboard.devices.${device.platform}`) }}</span>
-                    <span v-if="device.model">{{ device.model }}</span>
-                    <span v-if="device.osVersion">{{ t("dashboard.devices.os", {version: device.osVersion}) }}</span>
-                </div>
             </div>
             <span v-if="device.status === 'pending'" class="badge badge-sun">{{ t("dashboard.devices.waitingPairing") }}</span>
             <span v-else-if="!device.protection.active" class="badge badge-coral">{{ t("dashboard.devices.paused") }}</span>
@@ -184,3 +180,23 @@ async function remove() {
         </div>
     </article>
 </template>
+
+<style scoped>
+.device-identity {
+    flex: 1 1 190px;
+    min-width: 0;
+}
+.device-card .device-head {
+    align-items: center;
+    flex-wrap: wrap;
+}
+.device-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.device-identity .badge,
+.device-identity .icon-button {
+    flex-shrink: 0;
+}
+</style>
