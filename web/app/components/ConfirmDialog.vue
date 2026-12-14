@@ -5,7 +5,6 @@ const {t} = useI18n()
 const confirmButton = ref<HTMLButtonElement>()
 const typeInput = ref<HTMLInputElement>()
 const typed = ref("")
-let previousFocus: HTMLElement | null = null
 
 // Locked until the requested text is typed, when the request asks for it.
 const locked = computed(() => {
@@ -15,13 +14,10 @@ const locked = computed(() => {
 
 watch(pending, () => (typed.value = ""))
 
+// OverlayDialog traps focus and restores it on close; this only picks the control focused on open.
 watch(confirmButton, (button) => {
     if (button) {
-        previousFocus = document.activeElement as HTMLElement | null
         ;(typeInput.value ?? button).focus()
-    } else {
-        previousFocus?.focus()
-        previousFocus = null
     }
 })
 </script>
