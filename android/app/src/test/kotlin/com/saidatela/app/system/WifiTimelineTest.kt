@@ -53,6 +53,7 @@ class WifiTimelineTest {
         val switched = timeline.observe(cafe, 121_000)
         assertEquals(cafe, switched.heartbeat)
         assertEquals("Cafe", switched.connectedSsid)
+        assertEquals(1_700_000_061_000, switched.connectedAt)
         assertNull(timeline.observe(cafe, 122_000).connectedSsid)
     }
 
@@ -83,6 +84,7 @@ class WifiTimelineTest {
         timeline.observe(cafe, 1_000)
         val leaving = timeline.observe(none, 300_000)
         assertEquals("Cafe", leaving.connectedSsid)
+        assertEquals(1_700_000_001_000, leaving.connectedAt)
         assertFalse(leaving.lostWifi)
         assertNull(leaving.heartbeat)
         assertEquals(60_000, leaving.recheckInMillis)

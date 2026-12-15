@@ -100,7 +100,7 @@ class MonitorService : LifecycleService() {
 
         network = NetworkMonitor(
             context = this,
-            onWifiConnected = { ssid -> lifecycleScope.launch { reportWifi(ssid) } },
+            onWifiConnected = { ssid, at -> lifecycleScope.launch { reportWifi(ssid, at) } },
             onWifiLost = { lifecycleScope.launch { wifiMutex.withLock { graph.queueStore.clearLastSsid() } } },
             onVpnConnected = { name ->
                 lifecycleScope.launch {
@@ -409,11 +409,11 @@ class MonitorService : LifecycleService() {
      * Records a wifi_connected event when the SSID differs from the last reported one. Losing Wi-Fi clears the last
      * reported SSID, so a reconnection to the same network is reported too (the server uses it to confirm outages).
      */
-    private suspend fun reportWifi(ssid: String) {
+    private suspend fun reportWifi(ssid: String, at: Instant) {
         wifiMutex.withLock {
             if (graph.stateStore.current?.config?.privacyMode == true) return
             if (graph.queueStore.lastSsid() == ssid) return
-            graph.events.enqueue(DeviceEvent.WIFI_CONNECTED, mapOf("ssid" to ssid))
+            graph.events.enqueue(DeviceEvent.WIFI_CONNECTED, mapOf("ssid" to ssid), at)
             graph.queueStore.setLastSsid(ssid)
         }
         graph.events.flush()

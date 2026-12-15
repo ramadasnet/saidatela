@@ -12,7 +12,8 @@ internal class WifiTimeline {
         val connectedSsid: String? = null,
         val lostWifi: Boolean = false,
         val recheckInMillis: Long? = null,
-        val wifiAwaySince: Long? = null
+        val wifiAwaySince: Long? = null,
+        val connectedAt: Long? = null
     )
 
     private var onWifi: Boolean? = null
@@ -31,7 +32,8 @@ internal class WifiTimeline {
             val update = observe(connection, now, observedAt)
             return update.copy(
                 connectedSsid = update.connectedSsid ?: first.connectedSsid,
-                lostWifi = update.lostWifi || first.lostWifi
+                lostWifi = update.lostWifi || first.lostWifi,
+                connectedAt = update.connectedAt ?: first.connectedAt
             )
         }
 
@@ -67,7 +69,7 @@ internal class WifiTimeline {
         if (wifi) wifiAwaySince = null
         onWifi = wifi
         if (!wifi) lastSsid = null else if (ssid != null) lastSsid = ssid
-        return Update(connection, connected, lost, wifiAwaySince = wifiAwaySince)
+        return Update(connection, connected, lost, wifiAwaySince = wifiAwaySince, connectedAt = observedAt.takeIf { connected != null })
     }
 
     companion object {

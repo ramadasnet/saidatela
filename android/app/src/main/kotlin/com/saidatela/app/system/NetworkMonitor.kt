@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import androidx.core.location.LocationManagerCompat
+import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -38,7 +39,7 @@ data class NetworkSnapshot(
  */
 class NetworkMonitor(
     private val context: Context,
-    private val onWifiConnected: (ssid: String) -> Unit,
+    private val onWifiConnected: (ssid: String, at: Instant) -> Unit,
     private val onWifiLost: () -> Unit,
     private val onVpnConnected: (name: String) -> Unit,
     private val trackPrivateDns: () -> Boolean
@@ -155,7 +156,8 @@ class NetworkMonitor(
         val update = timeline.observe(WifiTimeline.Connection(type, ssid), SystemClock.elapsedRealtime(), System.currentTimeMillis())
         mutableSnapshot.update { it.copy(type = update.heartbeat?.type, ssid = update.heartbeat?.ssid, wifiAwaySince = update.wifiAwaySince) }
         if (update.lostWifi) onWifiLost()
-        update.connectedSsid?.let(onWifiConnected)
+        val connectedAt = update.connectedAt
+        if (update.connectedSsid != null && connectedAt != null) onWifiConnected(update.connectedSsid, Instant.ofEpochMilli(connectedAt))
         update.recheckInMillis?.let { handler.postDelayed(refreshDefault, it) }
         return active
     }
