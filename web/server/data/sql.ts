@@ -338,9 +338,18 @@ export async function purgeExpired(now = new Date()): Promise<void> {
             continue
         }
         const statusPlaceholders = activeSubscriptionStatuses.map(() => "?").join(", ")
-        const planPlaceholders = higherPlans.map(() => "?").join(", ")
-        const cappedChecks = [`(stripe_subscription_status IS NULL OR stripe_subscription_status NOT IN (${statusPlaceholders}) OR plan NOT IN (${planPlaceholders}))`]
-        const params: SqlValue[] = [ago(days), days, ...activeSubscriptionStatuses, ...higherPlans]
+        const cappedChecks: string[] = []
+        const params: SqlValue[] = [ago(days), days]
+        if (higherPlans.includes("free")) {
+            const lowerPlans = planIds.filter((id) => settings.plans[id].timelineRetentionDays <= days)
+            const lowerPlaceholders = lowerPlans.map(() => "?").join(", ")
+            cappedChecks.push(`(stripe_subscription_status IN (${statusPlaceholders}) AND plan IN (${lowerPlaceholders}))`)
+            params.push(...activeSubscriptionStatuses, ...lowerPlans)
+        } else {
+            const planPlaceholders = higherPlans.map(() => "?").join(", ")
+            cappedChecks.push(`(stripe_subscription_status IS NULL OR stripe_subscription_status NOT IN (${statusPlaceholders}) OR plan NOT IN (${planPlaceholders}))`)
+            params.push(...activeSubscriptionStatuses, ...higherPlans)
+        }
         if (settings.plans[settings.promo.plan].timelineRetentionDays > days) {
             cappedChecks.push("(promo_ends_at IS NULL OR promo_ends_at <= ?)")
             params.push(instant)
