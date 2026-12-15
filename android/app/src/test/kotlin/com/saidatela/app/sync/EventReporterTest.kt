@@ -6,6 +6,7 @@ import com.saidatela.app.data.model.DeviceEvent
 import com.saidatela.app.data.model.EventsRequest
 import com.saidatela.app.data.store.InMemoryDataStore
 import com.saidatela.app.data.store.QueueStore
+import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -18,6 +19,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class EventReporterTest {
+    @Test
+    fun `enqueue preserves an event's observation time`() = runBlocking {
+        val queue = QueueStore(InMemoryDataStore())
+        val reporter = EventReporter(DeviceApi({ "https://example.com" }, { "token" }), queue) {}
+        val at = Instant.parse("2026-06-15T12:00:00Z")
+        reporter.enqueue(DeviceEvent.WIFI_CONNECTED, mapOf("ssid" to "Home"), at)
+        assertEquals(at.toString(), queue.pendingEvents().single().at)
+    }
+
     @Test
     fun `flush chunks the queue in order and retains unsent events on failure`() = runBlocking {
         val queue = QueueStore(InMemoryDataStore())

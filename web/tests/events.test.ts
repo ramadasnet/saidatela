@@ -163,6 +163,20 @@ describe("Wi-Fi heartbeat and client report reconciliation", () => {
     const disconnected = {ssid: "Home", awaySince: 1000, disconnected: true} as const
     const pending = {ssid: "Home", awaySince: 1000}
 
+    test("a debounced off-Wi-Fi heartbeat measures the outage from Android's first observation", () => {
+        const previous = {at: new Date(10_000), wifiTimeline: {ssid: "Home", observedAt: 10_000}}
+        const lost = wifiHeartbeatTransition(previous, away, new Date(80_000), 300, 20_000)
+        expect(lost.events).toEqual([])
+        const returned = filterWifiConnections("Home", [connected("Home", 325_000)], lost.baseline, 300)
+        expect(returned.events).toEqual([disconnect(20_000), connected("Home", 325_000)])
+    })
+
+    test("an Android outage cannot start before the last Wi-Fi observation or after the heartbeat", () => {
+        const previous = {at: new Date(10_000), wifiTimeline: {ssid: "Home", observedAt: 10_000}}
+        expect(wifiHeartbeatTransition(previous, away, new Date(80_000), 300, 1_000).baseline?.awaySince).toBe(10_000)
+        expect(wifiHeartbeatTransition(previous, away, new Date(80_000), 300, 90_000).baseline?.awaySince).toBe(80_000)
+    })
+
     test("client connections after a recorded outage end it, so the next heartbeat on the same SSID records nothing", () => {
         const reported = filterWifiConnections("Home", [connected("Cafe", 30_000), connected("Home", 31_000)], disconnected, 20)
         expect(reported.events.map((entry) => entry.data.ssid)).toEqual(["Cafe", "Home"])

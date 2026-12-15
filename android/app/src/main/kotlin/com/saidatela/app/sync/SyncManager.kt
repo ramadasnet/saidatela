@@ -62,7 +62,7 @@ class SyncManager(
     private val foreground: ForegroundTracker,
     private val unlinker: Unlinker,
     private val permissions: PermissionChecker,
-    private val networkSnapshot: () -> NetworkSnapshot
+    private val networkSnapshot: suspend () -> NetworkSnapshot
 ) {
     private val heartbeatMutex = Mutex()
     private val heartbeatFlight = HeartbeatFlight(scope)
@@ -125,7 +125,8 @@ class SyncManager(
                 usage.persist()
                 val cached = stateStore.read()
                 val privacyMode = cached?.config?.privacyMode == true
-                val network = if (privacyMode) null else networkSnapshot()
+                // Read even in privacy mode: the provider refreshes the monitor, settling pending Wi-Fi transitions.
+                val network = networkSnapshot().takeUnless { privacyMode }
                 val nextDns = cached?.config?.nextDns
                 val dnsCode = NextDns.enabledCode(nextDns)
                 val dnsHostname = dnsCode?.let { NextDns.privateDnsNetwork(context)?.hostname }
@@ -137,7 +138,7 @@ class SyncManager(
                     usedSecondsToday = usage.usedSeconds(),
                     foregroundApp = if (privacyMode) null else foreground.current.value,
                     batteryLevel = deviceInfo.batteryLevel(),
-                    network = network?.let { NetworkInfo(type = it.type, ssid = it.ssid) },
+                    network = network?.type?.let { NetworkInfo(type = it, ssid = network.ssid, wifiAwaySince = network.wifiAwaySince) },
                     vpn = network?.let { VpnInfo(active = it.vpnActive, name = it.vpnName) },
                     protection = cached?.protection?.let { ProtectionReport(active = it.active, reactivateAt = it.reactivateAt) },
                     appVersion = deviceInfo.appVersion,

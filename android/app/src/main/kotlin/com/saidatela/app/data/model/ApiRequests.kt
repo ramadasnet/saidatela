@@ -46,7 +46,8 @@ data class AppUsageEntry(val appId: String, val usedSeconds: Int)
 @Serializable
 data class NetworkInfo(
     val type: String,
-    val ssid: String? = null
+    val ssid: String? = null,
+    val wifiAwaySince: Long? = null
 )
 
 /** VPN description in the heartbeat. */
