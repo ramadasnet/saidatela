@@ -77,7 +77,7 @@ The version comes from the HEAD commit (`app/build.gradle.kts`), so rebuilding a
 
 Pushes to `master` that change `android/**` or [`.github/workflows/publish.yml`](../.github/workflows/publish.yml) run that workflow. It runs `:app:testDebugUnitTest`, builds a signed App Bundle with `SDT_API_BASE_URL=https://saidatela.com`, and uploads it to the open testing track for `com.saidatela.app`. The Play API track name is `beta`. A version tag is created only after that upload succeeds. Tag pushes do not publish. Pull requests run the unit tests and do not upload.
 
-`workflow_dispatch` on `master` can publish to `internal`, `alpha`, `beta` or `production` and defaults to `beta`. Only a `beta` upload is tagged. A manual run publishes even when the tag already exists; the tag is left where it is when it already points at that commit. Only `master` can publish. Publishes share one queue (`play-publish`) so two master pushes cannot upload the same `versionCode`.
+`workflow_dispatch` on `master` can publish to `internal`, `alpha`, `beta` or `production` and defaults to `beta`. Only a `beta` upload is tagged. A manual run publishes when the tag is missing or already points at that commit (leaving the existing tag in place); if the tag points at another commit, the run fails before uploading. Only `master` can publish. Publishes share one queue (`play-publish`) so two master pushes cannot upload the same `versionCode`.
 
 The tag is `android-v<versionName>-<versionCode>` (for example `android-v0.26.512-122`). The `android-v` prefix does not match the web Release workflow's `v*` tags, so an Android tag does not redeploy the web app or the Docker images. `versionCode` on current master is already above the open-testing build 121; each new master commit raises it.
 
