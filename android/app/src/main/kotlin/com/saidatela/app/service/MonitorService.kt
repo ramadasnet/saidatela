@@ -406,9 +406,10 @@ class MonitorService : LifecycleService() {
         wifiMutex.withLock {
             if (graph.stateStore.current?.config?.privacyMode == true) return
             if (graph.queueStore.lastSsid() == ssid) return
+            graph.events.enqueue(DeviceEvent.WIFI_CONNECTED, mapOf("ssid" to ssid))
             graph.queueStore.setLastSsid(ssid)
         }
-        graph.events.record(DeviceEvent.WIFI_CONNECTED, mapOf("ssid" to ssid))
+        graph.events.flush()
     }
 
     /**

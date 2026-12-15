@@ -1,6 +1,7 @@
 package com.saidatela.app.system
 
 import android.content.Context
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -9,7 +10,11 @@ import android.net.NetworkRequest
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.RequiresApi
+import androidx.core.location.LocationManagerCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -17,7 +22,7 @@ import com.saidatela.app.service.DnsVpnService
 
 /** Snapshot of the connectivity relevant for heartbeats and timeline events. */
 data class NetworkSnapshot(
-    val type: String = "none",
+    val type: String? = null,
     val ssid: String? = null,
     val vpnActive: Boolean = false,
     val vpnName: String? = null,
@@ -27,8 +32,8 @@ data class NetworkSnapshot(
 /**
  * Observes the default network (type + wifi SSID) and third party VPNs. Saidatela's own DNS tunnel is not reported
  * as a VPN. Listeners are notified through `snapshot`; the callbacks `onWifiConnected` / `onVpnConnected` fire on
- * transitions so the caller can produce timeline events, and `onWifiLost` fires once when the default network stops
- * being Wi-Fi, so a later reconnection to the same SSID is reported again.
+ * transitions so the caller can produce timeline events. The Wi-Fi callbacks and heartbeat snapshot use stabilized
+ * observations of the default network.
  */
 class NetworkMonitor(
     private val context: Context,
@@ -38,6 +43,13 @@ class NetworkMonitor(
     private val trackPrivateDns: () -> Boolean
 ) {
     private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    private val location = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    private val permissions = PermissionChecker(context)
+    private val handler = Handler(Looper.getMainLooper())
+    private val refreshDefault = Runnable { refreshDefaultNetwork() }
+    private val retrySsid = Runnable { refreshDefaultNetwork() }
+    private val timeline = WifiTimeline()
     private val vpnNames = VpnNameResolver(context)
     private val mutableSnapshot = MutableStateFlow(NetworkSnapshot())
 
@@ -46,9 +58,9 @@ class NetworkMonitor(
 
     private var defaultCallback: ConnectivityManager.NetworkCallback? = null
     private var vpnCallback: ConnectivityManager.NetworkCallback? = null
-    private var lastWifiSsid: String? = null
-    private var lastWifiNetwork: Network? = null
-    private var offWifi = false
+    private var callbackWifi: Pair<Network, WifiInfo>? = null
+    private var namedWifi: NamedWifi? = null
+    private var ssidRetryNetwork: Network? = null
     private var thirdPartyVpnActive = false
 
     /** Registers the network callbacks. */
@@ -58,7 +70,7 @@ class NetworkMonitor(
         val callback = if (Build.VERSION.SDK_INT >= 31) DefaultCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) else DefaultCallback()
         defaultCallback = callback
         try {
-            connectivity.registerDefaultNetworkCallback(callback)
+            connectivity.registerDefaultNetworkCallback(callback, handler)
         } catch (ignored: Exception) {
             defaultCallback = null
         }
@@ -78,7 +90,7 @@ class NetworkMonitor(
         }
         vpnCallback = vpn
         try {
-            connectivity.registerNetworkCallback(vpnRequest, vpn)
+            connectivity.registerNetworkCallback(vpnRequest, vpn, handler)
         } catch (ignored: Exception) {
             vpnCallback = null
         }
@@ -92,18 +104,13 @@ class NetworkMonitor(
         vpnCallback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
         defaultCallback = null
         vpnCallback = null
+        handler.removeCallbacks(refreshDefault)
+        handler.removeCallbacks(retrySsid)
     }
 
     /** Re-reads the current state (used at start and before each heartbeat). */
     fun refresh() {
-        val active = connectivity.activeNetwork
-        val capabilities = active?.let { connectivity.getNetworkCapabilities(it) }
-        if (active != null && capabilities != null) {
-            handleDefaultNetwork(active, capabilities)
-        } else {
-            mutableSnapshot.update { it.copy(type = "none", ssid = null) }
-            leaveWifi()
-        }
+        val active = refreshDefaultNetwork()
         if (trackPrivateDns()) updatePrivateDns(active?.let(connectivity::getLinkProperties)) else updatePrivateDns(null)
         handleVpnChange()
     }
@@ -116,39 +123,32 @@ class NetworkMonitor(
         mutableSnapshot.update { it.copy(privateDnsNetwork = properties?.let(NextDns::privateDnsNetwork)) }
     }
 
-    /** Updates the type / SSID from the default network capabilities and fires wifi transitions. */
-    private fun handleDefaultNetwork(network: Network, capabilities: NetworkCapabilities) {
+    private fun refreshDefaultNetwork(): Network? {
+        handler.removeCallbacks(refreshDefault)
+        val active = connectivity.activeNetwork
+        val capabilities = active?.let(connectivity::getNetworkCapabilities)
         val type = when {
+            capabilities == null -> "none"
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
             else -> "other"
         }
-        // On Android 12+ only the location-aware callback sees the SSID; getNetworkCapabilities() in refresh() redacts it.
-        // Keep the SSID already read for the same network instead of clobbering it with null before each heartbeat.
-        val ssid = if (type == "wifi") readSsid(capabilities) ?: lastWifiSsid.takeIf { network == lastWifiNetwork } else null
-        mutableSnapshot.update { it.copy(type = type, ssid = ssid) }
-
-        if (type == "wifi") {
-            offWifi = false
-            if (ssid != null) lastWifiNetwork = network
-            if (ssid != null && ssid != lastWifiSsid) {
-                lastWifiSsid = ssid
-                onWifiConnected(ssid)
-            }
-        } else {
-            leaveWifi()
+        val ssid = if (type == "wifi" && active != null) readSsid(active) else null
+        if (type != "wifi") {
+            ssidRetryNetwork = null
+            handler.removeCallbacks(retrySsid)
+        } else if (ssid == null && ssidRetryNetwork != active) {
+            ssidRetryNetwork = active
+            handler.removeCallbacks(retrySsid)
+            handler.postDelayed(retrySsid, 1_000L)
         }
-    }
-
-    /** Forgets the current Wi-Fi and fires `onWifiLost` once per stretch off Wi-Fi (also the first one after start). */
-    private fun leaveWifi() {
-        lastWifiSsid = null
-        lastWifiNetwork = null
-        if (!offWifi) {
-            offWifi = true
-            onWifiLost()
-        }
+        val update = timeline.observe(WifiTimeline.Connection(type, ssid), SystemClock.elapsedRealtime())
+        mutableSnapshot.update { it.copy(type = update.heartbeat?.type, ssid = update.heartbeat?.ssid) }
+        if (update.lostWifi) onWifiLost()
+        update.connectedSsid?.let(onWifiConnected)
+        update.recheckInMillis?.let { handler.postDelayed(refreshDefault, it) }
+        return active
     }
 
     /** Detects third party VPNs (anything with the VPN transport that is not our own tunnel). */
@@ -169,18 +169,34 @@ class NetworkMonitor(
         thirdPartyVpnActive = thirdParty
     }
 
-    /** Reads the SSID from the capabilities (Android 12+) or the WifiManager (older). Null when hidden. */
+    private data class NamedWifi(val network: Network, val bssid: String?, val ssid: String)
+
     @Suppress("DEPRECATION")
-    private fun readSsid(capabilities: NetworkCapabilities): String? {
-        val raw = if (Build.VERSION.SDK_INT >= 31) {
-            (capabilities.transportInfo as? WifiInfo)?.ssid
-        } else {
-            val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            wifi?.connectionInfo?.ssid
+    private fun readSsid(network: Network): String? {
+        if (!permissions.hasFineLocation() || !LocationManagerCompat.isLocationEnabled(location)) {
+            namedWifi = null
+            return null
         }
-        val cleaned = raw?.trim()?.removeSurrounding("\"")
-        return cleaned?.takeIf { it.isNotBlank() && it != "<unknown ssid>" && it != "0x" }
+        val info = callbackWifi?.takeIf { it.first == network }?.second
+        val bssid = info?.usableBssid()
+        val ssid = info?.ssid?.let(WifiTimeline::ssidFromAndroid)
+        if (ssid != null) {
+            namedWifi = NamedWifi(network, bssid, ssid)
+            return ssid
+        }
+        val fallback = runCatching { wifi?.connectionInfo }.getOrNull()
+        val fallbackBssid = fallback?.usableBssid()
+        val fallbackSsid = fallback?.ssid?.let(WifiTimeline::ssidFromAndroid)
+        if (fallbackSsid != null && (bssid == null || bssid == fallbackBssid)) {
+            namedWifi = NamedWifi(network, fallbackBssid, fallbackSsid)
+            return fallbackSsid
+        }
+        return namedWifi?.takeIf {
+            if (bssid != null) bssid == it.bssid else network == it.network
+        }?.ssid
     }
+
+    private fun WifiInfo.usableBssid(): String? = bssid?.takeUnless { it == "02:00:00:00:00:00" }
 
     /** Default network callback; the flags constructor (Android 12+) asks for location info so the SSID is included. */
     private inner class DefaultCallback : ConnectivityManager.NetworkCallback {
@@ -190,16 +206,25 @@ class NetworkMonitor(
         constructor(flags: Int) : super(flags)
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-            handleDefaultNetwork(network, capabilities)
+            if (defaultCallback !== this) return
+            callbackWifi = (capabilities.transportInfo as? WifiInfo)?.let { network to it }
+            // Reconcile against the current default after the callback, not a possibly superseded callback network.
+            handler.post(refreshDefault)
         }
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-            updatePrivateDns(linkProperties.takeIf { trackPrivateDns() })
+            if (defaultCallback === this) updatePrivateDns(linkProperties.takeIf { trackPrivateDns() })
         }
 
         override fun onLost(network: Network) {
-            leaveWifi()
-            mutableSnapshot.update { it.copy(type = "none", ssid = null, privateDnsNetwork = null) }
+            if (defaultCallback !== this) return
+            if (callbackWifi?.first == network) callbackWifi = null
+            handler.post {
+                if (defaultCallback === this) {
+                    refreshDefaultNetwork()
+                    refreshPrivateDns()
+                }
+            }
         }
     }
 
