@@ -1,6 +1,9 @@
 # Releases on pushes to master (including PR merges), manual runs on master, and version tag (v*) pushes: deploys the web app to Cloudflare Containers and
 # publishes the web and admin Docker images (linux/amd64 + linux/arm64) to the GitHub Container Registry, then redeploys the admin site
 # in Dokploy (optional: DOKPLOY_URL, DOKPLOY_API_KEY and DOKPLOY_ADMIN_APP_ID repository secrets).
+# Pushes that only change the Android app (android/**) or its Play workflow do not release: those publish the Android app instead.
+# Android Play tags use the android-v* prefix, so they do not match v* and cannot redeploy the web app or images. Path filters are
+# not applied to tag pushes, so existing v* tag releases are unchanged.
 # The Cloudflare deploy requires the repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, SDT_INFISICAL_CLIENT_ID,
 # SDT_INFISICAL_CLIENT_SECRET and SDT_INFISICAL_PROJECT_ID (see web/README.md). The images only need the workflow GITHUB_TOKEN.
 name: Release
@@ -10,6 +13,9 @@ on:
             - master
         tags:
             - "v*"
+        paths-ignore:
+            - "android/**"
+            - ".github/workflows/publish.yml"
     workflow_dispatch:
 # Releases share one queue. Runs that are rejected anyway (manual runs on other branches and reruns of master runs) get their own group
 # so they never replace a pending master release.
