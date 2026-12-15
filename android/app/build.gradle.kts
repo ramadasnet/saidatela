@@ -193,10 +193,10 @@ play {
     defaultToAppBundles.set(true)
     if (playAccount.isNotEmpty()) {
         serviceAccountCredentials.set(file(playAccount))
-        // Keep a versionCode that is already higher than Play's. Otherwise use the next free one.
-        // This calls the API, so it stays off unless a service account is configured, and local
-        // bundles keep defaultConfig.versionCode.
-        resolutionStrategy.set(ResolutionStrategy.AUTO)
+        // Upload defaultConfig.versionCode unchanged and fail if Play has already used it. AUTO
+        // would bump the code past Play's highest, so the uploaded bundle would no longer match
+        // the android-v<versionName>-<versionCode> tag that publish.yml creates from the git count.
+        resolutionStrategy.set(ResolutionStrategy.FAIL)
     }
 }
 
