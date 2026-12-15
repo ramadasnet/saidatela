@@ -137,7 +137,7 @@ export function effectiveTimelineRetentionDays(family: PlanSubject & Pick<Family
     if (stored <= max) {
         return stored
     }
-    return timelineRetentionOptions.find((days) => days <= max) ?? defaultTimelineRetentionDays
+    return timelineRetentionOptions.find((days) => days <= max) ?? timelineRetentionOptions.at(-1)!
 }
 
 // Fail when the family's effective plan does not allow the chosen timeline retention window.
