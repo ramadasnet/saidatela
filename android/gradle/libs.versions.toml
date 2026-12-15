@@ -18,6 +18,8 @@ playServicesLocation = "21.4.0"
 camerax = "1.7.0"
 mlkitBarcode = "17.3.0"
 junit = "4.13.2"
+# 4.1.2 supports Android Gradle Plugin 9 and Gradle 9 (Caldash publishes with this on AGP 9.5.3).
+playPublisher = "4.1.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -56,3 +58,4 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
+play-publisher = { id = "com.github.triplet.play", version.ref = "playPublisher" }

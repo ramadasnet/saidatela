@@ -69,17 +69,35 @@ Release builds are signed with the shared Ramadas.net key. Point `SDT_RELEASE_PR
 
 ### Versioning
 
-The version comes from the HEAD commit (`app/build.gradle.kts`), so rebuilding a commit gives the same version: `versionCode` is the number of commits on master's main line (`git rev-list --count --first-parent HEAD`) and `versionName` is `<major>.<YY>.<WWD>` from the HEAD commit date (ISO week-based year, ISO week, weekday). Every Play upload needs a higher `versionCode`, so upload builds from a new master commit.
+The version comes from the HEAD commit (`app/build.gradle.kts`), so rebuilding a commit gives the same version: `versionCode` is the number of commits on master's main line (`git rev-list --count --first-parent HEAD`) and `versionName` is `<major>.<YY>.<WWD>` from the HEAD commit date (ISO week-based year, ISO week, weekday). Every Play upload needs a higher `versionCode`, so upload builds from a new master commit. After a successful open-testing upload, the Play workflow tags that commit `android-v<versionName>-<versionCode>`.
 
 ### Google Play Store
 
-`make bundle` builds only the signed Android App Bundle for the Play Store into `dist/saidatela-android.aab`, pointing at `https://saidatela.com`, with the same signing settings and checks as `make release`. Play rejects bundles signed with any key other than the upload key registered in Play Console (Play App Signing re-signs the delivered APKs). Play requires the target SDK of the latest major Android release (currently 36) and 16 KB page aligned native libraries.
+`make bundle` builds only the signed Android App Bundle for the Play Store into `dist/saidatela-android.aab`, pointing at `https://saidatela.com`, with the same signing settings and checks as `make release`. It does not upload. Play rejects bundles signed with any key other than the upload key registered in Play Console (Play App Signing re-signs the delivered APKs). Play requires the target SDK of the latest major Android release (currently 36) and 16 KB page aligned native libraries.
+
+Pushes to `master` that change `android/**` or [`.github/workflows/publish.yml`](../.github/workflows/publish.yml) run that workflow. It runs `:app:testDebugUnitTest`, builds a signed App Bundle with `SDT_API_BASE_URL=https://saidatela.com`, and uploads it to the open testing track for `com.saidatela.app`. The Play API track name is `beta`. A version tag is created only after that upload succeeds. Tag pushes do not publish. Pull requests run the unit tests and do not upload.
+
+`workflow_dispatch` on `master` can publish to `internal`, `alpha`, `beta` or `production` and defaults to `beta`. Only a `beta` upload is tagged. A manual run publishes even when the tag already exists; the tag is left where it is when it already points at that commit. Only `master` can publish. Publishes share one queue (`play-publish`) so two master pushes cannot upload the same `versionCode`.
+
+The tag is `android-v<versionName>-<versionCode>` (for example `android-v0.26.512-122`). The `android-v` prefix does not match the web Release workflow's `v*` tags, so an Android tag does not redeploy the web app or the Docker images. `versionCode` on current master is already above the open-testing build 121; each new master commit raises it.
+
+The workflow uses JDK 17 and [Gradle Play Publisher](https://github.com/Triple-T/gradle-play-publisher) 4.1.2, which supports this project's Android Gradle Plugin 9.5 and Gradle 9.9. When the Play service account is configured, a `versionCode` Play already has (or that is lower than Play's highest) is replaced with the next free one. A normal master commit is already higher, so the uploaded code stays the git count in the tag.
+
+Repository secrets (Settings > Secrets and variables > Actions). The workflow writes them under `$RUNNER_TEMP` and does not print them:
+
+| Secret                          | Purpose                                                                                                                                              |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SDT_UPLOAD_KEYSTORE_BASE64`    | Base64-encoded JKS upload keystore. The key alias is `upload`.                                                                                      |
+| `SDT_UPLOAD_STORE_PASSWORD`     | Keystore password.                                                                                                                                   |
+| `SDT_UPLOAD_KEY_PASSWORD`       | Key password for alias `upload`.                                                                                                                     |
+| `SDT_PLAY_SERVICE_ACCOUNT_JSON` | Play Console service account JSON with permission to upload `com.saidatela.app`.                                                                    |
+| `SDT_GOOGLE_SERVICES_JSON`      | Firebase `google-services.json` for `com.saidatela.app`. Not set yet. Publishing fails when it is missing, so a build without push notifications is never uploaded. |
 
 ### `google-services.json` (Firebase Cloud Messaging)
 
-Push notifications use FCM. Download `google-services.json` for the Android app `com.saidatela.app` from the Firebase console and place it at `app/google-services.json` (gitignored). `app/google-services.example.json` shows the expected shape.
+Push notifications use FCM. Download `google-services.json` for the Android app `com.saidatela.app` from the Firebase console and place it at `app/google-services.json` (gitignored). `app/google-services.example.json` shows the expected shape. For Play publishing, store that same file as the `SDT_GOOGLE_SERVICES_JSON` repository secret. The publish workflow links it into `app/google-services.json` and refuses to upload without it.
 
-The Google services Gradle plugin is applied **only when the file exists**, so the project builds without it; in that case Firebase is not initialised, the app reports no push token and relies on the periodic heartbeats only.
+The Google services Gradle plugin is applied **only when the file exists**, so the project builds without it; in that case Firebase is not initialised, the app reports no push token and relies on the periodic heartbeats only. Local `make release` and `make bundle` still allow that. The Play upload passes `-PSDT_RELEASE_REQUIRE_GOOGLE_SERVICES=true`, which fails the release build when the file is missing.
 
 ## Translations
 

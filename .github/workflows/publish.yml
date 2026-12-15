@@ -1,0 +1,399 @@
+name: Publish to Play
+
+# Pushes to master that change the Android app publish a signed bundle to Play open testing
+# (track "beta") for com.saidatela.app. The version tag is created only after that upload
+# succeeds. Tag pushes are not a trigger: a branches filter does not match refs/tags, and this
+# file has no tags filter. The tag is pushed with the job's GITHUB_TOKEN, which GitHub does not
+# allow to start another workflow run. The tag prefix is android-v, which also does not match
+# the web Release workflow's v* tags, so a tag pushed with any token cannot redeploy the web app.
+on:
+    push:
+        branches:
+            - master
+        paths:
+            - "android/**"
+            - ".github/workflows/publish.yml"
+    pull_request:
+        paths:
+            - "android/**"
+            - ".github/workflows/publish.yml"
+    workflow_dispatch:
+        inputs:
+            track:
+                description: Play Console track (master only; pushes to master always use beta)
+                required: true
+                type: choice
+                default: beta
+                options:
+                    - internal
+                    - alpha
+                    - beta
+                    - production
+
+# Master publishes share one group, so resolutionStrategy AUTO cannot hand out the same
+# versionCode twice and a later push cannot upload before an older in-progress one finishes.
+# GitHub keeps that in-progress run and only the newest pending run, so a burst publishes the
+# running commit and then the latest. Any other ref gets its own group: it fails the master
+# check (or, for a pull request, only runs tests) and must not cancel a master publish.
+concurrency:
+    group: ${{ github.ref == 'refs/heads/master' && format('play-publish-{0}', github.repository) || format('play-publish-{0}', github.run_id) }}
+    cancel-in-progress: false
+
+permissions:
+    contents: read
+
+jobs:
+    gate:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        outputs:
+            tag: ${{ steps.version.outputs.tag }}
+        steps:
+            - name: Require master
+              # versionCode is the first-parent commit count, so a branch build can get the same
+              # tag as a master commit with the same count on the same day. Pull requests only run
+              # tests and do not publish. Manual runs only publish master.
+              if: github.event_name != 'pull_request'
+              env:
+                  REF: ${{ github.ref }}
+              run: |
+                  set -euo pipefail
+                  if [ "$REF" != "refs/heads/master" ]; then
+                      echo "Publishing runs only on master, not $REF. Merge to master first." >&2
+                      exit 1
+                  fi
+
+            - name: Checkout
+              # Full history: versionCode is git rev-list --count --first-parent HEAD.
+              # This repository is SHA-1. checkout v7 also initializes a SHA-256 repository
+              # when the remote uses one, which v4 does not.
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: Resolve version tag
+              id: version
+              run: |
+                  set -euo pipefail
+                  # Same formula as android/app/build.gradle.kts (appMajorVersion / appVersionName / appVersionCode).
+                  if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+                      echo "Shallow git clone: versionCode would be wrong. Fetch full history." >&2
+                      exit 1
+                  fi
+                  major=$(sed -n 's/^val appMajorVersion[^=]*= *\([0-9][0-9]*\).*/\1/p' android/app/build.gradle.kts | head -n1)
+                  if [[ ! "$major" =~ ^[0-9]+$ ]]; then
+                      echo "appMajorVersion missing or not a number in android/app/build.gradle.kts" >&2
+                      exit 1
+                  fi
+                  commit_iso=$(git log -1 --format=%cI)
+                  commit_day=${commit_iso%%T*}
+                  if [[ ! "$commit_day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+                      echo "Unexpected HEAD commit date: $commit_iso" >&2
+                      exit 1
+                  fi
+                  # Committer-local calendar date, matching OffsetDateTime.toLocalDate and IsoFields.
+                  read -r iso_year iso_week iso_dow < <(date -u -d "$commit_day" +"%G %V %u")
+                  year=$((iso_year % 100))
+                  week=$((10#$iso_week))
+                  version_name="${major}.${year}.${week}${iso_dow}"
+                  version_code=$(git rev-list --count --first-parent HEAD)
+                  if [[ ! "$version_name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                      echo "Unexpected versionName: $version_name" >&2
+                      exit 1
+                  fi
+                  if [[ ! "$version_code" =~ ^[0-9]+$ ]] || [ "$version_code" -lt 1 ]; then
+                      echo "Unexpected versionCode: $version_code" >&2
+                      exit 1
+                  fi
+                  tag="android-v${version_name}-${version_code}"
+                  if [[ ! "$tag" =~ ^android-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+                      echo "Unexpected tag: $tag" >&2
+                      exit 1
+                  fi
+                  {
+                      echo "versionName=$version_name"
+                      echo "versionCode=$version_code"
+                      echo "tag=$tag"
+                  } >> "$GITHUB_OUTPUT"
+                  echo "Resolved $tag from versionName $version_name and versionCode $version_code."
+
+            - name: Set up JDK 17
+              uses: actions/setup-java@v4
+              with:
+                  distribution: temurin
+                  java-version: "17"
+
+            - name: Set up Gradle
+              uses: gradle/actions/setup-gradle@v4
+
+            - name: Set up Android SDK
+              # v3's default package list includes the removed SDK `tools` package, and
+              # sdkmanager then exits 1 with "Failed to find package 'tools'". v4 installs
+              # platform-tools, skips `tools`, and still puts sdkmanager on PATH.
+              uses: android-actions/setup-android@v4
+
+            - name: Install SDK packages
+              run: |
+                  yes | sdkmanager --licenses >/dev/null || true
+                  sdkmanager --install "platforms;android-37.2" "build-tools;36.0.0"
+
+            - name: Unit tests
+              working-directory: android
+              run: ./gradlew :app:testDebugUnitTest
+
+    publish:
+        needs: gate
+        # Pull requests run the gate only. A custom if replaces the default success() check.
+        if: needs.gate.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        outputs:
+            published: ${{ steps.decide.outputs.publish }}
+            track: ${{ steps.track.outputs.name }}
+        steps:
+            - name: Checkout
+              # Full history: versionCode counts first-parent commits, and a shallow clone fails
+              # that check in android/app/build.gradle.kts.
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: Decide whether to publish
+              id: decide
+              # Runs in this job, right before the upload, and not in gate: "Re-run failed jobs"
+              # reuses gate's outputs, so a check there would be stale after a newer master push
+              # was published and tagged meanwhile.
+              env:
+                  TAG: ${{ needs.gate.outputs.tag }}
+                  EVENT_NAME: ${{ github.event_name }}
+              run: |
+                  set -euo pipefail
+                  if [[ ! "$TAG" =~ ^android-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+                      echo "Refusing unexpected tag: $TAG" >&2
+                      exit 1
+                  fi
+                  head_sha=$(git rev-parse HEAD)
+                  # Annotated tags peel to the commit on the ^{} line. Lightweight tags
+                  # have only the tag line, and that line is already the commit.
+                  remote=$(git ls-remote --tags origin "refs/tags/${TAG}" "refs/tags/${TAG}^{}")
+                  existing=$(printf '%s\n' "$remote" | awk -v peel="refs/tags/${TAG}^{}" -v plain="refs/tags/${TAG}" '
+                    $2 == peel { peeled = $1 }
+                    $2 == plain { commit = $1 }
+                    END {
+                      if (peeled != "") print peeled
+                      else print commit
+                    }
+                  ')
+                  echo "Tag $TAG on ${existing:-<none>}; HEAD is $head_sha; event is $EVENT_NAME."
+                  if [ -n "$existing" ] && [ "$existing" != "$head_sha" ]; then
+                      echo "Tag $TAG already points at $existing, not $head_sha. Not moving it and not publishing." >&2
+                      exit 1
+                  fi
+                  # The version tag is created only for an open-testing upload, so a manual
+                  # internal, alpha, or production upload does not suppress beta.
+                  # A master push of a commit that already has its tag was published to beta.
+                  # Skip so a re-run does not upload a second bundle.
+                  # workflow_dispatch still publishes; the tag step leaves an existing tag.
+                  # A re-run of an older master push also skips when a newer master commit
+                  # already has an open-testing tag, so AUTO cannot make the older source
+                  # the newest beta build.
+                  publish=true
+                  if [ -n "$existing" ] && [ "$EVENT_NAME" = "push" ]; then
+                      publish=false
+                      echo "Commit $head_sha is already tagged $TAG. Skipping Play upload."
+                  elif [ "$EVENT_NAME" = "push" ]; then
+                      git fetch origin master '+refs/tags/*:refs/tags/*'
+                      master_sha=$(git rev-parse origin/master)
+                      if [ "$head_sha" != "$master_sha" ] && git merge-base --is-ancestor "$head_sha" "$master_sha"; then
+                          if git log --first-parent --pretty=%D "$head_sha".."$master_sha" | grep -Eq 'tag: android-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+'; then
+                              publish=false
+                              echo "A newer master commit already has an open-testing tag. Skipping this older upload."
+                          fi
+                      fi
+                  fi
+                  echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+            # A custom if replaces the default success() check. Keep success() so a failed
+            # earlier step cannot continue into the Play upload.
+            - name: Check publishing secrets
+              if: success() && steps.decide.outputs.publish == 'true'
+              env:
+                  SDT_UPLOAD_KEYSTORE_BASE64: ${{ secrets.SDT_UPLOAD_KEYSTORE_BASE64 }}
+                  SDT_UPLOAD_STORE_PASSWORD: ${{ secrets.SDT_UPLOAD_STORE_PASSWORD }}
+                  SDT_UPLOAD_KEY_PASSWORD: ${{ secrets.SDT_UPLOAD_KEY_PASSWORD }}
+                  SDT_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.SDT_PLAY_SERVICE_ACCOUNT_JSON }}
+                  SDT_GOOGLE_SERVICES_JSON: ${{ secrets.SDT_GOOGLE_SERVICES_JSON }}
+              run: |
+                  set -euo pipefail
+                  missing=""
+                  for name in SDT_UPLOAD_KEYSTORE_BASE64 SDT_UPLOAD_STORE_PASSWORD SDT_UPLOAD_KEY_PASSWORD SDT_PLAY_SERVICE_ACCOUNT_JSON SDT_GOOGLE_SERVICES_JSON; do
+                      if [ -z "${!name}" ]; then missing="$missing $name"; fi
+                  done
+                  if [ -n "$missing" ]; then
+                      echo "::error::Missing repository secrets:$missing. Add them under Settings > Secrets and variables > Actions."
+                      case " $missing " in
+                          *" SDT_GOOGLE_SERVICES_JSON "*)
+                              echo "::error::SDT_GOOGLE_SERVICES_JSON must be the Firebase google-services.json for com.saidatela.app. Publishing without it would ship a build with push notifications disabled."
+                              ;;
+                      esac
+                      exit 1
+                  fi
+
+            - name: Set up JDK 17
+              if: success() && steps.decide.outputs.publish == 'true'
+              uses: actions/setup-java@v4
+              with:
+                  distribution: temurin
+                  java-version: "17"
+
+            - name: Set up Gradle
+              if: success() && steps.decide.outputs.publish == 'true'
+              uses: gradle/actions/setup-gradle@v4
+
+            - name: Set up Android SDK
+              if: success() && steps.decide.outputs.publish == 'true'
+              uses: android-actions/setup-android@v4
+
+            - name: Install SDK packages
+              if: success() && steps.decide.outputs.publish == 'true'
+              run: |
+                  yes | sdkmanager --licenses >/dev/null || true
+                  sdkmanager --install "platforms;android-37.2" "build-tools;36.0.0"
+
+            - name: Prepare signing and Play credentials
+              if: success() && steps.decide.outputs.publish == 'true'
+              env:
+                  KEYSTORE_BASE64: ${{ secrets.SDT_UPLOAD_KEYSTORE_BASE64 }}
+                  SERVICE_ACCOUNT_JSON: ${{ secrets.SDT_PLAY_SERVICE_ACCOUNT_JSON }}
+                  GOOGLE_SERVICES_JSON: ${{ secrets.SDT_GOOGLE_SERVICES_JSON }}
+              run: |
+                  set -euo pipefail
+                  umask 077
+                  mkdir -p "$RUNNER_TEMP/saidatela"
+                  printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/saidatela/upload.jks"
+                  printf '%s' "$SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/saidatela/play-service-account.json"
+                  printf '%s' "$GOOGLE_SERVICES_JSON" > "$RUNNER_TEMP/saidatela/google-services.json"
+                  test -s "$RUNNER_TEMP/saidatela/upload.jks"
+                  test -s "$RUNNER_TEMP/saidatela/play-service-account.json"
+                  test -s "$RUNNER_TEMP/saidatela/google-services.json"
+                  python3 - "$RUNNER_TEMP/saidatela/google-services.json" "$RUNNER_TEMP/saidatela/play-service-account.json" <<'PY'
+                  import json, sys
+                  gs_path, sa_path = sys.argv[1], sys.argv[2]
+                  try:
+                      with open(gs_path) as handle:
+                          google_services = json.load(handle)
+                  except Exception:
+                      sys.exit("SDT_GOOGLE_SERVICES_JSON is not valid JSON.")
+                  packages = []
+                  for client in google_services.get("client") or []:
+                      info = (client.get("client_info") or {}).get("android_client_info") or {}
+                      package = info.get("package_name")
+                      if package:
+                          packages.append(package)
+                  if "com.saidatela.app" not in packages:
+                      sys.exit("SDT_GOOGLE_SERVICES_JSON has no Android client for com.saidatela.app.")
+                  try:
+                      with open(sa_path) as handle:
+                          service_account = json.load(handle)
+                  except Exception:
+                      sys.exit("SDT_PLAY_SERVICE_ACCOUNT_JSON is not valid JSON.")
+                  if service_account.get("type") != "service_account" or not service_account.get("client_email") or not service_account.get("private_key"):
+                      sys.exit("SDT_PLAY_SERVICE_ACCOUNT_JSON is not a Google service account key.")
+                  PY
+                  # The Google Services plugin only reads android/app/google-services.json.
+                  # The secret itself stays under RUNNER_TEMP; this symlink is gitignored.
+                  ln -sfn "$RUNNER_TEMP/saidatela/google-services.json" "$GITHUB_WORKSPACE/android/app/google-services.json"
+
+            - name: Select Play track
+              if: success() && steps.decide.outputs.publish == 'true'
+              id: track
+              env:
+                  EVENT_NAME: ${{ github.event_name }}
+                  INPUT_TRACK: ${{ github.event.inputs.track }}
+              run: |
+                  set -euo pipefail
+                  if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+                      track=$INPUT_TRACK
+                  else
+                      track=beta
+                  fi
+                  case "$track" in
+                      internal|alpha|beta|production) ;;
+                      *)
+                          echo "Unexpected Play track: $track" >&2
+                          exit 1
+                          ;;
+                  esac
+                  echo "name=$track" >> "$GITHUB_OUTPUT"
+                  echo "Publishing to Play track $track."
+
+            - name: Publish app bundle
+              if: success() && steps.decide.outputs.publish == 'true'
+              working-directory: android
+              env:
+                  SDT_API_BASE_URL: https://saidatela.com
+                  SDT_RELEASE_STORE_FILE: ${{ runner.temp }}/saidatela/upload.jks
+                  SDT_RELEASE_STORE_PASSWORD: ${{ secrets.SDT_UPLOAD_STORE_PASSWORD }}
+                  SDT_RELEASE_KEY_ALIAS: upload
+                  SDT_RELEASE_KEY_PASSWORD: ${{ secrets.SDT_UPLOAD_KEY_PASSWORD }}
+                  SDT_PLAY_SERVICE_ACCOUNT_FILE: ${{ runner.temp }}/saidatela/play-service-account.json
+                  PLAY_TRACK: ${{ steps.track.outputs.name }}
+              run: ./gradlew :app:publishBundle --track "$PLAY_TRACK" -PSDT_RELEASE_REQUIRE_SIGNING=true -PSDT_RELEASE_REQUIRE_GOOGLE_SERVICES=true
+
+    tag:
+        needs: [gate, publish]
+        # A custom if replaces the default success check. Require the upload job to have
+        # succeeded so a failed upload does not create a tag. Only an open-testing upload
+        # is tagged, so another track cannot block beta. Re-running only this failed job
+        # retries the tag push and does not upload again.
+        if: needs.publish.result == 'success' && needs.publish.outputs.published == 'true' && needs.publish.outputs.track == 'beta'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: true
+
+            - name: Tag the published commit
+              env:
+                  TAG: ${{ needs.gate.outputs.tag }}
+                  PLAY_TRACK: ${{ needs.publish.outputs.track }}
+              run: |
+                  set -euo pipefail
+                  if [[ ! "$TAG" =~ ^android-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+                      echo "Refusing unexpected tag: $TAG" >&2
+                      exit 1
+                  fi
+                  case "$PLAY_TRACK" in
+                      internal|alpha|beta|production) ;;
+                      *)
+                          echo "Unexpected Play track: $PLAY_TRACK" >&2
+                          exit 1
+                          ;;
+                  esac
+                  head_sha=$(git rev-parse HEAD)
+                  remote=$(git ls-remote --tags origin "refs/tags/${TAG}" "refs/tags/${TAG}^{}")
+                  existing=$(printf '%s\n' "$remote" | awk -v peel="refs/tags/${TAG}^{}" -v plain="refs/tags/${TAG}" '
+                    $2 == peel { peeled = $1 }
+                    $2 == plain { commit = $1 }
+                    END {
+                      if (peeled != "") print peeled
+                      else print commit
+                    }
+                  ')
+                  if [ -n "$existing" ]; then
+                      if [ "$existing" = "$head_sha" ]; then
+                          echo "Tag $TAG already points at $head_sha."
+                          exit 0
+                      fi
+                      echo "Tag $TAG points at $existing, not $head_sha. Not moving it." >&2
+                      exit 1
+                  fi
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git tag -a "$TAG" -m "Published to Google Play track ${PLAY_TRACK}."
+                  git push origin "refs/tags/${TAG}"
+                  echo "Pushed $TAG at $head_sha."

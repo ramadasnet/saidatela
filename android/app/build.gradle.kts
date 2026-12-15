@@ -1,4 +1,5 @@
 // Build script for the Saidatela Android child app module.
+import com.github.triplet.gradle.androidpublisher.ResolutionStrategy
 import java.time.OffsetDateTime
 import java.time.temporal.IsoFields
 import java.util.Properties
@@ -8,6 +9,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.play.publisher)
 }
 
 // Apply the Google services plugin only when a real google-services.json is present,
@@ -36,6 +38,7 @@ fun gitOutput(vararg args: String): String? =
 
 // The version comes from the HEAD commit so rebuilding a commit gives the same version:
 // versionCode is the number of commits on master's main line, versionName is <major>.<ISO year>.<ISO week><weekday> of the HEAD commit date.
+// .github/workflows/publish.yml tags android-v<versionName>-<versionCode> with this same formula. Keep them together.
 val appMajorVersion = 0
 val gitIsShallow = gitOutput("rev-parse", "--is-shallow-repository") == "true"
 val gitCommitCount = gitOutput("rev-list", "--count", "--first-parent", "HEAD")?.toIntOrNull()
@@ -132,8 +135,20 @@ android {
         description = "Fails release builds when Git history cannot produce a valid versionCode."
         doLast { releaseVersionProblem?.let { throw GradleException(it) } }
     }
+    // Play publishing sets this so a release cannot ship without Firebase. Local release builds
+    // still warn and continue when app/google-services.json is absent.
+    val releaseGoogleServicesProblem =
+        if (envValue("SDT_RELEASE_REQUIRE_GOOGLE_SERVICES", "false").toBoolean() && !googleServicesFile.exists()) {
+            "app/google-services.json is missing. Set the SDT_GOOGLE_SERVICES_JSON repository secret (Firebase config for com.saidatela.app) before publishing; without it the app has no push notifications."
+        } else {
+            null
+        }
+    val checkReleaseGoogleServices = tasks.register("checkReleaseGoogleServices") {
+        description = "Fails a release build that must include Firebase but has no google-services.json."
+        doLast { releaseGoogleServicesProblem?.let { throw GradleException(it) } }
+    }
     tasks.matching { it.name == "preReleaseBuild" }.configureEach {
-        dependsOn(checkReleaseSigning, checkReleaseVersion)
+        dependsOn(checkReleaseSigning, checkReleaseVersion, checkReleaseGoogleServices)
     }
 
     buildTypes {
@@ -166,6 +181,22 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+}
+
+// Play Console publishing. Tasks are always registered. Credentials are read only when present,
+// so a machine without them can still configure and build. The publish workflow passes --track beta
+// (open testing) for master pushes.
+val playAccount = envValue("SDT_PLAY_SERVICE_ACCOUNT_FILE", "")
+play {
+    track.set("internal")
+    defaultToAppBundles.set(true)
+    if (playAccount.isNotEmpty()) {
+        serviceAccountCredentials.set(file(playAccount))
+        // Keep a versionCode that is already higher than Play's. Otherwise use the next free one.
+        // This calls the API, so it stays off unless a service account is configured, and local
+        // bundles keep defaultConfig.versionCode.
+        resolutionStrategy.set(ResolutionStrategy.AUTO)
     }
 }
 
