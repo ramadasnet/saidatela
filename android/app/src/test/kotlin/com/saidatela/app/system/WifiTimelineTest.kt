@@ -50,6 +50,39 @@ class WifiTimelineTest {
     }
 
     @Test
+    fun aRepeatedObservationAfterSleepCommitsTheElapsedLoss() {
+        timeline.observe(home, 0)
+        assertNull(timeline.observe(cellular, 1_000).heartbeat)
+        // A heartbeat after a long doze re-reads the same network: the elapsed-realtime window has passed.
+        val lost = timeline.observe(cellular, 600_000)
+        assertEquals(cellular, lost.heartbeat)
+        assertTrue(lost.lostWifi)
+        assertNull(lost.recheckInMillis)
+    }
+
+    @Test
+    fun aLossThatOutlastedTheWindowWhileAsleepIsCommittedBeforeTheReturn() {
+        timeline.observe(home, 0)
+        timeline.observe(cellular, 1_000)
+        val back = timeline.observe(home, 300_000)
+        assertEquals(home, back.heartbeat)
+        assertTrue(back.lostWifi)
+        assertEquals("Home", back.connectedSsid)
+    }
+
+    @Test
+    fun aSwitchThatOutlastedTheWindowWhileAsleepIsReportedBeforeTheNextPendingChange() {
+        timeline.observe(home, 0)
+        timeline.observe(cafe, 1_000)
+        val leaving = timeline.observe(none, 300_000)
+        assertEquals("Cafe", leaving.connectedSsid)
+        assertFalse(leaving.lostWifi)
+        assertNull(leaving.heartbeat)
+        assertEquals(60_000, leaving.recheckInMillis)
+        assertNull(timeline.observe(cafe, 310_000).connectedSsid)
+    }
+
+    @Test
     fun unnamedWifiNeverReportsAPlaceholderOrResetsTheLastNamedSsid() {
         assertNull(timeline.observe(hidden, 0).connectedSsid)
         assertEquals("Home", timeline.observe(home, 1_000).connectedSsid)

@@ -38,9 +38,9 @@ object AppGraph {
     /** Application wide coroutine scope for background work not tied to a component. */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** Provider of the latest network snapshot, set by the monitor service while it runs. */
+    /** Refreshes and returns the network snapshot for a heartbeat; set by the monitor service while it runs. */
     @Volatile
-    var networkSnapshotProvider: () -> NetworkSnapshot = { NetworkSnapshot() }
+    var networkSnapshotProvider: suspend () -> NetworkSnapshot = { NetworkSnapshot() }
 
     val secureStore: SecureStore by lazy { SecureStore(application) }
     val stateStore: StateStore by lazy { StateStore(application.saidatelaDataStore, scope) }

@@ -62,10 +62,12 @@ class NetworkMonitor(
     private var namedWifi: NamedWifi? = null
     private var ssidRetryNetwork: Network? = null
     private var thirdPartyVpnActive = false
+    private var running = false
 
     /** Registers the network callbacks. */
     fun start() {
-        if (defaultCallback != null) return
+        if (running) return
+        running = true
 
         val callback = if (Build.VERSION.SDK_INT >= 31) DefaultCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) else DefaultCallback()
         defaultCallback = callback
@@ -100,6 +102,7 @@ class NetworkMonitor(
 
     /** Unregisters the callbacks. */
     fun stop() {
+        running = false
         defaultCallback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
         vpnCallback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
         defaultCallback = null
@@ -108,8 +111,13 @@ class NetworkMonitor(
         handler.removeCallbacks(retrySsid)
     }
 
-    /** Re-reads the current state (used at start and before each heartbeat). */
+    /**
+     * Re-reads the current state (used at start and before each heartbeat). Must run on the main thread. A heartbeat
+     * after a doze also commits a Wi-Fi transition whose stability window elapsed while the delayed recheck (which
+     * only counts awake time) was paused. No-op once stopped.
+     */
     fun refresh() {
+        if (!running) return
         val active = refreshDefaultNetwork()
         if (trackPrivateDns()) updatePrivateDns(active?.let(connectivity::getLinkProperties)) else updatePrivateDns(null)
         handleVpnChange()

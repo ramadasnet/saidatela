@@ -21,6 +21,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -30,6 +31,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import com.saidatela.app.AppGraph
 import com.saidatela.app.BuildConfig
 import com.saidatela.app.data.model.DeviceEvent
@@ -112,7 +114,13 @@ class MonitorService : LifecycleService() {
         usageStatsForeground = UsageStatsForeground(this)
         launcherPackages = graph.inventory.launcherPackages()
         deviceSettings = DeviceSettingsReader(this)
-        graph.networkSnapshotProvider = { network.snapshot.value }
+        // Every heartbeat (tick, screen off, request, idle worker, push) re-reads the network on the main thread first.
+        graph.networkSnapshotProvider = {
+            withContext(Dispatchers.Main.immediate) {
+                network.refresh()
+                network.snapshot.value
+            }
+        }
 
         registerReceivers()
         network.start()
@@ -325,7 +333,6 @@ class MonitorService : LifecycleService() {
         if (lastHeartbeatTick?.let { elapsed - it < heartbeatInterval } != true && heartbeatJob?.isActive != true) {
             lastHeartbeatTick = elapsed
             heartbeatJob = lifecycleScope.launch {
-                network.refresh()
                 graph.sync.heartbeat("tick")
                 graph.sync.syncApps(force = false)
             }
