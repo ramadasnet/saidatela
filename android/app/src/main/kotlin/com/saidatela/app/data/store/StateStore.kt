@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -34,7 +35,9 @@ class StateStore(
 ) {
     /** Latest known device state, null until the first state is stored. Eagerly loaded from disk. */
     val state: StateFlow<DeviceState?> = dataStore.data
-        .map { prefs -> prefs[KEY_STATE]?.let { decode(it) } }
+        .map { prefs -> prefs[KEY_STATE] }
+        .distinctUntilChanged()
+        .map { raw -> raw?.let(::decode) }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Onboarding step, or null while loading from disk. */

@@ -1,6 +1,7 @@
 package com.saidatela.app.system
 
 import android.app.usage.UsageEvents
+import android.app.usage.UsageEventsQuery
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Build
@@ -15,9 +16,14 @@ class UsageStatsForeground(context: Context) {
     /** Package that most recently moved to the foreground within the last `lookbackMillis`, or the last known one. */
     fun current(lookbackMillis: Long = 60_000L): String? {
         val end = System.currentTimeMillis()
-        val begin = maxOf(lastTimestamp, end - lookbackMillis)
         val events = try {
-            usageStats.queryEvents(begin, end)
+            val begin = maxOf(lastTimestamp, end - lookbackMillis)
+            if (Build.VERSION.SDK_INT >= 35) {
+                usageStats.queryEvents(UsageEventsQuery.Builder(begin, end)
+                    .setEventTypes(UsageEvents.Event.ACTIVITY_RESUMED).build())
+            } else {
+                usageStats.queryEvents(begin, end)
+            }
         } catch (error: Exception) {
             return lastPackage
         } ?: return lastPackage

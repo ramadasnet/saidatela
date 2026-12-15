@@ -11,6 +11,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
+import com.saidatela.app.AppGraph
 import com.saidatela.app.BuildConfig
 
 /** Schedules the WorkManager jobs: idle heartbeats, daily app inventory and one-off syncs. */
@@ -25,18 +26,21 @@ object WorkScheduler {
 
     /** Registers the periodic jobs (idempotent). */
     fun schedule(context: Context) {
-        val manager = WorkManager.getInstance(context)
-
-        val heartbeat = PeriodicWorkRequestBuilder<HeartbeatWorker>(BuildConfig.HEARTBEAT_IDLE_MINUTES.toLong().coerceAtLeast(15L), TimeUnit.MINUTES)
-            .setConstraints(networkConstraint)
-            .setInputData(workDataOf(HeartbeatWorker.KEY_REASON to "periodic"))
-            .build()
-        manager.enqueueUniquePeriodicWork(HEARTBEAT_WORK, ExistingPeriodicWorkPolicy.KEEP, heartbeat)
-
+        scheduleHeartbeat(context)
         val apps = PeriodicWorkRequestBuilder<AppSyncWorker>(BuildConfig.APPS_SYNC_HOURS.toLong().coerceAtLeast(1L), TimeUnit.HOURS)
             .setConstraints(networkConstraint)
             .build()
-        manager.enqueueUniquePeriodicWork(APPS_WORK, ExistingPeriodicWorkPolicy.KEEP, apps)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(APPS_WORK, ExistingPeriodicWorkPolicy.KEEP, apps)
+    }
+
+    @Synchronized
+    fun scheduleHeartbeat(context: Context) {
+        val interval = AppGraph.batteryCadence.intervalMillis(BuildConfig.HEARTBEAT_IDLE_MINUTES.toLong().coerceAtLeast(15L) * 60_000L)
+        val heartbeat = PeriodicWorkRequestBuilder<HeartbeatWorker>(interval, TimeUnit.MILLISECONDS)
+            .setConstraints(networkConstraint)
+            .setInputData(workDataOf(HeartbeatWorker.KEY_REASON to "periodic"))
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(HEARTBEAT_WORK, ExistingPeriodicWorkPolicy.UPDATE, heartbeat)
     }
 
     /**

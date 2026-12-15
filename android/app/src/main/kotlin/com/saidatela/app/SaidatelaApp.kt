@@ -12,6 +12,12 @@ class SaidatelaApp : Application() {
         super.onCreate()
         AppGraph.init(this)
         AppGraph.notifications // create the notification channels early
+        AppGraph.batteryCadence.start(this) {
+            if (AppGraph.secureStore.isPaired) {
+                WorkScheduler.scheduleHeartbeat(this)
+                AppGraph.location.refreshAutoTrackingCadence()
+            }
+        }
 
         if (AppGraph.secureStore.isPaired) {
             WorkScheduler.schedule(this)

@@ -39,17 +39,18 @@ class LocationReporter(
     private val api: DeviceApi,
     private val permissions: PermissionChecker,
     private val queueStore: QueueStore,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val routineIntervalMillis: (Long) -> Long
 ) {
     private val client by lazy { LocationServices.getFusedLocationProviderClient(context) }
 
     /** Devices without GPS hardware (laptops, many tablets) can only produce network based fixes. */
     private val hasGps: Boolean by lazy { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS) }
     @Volatile
-    private var autoEnabled = false
+    private var autoCallback: LocationCallback? = null
     @Volatile
     private var autoBlocked = false
-    private var autoRegistration = 0
+    private var autoIntervalMillis = 0L
     private val autoMutex = Mutex()
     private var enforcementCallback: LocationCallback? = null
     private val enforcementRetry = LocationRegistrationRetry()
@@ -57,15 +58,6 @@ class LocationReporter(
     private var latestEnforcementFix: LocationFix? = null
     val enforcementFix: LocationFix?
         get() = latestEnforcementFix?.takeIf { permissions.hasFineLocation() && permissions.hasBackgroundLocation() }
-
-    private val autoCallback = object : LocationCallback() {
-        override fun onLocationResult(result: LocationResult) {
-            if (!autoEnabled) return
-            // A batch can hold several fixes; only the newest one is worth reporting.
-            val location = result.lastLocation ?: return
-            scope.launch { reportAuto(location) }
-        }
-    }
 
     @SuppressLint("MissingPermission")
     fun syncEnforcementTracking(enabled: Boolean) {
@@ -143,45 +135,65 @@ class LocationReporter(
         syncAutoTracking(enabled)
     }
 
+    @Synchronized
+    fun refreshAutoTrackingCadence() {
+        if (autoCallback != null) syncAutoTracking(true)
+    }
+
     /** Starts or stops passive balanced-power updates; the monitor foreground service keeps this callback alive. */
     @SuppressLint("MissingPermission")
     @Synchronized
     fun syncAutoTracking(enabled: Boolean) {
         if (!enabled || autoBlocked || !permissions.hasFineLocation() || !permissions.hasBackgroundLocation()) {
-            if (autoEnabled) {
-                autoEnabled = false
-                autoRegistration++
-                client.removeLocationUpdates(autoCallback)
-            }
+            stopAutoTracking()
             return
         }
-        if (autoEnabled) return
-        autoEnabled = true
-        val registration = ++autoRegistration
-        val request = FusedLocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, AutoLocationGuard.MIN_INTERVAL_MILLIS)
-            .setMinUpdateIntervalMillis(AutoLocationGuard.MIN_INTERVAL_MILLIS)
-            .setMinUpdateDistanceMeters(AutoLocationGuard.MIN_DISTANCE_METERS.toFloat())
-            .setMaxUpdateDelayMillis(15 * 60_000L)
-            .build()
-        client.requestLocationUpdates(request, autoCallback, Looper.getMainLooper())
-            .addOnFailureListener {
-                synchronized(this) {
-                    if (autoRegistration == registration) autoEnabled = false
-                }
+        val interval = routineIntervalMillis(AutoLocationGuard.MIN_INTERVAL_MILLIS)
+        if (autoCallback != null && autoIntervalMillis == interval) return
+        stopAutoTracking()
+        val callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                if (autoCallback !== this) return
+                // A batch can hold several fixes; only the newest one is worth reporting.
+                val location = result.lastLocation ?: return
+                val callback = this
+                scope.launch { reportAuto(location, callback) }
             }
+        }
+        autoCallback = callback
+        autoIntervalMillis = interval
+        val request = autoLocationRequest(interval)
+        fun registrationFailed() {
+            synchronized(this) {
+                if (autoCallback === callback) autoCallback = null
+            }
+        }
+        try {
+            client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+                .addOnFailureListener { registrationFailed() }
+        } catch (_: SecurityException) {
+            registrationFailed()
+        }
+    }
+
+    private fun stopAutoTracking() {
+        val callback = autoCallback ?: return
+        autoCallback = null
+        client.removeLocationUpdates(callback)
     }
 
     /** Applies the persisted interval and movement guard before sending an automatic fix. */
-    private suspend fun reportAuto(location: Location) {
+    private suspend fun reportAuto(location: Location, callback: LocationCallback) {
         autoMutex.withLock {
-            if (!autoEnabled || !permissions.hasFineLocation() || !permissions.hasBackgroundLocation()) return
+            if (autoCallback !== callback || !permissions.hasFineLocation() || !permissions.hasBackgroundLocation()) return
             val now = System.currentTimeMillis()
             val accuracy = if (location.hasAccuracy()) location.accuracy.toDouble() else 0.0
             val previous = queueStore.lastAutoLocation()
-            if (!AutoLocationGuard.shouldSend(now, previous, location.latitude, location.longitude, accuracy)) return
+            val interval = routineIntervalMillis(AutoLocationGuard.MIN_INTERVAL_MILLIS)
+            if (!AutoLocationGuard.shouldSend(now, previous, location.latitude, location.longitude, accuracy, interval)) return
             try {
                 val address = address(location)
-                if (!autoEnabled) return
+                if (autoCallback !== callback) return
                 val response = api.sendLocation(
                     LocationRequest(
                         latitude = location.latitude,
@@ -263,5 +275,13 @@ class LocationReporter(
         } catch (error: Exception) {
             null
         }
+    }
+
+    companion object {
+        internal fun autoLocationRequest(interval: Long): FusedLocationRequest =
+            FusedLocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, interval)
+                .setMinUpdateIntervalMillis(interval)
+                .setMaxUpdateDelayMillis(3 * interval)
+                .build()
     }
 }

@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import java.time.Instant
@@ -57,7 +58,7 @@ class MonitorService : LifecycleService() {
     private lateinit var usageStatsForeground: UsageStatsForeground
     private var tickJob: Job? = null
     private var heartbeatJob: Job? = null
-    private var lastHeartbeatTick = 0L
+    private var lastHeartbeatTick: Long? = null
     private var lastPermissionCheck = 0L
     private var launcherPackages = emptySet<String>()
     private val foregroundNotification = ForegroundNotificationDeduper()
@@ -147,7 +148,6 @@ class MonitorService : LifecycleService() {
                 graph.enforcement.refreshActiveBlock()
                 if (state != null) {
                     startAsForeground(state.protection.active)
-                    graph.sync.syncDns(state)
                     graph.location.syncAutoTracking(state.config.autoLocation)
                     checkNotifications()
                 }
@@ -320,8 +320,10 @@ class MonitorService : LifecycleService() {
 
         checkNotifications()
 
-        if (now - lastHeartbeatTick >= BuildConfig.HEARTBEAT_ACTIVE_SECONDS * 1000L && heartbeatJob?.isActive != true) {
-            lastHeartbeatTick = now
+        val elapsed = SystemClock.elapsedRealtime()
+        val heartbeatInterval = graph.batteryCadence.intervalMillis(BuildConfig.HEARTBEAT_ACTIVE_SECONDS * 1_000L)
+        if (lastHeartbeatTick?.let { elapsed - it < heartbeatInterval } != true && heartbeatJob?.isActive != true) {
+            lastHeartbeatTick = elapsed
             heartbeatJob = lifecycleScope.launch {
                 network.refresh()
                 graph.sync.heartbeat("tick")
@@ -347,7 +349,9 @@ class MonitorService : LifecycleService() {
     private fun syncLocationScheduleTracking() {
         val state = graph.stateStore.current
         val enabled = state != null && graph.foreground.screenOn && state.restricted && state.protection.active && !state.config.privacyMode &&
-            state.config.locationSchedules.any { rule -> TimeRules.isScheduleActive(rule.days, rule.start, rule.end, TimeRules.now(state.timezone)) }
+            state.config.locationSchedules.isNotEmpty() && TimeRules.now(state.timezone).let { now ->
+                state.config.locationSchedules.any { rule -> TimeRules.isScheduleActive(rule.days, rule.start, rule.end, now) }
+            }
         graph.location.syncEnforcementTracking(enabled)
     }
 

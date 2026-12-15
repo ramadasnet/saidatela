@@ -22,6 +22,7 @@ import com.saidatela.app.sync.ProtectionManager
 import com.saidatela.app.sync.SyncManager
 import com.saidatela.app.sync.Unlinker
 import com.saidatela.app.system.AppInventory
+import com.saidatela.app.system.BatteryCadence
 import com.saidatela.app.system.ChildNotifications
 import com.saidatela.app.system.DeviceInfoProvider
 import com.saidatela.app.system.LocationReporter
@@ -57,6 +58,7 @@ object AppGraph {
 
     val policyEngine: PolicyEngine by lazy { PolicyEngine() }
     val deviceInfo: DeviceInfoProvider by lazy { DeviceInfoProvider(application) }
+    internal val batteryCadence = BatteryCadence()
     val permissions: PermissionChecker by lazy { PermissionChecker(application) }
     val notifications: ChildNotifications by lazy { ChildNotifications(application) }
     val inventory: AppInventory by lazy { AppInventory(application) }
@@ -80,7 +82,7 @@ object AppGraph {
     val unlinker: Unlinker by lazy { Unlinker(application, secureStore, stateStore, usageSession, queueStore, notifications, scheduler, enforcement) }
     val events: EventReporter by lazy { EventReporter(api, queueStore) { unlinker.unlink("401 on events") } }
     val protection: ProtectionManager by lazy { ProtectionManager(application, api, stateStore, scheduler) { unlinker.unlink("401 on protection") } }
-    val location: LocationReporter by lazy { LocationReporter(application, api, permissions, queueStore, scope) }
+    val location: LocationReporter by lazy { LocationReporter(application, api, permissions, queueStore, scope, batteryCadence::intervalMillis) }
     val sync: SyncManager by lazy {
         SyncManager(application, scope, api, secureStore, stateStore, queueStore, usageSession, protection, events, notifications, inventory, location, enforcement, deviceInfo, foreground, unlinker, permissions) { networkSnapshotProvider() }
     }
