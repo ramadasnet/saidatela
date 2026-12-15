@@ -311,11 +311,37 @@ describe("AI recommendations", () => {
         // Prompt includes age, screen time, installed/blocked/always-allowed apps, and important events only (no location).
         const promptData = JSON.parse(lastUserPrompt)
         expect(promptData.childAge).toBe(10)
+        expect(promptData.lookbackDays).toBe(7)
+        expect(promptData.eventLookbackDays).toBe(7)
         expect(promptData.blockedApps).toEqual([{appId: "com.blocked.game", name: "Blocked Game"}])
         expect(promptData.alwaysAllowedApps).toEqual([{appId: "com.duolingo", name: "Duolingo"}])
         expect(promptData.installedApps.some((app: {appId: string}) => app.appId === "com.zhiliaoapp.musically")).toBe(true)
         expect(promptData.importantTimelineEvents.map((e: {type: string}) => e.type)).toEqual(["vpn_connected"])
         expect(lastUserPrompt).not.toContain("123 Secret St")
+    })
+
+    test("tells the model when timeline events cover fewer days than usage", async () => {
+        const {context, child} = await seedFamilyAndChild("max", "active", 10)
+        let lastUserPrompt = ""
+        const fakeFetch = async (_url: string, init?: RequestInit) => {
+            const body = JSON.parse(String(init?.body ?? "{}")) as {messages: {role: string; content: string}[]}
+            lastUserPrompt = body.messages[1]?.content ?? ""
+            return makeResponse({choices: [{message: {content: JSON.stringify({summary: "All good.", insights: [], actions: []})}}]})
+        }
+
+        process.env.SDT_ai_advice_lookbackDays = "14"
+        resetSettings()
+        try {
+            await generateChildRecommendation({...context.family, timelineRetentionDays: 7}, child, 10, {locale: "en", now: new Date("2026-11-10T12:00:00Z"), fetchImpl: fakeFetch})
+        } finally {
+            process.env.SDT_ai_advice_lookbackDays = "7"
+            resetSettings()
+        }
+
+        const promptData = JSON.parse(lastUserPrompt)
+        expect(promptData.lookbackDays).toBe(14)
+        expect(promptData.eventLookbackDays).toBe(7)
+        expect(promptData.screenTimeSummary.daysObserved).toBe(14)
     })
 
     test("sanitizes model output: filters hallucinated apps, resolves names and enforces schedule plan limits", () => {

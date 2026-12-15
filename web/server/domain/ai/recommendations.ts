@@ -340,6 +340,7 @@ export function buildRecommendationMessages(input: {
     childAge: number
     locale: Locale
     lookbackDays: number
+    eventLookbackDays: number
     timezone: string
     canUseCustomSchedules: boolean
     config: ChildConfig
@@ -373,6 +374,8 @@ export function buildRecommendationMessages(input: {
     const payload = {
         childAge: input.childAge,
         lookbackDays: input.lookbackDays,
+        // Timeline events can cover fewer days than usage when the family keeps a shorter timeline.
+        eventLookbackDays: input.eventLookbackDays,
         timezone: input.timezone,
         devices: input.devices.map((device) => ({
             name: device.name,
@@ -543,6 +546,7 @@ export async function generateChildRecommendation(family: Doc<FamilyDocument>, c
         childAge,
         locale,
         lookbackDays,
+        eventLookbackDays,
         timezone: family.timezone,
         canUseCustomSchedules,
         config: child.config,

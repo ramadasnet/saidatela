@@ -108,7 +108,7 @@ export default {
     },
     privacy: {
         title: "Privacy Policy",
-        updated: "2026-12-12",
+        updated: "2026-12-15",
         intro: "{app} handles information about families and children, so we collect only what the features need. We show no ads, sell no data, and set no tracking cookies. We count visits to the public pages of the website, and anonymously which dashboard sections are used (no identifiers, names or account data), with cookieless statistics that we run ourselves. This policy explains what we process when you use {url}, the guardian dashboard and the child apps.",
         sections: [
             {
@@ -191,7 +191,7 @@ export default {
                 blocks: [
                     [
                         "Account, family, children, devices and rules: until deleted.",
-                        "Timeline, including locations in it: 3 months by default (configurable per family from 1 week to 3 months, or 6 months on Max). The last location is kept on the device entry until replaced or the device is removed.",
+                        "Timeline, including locations in it: 3 months by default (configurable per family from 1 week to 3 months, or 6 months while on Max; back to 3 months if Max ends, deleting older events). The last location is kept on the device entry until replaced or the device is removed.",
                         "Screen time and app usage: 400 days after the last update.",
                         "Notifications: 60 days after being read, 180 days if unread.",
                         "Requests for more time: one day after they expire. Bonus records: 40 days. Device commands: 7 days.",
