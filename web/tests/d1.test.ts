@@ -1149,4 +1149,61 @@ describe("timeline retention", () => {
         expect(await tags(promoActive.family._id, promoActive.childId)).toEqual(["d3", "d10", "d120"])
         expect(await tags(promoExpired.family._id, promoExpired.childId)).toEqual(["d3", "d10"])
     })
+
+    test("purge caps inactive subscriptions at Free's window, not the stored paid plan's", async () => {
+        process.env.SDT_plans_plus_timelineRetentionDays = "30"
+        resetSettings()
+        try {
+            const now = new Date()
+            const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000)
+            const mkFamily = async (plan: "free" | "plus", status?: string, promoEndsAt?: Date) => {
+                const familyId = createId()
+                const childId = createId()
+                await insertFamily({_id: familyId, name: `Cap ${plan}`, ownerUserId: createId(), plan, stripeSubscriptionStatus: status, promoEndsAt, timelineRetentionDays: 180, timezone: "UTC", createdAt: now, updatedAt: now})
+                await insertChild({_id: childId, familyId, name: "Kid", color: "#2d6a4f", config, createdAt: now, updatedAt: now})
+                await recordEvents(familyId, childId, [
+                    {type: "extra_time", data: {tag: "d3"}, at: daysAgo(3)},
+                    {type: "extra_time", data: {tag: "d40"}, at: daysAgo(40)},
+                    {type: "extra_time", data: {tag: "d120"}, at: daysAgo(120)}
+                ])
+                return {familyId, childId}
+            }
+            const plusActive = await mkFamily("plus", "active")
+            const plusCanceled = await mkFamily("plus", "canceled")
+            const free = await mkFamily("free")
+            const plusWithMaxPromo = await mkFamily("plus", "active", new Date(now.getTime() + 86_400_000))
+
+            await purgeExpired(now)
+
+            const tags = async ({familyId, childId}: {familyId: string; childId: string}) => (await childTimeline(familyId, childId, {}, 10, now)).map((event) => event.data.tag)
+            expect(await tags(plusActive)).toEqual(["d3"])
+            // Effectively Free: capped at Free's 90 days, not Plus's 30.
+            expect(await tags(plusCanceled)).toEqual(["d3", "d40"])
+            expect(await tags(free)).toEqual(["d3", "d40"])
+            expect(await tags(plusWithMaxPromo)).toEqual(["d3", "d40", "d120"])
+        } finally {
+            delete process.env.SDT_plans_plus_timelineRetentionDays
+            resetSettings()
+        }
+    })
+
+    test("families that existed before the column keep 180 days until changed", async () => {
+        const now = new Date()
+        await execute(`ALTER TABLE families DROP COLUMN timeline_retention_days`)
+        const familyId = createId()
+        await execute(`INSERT INTO families (id, name, owner_user_id, timezone, plan, stripe_subscription_status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [
+            familyId,
+            "Legacy Max",
+            createId(),
+            "UTC",
+            "max",
+            "active",
+            now.toISOString(),
+            now.toISOString()
+        ])
+        await execute(`DELETE FROM app_schema`)
+        await closeDatabase()
+        await ensureSchema()
+        expect((await getFamily(familyId))?.timelineRetentionDays).toBe(180)
+    })
 })

@@ -4,7 +4,7 @@ import {createHash} from "node:crypto"
 import {mkdirSync} from "node:fs"
 import path from "node:path"
 import {Database} from "bun:sqlite"
-import {activeSubscriptionStatuses, planIds} from "~~/shared/plans"
+import {activeSubscriptionStatuses, isPlanAtLeast, planIds} from "~~/shared/plans"
 import {timelineRetentionOptions} from "~~/shared/types/domain"
 import logger from "../utils/logger"
 import {getSettings, MissingSettingError, type Settings} from "../utils/settings"
@@ -324,6 +324,14 @@ export async function purgeExpired(now = new Date()): Promise<void> {
     await execute(`DELETE FROM bonus_uses WHERE created_at <= ?`, [ago(40)])
     await execute(`DELETE FROM device_commands WHERE created_at <= ?`, [ago(7)])
     await execute(`DELETE FROM events WHERE at <= ?`, [ago(retention.eventsDays)])
+    // The family's effective plan in SQL, mirroring effectivePlan(): an inactive or missing subscription is Free,
+    // raised to the promo plan while the stored promo runs.
+    const placeholders = (count: number) => Array.from({length: count}, () => "?").join(", ")
+    const promo = settings.promo.plan
+    const atLeastPromo = planIds.filter((id) => isPlanAtLeast(id, promo))
+    const paidSql = `CASE WHEN stripe_subscription_status IN (${placeholders(activeSubscriptionStatuses.length)}) THEN plan ELSE 'free' END`
+    const effectiveSql = `CASE WHEN promo_ends_at > ? AND ${paidSql} NOT IN (${placeholders(atLeastPromo.length)}) THEN ? ELSE ${paidSql} END`
+    const effectiveParams: SqlValue[] = [instant, ...activeSubscriptionStatuses, ...atLeastPromo, promo, ...activeSubscriptionStatuses]
     for (const days of timelineRetentionOptions) {
         if (days >= retention.eventsDays) {
             continue
@@ -337,24 +345,13 @@ export async function purgeExpired(now = new Date()): Promise<void> {
             await execute(`DELETE FROM events WHERE at <= ? AND family_id IN (SELECT id FROM families WHERE timeline_retention_days <= ?)`, [ago(days), days])
             continue
         }
-        const statusPlaceholders = activeSubscriptionStatuses.map(() => "?").join(", ")
-        const cappedChecks: string[] = []
-        const params: SqlValue[] = [ago(days), days]
-        if (higherPlans.includes("free")) {
-            const lowerPlans = planIds.filter((id) => settings.plans[id].timelineRetentionDays <= days)
-            const lowerPlaceholders = lowerPlans.map(() => "?").join(", ")
-            cappedChecks.push(`(stripe_subscription_status IN (${statusPlaceholders}) AND plan IN (${lowerPlaceholders}))`)
-            params.push(...activeSubscriptionStatuses, ...lowerPlans)
-        } else {
-            const planPlaceholders = higherPlans.map(() => "?").join(", ")
-            cappedChecks.push(`(stripe_subscription_status IS NULL OR stripe_subscription_status NOT IN (${statusPlaceholders}) OR plan NOT IN (${planPlaceholders}))`)
-            params.push(...activeSubscriptionStatuses, ...higherPlans)
-        }
-        if (settings.plans[settings.promo.plan].timelineRetentionDays > days) {
-            cappedChecks.push("(promo_ends_at IS NULL OR promo_ends_at <= ?)")
-            params.push(instant)
-        }
-        await execute(`DELETE FROM events WHERE at <= ? AND family_id IN (SELECT id FROM families WHERE timeline_retention_days <= ? OR (${cappedChecks.join(" AND ")}))`, params)
+        // Purge for families that chose this window or whose effective plan caps them at it.
+        await execute(`DELETE FROM events WHERE at <= ? AND family_id IN (SELECT id FROM families WHERE timeline_retention_days <= ? OR ${effectiveSql} NOT IN (${placeholders(higherPlans.length)}))`, [
+            ago(days),
+            days,
+            ...effectiveParams,
+            ...higherPlans
+        ])
     }
     await execute(`DELETE FROM usage_days WHERE updated_at <= ?`, [ago(retention.usageDays)])
     await execute(`DELETE FROM app_usage WHERE updated_at <= ?`, [ago(retention.usageDays)])
