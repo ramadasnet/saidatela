@@ -8,8 +8,7 @@ const config = useRuntimeConfig()
 <template>
     <div class="shell page-shell">
         <div class="page-heading">
-            <p class="eyebrow">{{ t("site.support.eyebrow") }}</p>
-            <h1 style="font-size: clamp(2rem, 4vw, 3rem)">{{ t("site.support.title") }}</h1>
+            <h1 class="eyebrow">{{ t("site.support.eyebrow") }}</h1>
         </div>
         <iframe
             v-if="config.public.supportChatUrl"

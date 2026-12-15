@@ -13,7 +13,8 @@ import {
     isValidBirthMonth,
     nextPlannedScheduleStart,
     remainingSeconds,
-    resolveChildAge
+    resolveChildAge,
+    windowReopensAt
 } from "../shared/screen-time"
 import type {ChildConfig} from "../shared/types/domain"
 
@@ -77,6 +78,16 @@ describe("remainingSeconds", () => {
         expect(remainingSeconds(60, 0, 7200)).toBe(0)
         expect(remainingSeconds(null, 30, 7200)).toBeNull()
     })
+
+    describe("windowReopensAt", () => {
+        test("includes the local date when the next window opens on another day", () => {
+            const cfg = defaultChildConfig(60, {start: "08:00", end: "21:00"})
+            cfg.windows.mon = {start: "08:00", end: "09:00"}
+            cfg.windows.tue = {start: "18:00", end: "20:00"}
+
+            expect(windowReopensAt(cfg, new Date("2026-12-07T10:00:00Z"), "UTC")).toEqual({date: "2026-12-08", time: "18:00"})
+        })
+    })
 })
 
 describe("activeSchedules", () => {
@@ -108,6 +119,12 @@ describe("time bonuses", () => {
         expect(bonusStatus(bonuses, "2026-11-06", 3, 1)).toMatchObject({remaining: 2, availableToday: 1, periodStart: "2026-11-01", periodEnd: "2026-11-30"})
         expect(bonusStatus(bonuses, "2026-11-06", 4, 0)).toMatchObject({remaining: 1, availableToday: 1})
         expect(bonusStatus(bonuses, "2026-11-06", 5, 2)).toMatchObject({remaining: 0, availableToday: 0})
+    })
+
+    test("time requests stay allowed unless the guardians turned them off", () => {
+        const bonuses = {count: 5, period: "month" as const, minutes: 30, maxPerDay: 2}
+        expect(bonusStatus(bonuses, "2026-11-06", 0, 0).timeRequests).toBe(true)
+        expect(bonusStatus({...bonuses, timeRequests: false}, "2026-11-06", 0, 0).timeRequests).toBe(false)
     })
 })
 

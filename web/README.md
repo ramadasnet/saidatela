@@ -21,6 +21,8 @@ Nothing is hard coded. SetMeUp loads, in order:
 
 The tree is validated with a zod schema in `server/utils/settings.ts` at startup. Set `SDT_SETTINGS_DIR` when the settings files do not live in the working directory. Public values needed by the browser (app name, prices, Mapbox token, login providers) are derived from the same settings in `nuxt.config.ts`.
 
+The staff Devices settings control two deployment-wide Timeline thresholds, both 300 seconds by default: `devices.timeline.wifiDisconnectAfterSeconds` (confirmed off Wi-Fi via heartbeats) and `devices.timeline.appUsedAfterSeconds` (uninterrupted foreground use on Android). The same keys can be overridden through SetMeUp.
+
 | Previous override                         | SetMeUp override                                                 |
 | ----------------------------------------- | ---------------------------------------------------------------- |
 | `NUXT_DEVTOOLS`                           | `SDT_devtools_enabled`                                           |
@@ -64,22 +66,22 @@ At runtime, `CLOUDFLARE_API_TOKEN` can supply a missing `SDT_database_d1_apiToke
 
 Key groups:
 
-| Group                          | Purpose                                                                                                                                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ai`                           | `provider` settings for an OpenAI-compatible endpoint, `openrouter.defaultModel` for the OpenRouter fallback, and `advice` settings for the lookback, weekly schedule and inactivity cutoff                  |
-| `app`                          | Name, public URL, `support.email`, `support.ragpulse` chat URL and project ID, and download links                                                                                                            |
-| `database`                     | Development SQLite path (`sqlite.path`), remote `d1` credentials and purge interval                                                                                                                          |
-| `auth`                         | `session` cookie and lifetime, magic link and invite lifetimes, Google, Microsoft and Apple OAuth clients                                                                                                    |
-| `security.sessionSecret`       | HMAC secret for sessions, pairing codes, guardian codes and magic links (required)                                                                                                                           |
-| `mail`                         | SMTP for magic links, invitations and time request emails (Cloudflare by default, only `password` is required)                                                                                               |
-| `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention                                                                                                                                  |
-| `review`                       | App store review access: `familyId` of the demo family, a reusable `pairingCode`, and `emailDomains` whose logins sign in as that family owner (empty `familyId` disables it)                                |
-| `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                                                                                                                                          |
-| `admin`                        | Admin site: `url` origin (empty derives it from `app.url`), `allowedEmails`, `google` OAuth client (falls back to `auth.google`), `session.hours`, and `supportAccess.days` for the parent's support consent |
-| `plans`                        | Limits and prices for Free, Plus and Max. Paid plans use `stripe.productId` and `stripe.priceId`; shown prices are loaded from Stripe at startup                                                             |
-| `promo`                        | Plan given for free to every family until `endsAt` (empty disables it)                                                                                                                                       |
-| `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                                                                                                                                                  |
-| `stripe`, `firebase`, `mapbox` | Third party credentials (`stripe.secretKey` decides between test and live mode)                                                                                                                              |
+| Group                          | Purpose                                                                                                                                                                                                                                                         |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai`                           | `provider` settings for an OpenAI-compatible endpoint, `openrouter.defaultModel` for the OpenRouter fallback, and `advice` settings for the lookback, weekly schedule and inactivity cutoff                                                                     |
+| `app`                          | Name, public URL, `support.email`, `support.ragpulse` chat URL and project ID, download links, and the `analytics.umami` script URL and website ID (read at runtime; public pages plus dashboard sections, no IDs, names or titles; empty ID disables tracking) |
+| `database`                     | Development SQLite path (`sqlite.path`), remote `d1` credentials and purge interval                                                                                                                                                                             |
+| `auth`                         | `session` cookie and lifetime, magic link and invite lifetimes, Google, Microsoft and Apple OAuth clients                                                                                                                                                       |
+| `security.sessionSecret`       | HMAC secret for sessions, pairing codes, guardian codes and magic links (required)                                                                                                                                                                              |
+| `mail`                         | SMTP for magic links, invitations and time request emails (Cloudflare by default, only `password` is required)                                                                                                                                                  |
+| `devices`                      | Code lengths and lifetimes, heartbeat cadence, offline threshold, retention                                                                                                                                                                                     |
+| `review`                       | App store review access: `familyId` of the demo family, a reusable `pairingCode`, and `emailDomains` whose logins sign in as that family owner (empty `familyId` disables it)                                                                                   |
+| `screenTime`                   | Extra time presets, reactivation presets, defaults for new children                                                                                                                                                                                             |
+| `admin`                        | Admin site: `url` origin (empty derives it from `app.url`), `allowedEmails`, `google` OAuth client (falls back to `auth.google`), `session.hours`, and `supportAccess.days` for the parent's support consent                                                    |
+| `plans`                        | Limits and prices for Free, Plus and Max. Paid plans use `stripe.productId` and `stripe.priceId`; shown prices are loaded from Stripe at startup                                                                                                                |
+| `promo`                        | Plan given for free to every family until `endsAt` (empty disables it)                                                                                                                                                                                          |
+| `jobs`                         | Secret and cron schedules of the scheduled jobs (see below)                                                                                                                                                                                                     |
+| `stripe`, `firebase`, `mapbox` | Third party credentials (`stripe.secretKey` decides between test and live mode)                                                                                                                                                                                 |
 
 ### Secrets from Infisical
 
@@ -97,6 +99,46 @@ Instead of putting every secret in `settings.secret.json`, the app can load them
 | `SDT_INFISICAL_SITE_URL`      | Infisical instance URL, for the EU cloud or a self-hosted instance.                             | `https://app.infisical.com`                    |
 
 Settings are loaded by SetMeUp: the settings files, then `loadFromInfisical` (run once when the settings module is first imported, so also by the Nuxt config during dev, builds and typechecks when the variables are set), then the `SDT_` environment variables. Any defined `SDT_` environment variable (including an empty string) wins over the vault, which wins over settings files. A `CLOUDFLARE_API_TOKEN` secret in the vault is used when the `CLOUDFLARE_API_TOKEN` environment variable is unset or empty (see above), and `make cron-deploy` passes it to wrangler. Use HTTPS for Infisical except on localhost. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the app to apply it. Tests never contact Infisical.
+
+### Email senders
+
+Both senders use the same SMTP connection and credentials. Set the addresses in **Email** in the admin settings, or configure:
+
+| Setting            | Environment variable   | Infisical secret   | Used for                                                                                                          |
+| ------------------ | ---------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `mail.from`        | `SDT_mail_from`        | `mail_from`        | Messages that can receive replies (default: `Saidatela <info@saidatela.com>`).                                    |
+| `mail.noreplyFrom` | `SDT_mail_noreplyFrom` | `mail_noreplyFrom` | Magic sign-in links, guardian invitations and extra-time requests (example: `Saidatela <noreply@saidatela.com>`). |
+
+If `mail.noreplyFrom` is empty, automated emails use `mail.from`. Make sure the SMTP provider authorizes both addresses. Use a mailbox or alias configured not to accept replies if you need to reject replies outright. The app does not send welcome or billing emails through SMTP; any Stripe billing emails are configured in Stripe.
+
+### Mapbox tokens
+
+Create two distinct [Mapbox public access tokens](https://docs.mapbox.com/help/dive-deeper/access-tokens/) with the default public scopes. Neither token needs secret scopes.
+
+| Use                                  | Settings key         | Environment variable     | Infisical secret     | URL restrictions                                                                                                             |
+| ------------------------------------ | -------------------- | ------------------------ | -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Browser maps and the location editor | `mapbox.token`       | `SDT_mapbox_token`       | `mapbox_token`       | Allow `https://saidatela.com` and any other origin that actually serves the map. Use a separate token for local development. |
+| Server-side reverse geocoding        | `mapbox.serverToken` | `SDT_mapbox_serverToken` | `mapbox_serverToken` | None. Server requests do not carry the browser referrer needed for URL restrictions.                                         |
+
+Only the browser token is sent to the client. If the server token is empty or unset, reverse geocoding uses `mapbox.token` for compatibility. Set the server token before URL-restricting the browser token, then restart the web app to load the new settings.
+
+If pins appear over a blank map, check the browser Network panel for the style's Mapbox TileJSON and vector tile requests, not just the style request. A style can return 200 while the tile requests return 401 or 403. In that case, check that the deployed browser token has the default public scopes (including `styles:tiles`) and that its URL restrictions allow the dashboard origin; do not substitute a server or secret token.
+
+### Guardian dashboard app and Web Push
+
+The dashboard is installable over HTTPS (or on localhost). In dashboard **Account**, use **Install app** when offered by the browser. On iPhone and iPad, use Safari's **Share → Add to Home Screen**, then open the installed app. The dashboard requires an internet connection; its service worker does not cache pages or family data.
+
+Web Push VAPID keys are generated automatically on first use and stored in D1 (`app_state`), so push notifications work out of the box with no manual setup. To supply or rotate your own key pair or override the VAPID contact, optionally configure:
+
+| Setting                                                 | Environment variable     | Infisical secret     |
+| ------------------------------------------------------- | ------------------------ | -------------------- |
+| `webPush.publicKey`                                     | `SDT_webPush_publicKey`  | `webPush_publicKey`  |
+| `webPush.privateKey`                                    | `SDT_webPush_privateKey` | `webPush_privateKey` |
+| `webPush.subject` (optional `mailto:` or HTTPS contact) | `SDT_webPush_subject`    | `webPush_subject`    |
+
+The default contact is `mailto:<app.support.email>`. Keep any custom private keys out of source control. After rotating the pair, guardians need to turn their browser's notifications off and on again.
+
+Guardians opt in separately on each browser or installed app via **Account → Push notifications**. Push mirrors existing dashboard notifications without showing names or activity details on the lock screen; time request emails are unchanged. Signing out removes the subscription for that browser only, and providers' expired endpoints are pruned automatically. The additive `push_subscriptions` and `app_state` tables are created by the usual D1 schema bootstrap.
 
 ## Development
 

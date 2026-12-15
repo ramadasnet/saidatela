@@ -6,10 +6,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.database.ContentObserver
+import android.location.LocationManager
+import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
+import java.time.Instant
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
@@ -21,14 +28,18 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.saidatela.app.AppGraph
 import com.saidatela.app.BuildConfig
 import com.saidatela.app.data.model.DeviceEvent
 import com.saidatela.app.data.store.UsageStore
 import com.saidatela.app.domain.AllowanceNotices
 import com.saidatela.app.domain.Decision
+import com.saidatela.app.domain.PolicyInput
 import com.saidatela.app.domain.TimeRules
 import com.saidatela.app.system.ChildNotifications
+import com.saidatela.app.system.DeviceSettingsReader
 import com.saidatela.app.system.NetworkMonitor
 import com.saidatela.app.system.NetworkSnapshot
 import com.saidatela.app.system.NextDns
@@ -49,7 +60,19 @@ class MonitorService : LifecycleService() {
     private var heartbeatJob: Job? = null
     private var lastHeartbeatTick: Long? = null
     private var lastPermissionCheck = 0L
+    private var launcherPackages = emptySet<String>()
     private val foregroundNotification = ForegroundNotificationDeduper()
+    private lateinit var deviceSettings: DeviceSettingsReader
+    private val deviceSettingsMutex = Mutex()
+    // Keeps Wi-Fi loss and connection updates of the last reported SSID in callback order.
+    private val wifiMutex = Mutex()
+
+    /** Mobile data has no broadcast: its global setting is observed instead (the periodic check covers other SIMs). */
+    private val mobileDataObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            lifecycleScope.launch { checkDeviceSettings() }
+        }
+    }
 
     /** Screen on / off and package change broadcasts. */
     private val receiver = object : BroadcastReceiver() {
@@ -57,9 +80,12 @@ class MonitorService : LifecycleService() {
             when (intent.action) {
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> onScreenOn()
                 Intent.ACTION_SCREEN_OFF -> onScreenOff()
+                WifiManager.WIFI_STATE_CHANGED_ACTION, LocationManager.MODE_CHANGED_ACTION, LocationManager.PROVIDERS_CHANGED_ACTION ->
+                    lifecycleScope.launch { checkDeviceSettings() }
                 Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REMOVED, Intent.ACTION_PACKAGE_REPLACED, Intent.ACTION_PACKAGE_CHANGED -> {
                     if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false) && intent.action != Intent.ACTION_PACKAGE_REPLACED) return
                     graph.sync.invalidateAppInventory()
+                    launcherPackages = graph.inventory.launcherPackages()
                     WorkScheduler.enqueueAppsSync(context)
                 }
             }
@@ -73,6 +99,7 @@ class MonitorService : LifecycleService() {
         network = NetworkMonitor(
             context = this,
             onWifiConnected = { ssid -> lifecycleScope.launch { reportWifi(ssid) } },
+            onWifiLost = { lifecycleScope.launch { wifiMutex.withLock { graph.queueStore.clearLastSsid() } } },
             onVpnConnected = { name ->
                 lifecycleScope.launch {
                     if (graph.stateStore.current?.config?.privacyMode != true) {
@@ -83,6 +110,8 @@ class MonitorService : LifecycleService() {
             trackPrivateDns = { NextDns.enabledCode(graph.stateStore.current?.config?.nextDns) != null }
         )
         usageStatsForeground = UsageStatsForeground(this)
+        launcherPackages = graph.inventory.launcherPackages()
+        deviceSettings = DeviceSettingsReader(this)
         graph.networkSnapshotProvider = { network.snapshot.value }
 
         registerReceivers()
@@ -93,6 +122,9 @@ class MonitorService : LifecycleService() {
             graph.stateStore.read()?.let { graph.sync.syncDns(it) }
             if (isScreenInteractive()) onScreenOn() else onScreenOff()
         }
+
+        // Runs on its own so a slow settings check never delays monitoring startup.
+        lifecycleScope.launch { checkDeviceSettings() }
 
         lifecycleScope.launch {
             graph.stateStore.state.map { NextDns.enabledCode(it?.config?.nextDns) }.distinctUntilChanged().collect {
@@ -146,6 +178,7 @@ class MonitorService : LifecycleService() {
         tickJob?.cancel()
         graph.sync.setAppInventoryObserverActive(false)
         runCatching { unregisterReceiver(receiver) }
+        runCatching { contentResolver.unregisterContentObserver(mobileDataObserver) }
         network.stop()
         graph.location.syncAutoTracking(false)
         graph.location.syncEnforcementTracking(false)
@@ -186,6 +219,14 @@ class MonitorService : LifecycleService() {
             addDataScheme("package")
         }
         ContextCompat.registerReceiver(this, receiver, packageFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
+
+        val settingsFilter = IntentFilter().apply {
+            addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
+            addAction(LocationManager.MODE_CHANGED_ACTION)
+            addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
+        }
+        ContextCompat.registerReceiver(this, receiver, settingsFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        runCatching { contentResolver.registerContentObserver(Settings.Global.getUriFor(MOBILE_DATA_SETTING), false, mobileDataObserver) }
         graph.sync.setAppInventoryObserverActive(true)
     }
 
@@ -215,6 +256,7 @@ class MonitorService : LifecycleService() {
         graph.enforcement.clearActiveBlock()
         graph.settingsGuard.finishPermissionRequest()
         lifecycleScope.launch {
+            sampleApp(null)
             graph.usageSession.persist()
             graph.sync.heartbeat("screen-off")
         }
@@ -227,13 +269,19 @@ class MonitorService : LifecycleService() {
         usage.tick()
 
         // Foreground package: accessibility service when connected, UsageStats otherwise.
-        val foregroundPackage = if (graph.foreground.accessibilityConnected) {
+        val accessibilityConnected = graph.foreground.accessibilityConnected
+        val foregroundPackage = if (accessibilityConnected) {
             graph.foreground.current.value
         } else {
             usageStatsForeground.current()?.also { graph.foreground.update(it) }
         }
 
         val locked = isKeyguardLocked()
+        val usagePackage = if (accessibilityConnected) graph.foreground.usagePackage() else foregroundPackage
+        sampleApp(usagePackage?.takeIf {
+            !locked && it != packageName && it !in launcherPackages &&
+                it.length <= 200 && it !in PolicyInput.DEFAULT_EXEMPT_PACKAGES
+        })
         if (locked) graph.settingsGuard.finishPermissionRequest()
         val decision = graph.enforcement.onForegroundTick(foregroundPackage.takeUnless { locked })
 
@@ -266,6 +314,8 @@ class MonitorService : LifecycleService() {
         if (now - lastPermissionCheck >= PERMISSION_CHECK_MILLIS) {
             lastPermissionCheck = now
             checkPermissions()
+            // Launched apart so a slow event upload never delays the one second tick.
+            lifecycleScope.launch { checkDeviceSettings() }
         }
 
         checkNotifications()
@@ -279,6 +329,20 @@ class MonitorService : LifecycleService() {
                 graph.sync.heartbeat("tick")
                 graph.sync.syncApps(force = false)
             }
+        }
+    }
+
+    private suspend fun sampleApp(appId: String?) {
+        if (!graph.secureStore.isPaired) return
+        val tracking = graph.stateStore.current?.config?.privacyMode == false
+        val used = graph.usageSession.sampleApp(appId.takeIf { tracking }, graph.foreground.focusGeneration) ?: return
+        if (tracking) {
+            graph.queueStore.enqueueEvent(DeviceEvent(
+                type = DeviceEvent.APP_USED,
+                at = Instant.now().toString(),
+                data = mapOf("appId" to used, "name" to graph.inventory.label(used).take(120))
+            ))
+            lifecycleScope.launch { graph.events.flush() }
         }
     }
 
@@ -334,12 +398,41 @@ class MonitorService : LifecycleService() {
         }
     }
 
-    /** Records a wifi_connected event when the SSID differs from the last reported one. */
+    /**
+     * Records a wifi_connected event when the SSID differs from the last reported one. Losing Wi-Fi clears the last
+     * reported SSID, so a reconnection to the same network is reported too (the server uses it to confirm outages).
+     */
     private suspend fun reportWifi(ssid: String) {
-        if (graph.stateStore.current?.config?.privacyMode == true) return
-        if (graph.queueStore.lastSsid() == ssid) return
-        graph.queueStore.setLastSsid(ssid)
+        wifiMutex.withLock {
+            if (graph.stateStore.current?.config?.privacyMode == true) return
+            if (graph.queueStore.lastSsid() == ssid) return
+            graph.queueStore.setLastSsid(ssid)
+        }
         graph.events.record(DeviceEvent.WIFI_CONNECTED, mapOf("ssid" to ssid))
+    }
+
+    /**
+     * Records a `setting_changed` event for each device setting (location, Wi-Fi, mobile data) whose state differs
+     * from the last one seen. The first read only stores the baseline, and privacy mode records nothing. Events are
+     * only queued under the lock; sending them happens afterwards in its own coroutine, so network I/O never holds
+     * the lock. Privacy mode comes from the persisted state, which is set even before the in-memory state is loaded.
+     */
+    private suspend fun checkDeviceSettings() {
+        val queued = deviceSettingsMutex.withLock {
+            val privacyMode = graph.stateStore.read()?.config?.privacyMode == true
+            var queued = false
+            for ((setting, on) in deviceSettings.read()) {
+                val last = graph.queueStore.deviceSetting(setting)
+                if (last == on) continue
+                graph.queueStore.setDeviceSetting(setting, on)
+                if (last != null && !privacyMode) {
+                    graph.events.enqueue(DeviceEvent.SETTING_CHANGED, mapOf("setting" to setting, "state" to if (on) "on" else "off"))
+                    queued = true
+                }
+            }
+            queued
+        }
+        if (queued) lifecycleScope.launch { graph.events.flush() }
     }
 
     /** True when the screen is on. */
@@ -352,6 +445,7 @@ class MonitorService : LifecycleService() {
         private const val TAG = "MonitorService"
         private const val TICK_MILLIS = 1_000L
         private const val PERMISSION_CHECK_MILLIS = 60_000L
+        private const val MOBILE_DATA_SETTING = "mobile_data"
         private const val ACTION_REFRESH_NOTIFICATION = "com.saidatela.app.action.REFRESH_NOTIFICATION"
         const val ACTION_HEARTBEAT = "com.saidatela.app.action.HEARTBEAT"
 

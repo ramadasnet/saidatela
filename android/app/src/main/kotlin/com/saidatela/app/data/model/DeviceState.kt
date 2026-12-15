@@ -36,7 +36,9 @@ data class BonusConfig(
     /** "week" or "month". */
     val period: String = PERIOD_MONTH,
     val minutes: Int = 0,
-    val maxPerDay: Int = 0
+    val maxPerDay: Int = 0,
+    /** False when the guardians turned off "Ask for more time" while bonuses are on. */
+    val timeRequests: Boolean = true
 ) {
     companion object {
         const val PERIOD_WEEK = "week"
@@ -56,7 +58,9 @@ data class BonusStatus(
     val usedInPeriod: Int = 0,
     val usedToday: Int = 0,
     val remaining: Int = 0,
-    val availableToday: Int = 0
+    val availableToday: Int = 0,
+    /** False when the guardians turned off "Ask for more time" while bonuses are on. */
+    val timeRequests: Boolean = true
 ) {
     val isWeekly: Boolean
         get() = period == BonusConfig.PERIOD_WEEK
@@ -127,7 +131,8 @@ data class DeviceConfig(
     val extraTimePresets: List<Int> = emptyList(),
     /** Self-service time bonuses, null when the guardians configured none. */
     val bonuses: BonusConfig? = null,
-    val locationSchedules: List<LocationSchedule> = emptyList()
+    val locationSchedules: List<LocationSchedule> = emptyList(),
+    val appUsedAfterSeconds: Int = 300
 )
 
 /** Holiday mode: a date range with its own allowance and window. */

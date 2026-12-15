@@ -6,12 +6,13 @@ import {tmpdir} from "node:os"
 import path from "node:path"
 import {createEvent, type H3Event} from "h3"
 import {createId} from "../../web/server/data/ids"
-import {getFamily, getUser, insertChild, insertDevice, insertFamily, insertUser, setUserFamily, updateFamily, updateUserPreferences} from "../../web/server/data/records"
-import {closeDatabase, execute} from "../../web/server/data/sql"
+import {hasPushSubscription, savePushSubscription} from "../../web/server/data/push-subscriptions"
+import {getFamily, getUser, insertChild, insertDevice, insertFamily, insertSession, insertUser, setUserFamily, updateFamily, updateUserPreferences} from "../../web/server/data/records"
+import {closeDatabase, execute, one} from "../../web/server/data/sql"
 import {iso} from "../../web/server/data/rows"
 import {resetSettings} from "../../web/server/utils/settings"
 import type {ChildConfig} from "../../web/shared/types/domain"
-import {deleteUserAccount, getUserDetail} from "../server/utils/users"
+import {deleteUserAccount, getUserDetail, revokeUserSessions} from "../server/utils/users"
 import {ensureAdminSchema} from "../server/utils/store"
 import {statistics} from "../server/utils/stats"
 
@@ -50,6 +51,8 @@ async function handle(event: H3Event): Promise<void> {
         let result: unknown
         if (url.startsWith("/user/")) {
             result = await getUserDetail(event, url.slice("/user/".length))
+        } else if (url.startsWith("/revoke/")) {
+            result = await revokeUserSessions(event, url.slice("/revoke/".length))
         } else if (url.startsWith("/delete/")) {
             result = await deleteUserAccount(event, url.slice("/delete/".length))
         } else {
@@ -163,6 +166,32 @@ test("the pairing chart counts completed pairings on the pairing day, not regist
     expect(after.signups.filter((row) => row.devices > 0).map(({date, devices}) => ({date, devices}))).toEqual([{date: iso(measuredAt).slice(0, 10), devices: 1}])
 })
 
+const pushKeys = {p256dh: "test-key", auth: "test-auth"}
+const pushEndpoint = (userId: string) => `https://fcm.googleapis.com/fcm/send/${userId}`
+
+test("revoking a parent's sessions also stops their guardian push", async () => {
+    const tokenHash = createId()
+    const ownerTokenHash = createId()
+    await insertSession({_id: createId(), userId: memberId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+    await insertSession({_id: createId(), userId: ownerId, tokenHash: ownerTokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+    expect(await savePushSubscription(memberId, tokenHash, pushEndpoint(memberId), pushKeys)).toBe("saved")
+    expect(await savePushSubscription(ownerId, ownerTokenHash, pushEndpoint(ownerId), pushKeys)).toBe("saved")
+    expect((await fetch(`${baseUrl}/revoke/${memberId}`, {method: "POST"})).status).toBe(200)
+    expect(await one(`SELECT 1 FROM sessions WHERE user_id = ?`, [memberId])).toBeNull()
+    expect(await savePushSubscription(memberId, tokenHash, pushEndpoint(memberId), pushKeys)).toBe("unauthorized")
+    expect(await hasPushSubscription(memberId, pushEndpoint(memberId))).toBe(false)
+    expect(await hasPushSubscription(ownerId, pushEndpoint(ownerId))).toBe(true)
+})
+
+test("an admin_delete_user trigger with any other definition is replaced", async () => {
+    await execute(`DROP TRIGGER admin_delete_user`)
+    await execute(`CREATE TRIGGER admin_delete_user INSTEAD OF DELETE ON admin_deletable_users BEGIN DELETE FROM push_subscriptions WHERE user_id = OLD.id; DELETE FROM users WHERE id = OLD.id; END`)
+    await ensureAdminSchema()
+    const trigger = await one<{sql: string}>(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'admin_delete_user'`)
+    expect(trigger?.sql).toContain("DELETE FROM push_subscriptions WHERE user_id = OLD.id")
+    expect(trigger?.sql).toContain("DELETE FROM sessions WHERE user_id = OLD.id")
+})
+
 describe("deleteUserAccount", () => {
     test("refuses the owner of a family whose subscription still renews, even without a subscription id", async () => {
         const response = await fetch(`${baseUrl}/delete/${otherOwnerId}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({confirmEmail: "other@example.com"})})
@@ -180,6 +209,9 @@ describe("deleteUserAccount", () => {
 
     test("rolls back a failed owner deletion and can retry without orphaning a parent", async () => {
         await updateFamily(otherFamilyId, {stripeSubscriptionStatus: "canceled", updatedAt: now})
+        const tokenHash = createId()
+        await insertSession({_id: createId(), userId: otherOwnerId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        expect(await savePushSubscription(otherOwnerId, tokenHash, pushEndpoint(otherOwnerId), pushKeys)).toBe("saved")
         await execute(`CREATE TRIGGER test_abort_user_delete BEFORE DELETE ON users WHEN OLD.email = 'other@example.com' BEGIN SELECT RAISE(ABORT, 'test delete failed'); END`)
         const remove = () => fetch(`${baseUrl}/delete/${otherOwnerId}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({confirmEmail: "other@example.com"})})
         try {
@@ -192,6 +224,7 @@ describe("deleteUserAccount", () => {
         expect((await remove()).status).toBe(200)
         expect(await getFamily(otherFamilyId)).toBeNull()
         expect(await getUser(otherOwnerId)).toBeNull()
+        expect(await hasPushSubscription(otherOwnerId, pushEndpoint(otherOwnerId))).toBe(false)
         expect(await setUserFamily(memberId, otherFamilyId, now)).toBe(false)
         expect((await getUser(memberId))?.familyId).toBe(familyId)
     })

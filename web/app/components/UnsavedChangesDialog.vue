@@ -4,18 +4,10 @@ const {pending, hasUnsavedChanges, confirmLeave, decide} = useUnsavedChanges()
 const {t} = useI18n()
 const router = useRouter()
 const saveButton = ref<HTMLButtonElement>()
-let previousFocus: HTMLElement | null = null
 let removeRouterGuard: (() => void) | null = null
 
-watch(saveButton, (button) => {
-    if (button) {
-        previousFocus = document.activeElement as HTMLElement | null
-        button.focus()
-    } else {
-        previousFocus?.focus()
-        previousFocus = null
-    }
-})
+// OverlayDialog traps focus and restores it on close; this only picks the control focused on open.
+watch(saveButton, (button) => button?.focus())
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
     if (!hasUnsavedChanges()) {

@@ -8,6 +8,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import com.saidatela.app.data.model.DeviceState
+import com.saidatela.app.data.model.DeviceInfo
 import com.saidatela.app.data.store.InMemoryDataStore
 import com.saidatela.app.data.store.StateStore
 import com.saidatela.app.data.store.UsageStore
@@ -116,6 +117,29 @@ class UsageSessionTest {
         assertEquals(0, stored.usedSeconds)
         assertEquals(0, stored.localUsedAtSync)
         assertEquals(0, stored.serverUsedAtSync)
+    }
+
+    @Test
+    fun `child reassignment clears persisted and in-memory app usage without resetting allowance`() = runBlocking {
+        val day = today()
+        val stateStore = StateStore(dataStore, CoroutineScope(Dispatchers.Unconfined))
+        val old = DeviceState(device = DeviceInfo(childId = "old"))
+        stateStore.save(old)
+        usageStore().setUsedSeconds(day, 1200, mapOf("app" to 42_000L))
+        val usage = UsageSession(usageStore(), stateStore) { fixedNow }
+        usage.restore()
+
+        usage.saveServerState(old)
+        assertEquals(42, usage.appUsage(day, "old").single().usedSeconds)
+        assertEquals(emptyList(), usage.appUsage(day, "new"))
+
+        usage.saveServerState(old.copy(device = old.device.copy(childId = "new")))
+        assertEquals(emptyList(), usage.appUsage(day, "new"))
+        assertEquals(emptyList(), usage.appUsage(day, "old"))
+        assertEquals(emptyMap(), usageStore().appMillis(day))
+        usage.persist()
+        assertEquals(emptyMap(), usageStore().appMillis(day))
+        assertEquals(1200, usageStore().read().usedSeconds)
     }
 
     @Test

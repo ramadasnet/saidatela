@@ -2,13 +2,22 @@
 // App policies (always allow / block), system app blocks and NextDNS.
 import {Search} from "lucide-vue-next"
 import {shouldWarnAboutPrivateDnsAfterDisable} from "~~/shared/next-dns"
+import {formatDuration} from "~~/shared/time"
 import type {AppPolicyOption, ChildSummary} from "~~/shared/types/api"
 import type {AppPolicyEntry} from "~~/shared/types/domain"
+import {appsWithPolicy} from "~/utils/app-policies"
 
 const props = defineProps<{child: ChildSummary}>()
 const children = useChildrenStore()
 const {t} = useI18n()
-const {busy, error, success, run} = useApiAction()
+const {error, run} = useApiAction()
+const {data: usage, refresh: refreshUsage} = useFetch<{appId: string; usedSeconds: number}[]>(() => `/api/children/${props.child.id}/app-usage`, {server: false, lazy: true})
+const appSeconds = computed(() => new Map(usage.value?.map((entry) => [entry.appId, entry.usedSeconds])))
+defineExpose({refreshUsage})
+
+function formatAppUsage(seconds: number): string {
+    return seconds < 60 ? `${seconds}s` : formatDuration(seconds)
+}
 
 const search = ref("")
 const showPrivateDnsDisableAlert = ref(false)
@@ -40,13 +49,7 @@ function setPolicy(appId: string, event: Event) {
 
 // Apps known from the devices plus any app that has a policy but is no longer installed, except Settings.
 const apps = computed(() => {
-    const known = new Map(props.child.apps.filter((app) => !settingsAppIds.has(app.appId)).map((app) => [app.appId, app]))
-    for (const entry of props.child.config.apps) {
-        if (!known.has(entry.appId) && !settingsAppIds.has(entry.appId)) {
-            known.set(entry.appId, {appId: entry.appId, name: entry.appId, platforms: []})
-        }
-    }
-    return [...known.values()].sort((a, b) => a.name.localeCompare(b.name))
+    return appsWithPolicy(props.child.apps, props.child.config.apps).filter((app) => !settingsAppIds.has(app.appId))
 })
 const filteredApps = computed(() => {
     const matches = wildcardMatcher(search.value)
@@ -66,9 +69,8 @@ async function save(): Promise<boolean> {
     entries.push(...props.child.config.apps.filter((entry) => settingsAppIds.has(entry.appId) && entry.policy === "allow_always"))
     const sent = JSON.parse(JSON.stringify(form.value))
     const wasNextDnsEnabled = props.child.config.nextDns?.enabled === true
-    const updated = await run(
-        () => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {apps: entries, system: form.value.system, nextDns: form.value.nextDns.enabled || form.value.nextDns.code ? form.value.nextDns : null}}}),
-        t("dashboard.apps.saved")
+    const updated = await run(() =>
+        $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {apps: entries, system: form.value.system, nextDns: form.value.nextDns.enabled || form.value.nextDns.code ? form.value.nextDns : null}}})
     )
     if (updated) {
         if (updated.config.nextDns?.enabled) {
@@ -84,7 +86,13 @@ async function save(): Promise<boolean> {
 }
 
 const formEl = ref<HTMLFormElement | null>(null)
-registerUnsavedForm(dirty, save, reset, formEl)
+registerUnsavedForm(
+    dirty,
+    save,
+    reset,
+    formEl,
+    computed(() => formError.value || error.value)
+)
 </script>
 
 <template>
@@ -94,12 +102,15 @@ registerUnsavedForm(dirty, save, reset, formEl)
                 <h3>{{ t("dashboard.apps.systemTitle") }}</h3>
             </div>
             <div class="stack">
-                <label class="checkbox"
-                    ><input v-model="form.system.settingsBlocked" type="checkbox" /> {{ t("dashboard.apps.blockSettings") }} <small class="muted">{{ t("dashboard.apps.androidOnly") }}</small></label
-                >
+                <div class="row settings-block">
+                    <label class="checkbox"><input v-model="form.system.settingsBlocked" type="checkbox" aria-describedby="system-settings-platforms" /> {{ t("dashboard.apps.blockSettings") }}</label>
+                    <small id="system-settings-platforms" class="muted">{{ t("dashboard.apps.androidOnly") }}</small>
+                </div>
                 <label class="checkbox"><input v-model="form.system.storeBlocked" type="checkbox" /> {{ t("dashboard.apps.blockStore") }}</label>
                 <div class="row" style="margin-top: 8px">
-                    <label class="checkbox"><input v-model="form.nextDns.enabled" type="checkbox" /> <LinkedText :text="t('dashboard.apps.useNextDns')" /></label>
+                    <label class="checkbox"
+                        ><input v-model="form.nextDns.enabled" type="checkbox" /> <span><LinkedText :text="t('dashboard.apps.useNextDns')" /></span
+                    ></label>
                     <input v-model="form.nextDns.code" class="input compact" type="text" :placeholder="t('dashboard.apps.nextDnsId')" :required="form.nextDns.enabled" maxlength="12" />
                     <small class="muted"
                         >{{ t("dashboard.apps.nextDnsEndpoint") }} <span class="mono">https://dns.nextdns.io/{{ form.nextDns.code || "id" }}</span></small
@@ -137,6 +148,7 @@ registerUnsavedForm(dirty, save, reset, formEl)
                         <td class="app-cell">
                             <strong>{{ app.name }}</strong>
                             <span class="muted mono app-id">{{ app.appId }}</span>
+                            <small v-if="!child.config.privacyMode && appSeconds.has(app.appId)" class="muted">{{ t("dashboard.apps.usedToday", {used: formatAppUsage(appSeconds.get(app.appId)!)}) }}</small>
                         </td>
                         <td class="platforms-cell">
                             <div class="platforms">
@@ -160,14 +172,25 @@ registerUnsavedForm(dirty, save, reset, formEl)
                 </tbody>
             </table>
         </div>
-        <div class="form-actions">
-            <button class="button button-primary" type="submit" :disabled="busy || !dirty || Boolean(formError)">{{ t("dashboard.apps.save") }}</button>
-            <span v-if="formError" class="alert alert-error">{{ formError }}</span>
-            <span v-if="success" class="alert alert-success">{{ success }}</span>
-            <span v-if="error" class="alert alert-error">{{ error }}</span>
+        <div v-if="formError" class="form-actions">
+            <span class="alert alert-error">{{ formError }}</span>
         </div>
     </form>
 </template>
+
+<style scoped>
+@media (max-width: 600px) {
+    .settings-block {
+        gap: 4px;
+    }
+    .settings-block .checkbox {
+        width: 100%;
+    }
+    .settings-block small {
+        margin-inline-start: 30px;
+    }
+}
+</style>
 
 <style scoped>
 .app-search {

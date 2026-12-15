@@ -1,5 +1,19 @@
 // English texts of the parents dashboard.
 export default {
+    pwa: {
+        installTitle: "Dashboard app",
+        installHelp: "Open your dashboard directly from your home screen or desktop.",
+        installIos: "In Safari, tap Share, then Add to Home Screen.",
+        install: "Install app",
+        installed: "Saidatela is installed on this device.",
+        installFailed: "The app couldn't be installed. Try installing it from your browser menu.",
+        pushTitle: "Push notifications",
+        pushHelp: "Get extra-time requests and other dashboard alerts on this device, even when Saidatela is closed.",
+        pushUnsupported: "This browser doesn't support push notifications here. On iPhone or iPad, add Saidatela to your Home Screen and open it from there.",
+        pushUnconfigured: "Push notifications aren't currently available. You can still see alerts in your dashboard.",
+        pushBlocked: "Notifications are blocked. Allow them in your browser or device settings.",
+        pushFailed: "Couldn't update push notifications. Try again."
+    },
     privacy: {
         autoLocationPlan: "Automatic location tracking requires Plus or Max.",
         title: "Privacy mode",
@@ -69,6 +83,13 @@ export default {
         saveAndLeave: "Save changes",
         discard: "Leave without saving"
     },
+    // Sticky bar that saves every edited form of the page.
+    saveBar: {
+        save: "Save changes",
+        saving: "Saving…",
+        saved: "Changes saved",
+        failed: "Could not save the changes"
+    },
     // Banner after a one-click decision in an extra-time email (?timeRequest=...).
     timeRequestBanner: {
         approved: "Extra time approved and sent to the child's devices.",
@@ -121,6 +142,7 @@ export default {
     },
     timeBudget: {
         timesUp: "Time's up",
+        blockedUntil: "Blocked till {time}",
         left: "left",
         used: "{used} used",
         usedOf: "{used} used of {total}",
@@ -150,6 +172,8 @@ export default {
     },
     child: {
         fallbackTitle: "Child",
+        switchChild: "Switch child",
+        section: "Child section",
         tabs: {
             time: "Screen time",
             apps: "Apps",
@@ -172,6 +196,7 @@ export default {
         deleteNote: "Deleting {name} removes all devices (the apps unlink themselves), usage history and events.",
         deleteChild: "Delete child",
         deleteConfirm: "Delete {name} and all their devices, usage and events? This cannot be undone.",
+        deleteTypeName: "Type {name} to confirm.",
         notFound: "Child not found."
     },
     weekLimits: {
@@ -184,9 +209,7 @@ export default {
         dayHours: "{day} hours",
         dayMinutes: "{day} minutes",
         dayStart: "{day} start",
-        dayEnd: "{day} end",
-        save: "Save screen time",
-        saved: "Screen time saved. Devices will update within a minute."
+        dayEnd: "{day} end"
     },
     locationSchedules: {
         title: "Location schedules",
@@ -224,9 +247,7 @@ export default {
         allowedApps: {zero: "Allowed apps (none selected)", one: "Allowed apps ({count} selected)", other: "Allowed apps ({count} selected)"},
         noApps: "No apps reported by the devices yet. On iOS, pick the apps for this schedule on the device.",
         newName: "New schedule",
-        fallbackName: "Schedule",
-        save: "Save schedules",
-        saved: "Schedules saved."
+        fallbackName: "Schedule"
     },
     bonuses: {
         title: "Time bonuses",
@@ -239,13 +260,12 @@ export default {
         perWeek: "per week",
         perMonth: "per month",
         maxPerDay: "at most per day",
+        timeRequests: "The child can also ask you for more time (until every bonus of the period is used)",
         usageWeek: "{used} of {count} used this week, {today} today.",
         usageMonth: "{used} of {count} used this month, {today} today.",
         invalidCount: "Use between 1 and 100 bonuses, and at least 1 per day.",
         invalidMinutes: "A bonus lasts between 5 and 240 minutes.",
         maxPerDayTooHigh: "The daily maximum cannot be higher than the bonuses per period.",
-        save: "Save time bonuses",
-        saved: "Time bonuses saved.",
         usedUpTitle: "All time bonuses used",
         giveAnyway: "Give extra time",
         usedUpWeek: "{name} already used every time bonus of this week. Give extra time anyway?",
@@ -260,9 +280,7 @@ export default {
         endDate: "End date",
         dailyLimit: "Daily limit",
         allowedHours: "Allowed hours",
-        anyTime: "Any time",
-        save: "Save holiday mode",
-        saved: "Holiday mode saved."
+        anyTime: "Any time"
     },
     apps: {
         systemTitle: "System apps and DNS",
@@ -284,13 +302,12 @@ export default {
         noMatches: 'No apps match "{term}".',
         app: "App",
         platforms: "Platforms",
+        usedToday: "{used} used today",
         policy: "Policy",
         policyFor: "Policy for {app}",
         default: "Allowed",
         alwaysAllow: "Always allowed",
-        alwaysBlock: "Always blocked",
-        save: "Save app rules",
-        saved: "App rules saved."
+        alwaysBlock: "Always blocked"
     },
     devices: {
         addTitle: "Add a device",
@@ -381,7 +398,8 @@ export default {
         located: "Located {ago}",
         noLocation: "No location yet",
         empty: "Pair a device first to see it on the map.",
-        noToken: "Configure the Mapbox token (mapbox.token) to display the map."
+        noToken: "Configure the Mapbox token (mapbox.token) to display the map.",
+        tilesUnavailable: "Mapbox denied access to the map. Check the browser token’s permissions and allowed website URLs."
     },
     timeline: {
         title: "Timeline",
@@ -389,11 +407,19 @@ export default {
         noChildren: "Add a child to see their activity here.",
         child: "Child",
         empty: "No events yet. Installs, networks and protection changes appear here.",
+        emptyRecent: "No events today or yesterday.",
+        search: "Search events",
+        searchHint: "Search apps, networks, places, devices...",
+        noMatches: "No events match your search.",
+        loadMore: "Load more",
+        loadFailed: "Could not load the timeline. Try again later.",
         today: "Today",
         yesterday: "Yesterday",
         events: {
             appInstalled: "Installed {app}",
+            appUsed: "Used {app} for a long stretch without a break",
             wifiConnected: "Connected to Wi-Fi {ssid}",
+            wifiDisconnected: "Disconnected from Wi-Fi {ssid}",
             unknownNetwork: "unknown network",
             vpnConnected: "VPN connected",
             vpnConnectedNamed: "VPN connected: {name}",
@@ -433,7 +459,31 @@ export default {
             privacyEnabled: "Privacy mode turned on",
             privacyEnabledBy: "Privacy mode turned on by {by}",
             privacyDisabled: "Privacy mode turned off",
-            privacyDisabledBy: "Privacy mode turned off by {by}"
+            privacyDisabledBy: "Privacy mode turned off by {by}",
+            locationOn: "Location services turned on",
+            locationOff: "Location services turned off",
+            wifiOn: "Wi-Fi turned on",
+            wifiOff: "Wi-Fi turned off",
+            mobileDataOn: "Mobile data turned on",
+            mobileDataOff: "Mobile data turned off",
+            batteryLow: "Battery low ({level}%)",
+            permissionRemoved: "Permission removed: {permission}"
+        },
+        // Short permission names for `permission_removed` events.
+        permissions: {
+            usage_access: "Usage access",
+            accessibility: "Accessibility",
+            overlay: "Display over other apps",
+            device_admin: "Device admin",
+            notifications: "Notifications",
+            location: "Location",
+            background_location: "Background location",
+            battery: "Battery optimization exception",
+            vpn: "DNS filtering (VPN)",
+            screen_time: "Screen Time",
+            next_dns: "NextDNS profile",
+            background_service: "Background guard",
+            standard_account: "Standard account"
         }
     },
     family: {
@@ -444,7 +494,6 @@ export default {
         familyName: "Family name",
         timezone: "Timezone",
         timezoneHelp: "All limits, hours and schedules are interpreted in this timezone.",
-        saved: "Family settings saved.",
         plan: "Plan",
         children: "Children",
         parents: "Guardians",

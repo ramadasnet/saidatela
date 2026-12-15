@@ -3,15 +3,21 @@
 const {pending, settle} = useConfirm()
 const {t} = useI18n()
 const confirmButton = ref<HTMLButtonElement>()
-let previousFocus: HTMLElement | null = null
+const typeInput = ref<HTMLInputElement>()
+const typed = ref("")
 
+// Locked until the requested text is typed, when the request asks for it.
+const locked = computed(() => {
+    const expected = pending.value?.typeToConfirm?.text
+    return Boolean(expected) && typed.value.trim().toLowerCase() !== expected!.trim().toLowerCase()
+})
+
+watch(pending, () => (typed.value = ""))
+
+// OverlayDialog traps focus and restores it on close; this only picks the control focused on open.
 watch(confirmButton, (button) => {
     if (button) {
-        previousFocus = document.activeElement as HTMLElement | null
-        button.focus()
-    } else {
-        previousFocus?.focus()
-        previousFocus = null
+        ;(typeInput.value ?? button).focus()
     }
 })
 </script>
@@ -19,8 +25,11 @@ watch(confirmButton, (button) => {
 <template>
     <OverlayDialog v-if="pending" :title="pending.title" @close="settle(false)">
         <p class="confirm-message">{{ pending.message }}</p>
+        <label v-if="pending.typeToConfirm" class="field" style="margin-top: 16px"
+            >{{ pending.typeToConfirm.label }} <input ref="typeInput" v-model="typed" class="input" type="text" autocomplete="off" :placeholder="pending.typeToConfirm.text" @keydown.enter="!locked && settle(true)"
+        /></label>
         <div class="form-actions">
-            <button ref="confirmButton" class="button" :class="pending.danger ? 'button-danger' : 'button-primary'" type="button" @click="settle(true)">{{ pending.action ?? pending.title }}</button>
+            <button ref="confirmButton" class="button" :class="pending.danger ? 'button-danger' : 'button-primary'" type="button" :disabled="locked" @click="settle(true)">{{ pending.action ?? pending.title }}</button>
             <button class="button" type="button" @click="settle(false)">{{ t("dashboard.actions.cancel") }}</button>
         </div>
     </OverlayDialog>

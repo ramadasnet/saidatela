@@ -142,14 +142,16 @@ fun BlockedScreen(
                 )
             }
 
-            if (reason == BlockReason.TIME_UP && bonuses != null && bonuses.remaining == 0) {
+            // With requests turned off by the guardians, the time bonuses above are the only way to get more time.
+            val requestsOff = bonuses?.timeRequests == false
+            if (reason == BlockReason.TIME_UP && !requestsOff && bonuses != null && bonuses.remaining == 0) {
                 Text(
                     text = stringResource(if (bonuses.isWeekly) R.string.bonus_no_requests_week else R.string.bonus_no_requests_month),
                     color = Color.White.copy(alpha = 0.85f),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )
-            } else if (reason == BlockReason.TIME_UP && onRequestTime != null && presets.isNotEmpty()) {
+            } else if (reason == BlockReason.TIME_UP && !requestsOff && onRequestTime != null && presets.isNotEmpty()) {
                 TimeRequestSection(
                     presets = presets,
                     selectedMinutes = requestMinutes,

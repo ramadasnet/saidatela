@@ -5,9 +5,10 @@ import logger from "../../utils/logger"
 export async function geocodedAddress(latitude: number, longitude: number, address?: string): Promise<string | undefined> {
     if (address?.trim()) return address.trim().slice(0, 200)
     const settings = getSettings()
-    if (settings.mapbox.token) {
+    const mapboxToken = settings.mapbox.serverToken || settings.mapbox.token
+    if (mapboxToken) {
         try {
-            const params = new URLSearchParams({longitude: String(longitude), latitude: String(latitude), access_token: settings.mapbox.token, types: "address", limit: "1"})
+            const params = new URLSearchParams({longitude: String(longitude), latitude: String(latitude), access_token: mapboxToken, types: "address", limit: "1"})
             const response = await fetch(`https://api.mapbox.com/search/geocode/v6/reverse?${params}`, {signal: AbortSignal.timeout(4000)})
             if (!response.ok) throw new Error(`HTTP ${response.status}`)
             const body = (await response.json()) as {features?: {properties?: {full_address?: string; name?: string; place_formatted?: string}}[]}

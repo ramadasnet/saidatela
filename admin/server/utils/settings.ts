@@ -97,7 +97,8 @@ const groups: GroupDefinition[] = [
             {key: "mail.secure", label: "TLS", type: "boolean"},
             {key: "mail.user", label: "Username"},
             {key: "mail.password", label: "Password", secret: true},
-            {key: "mail.from", label: "From address", hint: "Name <address@domain>"}
+            {key: "mail.from", label: "From address", hint: "For messages that can receive replies, in Name <address@domain> format"},
+            {key: "mail.noreplyFrom", label: "No-reply from address", hint: "For automated messages. Leave blank to use the default From address"}
         ]
     },
     {
@@ -122,7 +123,8 @@ const groups: GroupDefinition[] = [
         fields: [
             {key: "firebase.projectId", label: "Firebase project ID"},
             {key: "firebase.serviceAccount", label: "Firebase service account", secret: true, type: "text", hint: "Service account JSON"},
-            {key: "mapbox.token", label: "Mapbox token", secret: true, hint: "Public token; the dashboard map reads it at build time"},
+            {key: "mapbox.token", label: "Mapbox browser token", secret: true, hint: "Public token for browser maps; restrict it to your website URLs"},
+            {key: "mapbox.serverToken", label: "Mapbox reverse geocoding token", secret: true, hint: "Server-side public-scope token without URL restrictions; falls back to the browser token if unset"},
             {key: "mapbox.style", label: "Mapbox style"},
             {key: "google.geocoding.apiKey", label: "Google Geocoding API key", secret: true}
         ]
@@ -149,6 +151,9 @@ const groups: GroupDefinition[] = [
             {key: "devices.heartbeat.activeSeconds", label: "Heartbeat (seconds)", type: "number"},
             {key: "devices.heartbeat.idleMinutes", label: "Idle heartbeat (minutes)", type: "number"},
             {key: "devices.heartbeat.offlineAfterMinutes", label: "Offline after (minutes)", type: "number"},
+            {key: "devices.batteryLowPercent", label: "Low battery event (%)", type: "number"},
+            {key: "devices.timeline.wifiDisconnectAfterSeconds", label: "Wi-Fi disconnect event delay (seconds)", type: "number"},
+            {key: "devices.timeline.appUsedAfterSeconds", label: "App usage event delay (seconds)", type: "number"},
             {key: "devices.pairing.codeMinutes", label: "Pairing code lifetime (minutes)", type: "number"},
             {key: "devices.retention.eventsDays", label: "Timeline retention (days)", type: "number"},
             {key: "devices.retention.usageDays", label: "Usage retention (days)", type: "number"},

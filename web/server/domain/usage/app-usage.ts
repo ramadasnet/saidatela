@@ -1,5 +1,6 @@
 // Per-app usage totals reported by devices. Each row is a running total for one app on one device and day.
 import {addDays} from "~~/shared/time"
+import type {DeviceDocument} from "~~/shared/types/domain"
 import {listAppUsage, upsertAppUsage} from "../../data/records"
 import logger from "../../utils/logger"
 
@@ -11,6 +12,11 @@ export interface AppUsageReport {
 export interface AppUsageDay {
     date: string
     usedSeconds: number
+}
+
+// Android tags its cached totals with their child. Older clients on other platforms do not send a tag.
+export function appUsageMatchesChild(device: Pick<DeviceDocument, "platform" | "childId">, reportedChildId?: string): boolean {
+    return reportedChildId === undefined ? device.platform !== "android" : reportedChildId === device.childId
 }
 
 // Fill every date in the range, summing rows that share a day (several devices, or several app ids).

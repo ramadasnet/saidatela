@@ -92,10 +92,18 @@ export async function finishOAuth(event: H3Event, provider: AuthProvider, code: 
     const profile = await getOAuthProvider(provider).fetchProfile(tokens, transaction.nonce)
     profile.displayName ||= displayName
     const user = await findOrCreateUser(identityFromProfile(provider, profile), signupTimezone(event, transaction.timezone))
+    // A failed invite acceptance still signs the user in, but sends them to the invite page where accepting shows the real error.
+    let inviteFailed = false
     if (transaction.inviteToken) {
-        await acceptInvite(user, transaction.inviteToken).catch((error) => logger.warn("OAuth.finish", `User ${user._id}`, "Invite could not be accepted", error))
+        await acceptInvite(user, transaction.inviteToken).catch((error) => {
+            inviteFailed = true
+            logger.warn("OAuth.finish", `User ${user._id}`, "Invite could not be accepted", error)
+        })
     }
     await createSession(event, user._id)
     logger.info("OAuth.finish", provider, `User ${user._id}`)
+    if (inviteFailed && transaction.inviteToken) {
+        return `/invite?token=${encodeURIComponent(transaction.inviteToken)}`
+    }
     return transaction.redirect || "/dashboard"
 }

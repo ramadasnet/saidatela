@@ -32,6 +32,7 @@ export default {
         inviteFamilyGone: "The inviting family no longer exists",
         inviteFamilyFull: "The inviting family has reached its guardian account limit",
         leaveFamilyFirst: "Remove your children and other guardians from your current family before joining another one",
+        cancelSubscriptionFirst: "Cancel your family's subscription before joining another family",
         ownerCannotBeRemoved: "The family owner cannot be removed",
         parentNotFound: "Guardian not found in this family",
         inviteNotFound: "Invitation not found",
@@ -46,6 +47,7 @@ export default {
         bonusDailyLimit: "The daily maximum of time bonuses is reached. More bonuses tomorrow",
         timeRequestBonusesUsedUpWeek: "All time bonuses of this week are used, so asking for more time is not possible until next week",
         timeRequestBonusesUsedUpMonth: "All time bonuses of this month are used, so asking for more time is not possible until next month",
+        timeRequestsDisabled: "Asking for more time is turned off while time bonuses are on",
         childNotFound: "Child not found",
         deviceNotFound: "Device not found",
         requestNotFound: "Request not found",
@@ -80,6 +82,7 @@ export default {
         aiActionNotFound: "Recommended action not found"
     },
     mail: {
+        footer: "This email was sent by Saidatela.",
         linkFallback: "If the button does not work, open this link: {url}",
         magicLink: {
             subject: "Sign in to {app}",
@@ -100,14 +103,18 @@ export default {
             title: "{child} asks for {minutes} more minutes",
             body: "{child} ran out of screen time and asks for {minutes} more minutes. Use one of the buttons below: the request can only be decided once.",
             bodyOnDevice: "{child} ran out of screen time on {device} and asks for {minutes} more minutes. Use one of the buttons below: the request can only be decided once.",
+            text: "{child} ran out of screen time and asks for {minutes} more minutes. Use one of the links below: the request can only be decided once.",
+            textOnDevice: "{child} ran out of screen time on {device} and asks for {minutes} more minutes. Use one of the links below: the request can only be decided once.",
             expires: "The links expire in {expiry} minutes.",
             approve: "Approve {minutes} min",
             deny: "Deny request",
+            dashboardAction: "Manage this child in the dashboard",
             approveLink: "Approve ({minutes} min): {url}",
             denyLink: "Deny: {url}"
         }
     },
     notifications: {
+        push: {activity: "Open your dashboard to see what's new.", timeRequest: "A child asked for more screen time. Open your dashboard to respond."},
         devicePaired: {title: "Device paired", message: "{device} is now protected by Saidatela.", messageWithChild: "{device} was assigned to {child} and is now protected by Saidatela."},
         memberJoined: {title: "Guardian joined", message: "{name} joined your family"},
         planChanged: {title: "Plan updated", message: "Your family is now on the {plan} plan."},

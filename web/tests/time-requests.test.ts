@@ -3,7 +3,7 @@ import {describe, expect, test} from "bun:test"
 
 process.env.SDT_security_sessionSecret = "test-secret"
 
-const {timeRequestEmail} = await import("../server/domain/mail/templates")
+const {inviteEmail, magicLinkEmail, timeRequestEmail} = await import("../server/domain/mail/templates")
 const {planTimeRequestDecision, timeRequestExpiryClause} = await import("../server/domain/time-requests/requests")
 const {parseSettings} = await import("../server/utils/settings")
 const {readFileSync} = await import("node:fs")
@@ -15,28 +15,50 @@ function loadJson(file: string): Record<string, unknown> {
 }
 
 describe("time requests", () => {
+    const dashboardUrl = "https://app/dashboard/children/child-id?tab=time"
+
     test("settings define the request expiry", () => {
         const settings = parseSettings(loadJson("settings.json"))
         expect(settings.screenTime.timeRequestExpiryMinutes).toBeGreaterThan(0)
     })
 
-    test("email carries one-click approve and deny links", () => {
-        const email = timeRequestEmail("Lucas", "Pixel 8", 30, "https://app/approve", "https://app/deny", 180)
+    test("email keeps the one-click buttons and links to the child dashboard below them", () => {
+        const email = timeRequestEmail("Lucas", "Pixel 8", 30, "https://app/approve", "https://app/deny", dashboardUrl, 180)
         expect(email.subject).toContain("Lucas")
         expect(email.subject).toContain("30")
         expect(email.text).toContain("https://app/approve")
         expect(email.text).toContain("https://app/deny")
+        expect(email.text).toContain("links below")
+        expect(email.text).not.toContain("buttons below")
+        expect(email.html).toContain("buttons below")
         expect(email.html).toContain("https://app/approve")
         expect(email.html).toContain("https://app/deny")
+        expect(email.text).toContain(dashboardUrl)
+        expect(email.html.match(/href="[^"]+"/g)).toEqual(['href="https://app/approve"', 'href="https://app/deny"', `href="${dashboardUrl}"`])
+        expect(email.html).not.toContain("Approve (30 min):")
+        expect(email.html).not.toContain("Deny: https://app/deny")
     })
 
     test("email is localized and escapes names", () => {
-        const email = timeRequestEmail("<b>Lia</b>", "", 15, "https://app/approve", "https://app/deny", 60, "de")
+        const email = timeRequestEmail("<b>Lia</b>", "", 15, "https://app/approve", "https://app/deny", dashboardUrl, 60, "de")
         expect(email.subject).toContain("15")
         expect(email.html).toContain('lang="de"')
         expect(email.html).toContain("&lt;b&gt;Lia&lt;/b&gt;")
         expect(email.html).not.toContain("<b>Lia</b>")
         expect(email.text).toContain("<b>Lia</b>")
+        expect(email.text).toContain("Links unten")
+        expect(email.text).not.toContain("Buttons unten")
+    })
+
+    test.each([
+        ["en", "This email was sent by Saidatela."],
+        ["de", "Diese E-Mail wurde von Saidatela gesendet."],
+        ["pt-BR", "Este e-mail foi enviado pelo Saidatela."]
+    ] as const)("all transactional emails end with the localized attribution in %s", (locale, footer) => {
+        for (const email of [magicLinkEmail("https://app/login", 10, locale), inviteEmail("https://app/invite", "Ana", "Family", locale), timeRequestEmail("Lia", "", 15, "https://app/approve", "https://app/deny", dashboardUrl, 60, locale)]) {
+            expect(email.text.endsWith(`\n\n${footer}`)).toBe(true)
+            expect(email.html.endsWith(`${footer}</p>\n</div></body></html>`)).toBe(true)
+        }
     })
 })
 

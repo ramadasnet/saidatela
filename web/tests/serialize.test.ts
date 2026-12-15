@@ -1,5 +1,6 @@
 // Serialization helpers for devices and installed apps.
 import {describe, expect, test} from "bun:test"
+import {appsWithPolicy} from "../app/utils/app-policies"
 import {mergeInstalledApps} from "../server/domain/children/serialize"
 import {isDeviceOnline, serializeDevice, serializeProtection} from "../server/domain/devices/serialize"
 import type {DeviceDocument} from "../shared/types/domain"
@@ -49,6 +50,20 @@ describe("serializeDevice", () => {
 })
 
 describe("mergeInstalledApps", () => {
+    test("after an inventory replacement, only uninstalled apps with enforced policies remain", () => {
+        const inventory = mergeInstalledApps([device({apps: [{appId: "current", name: "Current"}]})])
+        const rules = [
+            {appId: "removed-default", policy: "default"},
+            {appId: "removed-allowed", policy: "allow_always"},
+            {appId: "removed-blocked", policy: "block"}
+        ] as const
+        expect(appsWithPolicy(inventory, [...rules])).toEqual([
+            {appId: "current", name: "Current", platforms: ["android"]},
+            {appId: "removed-allowed", name: "removed-allowed", platforms: []},
+            {appId: "removed-blocked", name: "removed-blocked", platforms: []}
+        ])
+    })
+
     test("merges apps across devices and platforms", () => {
         const apps = mergeInstalledApps([
             device({

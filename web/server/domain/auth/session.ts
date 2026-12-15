@@ -6,6 +6,7 @@ import type {SessionUser} from "~~/shared/types/api"
 import type {FamilyDocument, UserDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
+import {removeSessionPushSubscription} from "../../data/push-subscriptions"
 import {deleteSessionByTokenHash, getSessionAccount, getUser, insertSession, setLastLogin, updateUserPreferences} from "../../data/records"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
@@ -64,17 +65,22 @@ async function syncLocale(event: H3Event, userId: string): Promise<void> {
     }
 }
 
+export function getSessionTokenHash(event: H3Event): string | null {
+    const {auth, security} = getSettings()
+    const token = getCookie(event, auth.session.cookie)
+    return token && security.sessionSecret ? hashSecret(token) : null
+}
+
 // Load the session behind the dashboard cookie. Unknown and expired tokens are cleared from the cookie.
 export async function getAuthContext(event: H3Event): Promise<AuthContext | null> {
-    const cookieName = getSettings().auth.session.cookie
-    const token = getCookie(event, cookieName)
-    if (!token || !getSettings().security.sessionSecret) {
+    const tokenHash = getSessionTokenHash(event)
+    if (!tokenHash) {
         return null
     }
-    const session = await getSessionAccount(hashSecret(token), new Date())
+    const session = await getSessionAccount(tokenHash, new Date())
     if (!session) {
         logger.warn("Session.getCurrentUser", "Expired or unknown session cookie")
-        deleteCookie(event, cookieName, {path: "/"})
+        deleteCookie(event, getSettings().auth.session.cookie, {path: "/"})
         return null
     }
     const {user, family} = session
@@ -112,11 +118,19 @@ export async function requireOwner(event: H3Event): Promise<AuthContext> {
 }
 
 // Remove the current session record and clear the browser cookie.
-export async function destroySession(event: H3Event): Promise<void> {
+export async function destroySession(event: H3Event, pushEndpoint?: string): Promise<void> {
     const cookieName = getSettings().auth.session.cookie
     const token = getCookie(event, cookieName)
     if (token) {
-        const deleted = await deleteSessionByTokenHash(hashSecret(token))
+        const tokenHash = hashSecret(token)
+        if (pushEndpoint) {
+            try {
+                await removeSessionPushSubscription(tokenHash, pushEndpoint)
+            } catch (error) {
+                logger.warn("Session.destroy", "Push subscription removal failed", error)
+            }
+        }
+        const deleted = await deleteSessionByTokenHash(tokenHash)
         logger.info("Session.destroy", deleted ? "Session deleted" : "Session was already absent")
     }
     deleteCookie(event, cookieName, {path: "/"})

@@ -7,6 +7,7 @@ import {insertNotification, listNotifications, markNotificationsRead} from "../.
 import {isUniqueViolation} from "../../data/sql"
 import {currentLocale, tr} from "../../utils/i18n"
 import logger from "../../utils/logger"
+import {sendGuardianPush} from "./push"
 
 // Title and message are translation keys under `server.notifications`, filled with `params`.
 export interface NotificationInput {
@@ -18,6 +19,9 @@ export interface NotificationInput {
     deviceId?: string
 }
 
+// Guardian push deliveries still running in the background.
+const pendingPushes = new Set<Promise<void>>()
+
 // Store a notification that the dashboard shows in the bell menu. With `dedupeKey` the notification
 // id doubles as the unique marker, so a retry after a partial failure (a job rerun, for example)
 // can never post it twice. The keys are stored so every parent reads it in their own language.
@@ -25,8 +29,9 @@ export async function addNotification(familyId: string, input: NotificationInput
     const {title, message, params, ...rest} = input
     const i18n: NotificationI18n = {title, message, params}
     const english = renderNotification(i18n, defaultLocale, "UTC")
+    const id = dedupeKey ?? createId()
     try {
-        await insertNotification({_id: dedupeKey ?? createId(), familyId, ...rest, ...english, i18n, createdAt: new Date()})
+        await insertNotification({_id: id, familyId, ...rest, ...english, i18n, createdAt: new Date()})
     } catch (error: unknown) {
         if (dedupeKey && isUniqueViolation(error)) {
             return
@@ -34,6 +39,17 @@ export async function addNotification(familyId: string, input: NotificationInput
         throw error
     }
     logger.info("Notifications.add", `Family ${familyId}`, input.type, english.title)
+    // Deliver in the background: a slow push service must not hold up the request or job that raised it.
+    const delivery = sendGuardianPush(familyId, id, input.type, input.childId).catch((error: unknown) => {
+        logger.warn("Notifications.push", "Could not deliver dashboard notifications", error)
+    })
+    pendingPushes.add(delivery)
+    void delivery.finally(() => pendingPushes.delete(delivery))
+}
+
+// Wait for the background push deliveries started so far (used by tests).
+export async function settleGuardianPushes(): Promise<void> {
+    await Promise.all(pendingPushes)
 }
 
 // Render stored keys in a language. A number param with a plural sibling key of the message (for

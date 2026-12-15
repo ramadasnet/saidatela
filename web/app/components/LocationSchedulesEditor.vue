@@ -8,7 +8,7 @@ type Draft = Omit<LocationSchedule, "latitude" | "longitude"> & {latitude: numbe
 const props = defineProps<{child: ChildSummary; max: boolean}>()
 const children = useChildrenStore()
 const {t} = useI18n()
-const {busy, error, success, run} = useApiAction()
+const {error, run} = useApiAction()
 const {form: schedules, dirty, saved, reset} = useFormSync<Draft[]>(() => props.child.config.locationSchedules)
 const openMap = ref<number | null>(null)
 
@@ -49,7 +49,7 @@ function setCenter(rule: Draft, [longitude, latitude]: [number, number]) {
 async function save(): Promise<boolean> {
     if (!props.max || !valid.value || schedules.value.length > 50) return false
     const sent = JSON.parse(JSON.stringify(schedules.value)) as Draft[]
-    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {locationSchedules: sent.map((rule) => ({...rule, id: rule.id || undefined}))}}}), t("dashboard.schedules.saved"))
+    const updated = await run(() => $fetch<ChildSummary>(`/api/children/${props.child.id}`, {method: "PATCH", body: {config: {locationSchedules: sent.map((rule) => ({...rule, id: rule.id || undefined}))}}}))
     if (updated) {
         children.upsert(updated)
         if (JSON.stringify(sent) === JSON.stringify(schedules.value)) {
@@ -62,7 +62,13 @@ async function save(): Promise<boolean> {
 }
 
 const formEl = ref<HTMLFormElement | null>(null)
-registerUnsavedForm(dirty, save, reset, formEl)
+registerUnsavedForm(
+    dirty,
+    save,
+    reset,
+    formEl,
+    computed(() => (valid.value ? error.value : t("dashboard.locationSchedules.incomplete")))
+)
 </script>
 
 <template>
@@ -109,11 +115,8 @@ registerUnsavedForm(dirty, save, reset, formEl)
                     />
                 </div>
             </div>
-            <div class="form-actions">
-                <button class="button button-primary" type="submit" :disabled="busy || !dirty || !valid">{{ t("dashboard.schedules.save") }}</button>
-                <span v-if="!valid && dirty" class="muted">{{ t("dashboard.locationSchedules.incomplete") }}</span>
-                <span v-if="success" class="alert alert-success">{{ success }}</span>
-                <span v-if="error" class="alert alert-error">{{ error }}</span>
+            <div v-if="dirty && !valid" class="form-actions">
+                <span class="muted">{{ t("dashboard.locationSchedules.incomplete") }}</span>
             </div>
         </template>
     </form>

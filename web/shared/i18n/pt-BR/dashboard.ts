@@ -2,6 +2,20 @@
 import type {Messages} from "../en"
 
 const dashboard: Messages["dashboard"] = {
+    pwa: {
+        installTitle: "App do painel",
+        installHelp: "Abra o painel diretamente da tela inicial ou da área de trabalho.",
+        installIos: "No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.",
+        install: "Instalar app",
+        installed: "O Saidatela está instalado neste dispositivo.",
+        installFailed: "Não foi possível instalar o app. Tente instalá-lo pelo menu do navegador.",
+        pushTitle: "Notificações push",
+        pushHelp: "Receba pedidos de tempo extra e outros alertas do painel neste dispositivo, mesmo com o Saidatela fechado.",
+        pushUnsupported: "Este navegador não oferece notificações push aqui. No iPhone ou iPad, adicione o Saidatela à Tela de Início e abra o app por lá.",
+        pushUnconfigured: "As notificações push não estão disponíveis no momento. Você ainda pode ver os alertas no painel.",
+        pushBlocked: "As notificações estão bloqueadas. Permita-as nas configurações do navegador ou do dispositivo.",
+        pushFailed: "Não foi possível atualizar as notificações push. Tente novamente."
+    },
     privacy: {
         autoLocationPlan: "A localização automática requer Plus ou Max.",
         title: "Modo de privacidade",
@@ -71,6 +85,12 @@ const dashboard: Messages["dashboard"] = {
         saveAndLeave: "Salvar alterações",
         discard: "Sair sem salvar"
     },
+    saveBar: {
+        save: "Salvar alterações",
+        saving: "Salvando…",
+        saved: "Alterações salvas",
+        failed: "Não foi possível salvar as alterações"
+    },
     timeRequestBanner: {
         approved: "Tempo extra aprovado e enviado aos dispositivos da criança.",
         denied: "O pedido de tempo extra foi recusado.",
@@ -122,6 +142,7 @@ const dashboard: Messages["dashboard"] = {
     },
     timeBudget: {
         timesUp: "Acabou o tempo",
+        blockedUntil: "Bloqueado até {time}",
         left: "restantes",
         used: "{used} usados",
         usedOf: "{used} usados de {total}",
@@ -151,6 +172,8 @@ const dashboard: Messages["dashboard"] = {
     },
     child: {
         fallbackTitle: "Filho",
+        switchChild: "Trocar de criança",
+        section: "Seção da criança",
         tabs: {
             time: "Tempo de tela",
             apps: "Apps",
@@ -173,6 +196,7 @@ const dashboard: Messages["dashboard"] = {
         deleteNote: "Excluir {name} remove todos os dispositivos (os apps se desvinculam sozinhos), o histórico de uso e os eventos.",
         deleteChild: "Excluir filho",
         deleteConfirm: "Excluir {name} e todos os dispositivos, dados de uso e eventos? Isso não pode ser desfeito.",
+        deleteTypeName: "Digite {name} para confirmar.",
         notFound: "Filho não encontrado."
     },
     weekLimits: {
@@ -185,9 +209,7 @@ const dashboard: Messages["dashboard"] = {
         dayHours: "{day}, horas",
         dayMinutes: "{day}, minutos",
         dayStart: "{day}, início",
-        dayEnd: "{day}, fim",
-        save: "Salvar tempo de tela",
-        saved: "Tempo de tela salvo. Os dispositivos serão atualizados em até um minuto."
+        dayEnd: "{day}, fim"
     },
     locationSchedules: {
         title: "Horários por localização",
@@ -225,9 +247,7 @@ const dashboard: Messages["dashboard"] = {
         allowedApps: {zero: "Apps permitidos (nenhum selecionado)", one: "Apps permitidos ({count} selecionado)", other: "Apps permitidos ({count} selecionados)"},
         noApps: "Os dispositivos ainda não informaram nenhum app. No iOS, escolha os apps deste agendamento no próprio dispositivo.",
         newName: "Novo agendamento",
-        fallbackName: "Agendamento",
-        save: "Salvar agendamentos",
-        saved: "Agendamentos salvos."
+        fallbackName: "Agendamento"
     },
     bonuses: {
         title: "Bônus de tempo",
@@ -240,13 +260,12 @@ const dashboard: Messages["dashboard"] = {
         perWeek: "por semana",
         perMonth: "por mês",
         maxPerDay: "no máximo por dia",
+        timeRequests: "A criança também pode pedir mais tempo a você (até usar todos os bônus do período)",
         usageWeek: "{used} de {count} usados nesta semana, {today} hoje.",
         usageMonth: "{used} de {count} usados neste mês, {today} hoje.",
         invalidCount: "Use entre 1 e 100 bônus, e pelo menos 1 por dia.",
         invalidMinutes: "Um bônus dura entre 5 e 240 minutos.",
         maxPerDayTooHigh: "O máximo diário não pode ser maior que os bônus por período.",
-        save: "Salvar bônus de tempo",
-        saved: "Bônus de tempo salvos.",
         usedUpTitle: "Todos os bônus de tempo usados",
         giveAnyway: "Dar tempo extra",
         usedUpWeek: "{name} já usou todos os bônus de tempo desta semana. Dar tempo extra mesmo assim?",
@@ -261,9 +280,7 @@ const dashboard: Messages["dashboard"] = {
         endDate: "Data de término",
         dailyLimit: "Limite diário",
         allowedHours: "Horários permitidos",
-        anyTime: "Qualquer hora",
-        save: "Salvar modo férias",
-        saved: "Modo férias salvo."
+        anyTime: "Qualquer hora"
     },
     apps: {
         systemTitle: "Apps do sistema e DNS",
@@ -285,13 +302,12 @@ const dashboard: Messages["dashboard"] = {
         noMatches: 'Nenhum app corresponde a "{term}".',
         app: "App",
         platforms: "Plataformas",
+        usedToday: "{used} de uso hoje",
         policy: "Regra",
         policyFor: "Regra para {app}",
         default: "Permitido",
         alwaysAllow: "Sempre permitido",
-        alwaysBlock: "Sempre bloqueado",
-        save: "Salvar regras de apps",
-        saved: "Regras de apps salvas."
+        alwaysBlock: "Sempre bloqueado"
     },
     devices: {
         addTitle: "Adicionar um dispositivo",
@@ -383,7 +399,8 @@ const dashboard: Messages["dashboard"] = {
         located: "Localizado {ago}",
         noLocation: "Sem localização ainda",
         empty: "Pareie um dispositivo primeiro para vê-lo no mapa.",
-        noToken: "Configure o token do Mapbox (mapbox.token) para exibir o mapa."
+        noToken: "Configure o token do Mapbox (mapbox.token) para exibir o mapa.",
+        tilesUnavailable: "O Mapbox negou o acesso ao mapa. Verifique as permissões e os endereços de sites autorizados no token do navegador."
     },
     timeline: {
         title: "Linha do tempo",
@@ -391,11 +408,19 @@ const dashboard: Messages["dashboard"] = {
         noChildren: "Adicione um filho para ver a atividade dele aqui.",
         child: "Filho",
         empty: "Nenhum evento ainda. Instalações, redes e mudanças na proteção aparecem aqui.",
+        emptyRecent: "Nenhum evento hoje ou ontem.",
+        search: "Buscar eventos",
+        searchHint: "Buscar apps, redes, lugares, dispositivos...",
+        noMatches: "Nenhum evento corresponde à busca.",
+        loadMore: "Carregar mais",
+        loadFailed: "Não foi possível carregar a linha do tempo. Tente novamente mais tarde.",
         today: "Hoje",
         yesterday: "Ontem",
         events: {
             appInstalled: "{app} instalado",
+            appUsed: "Usou {app} por um longo período sem pausa",
             wifiConnected: "Conectado ao Wi-Fi {ssid}",
+            wifiDisconnected: "Desconectado do Wi-Fi {ssid}",
             unknownNetwork: "rede desconhecida",
             vpnConnected: "VPN conectada",
             vpnConnectedNamed: "VPN conectada: {name}",
@@ -435,7 +460,31 @@ const dashboard: Messages["dashboard"] = {
             privacyEnabled: "Modo de privacidade ativado",
             privacyEnabledBy: "Modo de privacidade ativado por {by}",
             privacyDisabled: "Modo de privacidade desativado",
-            privacyDisabledBy: "Modo de privacidade desativado por {by}"
+            privacyDisabledBy: "Modo de privacidade desativado por {by}",
+            locationOn: "Serviços de localização ativados",
+            locationOff: "Serviços de localização desativados",
+            wifiOn: "Wi-Fi ativado",
+            wifiOff: "Wi-Fi desativado",
+            mobileDataOn: "Dados móveis ativados",
+            mobileDataOff: "Dados móveis desativados",
+            batteryLow: "Bateria fraca ({level}%)",
+            permissionRemoved: "Permissão removida: {permission}"
+        },
+        // Short permission names for `permission_removed` events.
+        permissions: {
+            usage_access: "Acesso ao uso",
+            accessibility: "Acessibilidade",
+            overlay: "Sobreposição a outros apps",
+            device_admin: "Administrador do dispositivo",
+            notifications: "Notificações",
+            location: "Localização",
+            background_location: "Localização em segundo plano",
+            battery: "Exceção da otimização de bateria",
+            vpn: "Filtro de DNS (VPN)",
+            screen_time: "Tempo de Uso",
+            next_dns: "Perfil do NextDNS",
+            background_service: "Proteção em segundo plano",
+            standard_account: "Conta padrão"
         }
     },
     family: {
@@ -446,7 +495,6 @@ const dashboard: Messages["dashboard"] = {
         familyName: "Nome da família",
         timezone: "Fuso horário",
         timezoneHelp: "Todos os limites, horários e agendamentos seguem este fuso horário.",
-        saved: "Configurações da família salvas.",
         plan: "Plano",
         children: "Filhos",
         parents: "Responsáveis",

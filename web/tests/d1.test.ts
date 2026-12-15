@@ -1,9 +1,11 @@
 // D1 SQL behavior that the screen-time and time-request flows depend on.
-import {afterAll, beforeAll, describe, expect, test} from "bun:test"
+import {afterAll, beforeAll, describe, expect, spyOn, test} from "bun:test"
 import {existsSync, mkdtempSync, rmSync} from "node:fs"
 import {tmpdir} from "node:os"
 import path from "node:path"
+import webPush from "web-push"
 import {createId} from "../server/data/ids"
+import {hasPushSubscription, maxPushSubscriptionsPerUser, savePushSubscription, removeSessionPushSubscription} from "../server/data/push-subscriptions"
 import {
     claimPromoExpiry,
     clearSchedulesIfUnentitled,
@@ -11,6 +13,7 @@ import {
     countBonusUses,
     completePromoExpiry,
     deleteSessionByTokenHash,
+    deleteSessionsForUser,
     deleteUsageByChild,
     findUserByProvider,
     getChild,
@@ -32,6 +35,7 @@ import {
     listFamiliesPendingPromoExpiry,
     listNotifications,
     listPendingCommands,
+    listTopAppUsage,
     markNotificationsRead,
     promoExpiryClaimLeaseMs,
     releasePromoExpiryClaim,
@@ -43,7 +47,7 @@ import {
     updateUserPreferences,
     upsertAppUsage
 } from "../server/data/records"
-import {closeDatabase, ensureSchema, execute, isDuplicateColumnError, isUniqueViolation, one, pingDatabase, purgeExpired} from "../server/data/sql"
+import {closeDatabase, ensureSchema, execute, isDuplicateColumnError, isUniqueViolation, one, pingDatabase, purgeExpired, query} from "../server/data/sql"
 import {serializeAccount, setPreferences, setSupportAccess} from "../server/domain/account/preferences"
 import {serializeUser} from "../server/domain/auth/session"
 import {createChildEntry, updateChildEntry} from "../server/domain/children/manage"
@@ -53,10 +57,14 @@ import {listFamilyDevices, setDeviceForceBlock} from "../server/domain/devices/m
 import {serializeDevice} from "../server/domain/devices/serialize"
 import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
+import {addNotification, settleGuardianPushes} from "../server/domain/notifications/notify"
+import {pushEndpointSchema} from "../server/domain/notifications/push"
+import {createTimeRequest} from "../server/domain/time-requests/requests"
+import {removeMember} from "../server/domain/family/account"
 import {getSettings, resetSettings} from "../server/utils/settings"
 import type {ChildConfig} from "../shared/types/domain"
-import {localDate} from "../shared/time"
-import {recordEvents, recordEventOnce, childTimeline} from "../server/domain/events/record"
+import {localDate, minutesToClock} from "../shared/time"
+import {recordEvents, recordEventOnce, childTimeline, deviceEventDedupeKey} from "../server/domain/events/record"
 
 const dir = mkdtempSync(path.join(tmpdir(), "saidatela-d1-"))
 const previousAppEnv = process.env.APP_ENV
@@ -81,6 +89,7 @@ beforeAll(async () => {
     process.env.SDT_database_d1_accountId = ""
     process.env.SDT_database_d1_databaseId = ""
     process.env.SDT_database_d1_apiToken = ""
+    process.env.SDT_security_sessionSecret ??= "d1-test-secret"
     resetSettings()
     await closeDatabase()
 })
@@ -97,6 +106,121 @@ afterAll(async () => {
 })
 
 describe("D1 constraints", () => {
+    test("guardian push is opt-in by browser, follows current family and locale, and prunes only expired endpoints", async () => {
+        const now = new Date()
+        const familyId = createId()
+        const userId = createId()
+        const otherUserId = createId()
+        const endpoints = ["live", "expired", "retry", "other", "logged-out"].map((id) => `https://fcm.googleapis.com/fcm/send/${id}`)
+        const keys = {p256dh: "test-key", auth: "test-auth"}
+        await insertUser({_id: userId, email: `${userId}@example.com`, familyId, preferences: {locale: "de"}, providers: [], createdAt: now, updatedAt: now})
+        await insertUser({_id: otherUserId, email: `${otherUserId}@example.com`, familyId: createId(), providers: [], createdAt: now, updatedAt: now})
+        const tokenHash = createId()
+        const otherTokenHash = createId()
+        await insertSession({_id: createId(), userId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        await insertSession({_id: createId(), userId: otherUserId, tokenHash: otherTokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        for (const [i, endpoint] of endpoints.entries()) {
+            await savePushSubscription(i === 3 ? otherUserId : userId, i === 3 ? otherTokenHash : tokenHash, endpoint, keys)
+        }
+        await removeSessionPushSubscription(tokenHash, endpoints[3]!)
+        await removeSessionPushSubscription(tokenHash, endpoints[4]!)
+        expect(await hasPushSubscription(otherUserId, endpoints[3]!)).toBe(true)
+        expect(await hasPushSubscription(userId, endpoints[4]!)).toBe(false)
+
+        const previousPublicKey = process.env.SDT_webPush_publicKey
+        const previousPrivateKey = process.env.SDT_webPush_privateKey
+        const vapid = webPush.generateVAPIDKeys()
+        process.env.SDT_webPush_publicKey = vapid.publicKey
+        process.env.SDT_webPush_privateKey = vapid.privateKey
+        resetSettings()
+        const send = spyOn(webPush, "sendNotification").mockImplementation(async ({endpoint}) => {
+            if (endpoint === endpoints[1] || endpoint === endpoints[2]) {
+                throw Object.assign(new Error("Push delivery failed"), {statusCode: endpoint === endpoints[1] ? 410 : 503})
+            }
+            return {statusCode: 201, body: "", headers: {}}
+        })
+        try {
+            const input = {type: "time_requested", title: "server.notifications.timeRequested.title", message: "server.notifications.timeRequested.message", params: {child: "Private name", minutes: 5}, childId: "child-test"} as const
+            const id = createId()
+            await addNotification(familyId, input, id)
+            await addNotification(familyId, input, id)
+            await settleGuardianPushes()
+            expect(send.mock.calls.map(([subscription]) => subscription.endpoint).sort()).toEqual(endpoints.slice(0, 3).sort())
+            const payload = JSON.parse(String(send.mock.calls[0]?.[1]))
+            expect(payload).toMatchObject({title: "Saidatela", url: "/dashboard/children/child-test?tab=time", id})
+            expect(payload.body).toContain("Bildschirmzeit")
+            expect(JSON.stringify(payload)).not.toContain("Private name")
+            expect(await hasPushSubscription(userId, endpoints[1]!)).toBe(false)
+            expect(await hasPushSubscription(userId, endpoints[2]!)).toBe(true)
+        } finally {
+            send.mockRestore()
+            for (const [key, value] of Object.entries({SDT_webPush_publicKey: previousPublicKey, SDT_webPush_privateKey: previousPrivateKey})) {
+                if (value === undefined) {
+                    delete process.env[key]
+                } else {
+                    process.env[key] = value
+                }
+            }
+            resetSettings()
+        }
+    })
+
+    test("Web Push auto-generates and persists a VAPID key pair in D1 when settings are empty", async () => {
+        const {guardianPushConfig} = await import("../server/domain/notifications/push")
+        const {resetVapidKeysCache} = await import("../server/data/push-subscriptions")
+        const previousPublicKey = process.env.SDT_webPush_publicKey
+        const previousPrivateKey = process.env.SDT_webPush_privateKey
+        delete process.env.SDT_webPush_publicKey
+        delete process.env.SDT_webPush_privateKey
+        resetSettings()
+        resetVapidKeysCache()
+        try {
+            const first = await guardianPushConfig()
+            expect(first.publicKey).toBeTruthy()
+            expect(first.privateKey).toBeTruthy()
+            resetVapidKeysCache()
+            const second = await guardianPushConfig()
+            expect(second.publicKey).toBe(first.publicKey)
+            expect(second.privateKey).toBe(first.privateKey)
+        } finally {
+            for (const [key, value] of Object.entries({SDT_webPush_publicKey: previousPublicKey, SDT_webPush_privateKey: previousPrivateKey})) {
+                if (value === undefined) {
+                    delete process.env[key]
+                } else {
+                    process.env[key] = value
+                }
+            }
+            resetSettings()
+            resetVapidKeysCache()
+        }
+    })
+
+    test("Web Push accepts subscription URLs from Chrome, Firefox, Safari and Edge", () => {
+        expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com/fcm/send/test").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com/wp/test-token").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com/fcm/send/device:token").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com/wp/device:token").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://jmt42.google.com/fcm/send/device%3Atoken").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://updates.push.services.mozilla.com/wpush/v2/test").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://web.push.apple.com/test").success).toBe(true)
+        expect(pushEndpointSchema.safeParse("https://wns2-par02p.notify.windows.com/w/?token=test").success).toBe(true)
+    })
+
+    test("Web Push rejects non-HTTPS, private and lookalike hosts and non-FCM Google URLs", () => {
+        expect(pushEndpointSchema.safeParse("http://jmt17.google.com/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://localhost/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://10.0.0.1/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://[::1]/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com.attacker.example/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://notgoogle.com/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com.attacker.example/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://fcm.googleapis.com@127.0.0.1/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com:8080/fcm/send/test").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com/search").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com/fcm/send/%2e%2e%2fsearch").success).toBe(false)
+        expect(pushEndpointSchema.safeParse("https://jmt17.google.com/wp/%2e%2e%2fsearch").success).toBe(false)
+    })
+
     test("schema initialization records a fingerprint only after applying schema", async () => {
         const index = () => one("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'events_child'")
         await execute("DELETE FROM app_schema")
@@ -112,6 +236,84 @@ describe("D1 constraints", () => {
         await closeDatabase()
         await ensureSchema()
         expect(await index()).toEqual({name: "events_child"})
+    })
+
+    test("removing a parent signs them out and stops their guardian push", async () => {
+        const now = new Date()
+        const familyId = createId()
+        const ownerId = createId()
+        const memberId = createId()
+        await insertFamily({_id: familyId, name: "Push family", ownerUserId: ownerId, timezone: "UTC", plan: "max", createdAt: now, updatedAt: now})
+        await insertUser({_id: ownerId, email: `${ownerId}@example.com`, familyId, providers: [], createdAt: now, updatedAt: now})
+        await insertUser({_id: memberId, email: `${memberId}@example.com`, familyId, providers: [], createdAt: now, updatedAt: now})
+        const keys = {p256dh: "test-key", auth: "test-auth"}
+        const ownerEndpoint = `https://fcm.googleapis.com/fcm/send/${ownerId}`
+        const memberEndpoint = `https://fcm.googleapis.com/fcm/send/${memberId}`
+        const tokenHash = createId()
+        const ownerTokenHash = createId()
+        await insertSession({_id: createId(), userId: memberId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        await insertSession({_id: createId(), userId: ownerId, tokenHash: ownerTokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        await savePushSubscription(ownerId, ownerTokenHash, ownerEndpoint, keys)
+        await savePushSubscription(memberId, tokenHash, memberEndpoint, keys)
+
+        await removeMember((await getFamily(familyId))!, memberId)
+        expect(await getSessionAccount(tokenHash, now)).toBeNull()
+        expect(await hasPushSubscription(memberId, memberEndpoint)).toBe(false)
+        expect(await hasPushSubscription(ownerId, ownerEndpoint)).toBe(true)
+    })
+
+    test("guardian push writes require the same unexpired session even after initial authentication", async () => {
+        const now = new Date()
+        const userId = createId()
+        const familyId = createId()
+        const tokenHash = createId()
+        const expiredTokenHash = createId()
+        const endpoint = `https://fcm.googleapis.com/fcm/send/${userId}`
+        const keys = {p256dh: "test-key", auth: "test-auth"}
+        await insertFamily({_id: familyId, ownerUserId: userId, name: "Push family", timezone: "UTC", plan: "free", createdAt: now, updatedAt: now})
+        await insertUser({_id: userId, familyId, email: `${userId}@example.com`, providers: [], createdAt: now, updatedAt: now})
+        await insertSession({_id: createId(), userId, tokenHash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        await insertSession({_id: createId(), userId, tokenHash: expiredTokenHash, createdAt: now, expiresAt: now})
+        expect(await savePushSubscription(userId, expiredTokenHash, endpoint, keys)).toBe("unauthorized")
+        expect(await savePushSubscription(userId, tokenHash, endpoint, keys)).toBe("saved")
+        expect(await savePushSubscription(userId, tokenHash, endpoint, keys)).toBe("saved")
+
+        const account = await getSessionAccount(tokenHash, now)
+        expect(account?.user?._id).toBe(userId)
+        await deleteSessionsForUser(userId)
+        expect(await hasPushSubscription(userId, endpoint)).toBe(false)
+        expect(await savePushSubscription(account!.user!._id, tokenHash, endpoint, keys)).toBe("unauthorized")
+        expect(await hasPushSubscription(userId, endpoint)).toBe(false)
+    })
+
+    test("guardian push never takes over another user's endpoint and keeps a bounded number per user", async () => {
+        const now = new Date()
+        const [userId, otherUserId] = [createId(), createId()]
+        const [tokenHash, otherTokenHash] = [createId(), createId()]
+        for (const [id, hash] of [
+            [userId, tokenHash],
+            [otherUserId, otherTokenHash]
+        ] as const) {
+            await insertUser({_id: id, familyId: createId(), email: `${id}@example.com`, providers: [], createdAt: now, updatedAt: now})
+            await insertSession({_id: createId(), userId: id, tokenHash: hash, createdAt: now, expiresAt: new Date(now.getTime() + 60_000)})
+        }
+        const keys = {p256dh: "test-key", auth: "test-auth"}
+        const shared = `https://fcm.googleapis.com/fcm/send/shared-${userId}`
+        expect(await savePushSubscription(userId, tokenHash, shared, keys)).toBe("saved")
+        expect(await savePushSubscription(otherUserId, otherTokenHash, shared, {p256dh: "other-key", auth: "other-auth"})).toBe("conflict")
+        expect(await hasPushSubscription(userId, shared)).toBe(true)
+        expect(await hasPushSubscription(otherUserId, shared)).toBe(false)
+        expect(await one(`SELECT p256dh, auth FROM push_subscriptions WHERE endpoint = ?`, [shared])).toEqual(keys)
+
+        const endpoints = Array.from({length: maxPushSubscriptionsPerUser + 1}, (_, i) => `https://fcm.googleapis.com/fcm/send/${userId}-${i}`)
+        for (const endpoint of endpoints) {
+            expect(await savePushSubscription(userId, tokenHash, endpoint, keys)).toBe("saved")
+        }
+        const stored = await query<{endpoint: string}>(`SELECT endpoint FROM push_subscriptions WHERE user_id = ?`, [userId])
+        expect(stored.rows.map(({endpoint}) => endpoint).sort()).toEqual(endpoints.slice(-maxPushSubscriptionsPerUser).sort())
+        // Re-saving the oldest kept endpoint never prunes that endpoint itself.
+        expect(await savePushSubscription(userId, tokenHash, endpoints[1]!, keys)).toBe("saved")
+        expect(await hasPushSubscription(userId, endpoints[1]!)).toBe(true)
     })
 
     test("support access is shown and revoked at family level, and does not follow a parent", async () => {
@@ -195,6 +397,34 @@ describe("D1 constraints", () => {
             [children[1], "Device 1", false, 200, 1]
         ])
     })
+    test("paused devices are not reported as blocked by the allowed window", async () => {
+        const now = new Date()
+        const family = {_id: createId(), ownerUserId: createId(), name: "Paused", timezone: "UTC", plan: "free" as const, createdAt: now, updatedAt: now}
+        const childId = createId()
+        const deviceId = createId()
+        const minute = now.getUTCHours() * 60 + now.getUTCMinutes()
+        const window = {start: minutesToClock(minute + 5), end: minutesToClock(minute + 10)}
+        const childConfig = {...config, windows: {mon: window, tue: window, wed: window, thu: window, fri: window, sat: window, sun: window}}
+        await insertFamily(family)
+        await insertChild({_id: childId, familyId: family._id, name: "Paused child", color: "#2f5bea", config: childConfig, createdAt: now, updatedAt: now})
+        await insertDevice({
+            _id: deviceId,
+            familyId: family._id,
+            childId,
+            name: "Paused device",
+            platform: "android",
+            status: "active",
+            protection: {active: false, disabledAt: now, disabledBy: "code", reactivateAt: null},
+            apps: [],
+            forceBlocked: false,
+            createdAt: now,
+            updatedAt: now
+        })
+
+        const [child] = await serializeChildren(family)
+        expect(child?.devices[0]?.protection.active).toBe(false)
+        expect(child?.today.blockedUntil).toBeNull()
+    })
 
     test("saves measurement units per guardian and preserves other preferences", async () => {
         const now = new Date()
@@ -269,6 +499,53 @@ describe("D1 constraints", () => {
         expect(await childTimeline(createId(), childId, {}, 10)).toEqual([])
         await updateChild(childId, {config, updatedAt: now})
         expect(await recordEvents(familyId, childId, [{type: "location_updated"}])).toBe(1)
+    })
+    test("a retried app_used batch does not duplicate timeline entries", async () => {
+        const now = new Date()
+        const childId = createId()
+        const familyId = createId()
+        const deviceId = createId()
+        const otherDeviceId = createId()
+        await insertChild({_id: childId, familyId, name: "Retry", color: "#2f5bea", config, createdAt: now, updatedAt: now})
+        const at = new Date("2026-03-02T10:00:00.000Z")
+        const reported = [
+            {type: "app_used" as const, at, data: {appId: "com.example.game"}},
+            {type: "app_used" as const, at, data: {appId: "com.example.chat"}},
+            {type: "wifi_connected" as const, at, data: {ssid: "Home"}}
+        ]
+        const keyed = (device: string, entries: typeof reported) => entries.map((entry) => ({...entry, deviceId: device, dedupeKey: deviceEventDedupeKey(device, entry)}))
+        const appUsed = async () => (await childTimeline(familyId, childId, {}, 20)).filter((entry) => entry.type === "app_used")
+        expect(deviceEventDedupeKey(deviceId, reported[2]!)).toBeUndefined()
+        await recordEvents(familyId, childId, keyed(deviceId, reported))
+        // The device resends the exact same batch after losing the response.
+        await recordEvents(familyId, childId, keyed(deviceId, reported))
+        expect((await appUsed()).map((entry) => entry.data.appId).sort()).toEqual(["com.example.chat", "com.example.game"])
+        expect((await childTimeline(familyId, childId, {}, 20)).filter((entry) => entry.type === "wifi_connected")).toHaveLength(2)
+        // Another device, or a later use of the same app, is still a new entry.
+        await recordEvents(familyId, childId, keyed(otherDeviceId, [reported[0]!]))
+        await recordEvents(familyId, childId, keyed(deviceId, [{...reported[0]!, at: new Date(at.getTime() + 1000)}]))
+        expect(await appUsed()).toHaveLength(4)
+    })
+    test("timeline pagination includes events tied at the timestamp boundary", async () => {
+        const now = new Date()
+        const childId = createId()
+        const familyId = createId()
+        const at = new Date("2026-03-01T10:00:00.000Z")
+        await insertChild({_id: childId, familyId, name: "Timeline", color: "#2f5bea", config, createdAt: now, updatedAt: now})
+        await recordEvents(
+            familyId,
+            childId,
+            ["one", "two", "three"].map((name) => ({type: "app_installed" as const, data: {name}, at}))
+        )
+
+        const first = await childTimeline(familyId, childId, {}, 2)
+        const second = await childTimeline(familyId, childId, {before: at, beforeId: first.at(-1)!.id}, 2)
+        const overlap = await childTimeline(familyId, childId, {after: new Date(at.getTime() - 1)}, 10)
+
+        expect(first).toHaveLength(2)
+        expect(second).toHaveLength(1)
+        expect(new Set([...first, ...second].map((event) => event.id)).size).toBe(3)
+        expect(overlap).toHaveLength(3)
     })
     test("grants a time request once and keeps a single pending request per child and day", async () => {
         const now = new Date()
@@ -359,6 +636,10 @@ describe("D1 constraints", () => {
         )
         const usage = await listAppUsage(childId, ["a", "b"], "2026-10-04", "2026-10-04")
         expect(usage.map((row) => row.usedSeconds).sort((left, right) => left - right)).toEqual([9, 10])
+        expect(await listTopAppUsage(childId, "2026-10-04", "2026-10-04")).toEqual([
+            {appId: "a", usedSeconds: 10},
+            {appId: "b", usedSeconds: 9}
+        ])
         const many = Array.from({length: 20}, (_, index) => ({appId: `app-${index}`, usedSeconds: index + 1}))
         await upsertAppUsage(familyId, childId, deviceId, "2026-10-04", many, now)
         expect(
@@ -542,6 +823,43 @@ describe("heartbeat missingPermissions", () => {
             true
         )
         expect(await countBonusUses(childId, "2026-11-01", "2026-11-30", "2026-11-05")).toEqual({inPeriod: 3, onDate: 2})
+    })
+
+    test("a retried time request reuses the pending one after guardians turn requests off", async () => {
+        const now = new Date()
+        const family = {_id: createId(), ownerUserId: createId(), name: "Requests", timezone: "UTC", plan: "free" as const, createdAt: now, updatedAt: now}
+        const bonuses = {count: 5, period: "month" as const, minutes: 30, maxPerDay: 2, timeRequests: true}
+        const child = {_id: createId(), familyId: family._id, name: "Ada", color: "#2f5bea", config: {...config, bonuses}, createdAt: now, updatedAt: now}
+        const other = {...child, _id: createId(), name: "Ben"}
+        const device = {
+            _id: createId(),
+            familyId: family._id,
+            childId: child._id,
+            name: "Tablet",
+            platform: "android" as const,
+            status: "active" as const,
+            protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+            apps: [],
+            createdAt: now,
+            updatedAt: now
+        }
+        await insertFamily(family)
+        await insertChild(child)
+        await insertChild(other)
+        await insertDevice(device)
+        const minutes = getSettings().screenTime.extraTimePresets[0]!
+
+        const first = await createTimeRequest(family, child, device, minutes)
+        expect(first.created).toBe(true)
+
+        const disabled = {...config, bonuses: {...bonuses, timeRequests: false}}
+        await updateChild(child._id, {config: disabled, updatedAt: new Date()})
+        await updateChild(other._id, {config: disabled, updatedAt: new Date()})
+        const retry = await createTimeRequest(family, {...child, config: disabled}, device, minutes)
+        expect(retry).toMatchObject({created: false, token: null})
+        expect(retry.request._id).toBe(first.request._id)
+        // A new request is still refused while requests are off.
+        await expect(createTimeRequest(family, {...other, config: disabled}, {...device, childId: other._id}, minutes)).rejects.toMatchObject({statusCode: 409})
     })
 })
 

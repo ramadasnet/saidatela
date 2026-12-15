@@ -34,6 +34,7 @@ const server: Messages["server"] = {
         inviteFamilyGone: "Die einladende Familie existiert nicht mehr",
         inviteFamilyFull: "Die einladende Familie hat ihr Limit an Konten für Erziehungsberechtigte erreicht",
         leaveFamilyFirst: "Entferne deine Kinder und die anderen Erziehungsberechtigten aus deiner aktuellen Familie, bevor du einer anderen beitrittst",
+        cancelSubscriptionFirst: "Kündige das Abo deiner Familie, bevor du einer anderen Familie beitrittst",
         ownerCannotBeRemoved: "Der Familienverwalter kann nicht entfernt werden",
         parentNotFound: "Erziehungsberechtigte Person in dieser Familie nicht gefunden",
         inviteNotFound: "Einladung nicht gefunden",
@@ -48,6 +49,7 @@ const server: Messages["server"] = {
         bonusDailyLimit: "Das Tageslimit für Zeitboni ist erreicht. Weitere Boni gibt es morgen",
         timeRequestBonusesUsedUpWeek: "Alle Zeitboni dieser Woche sind aufgebraucht, daher kannst du erst nächste Woche wieder um mehr Zeit bitten",
         timeRequestBonusesUsedUpMonth: "Alle Zeitboni dieses Monats sind aufgebraucht, daher kannst du erst nächsten Monat wieder um mehr Zeit bitten",
+        timeRequestsDisabled: "Um mehr Zeit bitten ist ausgeschaltet, solange Zeitboni aktiv sind",
         childNotFound: "Kind nicht gefunden",
         deviceNotFound: "Gerät nicht gefunden",
         requestNotFound: "Anfrage nicht gefunden",
@@ -82,6 +84,7 @@ const server: Messages["server"] = {
         aiActionNotFound: "Empfohlene Aktion nicht gefunden"
     },
     mail: {
+        footer: "Diese E-Mail wurde von Saidatela gesendet.",
         linkFallback: "Falls der Button nicht funktioniert, öffne diesen Link: {url}",
         magicLink: {
             subject: "Bei {app} anmelden",
@@ -102,14 +105,18 @@ const server: Messages["server"] = {
             title: "{child} bittet um {minutes} Minuten mehr",
             body: "Die Bildschirmzeit von {child} ist aufgebraucht und {child} bittet um {minutes} Minuten mehr. Nutze einen der Buttons unten: Über die Anfrage kann nur einmal entschieden werden.",
             bodyOnDevice: "Die Bildschirmzeit von {child} auf {device} ist aufgebraucht und {child} bittet um {minutes} Minuten mehr. Nutze einen der Buttons unten: Über die Anfrage kann nur einmal entschieden werden.",
+            text: "Die Bildschirmzeit von {child} ist aufgebraucht und {child} bittet um {minutes} Minuten mehr. Nutze einen der Links unten: Über die Anfrage kann nur einmal entschieden werden.",
+            textOnDevice: "Die Bildschirmzeit von {child} auf {device} ist aufgebraucht und {child} bittet um {minutes} Minuten mehr. Nutze einen der Links unten: Über die Anfrage kann nur einmal entschieden werden.",
             expires: "Die Links laufen in {expiry} Minuten ab.",
             approve: "{minutes} Min. genehmigen",
             deny: "Anfrage ablehnen",
+            dashboardAction: "Dieses Kind im Dashboard verwalten",
             approveLink: "Genehmigen ({minutes} Min.): {url}",
             denyLink: "Ablehnen: {url}"
         }
     },
     notifications: {
+        push: {activity: "Öffne dein Dashboard, um zu sehen, was es Neues gibt.", timeRequest: "Ein Kind bittet um mehr Bildschirmzeit. Öffne dein Dashboard, um zu antworten."},
         devicePaired: {title: "Gerät gekoppelt", message: "{device} ist jetzt durch Saidatela geschützt.", messageWithChild: "{device} wurde {child} zugeordnet und ist jetzt durch Saidatela geschützt."},
         memberJoined: {title: "Erziehungsberechtigte Person beigetreten", message: "{name} ist deiner Familie beigetreten"},
         planChanged: {title: "Tarif aktualisiert", message: "Deine Familie nutzt jetzt den {plan}-Tarif."},

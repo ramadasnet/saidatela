@@ -279,8 +279,17 @@ export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptio
     return (await execute(`UPDATE families SET ${columns.join(", ")} WHERE ${where}`, params)) > 0
 }
 
-export async function deleteOwnedFamily(id: string, ownerUserId: string): Promise<void> {
-    await execute(`DELETE FROM families WHERE id = ? AND owner_user_id = ?`, [id, ownerUserId])
+// Delete a family owned by the user along with all rows keyed by its family id (there are no FK cascades).
+// The family delete only matches when its subscription has ended (`endedStatuses`) or never existed, so a family that
+// gained a chargeable subscription meanwhile is kept with its rows. The NOT EXISTS guard keeps the family-scoped rows
+// whenever the family survives. Locally one transaction, remotely ordered statements.
+export async function deleteOwnedFamily(id: string, ownerUserId: string, endedStatuses: readonly string[]): Promise<void> {
+    const familyTables = ["family_invites", "children", "devices", "usage_days", "app_usage", "device_commands", "time_requests", "bonus_uses", "events", "notifications", "ai_recommendations"]
+    const subscriptionGuard = endedStatuses.length ? `(stripe_subscription_id IS NULL OR stripe_subscription_status IN (${placeholders(endedStatuses)}))` : `stripe_subscription_id IS NULL`
+    await batch([
+        {sql: `DELETE FROM families WHERE id = ? AND owner_user_id = ? AND ${subscriptionGuard}`, params: [id, ownerUserId, ...endedStatuses]},
+        ...familyTables.map((table) => ({sql: `DELETE FROM ${table} WHERE family_id = ? AND NOT EXISTS (SELECT 1 FROM families WHERE id = ?)`, params: [id, id]}))
+    ])
 }
 
 // Families whose stored free promo has ended and that the promoExpiry job has not processed yet.
@@ -371,8 +380,10 @@ export async function deleteSession(id: string): Promise<void> {
     await execute(`DELETE FROM sessions WHERE id = ?`, [id])
 }
 
+/** Sign the user out everywhere, including the browsers that receive their guardian push alerts. */
 export async function deleteSessionsForUser(userId: string): Promise<void> {
     await execute(`DELETE FROM sessions WHERE user_id = ?`, [userId])
+    await execute(`DELETE FROM push_subscriptions WHERE user_id = ?`, [userId])
 }
 
 // Preserve the distinction between an invalid token, a deleted user, and a missing family.
@@ -918,7 +929,7 @@ export async function listAppUsage(childId: string, appIds: string[], from: stri
 }
 
 // Top used apps for a child over a date range, aggregated across all devices.
-export async function listTopAppUsage(childId: string, from: string, to: string, limit: number): Promise<{appId: string; usedSeconds: number}[]> {
+export async function listTopAppUsage(childId: string, from: string, to: string, limit = -1): Promise<{appId: string; usedSeconds: number}[]> {
     const result = await query<{app_id: string; used_seconds: number}>(
         `SELECT app_id, SUM(used_seconds) AS used_seconds FROM app_usage WHERE child_id = ? AND date >= ? AND date <= ? GROUP BY app_id HAVING SUM(used_seconds) > 0 ORDER BY used_seconds DESC LIMIT ?`,
         [childId, from, to, limit]
@@ -1102,12 +1113,17 @@ export async function insertEvent(event: Doc<EventDocument>): Promise<void> {
     await execute(eventInsert, eventParams(event))
 }
 
+// Batch inserts skip rows whose dedupe key is already stored, so a retried device batch never writes an event twice.
+// Rows without a key never conflict, because SQLite treats every NULL as distinct.
+const eventInsertOnce = `${eventInsert} ON CONFLICT(dedupe_key) DO NOTHING`
+
 // Insert many events in one transaction. Callers can pass the full device batch instead of one round trip per row.
 export async function insertEvents(events: Doc<EventDocument>[]): Promise<void> {
-    await batch(events.map((event) => ({sql: eventInsert, params: eventParams(event)})))
+    await batch(events.map((event) => ({sql: eventInsertOnce, params: eventParams(event)})))
 }
 
-export async function listEvents(filter: {familyId: string; childId: string; deviceId?: string; before?: Date}, limit: number): Promise<Doc<EventDocument>[]> {
+// Events of a child, newest first. `search` matches the event type, any value of its data or the device name.
+export async function listEvents(filter: {familyId: string; childId: string; deviceId?: string; before?: Date; beforeId?: string; after?: Date; search?: string}, limit: number): Promise<Doc<EventDocument>[]> {
     const clauses = ["family_id = ?", "child_id = ?"]
     const params: SqlValue[] = [filter.familyId, filter.childId]
     if (filter.deviceId) {
@@ -1115,11 +1131,28 @@ export async function listEvents(filter: {familyId: string; childId: string; dev
         params.push(filter.deviceId)
     }
     if (filter.before) {
-        clauses.push("at < ?")
-        params.push(iso(filter.before))
+        if (filter.beforeId) {
+            // The redundant `at <= ?` lets SQLite range-scan the (family_id, child_id, at) index instead of testing every row.
+            clauses.push("at <= ?", "(at < ? OR (at = ? AND id < ?))")
+            params.push(iso(filter.before), iso(filter.before), iso(filter.before), filter.beforeId)
+        } else {
+            clauses.push("at < ?")
+            params.push(iso(filter.before))
+        }
+    }
+    if (filter.after) {
+        clauses.push("at > ?")
+        params.push(iso(filter.after))
+    }
+    if (filter.search) {
+        const pattern = `%${filter.search.replace(/[\\%_]/g, "\\$&")}%`
+        clauses.push(
+            "(type LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM json_each(events.data) WHERE CAST(json_each.value AS TEXT) LIKE ? ESCAPE '\\') OR device_id IN (SELECT id FROM devices WHERE child_id = events.child_id AND name LIKE ? ESCAPE '\\'))"
+        )
+        params.push(pattern, pattern, pattern)
     }
     params.push(limit)
-    const result = await query<EventRow>(`SELECT * FROM events WHERE ${clauses.join(" AND ")} ORDER BY at DESC LIMIT ?`, params)
+    const result = await query<EventRow>(`SELECT * FROM events WHERE ${clauses.join(" AND ")} ORDER BY at DESC, id DESC LIMIT ?`, params)
     return result.rows.map(eventFromRow)
 }
 

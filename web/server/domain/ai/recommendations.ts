@@ -34,7 +34,8 @@ export const importantEventTypes = [
     "app_blocked",
     "apps_allowed",
     "bonus_used",
-    "privacy_mode_changed"
+    "privacy_mode_changed",
+    "permission_removed"
 ] as const satisfies readonly EventType[]
 
 const maxPromptEvents = 100
@@ -275,7 +276,8 @@ export function actionToConfigPatch(current: ChildConfig, change: AiActionChange
             return {schedules: exists ? current.schedules : [...current.schedules, added]}
         }
         case "set_bonuses":
-            return {bonuses: change.bonuses}
+            // The AI never decides about time requests: keep the guardians' choice.
+            return {bonuses: change.bonuses && {...change.bonuses, timeRequests: current.bonuses?.timeRequests}}
     }
 }
 
@@ -323,6 +325,9 @@ function summarizeEvent(event: EventDocument, deviceNames: Map<string, string>, 
             break
         case "privacy_mode_changed":
             entry.enabled = data.enabled === true
+            break
+        case "permission_removed":
+            if (data.permission) entry.permission = String(data.permission)
             break
         default:
             break

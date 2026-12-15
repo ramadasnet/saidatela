@@ -109,8 +109,9 @@ Returned by `GET /api/device/state` and by every `POST /api/device/heartbeat`. T
         ],
         "system": {"settingsBlocked": false, "storeBlocked": true},
         "nextDns": {"enabled": true, "code": "abc123"},
-        "bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2},
+        "bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2, "timeRequests": true},
         "extraTimePresets": [10, 20, 30, 45, 60],
+        "appUsedAfterSeconds": 300,
         "schedules": [
             {"id": "sch_1", "name": "Homework", "days": ["mon", "tue", "wed", "thu", "fri"], "start": "15:00", "end": "17:00", "action": "allow_only", "apps": ["com.google.android.apps.classroom"]},
             {"id": "sch_2", "name": "Night", "days": ["sun"], "start": "20:00", "end": "21:00", "action": "block_all", "apps": []}
@@ -120,7 +121,7 @@ Returned by `GET /api/device/state` and by every `POST /api/device/heartbeat`. T
     "allowAllAppsUntil": null,
     "forceBlocked": false,
     "forceBlockedUntil": null,
-    "bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2, "periodStart": "2026-09-01", "periodEnd": "2026-09-30", "usedInPeriod": 3, "usedToday": 1, "remaining": 2, "availableToday": 1},
+    "bonuses": {"count": 5, "period": "month", "minutes": 30, "maxPerDay": 2, "timeRequests": true, "periodStart": "2026-09-01", "periodEnd": "2026-09-30", "usedInPeriod": 3, "usedToday": 1, "remaining": 2, "availableToday": 1},
     "guardianCode": {"secret": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI", "digits": 8, "periodSeconds": 60, "toleranceSteps": 3}
 }
 ```
@@ -135,6 +136,7 @@ Field semantics:
 - `config` is the full weekly configuration, so the client can enforce offline across midnight and on following days. A `null` weekday limit means unlimited, a `null` weekday window means unrestricted.
 - A device the family plan does not cover receives `restricted: false` plus a config that restricts nothing: no limits, windows, app policies, system blocks, NextDNS or schedules. It stays paired and keeps sending heartbeats.
 - `config.extraTimePresets` is the configured set of minute amounts accepted by `POST /api/device/time-request`. Clients must use this array for the blocked-screen choices rather than hard-coding values.
+- `config.appUsedAfterSeconds` is the continuous foreground time needed for Android's `app_used` timeline event. Older servers omit it; Android falls back to 300 seconds.
 - `config.apps` lists only apps with a non default policy. Anything not listed follows the default policy (allowed while the child still has allowance and is inside the window).
     - `allow_always`: usable even when the allowance is exhausted. Time of day windows and `block_all` schedules still apply.
     - `block`: must never open. If detected in the foreground it must be closed immediately and the block screen shown.
@@ -142,7 +144,7 @@ Field semantics:
 - `config.nextDns`: when enabled the device must route DNS through the NextDNS encrypted endpoint for the given code (`https://dns.nextdns.io/<code>` for DoH, `<code>.dns.nextdns.io` for DoT). When disabled or `null`, remove the DNS override.
 - `config.bonuses`: the [time bonuses](#time-bonuses) the guardians configured, or `null` when the child has none.
 - `config.autoLocation` is true only when the effective plan (Plus or Max) allows automatic tracking and privacy mode is off. Clients must start/stop automatic collection on every state using this flag. Free accounts retain manual requests but cannot automatically track location.
-- `config.privacyMode` defaults to false. When true, clients must stop automatic location collection (not merely uploads) and should not send Wi-Fi or VPN events. Manual locate commands still work. The server stores only device pairing/removal, protection pause/restart and extra-time/bonus events in the timeline; notifications and emails are unaffected. This setting applies even to devices not covered by the plan.
+- `config.privacyMode` defaults to false. When true, clients must stop automatic location collection (not merely uploads) and should not send Wi-Fi, VPN or `setting_changed` events. Manual locate commands still work. The server stores only device pairing/removal, protection pause/restart and extra-time/bonus events in the timeline; notifications and emails are unaffected. This setting applies even to devices not covered by the plan.
 - `config.schedules`: while a schedule is active (weekday in `days` and current time within `start`-`end`), `block_all` blocks every app, `allow_only` allows only the listed `apps` (still consuming allowance). Schedules override `allow_always` policies, but an app with the `block` policy stays blocked even when listed in an `allow_only` schedule, and schedules never override the time of day window. The numbered precedence list below is authoritative.
 - `config.locationSchedules`: an optional array of `{id, name, days, start, end, latitude, longitude, radiusMeters}`, defaulting to empty. Only covered Android and iOS devices on Max receive rules. Each active rule requires the device to be inside its area; overnight rules use the weekday on which they start. Use a device-local fix less than 60 seconds old. Its horizontal accuracy must be positive, no greater than 100 m or half the rule radius, and its distance to the center plus that accuracy must be within the radius. Missing, stale or insufficiently accurate fixes fail closed. Privacy mode stops location collection for enforcement, so active location schedules fail closed until privacy mode is turned off and the device has a usable fix. Enforcement does not upload fixes.
 - `allowAllAppsUntil`: ISO instant, or `null`. `config` is always the real child rules, including while this window is open. Until the instant, clients lift `block` app policies, schedules and `storeBlocked`, and clients that keep their own block selections (iOS Screen Time tokens) skip those selections. `settingsBlocked`, the daily limit and the time-of-day window still apply. When the instant passes, the device enforces the cached `config` again without waiting for the next refresh, including while offline.
@@ -201,7 +203,7 @@ Send every 60 seconds while the screen is on, at least every 15 minutes while id
 
 `usedSecondsToday` is the total this device has counted for `date`, not a delta. The server keeps the maximum value reported per device per day and sums all devices of the child. Reports are clamped to the seconds that have actually elapsed in the family day so a single faulty report can never advance the day total beyond a plausible maximum. When the family day rolls over the client resets its counter to `0` and starts sending the new `date`. The `protection` field is the state the device is actually enforcing and is applied to the server side protection state (it converges for example after an offline guardian code unlock whose `POST /api/device/protection` call never arrived).
 
-`appUsage` is optional. Each entry is the running total of foreground seconds this device has counted for that `appId` on `date`, not a delta. The server keeps the maximum per device, app and day. Parents can ask an MCP client how long a child spent in an app; that answer is the sum of these totals. Omit the field when the client does not track per-app time.
+`appUsage` is optional. Each entry is the running total of foreground seconds this device has counted for that `appId` on `date`, not a delta. The server keeps the maximum per device, app and day. Parents can ask an MCP client how long a child spent in an app; that answer is the sum of these totals. Omit the field when the client does not track per-app time. Android must include `appUsageChildId` (the `device.childId` under which the totals were collected); the server ignores the app totals if the current assignment does not match.
 
 `missingPermissions` is optional. It lists the stable ids of the permissions the device is currently missing (Android: `usage_access`, `accessibility`, `overlay`, `device_admin`, `notifications`, `location`, `background_location`, `battery`, `vpn`; iOS: `screen_time`, `notifications`, `location`, `background_location`, `next_dns`; Windows: `location`, `notifications`, plus `standard_account` when the child session is an administrator; macOS: `notifications`, `location`, `next_dns`, `background_service` when the guard daemon is not approved, plus `standard_account` for administrator accounts). The dashboard warns about degraded features from this list. An empty array clears the report; omitting the field keeps the last known one, so lightweight heartbeat senders (like the iOS monitor extension) must leave it out entirely.
 
@@ -228,13 +230,18 @@ Batch of timeline events, sent as they happen (or queued while offline). Body:
 
 Rules:
 
-- `wifi_connected`: only when connecting to a **different** SSID than the last one reported. Reconnecting to the same network does not produce a new event. The server enforces this too (against the last SSID it recorded for the device), so duplicate entries in a queued batch are dropped.
+- `wifi_connected`: clients report when connecting to a **different** SSID than the last one reported. Android also reports a reconnection to the same SSID after the device lost Wi-Fi (its default network stopped being Wi-Fi). The server deduplicates these reports against the last SSID it recorded. After a recorded `wifi_disconnected`, the first connection at or after the outage is recorded once, even to the same SSID, whether the client report or the next heartbeat on that SSID arrives first.
+- `wifi_disconnected`: the server timestamps this at the first off-Wi-Fi heartbeat once the threshold in `devices.timeline.wifiDisconnectAfterSeconds` (default 300) is confirmed (or immediately on the first off-Wi-Fi heartbeat when set to `0`). Either a later heartbeat still off Wi-Fi confirms it, or a same-SSID `wifi_connected` report whose `at` shows the device was away that long (Android reports reconnections to the same network after losing Wi-Fi). A heartbeat back on Wi-Fi never confirms it, since it may arrive long after the reconnection. When the threshold is positive, brief same-network outages don't create an event.
 - `vpn_connected`: whenever a VPN other than Saidatela's own DNS tunnel becomes active.
 - `protection_disabled` / `protection_enabled`: the server records these itself when it handles `/api/device/protection` (and the heartbeat `protection` report), so clients must **not** send them for code, auto or manual transitions. Clients only send `protection_disabled` for **tampering** they detect, with `data.method` set to `device_admin_removed` (Android device administrator deactivated), `accessibility_disabled` (Android accessibility service turned off) `authorization_revoked` (iOS Screen Time authorization revoked) or `service_stopped` (Windows Saidatela service stopped, macOS guard daemon turned off). The server notifies the parents dashboard for these.
 - `app_installed` events are generated **by the server** when `PUT /api/device/apps` reports an app that was not in the previous list. Clients must not send them.
+- Android reports `app_used` once when an uninterrupted foreground session exceeds `config.appUsedAfterSeconds`, with `data: {"appId":"com.whatsapp","name":"WhatsApp"}`. This threshold does not change app usage totals. Both are suppressed in privacy mode.
 - `bonus_used` events are generated **by the server** when `POST /api/device/bonus` succeeds. Clients must not send them.
 - `app_blocked` and `apps_allowed` events are generated **by the server** when a parent blocks an app or allows all apps through MCP. Clients must not send them.
 - `privacy_mode_changed` events are generated **by the server** when a parent turns privacy mode on or off. Clients must not send them.
+- `setting_changed`: a device setting was turned on or off, with `data: {"setting": "location" | "wifi" | "mobile_data", "state": "on" | "off"}`. Android reports location services, Wi-Fi and mobile data. Clients send it only when the state differs from the last one they saw (the first read only sets the baseline) and never in privacy mode.
+- `battery_low` events are generated **by the server** when a heartbeat's `batteryLevel` drops to or below `devices.batteryLowPercent` (default 10) from above it in the previous heartbeat, with `data: {"level": 9}`. Clients must not send them.
+- `permission_removed` events are generated **by the server** for each id that appears in a heartbeat's `missingPermissions` but was not in the previous report, with `data: {"permission": "location"}`. Nothing is derived without a previous report. Android `device_admin` and `accessibility` are skipped because the client already reports them as `protection_disabled` tampering.
 
 Response `202` `{"accepted": 4}`.
 
@@ -323,7 +330,7 @@ minutes by default) and the app calls:
 
 ### `POST /api/device/time-request`
 
-Body `{"minutes": 30}`. `400` when the amount is not a configured preset. `409` when the child has [time bonuses](#time-bonuses) and every bonus of the current period is used. When a pending request for
+Body `{"minutes": 30}`. `400` when the amount is not a configured preset. `409` when the child has [time bonuses](#time-bonuses) and either the guardians turned requests off (`bonuses.timeRequests` is `false`) or every bonus of the current period is used. When a pending request for
 today already exists the server returns it with `200` instead of creating (and emailing) a duplicate. Expired
 requests are returned with `status: "expired"` and no longer prevent creating a new request.
 Otherwise `201` with the request summary:
@@ -370,9 +377,11 @@ Body `{}`. Uses one bonus now: adds `minutes` to today's `allowance.extraSeconds
 
 Bonuses need connectivity (the server counts them across all devices). While `bonuses.remaining` is `0`, the child cannot ask the guardians for more time either: the block screen hides "Ask for more time" and `POST /api/device/time-request` answers `409`. Guardians can still give extra time from the dashboard (it warns them first).
 
+Guardians can also turn requests off altogether while bonuses are on: `bonuses.timeRequests` (and `config.bonuses.timeRequests`) is then `false`, the block screen offers only the time bonuses (no "Ask for more time" and no used-up note about requests) and `POST /api/device/time-request` answers `409`. Clients must treat a missing `timeRequests` as `true`.
+
 ## Blocked screen
 
-Whenever an app is blocked for any reason the app shows a full screen "Blocked" view stating the reason (time is up, outside allowed hours, app blocked by parents, schedule). A visible "Guardian area" button reveals the guardian code form with the 10 minutes / 1 hour / 24 hours resume choice. A correct code follows the [Deactivation](#deactivation) rules. When the reason is exhausted allowance, the blocked view additionally offers the [time bonuses](#time-bonuses) (when configured) and "Ask parents for more time" following [Extra-time requests](#extra-time-requests), unless every bonus of the period is used; other block reasons never show them.
+Whenever an app is blocked for any reason the app shows a full screen "Blocked" view stating the reason (time is up, outside allowed hours, app blocked by parents, schedule). A visible "Guardian area" button reveals the guardian code form with the 10 minutes / 1 hour / 24 hours resume choice. A correct code follows the [Deactivation](#deactivation) rules. When the reason is exhausted allowance, the blocked view additionally offers the [time bonuses](#time-bonuses) (when configured) and "Ask parents for more time" following [Extra-time requests](#extra-time-requests), unless every bonus of the period is used or the guardians turned requests off (`bonuses.timeRequests` is `false`); other block reasons never show them.
 
 ## Unlinking
 

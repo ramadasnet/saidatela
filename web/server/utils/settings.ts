@@ -95,6 +95,8 @@ export const settingsSchema = z.object({
     app: z.object({
         name: str,
         url: z.url().transform((value) => new URL(value).origin),
+        // Umami pageviews on public pages plus dashboard sections, no IDs, names or titles (app/plugins/umami.client.ts), read at runtime; an empty websiteId disables it.
+        analytics: z.object({umami: z.object({scriptUrl: str.pipe(z.url()), websiteId: str})}),
         // Shown on the legal pages.
         operator: z.object({businessId: str, city: str, legalForm: str, name: str, street: str}),
         support: z.object({email: str, ragpulse: z.object({url: z.url().transform((value) => new URL(value).origin), projectId: str})}),
@@ -168,13 +170,19 @@ export const settingsSchema = z.object({
         secure: bool,
         user: str,
         password: str,
-        from: str
+        from: str,
+        noreplyFrom: str
     }),
+    // web-push only accepts a mailto: or https: subject. Empty falls back to `mailto:<app.support.email>`.
+    webPush: z.object({publicKey: str, privateKey: str, subject: str.pipe(z.union([z.literal(""), z.string().regex(/^(?:mailto:\S+|https:\/\/\S+)$/, "Expected a mailto: or https:// URI")]))}),
     devices: z.object({
         pairing: z.object({codeLength: int.min(6).max(16), codeMinutes: int.min(1)}),
         // Guardian codes (TOTP) that devices verify offline: see docs/device-api.md.
         guardianCode: z.object({digits: int.min(6).max(10), periodSeconds: int.min(30), toleranceSteps: int.min(0).max(10)}),
         heartbeat: z.object({activeSeconds: int.min(10), idleMinutes: int.min(1), offlineAfterMinutes: int.min(1)}),
+        // A heartbeat whose battery level drops to or below this percentage records a `battery_low` event.
+        batteryLowPercent: int.min(1).max(99),
+        timeline: z.object({wifiDisconnectAfterSeconds: int.min(0).max(86_400), appUsedAfterSeconds: int.min(0).max(86_400)}),
         retention: z.object({eventsDays: int.min(1), usageDays: int.min(1)})
     }),
     screenTime: z.object({
@@ -211,6 +219,7 @@ export const settingsSchema = z.object({
     mapbox: z.object({
         defaultCenter: z.preprocess((value) => (typeof value === "string" ? value.split(",") : value), z.tuple([z.coerce.number().min(-180).max(180), z.coerce.number().min(-90).max(90)])),
         token: str,
+        serverToken: str,
         style: str
     })
 })

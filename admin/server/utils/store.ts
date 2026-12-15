@@ -13,6 +13,22 @@ export const deletionBlockedByBilling = "Cancel the renewing subscription first"
 const familyTables = ["device_commands", "app_usage", "usage_days", "bonus_uses", "time_requests", "events", "notifications", "ai_recommendations", "devices", "children", "family_invites"]
 const ownerFamily = "(SELECT id FROM families WHERE id = OLD.family_id AND owner_user_id = OLD.id)"
 
+// D1's HTTP queries commit individually. The trigger makes the guards and deletes one statement.
+const deleteUserTrigger = `CREATE TRIGGER IF NOT EXISTS admin_delete_user INSTEAD OF DELETE ON admin_deletable_users BEGIN
+        SELECT RAISE(ABORT, '${deletionBlockedByMembers}')
+            WHERE EXISTS (SELECT 1 FROM users WHERE family_id = ${ownerFamily} AND id <> OLD.id);
+        SELECT RAISE(ABORT, '${deletionBlockedByBilling}')
+            WHERE EXISTS (SELECT 1 FROM families WHERE id = ${ownerFamily} AND stripe_subscription_status IN (${[...renewingStatuses].map((status) => `'${status}'`).join(", ")}));
+        DELETE FROM mcp_connections WHERE user_id = OLD.id;
+        DELETE FROM oauth_authorizations WHERE user_id = OLD.id;
+        DELETE FROM push_subscriptions WHERE user_id = OLD.id;
+        DELETE FROM sessions WHERE user_id = OLD.id;
+        DELETE FROM login_tokens WHERE email = OLD.email;
+        ${familyTables.map((table) => `DELETE FROM ${table} WHERE family_id = ${ownerFamily};`).join("\n        ")}
+        DELETE FROM families WHERE id = ${ownerFamily};
+        DELETE FROM users WHERE id = OLD.id;
+    END`
+
 const statements = [
     `CREATE TABLE IF NOT EXISTS admin_sessions (
         id TEXT PRIMARY KEY,
@@ -42,28 +58,29 @@ const statements = [
     )`,
     `CREATE INDEX IF NOT EXISTS admin_audit_created ON admin_audit (created_at)`,
     `CREATE VIEW IF NOT EXISTS admin_deletable_users AS SELECT id, email, family_id FROM users`,
-    // D1's HTTP queries commit individually. The trigger makes the guards and deletes one statement.
-    `CREATE TRIGGER IF NOT EXISTS admin_delete_user INSTEAD OF DELETE ON admin_deletable_users BEGIN
-        SELECT RAISE(ABORT, '${deletionBlockedByMembers}')
-            WHERE EXISTS (SELECT 1 FROM users WHERE family_id = ${ownerFamily} AND id <> OLD.id);
-        SELECT RAISE(ABORT, '${deletionBlockedByBilling}')
-            WHERE EXISTS (SELECT 1 FROM families WHERE id = ${ownerFamily} AND stripe_subscription_status IN (${[...renewingStatuses].map((status) => `'${status}'`).join(", ")}));
-        DELETE FROM mcp_connections WHERE user_id = OLD.id;
-        DELETE FROM oauth_authorizations WHERE user_id = OLD.id;
-        DELETE FROM sessions WHERE user_id = OLD.id;
-        DELETE FROM login_tokens WHERE email = OLD.email;
-        ${familyTables.map((table) => `DELETE FROM ${table} WHERE family_id = ${ownerFamily};`).join("\n        ")}
-        DELETE FROM families WHERE id = ${ownerFamily};
-        DELETE FROM users WHERE id = OLD.id;
-    END`
+    deleteUserTrigger
 ]
 
 /** Apply the web schema (idempotent) and the admin tables. */
 export async function ensureAdminSchema(): Promise<void> {
     await ensureSchema()
+    // CREATE TRIGGER IF NOT EXISTS keeps an older body, so replace a trigger whose definition changed. Until it is
+    // recreated (a separate D1 query) deleting through the view fails as a whole, so nothing is left half deleted.
+    const trigger = await one<{sql: string}>(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'admin_delete_user'`)
+    if (trigger && triggerDefinition(trigger.sql) !== triggerDefinition(deleteUserTrigger)) {
+        await execute(`DROP TRIGGER IF EXISTS admin_delete_user`)
+    }
     for (const statement of statements) {
         await execute(statement)
     }
+}
+
+// SQLite stores a trigger without IF NOT EXISTS and with normalized spacing after the leading keywords.
+function triggerDefinition(sql: string): string {
+    return sql
+        .replace(/\s+/g, " ")
+        .replace(/^CREATE TRIGGER (?:IF NOT EXISTS )?/i, "CREATE TRIGGER ")
+        .trim()
 }
 
 /** Delete expired staff sessions and sign-in transactions. Reads ignore them already. */

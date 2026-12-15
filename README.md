@@ -17,9 +17,10 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 
 ## Features
 
+- Install the guardian dashboard from Account on supported browsers and opt into push notifications for time requests and other dashboard alerts.
 - Daily screen time budget per child, synced across every device, with 10/20/30/45/60 minute extensions.
 - Children can ask for more time from the block screen when time is up; parents get an email with one-click approve / deny links (a request is decided exactly once).
-- Time bonuses: a number of self-service bonuses per week or month (for example 5 × 30 minutes per month, at most 2 per day) the child uses on the block screen; once they are used up the child cannot ask for more time, and guardians are warned before giving extra time.
+- Time bonuses: a number of self-service bonuses per week or month (for example 5 × 30 minutes per month, at most 2 per day) the child uses on the block screen; once they are used up the child cannot ask for more time (guardians can also turn requests off entirely while bonuses are on), and guardians are warned before giving extra time.
 - Allowed hours per weekday; the device is fully blocked outside them.
 - App policies (always allow / always block), Settings and store blocking, NextDNS encrypted DNS.
 - Schedules (allow only specific apps, or block everything) per weekday and time range.
@@ -28,7 +29,7 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 - Holiday mode with its own limits between two dates, disabled automatically afterwards.
 - Per-child privacy mode disables automatic location collection and keeps only pairing, protection and extra-time timeline events. Manual location requests remain available.
 - Plus and Max include battery-friendly automatic location updates when the device moves, at most once every five minutes, shown on the timeline.
-- Geocoded street addresses from free on-device geocoding, with Mapbox and Google reverse-geocoding fallback. Location requests shown on a map, and a timeline of app installs, Wi-Fi networks, VPNs, protection pauses, extra time and time bonuses.
+- Geocoded street addresses from free on-device geocoding, with Mapbox and Google reverse-geocoding fallback. Location requests shown on a map, and a timeline of app installs, Wi-Fi networks, VPNs, protection pauses, extra time, time bonuses, low battery, removed permissions and (on Android) location services, Wi-Fi and mobile data turned on or off.
 - Guardian codes (time based, like 2FA) from the dashboard to pause protection, verified offline on the device, with mandatory auto reactivation after 10 minutes, 1 hour or 24 hours and a dashboard notification.
 - Plans: Free (1 parent, 1 child, 1 device, no custom schedules or automatic location), Plus (2 parents, 2 children, 2 devices per child, 39 EUR/year), Max (3 parents, 10 children, 10 devices per child, location-based schedules, weekly AI advice, MCP server for AI assistants, 59 EUR/year), billed through Stripe Managed Payments (merchant of record).
 - Support access consent: staff of the admin site only see a family's children, devices and locations while a parent has turned on time-limited support access in the account settings.

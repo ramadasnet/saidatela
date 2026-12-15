@@ -2,6 +2,7 @@ package com.saidatela.app.data.store
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -12,6 +13,7 @@ import kotlinx.serialization.builtins.serializer
 import com.saidatela.app.data.api.AppJson
 import com.saidatela.app.data.model.DeviceEvent
 import com.saidatela.app.data.model.PendingCommandAck
+import com.saidatela.app.system.DeviceSettingsReader
 
 /**
  * Offline queues and sync bookkeeping: timeline events and command acknowledgements waiting to be sent, the last
@@ -90,6 +92,19 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { prefs -> prefs[KEY_LAST_SSID] = ssid }
     }
 
+    /** Forgets the last reported SSID after Wi-Fi is lost, so reconnecting to the same network is reported again. */
+    suspend fun clearLastSsid() {
+        dataStore.edit { prefs -> prefs.remove(KEY_LAST_SSID) }
+    }
+
+    /** Last known on / off state of a device setting (see DeviceSettingsReader), null before the first read. */
+    suspend fun deviceSetting(setting: String): Boolean? = dataStore.data.first()[deviceSettingKey(setting)]
+
+    /** Remembers the state of a device setting. */
+    suspend fun setDeviceSetting(setting: String, on: Boolean) {
+        dataStore.edit { prefs -> prefs[deviceSettingKey(setting)] = on }
+    }
+
     /** Signature (sorted package list hash) of the last app inventory accepted by the server. */
     suspend fun appsSignature(): String? = dataStore.data.first()[KEY_APPS_SIGNATURE]
 
@@ -159,6 +174,7 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
             prefs.remove(KEY_AUTO_LOCATION_ACCURACY)
             prefs.remove(KEY_PUSHED_TOKEN)
             prefs.remove(KEY_ACK_RETRY_AT)
+            DeviceSettingsReader.ALL.forEach { prefs.remove(deviceSettingKey(it)) }
         }
     }
 
@@ -204,6 +220,7 @@ class QueueStore(private val dataStore: DataStore<Preferences>) {
         private val KEY_ACKS = stringPreferencesKey("queue_command_acks")
         private val KEY_HANDLED_COMMANDS = stringPreferencesKey("queue_handled_commands")
         private val KEY_LAST_SSID = stringPreferencesKey("queue_last_ssid")
+        private fun deviceSettingKey(setting: String) = booleanPreferencesKey("queue_device_setting_$setting")
         private val KEY_APPS_SIGNATURE = stringPreferencesKey("queue_apps_signature")
         private val KEY_APPS_SYNCED_AT = longPreferencesKey("queue_apps_synced_at")
         private val KEY_AUTO_LOCATION_AT = longPreferencesKey("queue_auto_location_at")

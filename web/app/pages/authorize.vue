@@ -41,9 +41,7 @@ async function decide(approve: boolean) {
 
 // Sign out and return here through the login page so another guardian account can be used.
 async function useAnotherAccount() {
-    await api("/api/auth/logout", {method: "POST"})
-    useAuthStore().setUser(null)
-    await navigateTo(`/login?redirect=${encodeURIComponent(route.fullPath)}`)
+    await useAuthStore().logout(`/login?redirect=${encodeURIComponent(route.fullPath)}`)
 }
 </script>
 

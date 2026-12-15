@@ -105,8 +105,17 @@ export async function createTimeRequest(family: Doc<FamilyDocument>, child: Doc<
         throw localizedError(400, "server.errors.extraTimePreset", {presets: presets.join(", ")})
     }
     const today = localDate(new Date(), family.timezone)
-    // A child who used every time bonus of the week or month cannot ask the guardians for more time.
+    // A retry of a request already pending stays idempotent, even if the guardians turned requests off since.
+    const pending = await currentTimeRequest(child._id, today)
+    if (pending?.status === "pending") {
+        return {request: pending, token: null, created: false}
+    }
+    // With time bonuses, the guardians may turn requests off altogether; otherwise a child who used every
+    // time bonus of the week or month cannot ask for more time either.
     const bonuses = await getBonusStatus(child._id, await currentChildConfig(child, today), today)
+    if (bonuses && !bonuses.timeRequests) {
+        throw localizedError(409, "server.errors.timeRequestsDisabled")
+    }
     if (bonusesUsedUp(bonuses)) {
         throw localizedError(409, bonuses!.period === "week" ? "server.errors.timeRequestBonusesUsedUpWeek" : "server.errors.timeRequestBonusesUsedUpMonth")
     }
@@ -163,10 +172,11 @@ async function emailParents(family: Doc<FamilyDocument>, child: Doc<ChildDocumen
         return
     }
     const {approveUrl, denyUrl} = timeRequestLinks(token)
+    const dashboardUrl = `${getSettings().app.url}/dashboard/children/${encodeURIComponent(child._id)}?tab=time`
     const expiryMinutes = getSettings().screenTime.timeRequestExpiryMinutes
     await Promise.all(
         parents.map((parent) =>
-            sendMail({to: parent.email, ...timeRequestEmail(child.name, device.name, request.minutes, approveUrl, denyUrl, expiryMinutes, preferredLocale(parent.preferences?.locale))}).catch((error) =>
+            sendMail({to: parent.email, sender: "noreply", ...timeRequestEmail(child.name, device.name, request.minutes, approveUrl, denyUrl, dashboardUrl, expiryMinutes, preferredLocale(parent.preferences?.locale))}).catch((error) =>
                 logger.warn("TimeRequests.email", `To ${parent.email}`, String(error))
             )
         )

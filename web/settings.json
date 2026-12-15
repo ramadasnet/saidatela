@@ -40,6 +40,10 @@
         }
     },
     "app": {
+        // Umami analytics for public pages plus dashboard sections (no IDs, names or titles); never login, invites or OAuth consent. An empty website ID disables tracking.
+        "analytics": {
+            "umami": {"scriptUrl": "https://todeolho.ramadas.net/script.js", "websiteId": "7dff42c6-7d73-497a-96c6-5ac18b9e0628"}
+        },
         // Child app downloads listed on the /downloads page (empty shows "coming soon").
         // Android, macOS and Windows builds are hosted on downloads.saidatela.com (Cloudflare R2); iOS ships through TestFlight.
         "downloads": {
@@ -118,6 +122,8 @@
         // Guardian codes: 8 digits, a new one every minute, accepted 3 minutes before and after (clock drift).
         "guardianCode": {"digits": 8, "periodSeconds": 60, "toleranceSteps": 3},
         "heartbeat": {"activeSeconds": 60, "idleMinutes": 15, "offlineAfterMinutes": 20},
+        "batteryLowPercent": 10,
+        "timeline": {"wifiDisconnectAfterSeconds": 300, "appUsedAfterSeconds": 300},
         "retention": {"eventsDays": 180, "usageDays": 400}
     },
     "devtools": {
@@ -154,13 +160,21 @@
         "from": "Saidatela <info@saidatela.com>",
         // Cloudflare Email Service SMTP: set only the password (a Cloudflare API token with email sending permission).
         "host": "smtp.mx.cloudflare.net",
+        "noreplyFrom": "",
         "password": "",
         "port": 465,
         "secure": true,
         "user": "api_token"
     },
+    "webPush": {
+        // Optional VAPID keys for guardian dashboard notifications; generated and stored in D1 on first use when empty.
+        "publicKey": "",
+        "privateKey": "",
+        "subject": ""
+    },
     "mapbox": {
         "defaultCenter": [13.405, 52.52],
+        "serverToken": "",
         "style": "mapbox://styles/mapbox/streets-v12",
         "token": ""
     },

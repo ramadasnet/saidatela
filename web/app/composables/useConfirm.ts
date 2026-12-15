@@ -7,6 +7,8 @@ export interface ConfirmRequest {
     danger?: boolean
     // Label of the confirm button, the title by default.
     action?: string
+    // Text the user must type (ignoring case and surrounding spaces) before the confirm button unlocks, with its field label.
+    typeToConfirm?: {text: string; label: string}
 }
 
 // Only set from client side event handlers, so sharing it at module level is safe during SSR.

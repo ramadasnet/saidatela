@@ -65,6 +65,8 @@ export default defineNuxtConfig({
             downloads: settings.app.downloads,
             mapboxToken: settings.mapbox.token,
             mapboxStyle: settings.mapbox.style,
+            // Filled per request by server/plugins/umami.ts from the runtime settings; empty disables analytics.
+            umami: {scriptUrl: "", websiteId: ""},
             plans: publicPlans,
             billingConfigured: isBillingConfigured(settings),
             promo: settings.promo,

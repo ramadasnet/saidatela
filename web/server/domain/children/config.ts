@@ -51,7 +51,8 @@ export const bonusesSchema = z
         count: z.number().int().min(1).max(100),
         period: z.enum(["week", "month"]),
         minutes: z.number().int().min(5).max(240),
-        maxPerDay: z.number().int().min(1).max(100)
+        maxPerDay: z.number().int().min(1).max(100),
+        timeRequests: z.boolean().optional()
     })
     .refine((bonuses) => bonuses.maxPerDay <= bonuses.count, {message: "The daily maximum cannot exceed the bonuses per period"})
     .nullable()

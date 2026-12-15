@@ -34,6 +34,7 @@ const server: Messages["server"] = {
         inviteFamilyGone: "A família que enviou o convite não existe mais",
         inviteFamilyFull: "A família que enviou o convite atingiu o limite de contas de responsáveis",
         leaveFamilyFirst: "Remova seus filhos e os outros responsáveis da sua família atual antes de entrar em outra",
+        cancelSubscriptionFirst: "Cancele a assinatura da sua família antes de entrar em outra",
         ownerCannotBeRemoved: "O responsável principal da família não pode ser removido",
         parentNotFound: "Responsável não encontrado nesta família",
         inviteNotFound: "Convite não encontrado",
@@ -48,6 +49,7 @@ const server: Messages["server"] = {
         bonusDailyLimit: "O máximo diário de bônus de tempo foi atingido. Mais bônus amanhã",
         timeRequestBonusesUsedUpWeek: "Todos os bônus de tempo desta semana já foram usados, então não é possível pedir mais tempo até a próxima semana",
         timeRequestBonusesUsedUpMonth: "Todos os bônus de tempo deste mês já foram usados, então não é possível pedir mais tempo até o próximo mês",
+        timeRequestsDisabled: "Pedir mais tempo está desativado enquanto os bônus de tempo estiverem ativos",
         childNotFound: "Filho não encontrado",
         deviceNotFound: "Dispositivo não encontrado",
         requestNotFound: "Pedido não encontrado",
@@ -82,6 +84,7 @@ const server: Messages["server"] = {
         aiActionNotFound: "Ação recomendada não encontrada"
     },
     mail: {
+        footer: "Este e-mail foi enviado pelo Saidatela.",
         linkFallback: "Se o botão não funcionar, abra este link: {url}",
         magicLink: {
             subject: "Entrar no {app}",
@@ -102,14 +105,18 @@ const server: Messages["server"] = {
             title: "{child} pede mais {minutes} minutos",
             body: "O tempo de tela de {child} acabou e ele(a) pede mais {minutes} minutos. Use um dos botões abaixo: o pedido só pode ser decidido uma vez.",
             bodyOnDevice: "O tempo de tela de {child} acabou no {device} e ele(a) pede mais {minutes} minutos. Use um dos botões abaixo: o pedido só pode ser decidido uma vez.",
+            text: "O tempo de tela de {child} acabou e ele(a) pede mais {minutes} minutos. Use um dos links abaixo: o pedido só pode ser decidido uma vez.",
+            textOnDevice: "O tempo de tela de {child} acabou no {device} e ele(a) pede mais {minutes} minutos. Use um dos links abaixo: o pedido só pode ser decidido uma vez.",
             expires: "Os links expiram em {expiry} minutos.",
             approve: "Aprovar {minutes} min",
             deny: "Recusar pedido",
+            dashboardAction: "Gerenciar esta criança no painel",
             approveLink: "Aprovar ({minutes} min): {url}",
             denyLink: "Recusar: {url}"
         }
     },
     notifications: {
+        push: {activity: "Abra o painel para ver as novidades.", timeRequest: "Uma criança pediu mais tempo de tela. Abra o painel para responder."},
         devicePaired: {title: "Dispositivo pareado", message: "{device} agora está protegido pelo Saidatela.", messageWithChild: "{device} foi vinculado a {child} e agora está protegido pelo Saidatela."},
         memberJoined: {title: "Responsável adicionado", message: "{name} entrou na sua família"},
         planChanged: {title: "Plano atualizado", message: "Sua família agora está no plano {plan}."},

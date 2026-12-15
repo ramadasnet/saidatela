@@ -6,14 +6,14 @@ import type {DeviceSummary} from "~~/shared/types/api"
 import type {ChildDocument, DeviceDocument, Platform} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
-import {getChildInFamily, insertDevice, listDevicesByFamily, updateDevice} from "../../data/records"
+import {getChildInFamily, insertDevice, listChildIds, listDevicesByFamily, updateDevice} from "../../data/records"
 import logger from "../../utils/logger"
 import {enforceRateLimit} from "../../utils/rate-limit"
 import {getSettings} from "../../utils/settings"
 import type {AuthContext} from "../auth/session"
 import {deleteDeviceRecords} from "../children/remove"
 import {recordEvent} from "../events/record"
-import {assertCanAddDevice, enforceDeviceLimit, entitledDeviceIds, isDeviceEntitled, schedulesForPlan} from "../family/entitlement"
+import {assertCanAddDevice, enforceDeviceLimit, isDeviceEntitled, planLimits, rankEntitledDevices, schedulesForPlan} from "../family/entitlement"
 import {currentChildConfig} from "./state"
 import {enqueueCommand} from "./commands"
 import {currentGuardianCode} from "./guardian-code"
@@ -25,7 +25,11 @@ import {localizedError} from "../../utils/i18n"
 
 // Every device of the family, serialized (used by the map and the tools).
 export async function listFamilyDevices(context: AuthContext): Promise<DeviceSummary[]> {
-    const [devices, entitled] = await Promise.all([listDevicesByFamily(context.family._id), entitledDeviceIds(context.family)])
+    const {family} = context
+    const [devices, childIds] = await Promise.all([listDevicesByFamily(family._id), listChildIds(family._id)])
+    const limits = planLimits(family)
+    const active = devices.filter((device) => device.status === "active").map((device) => ({id: device._id, childId: device.childId}))
+    const entitled = rankEntitledDevices(limits.devicesPerChild, childIds.slice(0, limits.children), active)
     const now = new Date()
     return devices.map((device) => serializeDevice(device, undefined, now, entitled.has(device._id)))
 }

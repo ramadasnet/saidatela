@@ -1,6 +1,5 @@
 <script setup lang="ts">
 // Family wide timeline: pick a child and optionally a device.
-import type {TimelineEvent} from "~~/shared/types/api"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
 const {t} = useI18n()
@@ -12,12 +11,6 @@ const deviceId = ref("")
 watch(childId, () => (deviceId.value = ""))
 
 const child = computed(() => children.byId(childId.value))
-const {data: events} = await useFetch<TimelineEvent[]>(() => (childId.value ? `/api/children/${childId.value}/events?limit=100${deviceId.value ? `&deviceId=${deviceId.value}` : ""}` : ""), {
-    default: () => [],
-    server: false,
-    lazy: true,
-    immediate: Boolean(childId.value)
-})
 </script>
 
 <template>
@@ -39,7 +32,7 @@ const {data: events} = await useFetch<TimelineEvent[]>(() => (childId.value ? `/
                     </select>
                 </div>
             </div>
-            <TimelineList :events="events ?? []" :privacy-mode="child?.config.privacyMode" />
+            <TimelineList v-if="childId" :child-id="childId" :device-id="deviceId" :privacy-mode="child?.config.privacyMode" />
         </div>
     </div>
 </template>

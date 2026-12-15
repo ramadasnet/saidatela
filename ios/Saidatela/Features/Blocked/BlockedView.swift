@@ -27,7 +27,10 @@ struct BlockedView: View {
                                 .environmentObject(model)
                                 .glassCard()
                         }
-                        if model.state?.bonuses?.periodUsedUp ?? false {
+                        // With requests turned off by the guardians, the time bonuses are the only way to get more time.
+                        if !(model.state?.bonuses?.timeRequests ?? true) {
+                            EmptyView()
+                        } else if model.state?.bonuses?.periodUsedUp ?? false {
                             Text(bonusesUsedUpMessage)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)

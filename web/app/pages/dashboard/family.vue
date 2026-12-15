@@ -52,7 +52,7 @@ async function saveSettings(): Promise<boolean> {
     }
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
     const sent = {...settings.value}
-    const updated = await run(() => $fetch<FamilySummary>("/api/family", {method: "PATCH", body: sent}), t("dashboard.family.saved"))
+    const updated = await run(() => $fetch<FamilySummary>("/api/family", {method: "PATCH", body: sent}))
     if (updated) {
         settingsSaved(sent)
         family.value = updated
@@ -69,7 +69,8 @@ registerUnsavedForm(
         settingsValidationError.value = ""
         resetSettings()
     },
-    settingsFormEl
+    settingsFormEl,
+    computed(() => settingsValidationError.value || error.value)
 )
 
 async function invite() {
@@ -181,9 +182,8 @@ async function portal() {
                         </select>
                     </label>
                 </div>
-                <div class="form-actions">
-                    <button class="button button-primary" type="submit" :disabled="busy || !settingsDirty">{{ t("dashboard.actions.save") }}</button>
-                    <span v-if="settingsValidationError" class="alert alert-error">{{ settingsValidationError }}</span>
+                <div v-if="settingsValidationError" class="form-actions">
+                    <span class="alert alert-error">{{ settingsValidationError }}</span>
                 </div>
             </form>
 

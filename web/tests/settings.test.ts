@@ -19,7 +19,9 @@ describe("parseSettings", () => {
         expect(settings.screenTime.extraTimePresets).toEqual([10, 20, 30, 45, 60])
         expect(settings.app.url).toBe("https://saidatela.com")
         expect(settings.app.support.email).toBe("info@saidatela.com")
+        expect(settings.app.analytics.umami).toEqual({scriptUrl: "https://todeolho.ramadas.net/script.js", websiteId: "7dff42c6-7d73-497a-96c6-5ac18b9e0628"})
         expect(settings.mail.from).toBe("Saidatela <info@saidatela.com>")
+        expect(settings.mail.noreplyFrom).toBe("")
         expect(settings.admin.url).toBe("")
         expect(settings.database.sqlite.path).toBe("")
         expect(settings.security).toEqual({checkOrigin: true, sessionSecret: ""})
@@ -29,7 +31,7 @@ describe("parseSettings", () => {
 
     test("the development file opts into local SQLite", () => {
         const dev = loadJson("settings.development.json")
-        expect(dev.app).toEqual({url: "http://localhost:3010"})
+        expect(dev.app).toEqual({analytics: {umami: {websiteId: ""}}, url: "http://localhost:3010"})
         expect(dev.database).toEqual({sqlite: {path: "data/saidatela.sqlite"}})
         expect(dev.logging).toEqual({json: false, level: "debug", timestamp: true})
         expect(dev.security).toEqual({sessionSecret: "development-only-secret-change-me", checkOrigin: false})
@@ -62,6 +64,18 @@ describe("parseSettings", () => {
         const raw = loadJson("settings.json") as Record<string, Record<string, unknown>>
         raw.screenTime!.defaults = {...(raw.screenTime!.defaults as object), window: {start: "8:00", end: "21:00"}}
         expect(() => parseSettings(raw)).toThrow()
+    })
+
+    test("accepts only an empty, mailto: or https:// Web Push subject", () => {
+        const raw = loadJson("settings.json") as Record<string, Record<string, unknown>>
+        for (const subject of ["", "mailto:info@example.com", "https://saidatela.com"]) {
+            raw.webPush = {...raw.webPush, subject}
+            expect(parseSettings(raw).webPush.subject).toBe(subject)
+        }
+        for (const subject of ["info@example.com", "http://saidatela.com", "mailto:"]) {
+            raw.webPush = {...raw.webPush, subject}
+            expect(() => parseSettings(raw)).toThrow()
+        }
     })
 
     test("environment variables override file settings", () => {
@@ -103,6 +117,8 @@ describe("parseSettings", () => {
         const overrides = {
             SDT_devtools_enabled: "true",
             SDT_mapbox_defaultCenter: "-9.14,38.73",
+            SDT_mapbox_token: "mapbox-browser-test",
+            SDT_mapbox_serverToken: "mapbox-server-test",
             SDT_app_timezoneFallbacks: "UTC, Europe/Lisbon"
         }
         const previous = Object.fromEntries(Object.keys(overrides).map((key) => [key, process.env[key]]))
@@ -112,6 +128,8 @@ describe("parseSettings", () => {
             const settings = getSettings()
             expect(settings.devtools.enabled).toBe(true)
             expect(settings.mapbox.defaultCenter).toEqual([-9.14, 38.73])
+            expect(settings.mapbox.token).toBe("mapbox-browser-test")
+            expect(settings.mapbox.serverToken).toBe("mapbox-server-test")
             expect(settings.app.timezoneFallbacks).toEqual(["UTC", "Europe/Lisbon"])
         } finally {
             for (const [key, value] of Object.entries(previous)) {
