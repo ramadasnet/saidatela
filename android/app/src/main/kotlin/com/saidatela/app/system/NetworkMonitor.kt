@@ -207,7 +207,7 @@ class NetworkMonitor(
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
             if (defaultCallback !== this) return
-            callbackWifi = (capabilities.transportInfo as? WifiInfo)?.let { network to it }
+            callbackWifi = if (Build.VERSION.SDK_INT >= 31) (capabilities.transportInfo as? WifiInfo)?.let { network to it } else null
             // Reconcile against the current default after the callback, not a possibly superseded callback network.
             handler.post(refreshDefault)
         }
