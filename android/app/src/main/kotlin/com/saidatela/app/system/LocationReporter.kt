@@ -162,11 +162,7 @@ class LocationReporter(
         }
         autoCallback = callback
         autoIntervalMillis = interval
-        val request = FusedLocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, interval)
-            .setMinUpdateIntervalMillis(interval)
-            .setMinUpdateDistanceMeters(AutoLocationGuard.MIN_DISTANCE_METERS.toFloat())
-            .setMaxUpdateDelayMillis(3 * interval)
-            .build()
+        val request = autoLocationRequest(interval)
         fun registrationFailed() {
             synchronized(this) {
                 if (autoCallback === callback) autoCallback = null
@@ -279,5 +275,13 @@ class LocationReporter(
         } catch (error: Exception) {
             null
         }
+    }
+
+    companion object {
+        internal fun autoLocationRequest(interval: Long): FusedLocationRequest =
+            FusedLocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, interval)
+                .setMinUpdateIntervalMillis(interval)
+                .setMaxUpdateDelayMillis(3 * interval)
+                .build()
     }
 }
