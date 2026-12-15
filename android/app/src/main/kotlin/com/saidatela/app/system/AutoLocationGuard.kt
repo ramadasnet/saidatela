@@ -12,8 +12,8 @@ object AutoLocationGuard {
     const val MIN_INTERVAL_MILLIS = 5 * 60_000L
     const val MIN_DISTANCE_METERS = 100.0
 
-    fun shouldSend(now: Long, previous: AutoLocationFix?, latitude: Double, longitude: Double, accuracyMeters: Double): Boolean {
-        if (previous != null && now - previous.at < MIN_INTERVAL_MILLIS) return false
+    fun shouldSend(now: Long, previous: AutoLocationFix?, latitude: Double, longitude: Double, accuracyMeters: Double, intervalMillis: Long = MIN_INTERVAL_MILLIS): Boolean {
+        if (previous != null && now - previous.at < intervalMillis) return false
         if (previous == null) return true
         return distanceMeters(previous.latitude, previous.longitude, latitude, longitude) >
             maxOf(MIN_DISTANCE_METERS, previous.accuracyMeters + accuracyMeters)

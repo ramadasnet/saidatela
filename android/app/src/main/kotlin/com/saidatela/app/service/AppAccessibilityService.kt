@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -29,7 +30,11 @@ class AppAccessibilityService : AccessibilityService() {
     private var settingsWindowId = -1
     private var settingsActivity = ""
     private val handler = Handler(Looper.getMainLooper())
-    private val trailingWindowScan = Runnable { refreshVisibleWindows(force = true) }
+    private var windowScanPending = false
+    private val trailingWindowScan = Runnable {
+        windowScanPending = false
+        refreshVisibleWindows(force = true)
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -95,13 +100,17 @@ class AppAccessibilityService : AccessibilityService() {
      * so the final change is never dropped, e.g. an unfocused window closed while nothing else changes.
      */
     private fun refreshVisibleWindows(force: Boolean) {
-        val now = System.currentTimeMillis()
+        val now = SystemClock.uptimeMillis()
         if (!force && now - lastWindowScanAt < WINDOW_SCAN_THROTTLE_MILLIS) {
-            handler.removeCallbacks(trailingWindowScan)
-            handler.postDelayed(trailingWindowScan, WINDOW_SCAN_THROTTLE_MILLIS - (now - lastWindowScanAt))
+            if (!windowScanPending) {
+                windowScanPending = handler.postAtTime(trailingWindowScan, lastWindowScanAt + WINDOW_SCAN_THROTTLE_MILLIS)
+            }
             return
         }
-        handler.removeCallbacks(trailingWindowScan)
+        if (windowScanPending) {
+            handler.removeCallbacks(trailingWindowScan)
+            windowScanPending = false
+        }
         lastWindowScanAt = now
         val packages = try {
             windows

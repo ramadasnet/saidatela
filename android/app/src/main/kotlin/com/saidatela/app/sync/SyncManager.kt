@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import com.saidatela.app.AppGraph
 import com.saidatela.app.BuildConfig
 import com.saidatela.app.R
 import com.saidatela.app.data.api.ApiException
@@ -91,7 +92,7 @@ class SyncManager(
         val token = secureStore.deviceToken?.takeIf { it.isNotBlank() } ?: return false
         val activeHeartbeat = lastActiveHeartbeat
         if (reason == "periodic" && activeHeartbeat != null && activeHeartbeat.first == token &&
-            SystemClock.elapsedRealtime() - activeHeartbeat.second < BuildConfig.HEARTBEAT_ACTIVE_SECONDS * 1000L
+            SystemClock.elapsedRealtime() - activeHeartbeat.second < AppGraph.batteryCadence.intervalMillis(BuildConfig.HEARTBEAT_ACTIVE_SECONDS * 1_000L)
         ) return true
         val notBefore = pushReceivedAt.coerceAtMost(SystemClock.elapsedRealtimeNanos())
         val ok = if (force) {

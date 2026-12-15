@@ -11,7 +11,7 @@ class AppSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result {
         if (!AppGraph.isInitialized || !AppGraph.secureStore.isPaired) return Result.success()
         val packageChange = inputData.getBoolean(KEY_PACKAGE_CHANGE, false)
-        val ok = AppGraph.sync.syncApps(force = !packageChange, packageChange = packageChange)
+        val ok = AppGraph.sync.syncApps(force = false, packageChange = packageChange)
         return if (ok || runAttemptCount >= 3) Result.success() else Result.retry()
     }
 

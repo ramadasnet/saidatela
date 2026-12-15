@@ -25,4 +25,12 @@ class AutoLocationGuardTest {
         val previous = AutoLocationFix(1_000L, 0.0, 0.0, 200.0)
         assertFalse(AutoLocationGuard.shouldSend(301_000L, previous, 0.001, 0.0, 200.0))
     }
+
+    @Test
+    fun lowBatteryIntervalUsesThePersistedBaseline() {
+        val previous = AutoLocationFix(1_000L, 52.52, 13.405, 10.0)
+        val interval = BatteryCadence.intervalMillis(AutoLocationGuard.MIN_INTERVAL_MILLIS, saving = true)
+        assertFalse(AutoLocationGuard.shouldSend(301_000L, previous, 52.522, 13.405, 10.0, interval))
+        assertTrue(AutoLocationGuard.shouldSend(451_000L, previous, 52.522, 13.405, 10.0, interval))
+    }
 }
