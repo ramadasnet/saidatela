@@ -36,6 +36,16 @@ const {
     timezone: family.value?.timezone ?? "",
     timelineRetentionDays: family.value?.timelineRetentionDays ?? defaultTimelineRetentionDays
 }))
+// Track the last synced retention so unrelated saves omit an unchanged (or stale) effective value.
+const syncedRetention = ref(settings.value.timelineRetentionDays)
+watch(
+    () => [settingsDirty.value, settings.value.timelineRetentionDays] as const,
+    ([dirty, days]) => {
+        if (!dirty) {
+            syncedRetention.value = days
+        }
+    }
+)
 const inviteEmail = ref("")
 const inviteLink = ref("")
 const {busy, error, success, run} = useApiAction()
@@ -61,9 +71,16 @@ async function saveSettings(): Promise<boolean> {
     }
     // Snapshot before the request: anything typed while the save is in flight stays dirty afterwards.
     const sent = {...settings.value}
-    const updated = await run(() => $fetch<FamilySummary>("/api/family", {method: "PATCH", body: sent}))
+    const retentionChanged = sent.timelineRetentionDays !== syncedRetention.value
+    const body = retentionChanged ? sent : {name: sent.name, timezone: sent.timezone}
+    const updated = await run(() => $fetch<FamilySummary>("/api/family", {method: "PATCH", body}))
     if (updated) {
-        settingsSaved(sent)
+        const savedRetention = retentionChanged ? sent.timelineRetentionDays : updated.timelineRetentionDays
+        if (!retentionChanged && settings.value.timelineRetentionDays === syncedRetention.value) {
+            settings.value.timelineRetentionDays = savedRetention
+        }
+        syncedRetention.value = savedRetention
+        settingsSaved({...sent, timelineRetentionDays: savedRetention})
         family.value = updated
         return true
     }
@@ -77,6 +94,7 @@ registerUnsavedForm(
     () => {
         settingsValidationError.value = ""
         resetSettings()
+        syncedRetention.value = settings.value.timelineRetentionDays
     },
     settingsFormEl,
     computed(() => settingsValidationError.value || error.value)
