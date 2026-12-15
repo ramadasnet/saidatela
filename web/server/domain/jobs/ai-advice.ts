@@ -70,12 +70,13 @@ export async function generateWeeklyAdvice(now = new Date(), fetchImpl?: FetchLi
                 if (previous && previous.createdAt.getTime() >= dueAt.getTime()) {
                     continue
                 }
-                // A parent may opt out while another child is processed: no data is sent after that.
-                if (!(await getFamily(familyId))?.aiAdviceEnabled) {
+                // A parent may opt out or shorten retention while another child is processed: use the latest family record.
+                const current = await getFamily(familyId)
+                if (!current?.aiAdviceEnabled) {
                     break
                 }
                 try {
-                    await generateChildRecommendation(family, child, age, {locale, now, fetchImpl})
+                    await generateChildRecommendation(current, child, age, {locale, now, fetchImpl})
                     count++
                 } catch (error) {
                     failed++

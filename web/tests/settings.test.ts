@@ -66,6 +66,16 @@ describe("parseSettings", () => {
         expect(() => parseSettings(raw)).toThrow()
     })
 
+    test("accepts only the selectable timeline retention windows as plan caps", () => {
+        const raw = loadJson("settings.json") as Record<string, Record<string, Record<string, unknown>>>
+        raw.plans!.plus = {...raw.plans!.plus, timelineRetentionDays: "30"}
+        expect(parseSettings(raw).plans.plus.timelineRetentionDays).toBe(30)
+        for (const days of [60, 3, 0]) {
+            raw.plans!.plus = {...raw.plans!.plus, timelineRetentionDays: days}
+            expect(() => parseSettings(raw)).toThrow()
+        }
+    })
+
     test("accepts only an empty, mailto: or https:// Web Push subject", () => {
         const raw = loadJson("settings.json") as Record<string, Record<string, unknown>>
         for (const subject of ["", "mailto:info@example.com", "https://saidatela.com"]) {

@@ -108,7 +108,7 @@ export default {
     },
     privacy: {
         title: "Política de Privacidade",
-        updated: "2026-12-12",
+        updated: "2026-12-15",
         intro: "O {app} trata informações sobre famílias e crianças, por isso coletamos apenas o que os recursos precisam. Não exibimos anúncios, não vendemos dados e não usamos cookies de rastreamento. Contamos as visitas às páginas públicas do site e, de forma anônima, o uso das seções do painel (sem identificadores, nomes ou dados da conta) com estatísticas sem cookies, operadas por nós. Esta política explica o que tratamos quando você usa {url}, o painel dos responsáveis e os aplicativos infantis.",
         sections: [
             {
@@ -191,7 +191,7 @@ export default {
                 blocks: [
                     [
                         "Conta, família, crianças, dispositivos e regras: até a exclusão.",
-                        "Linha do tempo, incluindo as localizações nela: 180 dias. A última localização fica no registro do dispositivo até ser substituída ou o dispositivo ser removido.",
+                        "Linha do tempo, incluindo as localizações nela: 3 meses por padrão (configurável por família de 1 semana a 3 meses, ou 6 meses enquanto o Max estiver ativo; se o Max terminar, volta a 3 meses e os eventos mais antigos são excluídos). A última localização fica no registro do dispositivo até ser substituída ou o dispositivo ser removido.",
                         "Tempo de tela e uso de aplicativos: 400 dias após a última atualização.",
                         "Notificações: 60 dias após a leitura, 180 dias se não lidas.",
                         "Pedidos de mais tempo: um dia após expirarem. Registros de bônus: 40 dias. Comandos de dispositivos: 7 dias.",

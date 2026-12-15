@@ -21,6 +21,7 @@ export const schemaStatements = [
         promo_expiry_claimed_at TEXT,
         ai_advice_enabled INTEGER NOT NULL DEFAULT 0,
         ai_advice_pending_since TEXT,
+        timeline_retention_days INTEGER NOT NULL DEFAULT 90,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     )`,
@@ -312,5 +313,11 @@ export const addedColumns = [
     {table: "children", column: "birth_year", definition: "INTEGER"},
     {table: "children", column: "birth_month", definition: "INTEGER"},
     {table: "devices", column: "force_blocked", definition: "INTEGER NOT NULL DEFAULT 0"},
-    {table: "devices", column: "force_blocked_until", definition: "TEXT"}
+    {table: "devices", column: "force_blocked_until", definition: "TEXT"},
+    // Families created before per-family retention kept events for devices.retention.eventsDays (180 days), so they
+    // start at 180 and only their plan cap applies; new families are inserted with 90 explicitly. The plan cap still
+    // purges Free/Plus events older than 90 days on the first startup, so back up D1 (or note its Time Travel bookmark)
+    // before deploying. Rollback: deploy the previous build (it ignores the column), optionally followed by
+    // `ALTER TABLE families DROP COLUMN timeline_retention_days`; purged events cannot be restored from the app itself.
+    {table: "families", column: "timeline_retention_days", definition: "INTEGER NOT NULL DEFAULT 180"}
 ]

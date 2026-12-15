@@ -1,5 +1,6 @@
 // Family settings and membership changes shared by the parent API routes and the MCP tools.
 import type {FamilySummary} from "~~/shared/types/api"
+import type {TimelineRetentionDays} from "~~/shared/types/domain"
 import {deleteFamilyInvite, setAiAdvice, updateFamily} from "../../data/records"
 import {generateOpaqueToken} from "../../utils/codes"
 import logger from "../../utils/logger"
@@ -9,15 +10,18 @@ import type {AuthContext} from "../auth/session"
 import {isMailConfigured, sendMail} from "../mail/send"
 import {inviteEmail} from "../mail/templates"
 import {createInvite} from "./account"
-import {assertAiAdvice} from "./entitlement"
+import {assertAiAdvice, assertTimelineRetention} from "./entitlement"
 import {serializeFamily} from "./serialize"
 import {currentLocale, localizedError} from "../../utils/i18n"
 
-// Update the family name, timezone and/or the AI advice toggle and return the updated summary.
-export async function updateFamilyDetails(context: AuthContext, input: {name?: string; timezone?: string; aiAdvice?: boolean}): Promise<FamilySummary> {
+// Update the family name, timezone, timeline retention and/or the AI advice toggle and return the updated summary.
+export async function updateFamilyDetails(context: AuthContext, input: {name?: string; timezone?: string; timelineRetentionDays?: TimelineRetentionDays; aiAdvice?: boolean}): Promise<FamilySummary> {
     const {family, user} = context
     const {aiAdvice, ...details} = input
     const now = new Date()
+    if (details.timelineRetentionDays !== undefined) {
+        assertTimelineRetention(family, details.timelineRetentionDays)
+    }
     // Saving a toggle that is already on must not restart the inactivity period. Off is always written,
     // so retrying a failed opt-out finishes deleting the stored advice.
     const toggleAdvice = aiAdvice === false || (aiAdvice === true && !family.aiAdviceEnabled)

@@ -3,6 +3,7 @@
 // then Infisical secrets (named without prefix, e.g. auth_google_clientId), then SDT_ prefixed environment variables.
 import setmeup from "setmeup"
 import {z} from "zod"
+import {timelineRetentionOptions} from "../../shared/types/domain"
 import {infisicalConfigured, infisicalEnabled, infisicalOptions, loadSettingsFiles} from "./settings-files"
 
 // Fetched once on import, so getSettings() can stay synchronous. Tests never contact Infisical.
@@ -40,6 +41,8 @@ const planSchema = z.object({
     autoLocation: bool,
     aiAdvice: bool,
     mcp: bool,
+    // Must be one of the windows parents can pick, so reads and purgeExpired cap at the same day count.
+    timelineRetentionDays: int.refine((value) => (timelineRetentionOptions as readonly number[]).includes(value), `Expected one of ${timelineRetentionOptions.join(", ")}`),
     priceEur: z.coerce.number().min(0),
     stripe: z.object({productId: str, priceId: str})
 })

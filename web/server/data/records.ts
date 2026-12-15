@@ -1,4 +1,5 @@
 // D1 queries for every stored document. Writes that must happen once use UNIQUE constraints or a conditional UPDATE.
+import {defaultTimelineRetentionDays, type TimelineRetentionDays} from "~~/shared/types/domain"
 import type {
     AiRecommendationAction,
     AiRecommendationDocument,
@@ -208,7 +209,7 @@ export async function claimStripeCustomer(familyId: string, customerId: string, 
 
 export async function insertFamily(family: Doc<FamilyDocument>): Promise<void> {
     await execute(
-        `INSERT INTO families (id, name, owner_user_id, timezone, plan, stripe_customer_id, stripe_subscription_id, stripe_subscription_status, stripe_product_id, plan_period_end, promo_ends_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO families (id, name, owner_user_id, timezone, plan, stripe_customer_id, stripe_subscription_id, stripe_subscription_status, stripe_product_id, plan_period_end, promo_ends_at, timeline_retention_days, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
             family._id,
             family.name,
@@ -221,6 +222,7 @@ export async function insertFamily(family: Doc<FamilyDocument>): Promise<void> {
             family.stripeProductId ?? null,
             family.planPeriodEnd ? iso(family.planPeriodEnd) : null,
             family.promoEndsAt ? iso(family.promoEndsAt) : null,
+            family.timelineRetentionDays ?? defaultTimelineRetentionDays,
             iso(family.createdAt),
             iso(family.updatedAt)
         ]
@@ -231,6 +233,7 @@ export interface FamilyPatch {
     name?: string
     timezone?: string
     plan?: PlanId
+    timelineRetentionDays?: TimelineRetentionDays
     stripeCustomerId?: string | null
     stripeSubscriptionId?: string | null
     stripeSubscriptionStatus?: string | null
@@ -256,6 +259,7 @@ export async function updateFamily(id: string, patch: FamilyPatch, ifSubscriptio
     add("name", patch.name)
     add("timezone", patch.timezone)
     add("plan", patch.plan)
+    add("timeline_retention_days", patch.timelineRetentionDays)
     add("stripe_customer_id", patch.stripeCustomerId)
     add("stripe_subscription_id", patch.stripeSubscriptionId)
     add("stripe_subscription_status", patch.stripeSubscriptionStatus)

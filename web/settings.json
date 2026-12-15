@@ -190,7 +190,8 @@
             "name": "Free",
             "stripe": {"priceId": "", "productId": ""},
             "parents": 1,
-            "priceEur": 0
+            "priceEur": 0,
+            "timelineRetentionDays": 90
         },
         "max": {
             "aiAdvice": true,
@@ -203,7 +204,8 @@
             "mcp": true,
             "name": "Max",
             "parents": 3,
-            "priceEur": 59
+            "priceEur": 59,
+            "timelineRetentionDays": 180
         },
         "plus": {
             "aiAdvice": false,
@@ -216,7 +218,8 @@
             "mcp": false,
             "name": "Plus",
             "parents": 2,
-            "priceEur": 39
+            "priceEur": 39,
+            "timelineRetentionDays": 90
         }
     },
     // Every family that registers while Stripe billing is not configured gets `plan` for free until `endsAt` (empty disables it).

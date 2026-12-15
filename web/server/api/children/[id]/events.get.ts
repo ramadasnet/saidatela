@@ -3,6 +3,7 @@ import {z} from "zod"
 import {requireAuth} from "../../../domain/auth/session"
 import {requireChild} from "../../../domain/children/access"
 import {childTimeline} from "../../../domain/events/record"
+import {effectiveTimelineRetentionDays} from "../../../domain/family/entitlement"
 import {parseId} from "../../../utils/object-id"
 
 const querySchema = z.object({
@@ -18,5 +19,17 @@ export default defineEventHandler(async (event) => {
     const context = await requireAuth(event)
     const child = await requireChild(event, context.family._id)
     const query = await getValidatedQuery(event, querySchema.parse)
-    return childTimeline(context.family._id, child._id, {deviceId: query.deviceId ? parseId(query.deviceId, "device") : undefined, before: query.before, beforeId: query.beforeId, after: query.after, search: query.q || undefined}, query.limit)
+    return childTimeline(
+        context.family._id,
+        child._id,
+        {
+            deviceId: query.deviceId ? parseId(query.deviceId, "device") : undefined,
+            before: query.before,
+            beforeId: query.beforeId,
+            after: query.after,
+            search: query.q || undefined,
+            retentionDays: effectiveTimelineRetentionDays(context.family)
+        },
+        query.limit
+    )
 })

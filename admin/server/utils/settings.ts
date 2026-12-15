@@ -7,6 +7,7 @@ import {z} from "zod"
 import {hashSecret} from "../../../web/server/utils/codes"
 import logger from "../../../web/server/utils/logger"
 import {settingsSchema} from "../../../web/server/utils/settings"
+import {timelineRetentionOptions} from "~~/shared/types/domain"
 import {infisicalConfigured, infisicalEnabled, infisicalOptions, loadSettingsFiles} from "../../../web/server/utils/settings-files"
 import type {SettingField, SettingGroup, SettingsResponse, SettingsUpdateResponse, SettingType} from "../../shared/contracts"
 import {audited} from "./store"
@@ -37,6 +38,7 @@ const planFields = (plan: "free" | "plus" | "max"): FieldDefinition[] => [
     {key: `plans.${plan}.autoLocation`, label: "Automatic location", type: "boolean"},
     {key: `plans.${plan}.aiAdvice`, label: "AI advice", type: "boolean"},
     {key: `plans.${plan}.mcp`, label: "MCP access", type: "boolean"},
+    {key: `plans.${plan}.timelineRetentionDays`, label: "Timeline retention (days)", type: "select", options: timelineRetentionOptions.map(String)},
     ...(plan === "free"
         ? []
         : [

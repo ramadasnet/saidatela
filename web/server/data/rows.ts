@@ -1,5 +1,6 @@
 // Map D1 rows to domain documents and back. Dates are ISO-8601 text; nested objects are JSON columns.
 import type {Locale} from "~~/shared/i18n"
+import {defaultTimelineRetentionDays, timelineRetentionOptions, type TimelineRetentionDays} from "~~/shared/types/domain"
 import type {
     AiRecommendationAction,
     AiRecommendationDocument,
@@ -147,6 +148,7 @@ export interface FamilyRow {
     promo_expiry_claimed_at: string | null
     ai_advice_enabled: number
     ai_advice_pending_since: string | null
+    timeline_retention_days: number | null
     created_at: string
     updated_at: string
 }
@@ -195,6 +197,8 @@ export function familyFromRow(row: FamilyRow): Doc<FamilyDocument> {
     if (aiAdvicePendingSince) {
         family.aiAdvicePendingSince = aiAdvicePendingSince
     }
+    const retention = row.timeline_retention_days
+    family.timelineRetentionDays = timelineRetentionOptions.includes(retention as TimelineRetentionDays) ? (retention as TimelineRetentionDays) : defaultTimelineRetentionDays
     return family
 }
 

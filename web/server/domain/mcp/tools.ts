@@ -92,12 +92,13 @@ export const mcpTools: McpToolDefinition[] = [
     },
     {
         name: "update_family",
-        description: "Rename the family or change its timezone. All limits, hours and schedules are interpreted in the family timezone.",
+        description: "Rename the family, change its timezone or update how long timeline events are kept (7, 14, 30, 90 or 180 days; 180 days requires Max). All limits, hours and schedules are interpreted in the family timezone.",
         inputSchema: {
             ...objectSchema,
             properties: {
                 name: {type: "string", description: "New family name, up to 80 characters"},
-                timezone: {type: "string", description: "IANA timezone name, such as Europe/Berlin"}
+                timezone: {type: "string", description: "IANA timezone name, such as Europe/Berlin"},
+                timelineRetentionDays: {type: "integer", enum: [7, 14, 30, 90, 180], description: "How many days to keep timeline events (7, 14, 30, 90 or 180; 180 requires Max)"}
             }
         },
         annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}

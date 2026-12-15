@@ -20,6 +20,7 @@ const publicPlans = Object.fromEntries(
             autoLocation: plan.autoLocation,
             aiAdvice: plan.aiAdvice,
             mcp: plan.mcp,
+            timelineRetentionDays: plan.timelineRetentionDays,
             priceEur: plan.priceEur
         }
     ])

@@ -1,7 +1,7 @@
 // JSON payloads exchanged between the server, the dashboard and the child apps.
 import type {Locale} from "../i18n"
 import type {MeasurementSystem} from "../measurement"
-import type {AiRecommendationAction, AppPolicy, BonusConfig, ChildConfig, ClockWindow, DeviceCommandType, DeviceHeartbeatInfo, EventType, NotificationType, PlanId, Platform, ProtectionMethod, Weekday} from "./domain"
+import type {AiRecommendationAction, AppPolicy, BonusConfig, ChildConfig, ClockWindow, DeviceCommandType, DeviceHeartbeatInfo, EventType, NotificationType, PlanId, Platform, ProtectionMethod, TimelineRetentionDays, Weekday} from "./domain"
 
 // ---- Parent dashboard ----
 
@@ -51,6 +51,7 @@ export interface PlanLimits {
     autoLocation: boolean
     aiAdvice: boolean
     mcp: boolean
+    timelineRetentionDays: number
     priceEur: number
 }
 
@@ -92,6 +93,8 @@ export interface FamilySummary {
     promoEndsAt?: string
     // Weekly AI advice: whether it is on (and included in the plan), and when it is generated.
     aiAdvice: {enabled: boolean; weekday: Weekday; time: string}
+    // Effective family-wide retention window for timeline events in days.
+    timelineRetentionDays: TimelineRetentionDays
     members: FamilyMember[]
     invites: FamilyInvite[]
     // unprotectedDevices counts paired devices outside the plan's children/devices-per-child coverage.
