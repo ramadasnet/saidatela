@@ -19,8 +19,8 @@ class WifiTimelineTest {
     fun briefDefaultNetworkLossDoesNotReportAReturnToTheSameSsid() {
         assertEquals("Home", timeline.observe(home, 0).connectedSsid)
         assertNull(timeline.observe(none, 1_000).heartbeat)
-        assertNull(timeline.observe(cellular, 25_000).heartbeat)
-        val recovered = timeline.observe(home, 30_000)
+        assertNull(timeline.observe(cellular, 59_000).heartbeat)
+        val recovered = timeline.observe(home, 60_000)
         assertEquals(home, recovered.heartbeat)
         assertNull(recovered.connectedSsid)
         assertFalse(recovered.lostWifi)
@@ -30,23 +30,23 @@ class WifiTimelineTest {
     fun sustainedLossIsReportedOnceAndPreservesSameSsidReconnection() {
         timeline.observe(home, 0)
         timeline.observe(none, 1_000)
-        val lost = timeline.observe(cellular, 31_000)
+        val lost = timeline.observe(cellular, 61_000)
         assertEquals(cellular, lost.heartbeat)
         assertTrue(lost.lostWifi)
-        assertFalse(timeline.observe(cellular, 32_000).lostWifi)
-        assertEquals("Home", timeline.observe(home, 40_000).connectedSsid)
+        assertFalse(timeline.observe(cellular, 62_000).lostWifi)
+        assertEquals("Home", timeline.observe(home, 70_000).connectedSsid)
     }
 
     @Test
     fun switchingSsidsRequiresAStableObservation() {
         timeline.observe(home, 0)
         assertNull(timeline.observe(cafe, 1_000).heartbeat)
-        assertNull(timeline.observe(home, 30_000).connectedSsid)
-        assertNull(timeline.observe(cafe, 31_000).heartbeat)
-        val switched = timeline.observe(cafe, 61_000)
+        assertNull(timeline.observe(home, 60_000).connectedSsid)
+        assertNull(timeline.observe(cafe, 61_000).heartbeat)
+        val switched = timeline.observe(cafe, 121_000)
         assertEquals(cafe, switched.heartbeat)
         assertEquals("Cafe", switched.connectedSsid)
-        assertNull(timeline.observe(cafe, 62_000).connectedSsid)
+        assertNull(timeline.observe(cafe, 122_000).connectedSsid)
     }
 
     @Test

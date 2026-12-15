@@ -40,7 +40,7 @@ internal class WifiTimeline {
     }
 
     companion object {
-        private const val STABILITY_MILLIS = 30_000L
+        private const val STABILITY_MILLIS = 60_000L
 
         fun ssidFromAndroid(raw: String): String? =
             raw.takeUnless { it.equals("<unknown ssid>", ignoreCase = true) || it == "0x" }
