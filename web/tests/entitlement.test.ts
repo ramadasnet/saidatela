@@ -4,7 +4,7 @@ import {describe, expect, test} from "bun:test"
 // Entitlement errors go through Nitro's auto-imported createError; stub it for the unit tests.
 ;(globalThis as Record<string, unknown>).createError = (options: {statusCode: number; statusMessage: string}) => Object.assign(new Error(options.statusMessage), options)
 
-const {assertCustomSchedules, effectivePlan, planLimits, schedulesForPlan, signupPromo} = await import("../server/domain/family/entitlement")
+const {assertCustomSchedules, assertTimelineRetention, effectivePlan, effectiveTimelineRetentionDays, planLimits, schedulesForPlan, signupPromo} = await import("../server/domain/family/entitlement")
 const {getSettings} = await import("../server/utils/settings")
 
 describe("free promo", () => {
@@ -69,9 +69,38 @@ describe("effectivePlan", () => {
     })
 
     test("limits follow the settings", () => {
-        expect(planLimits({plan: "free"})).toMatchObject({parents: 1, children: 1, devicesPerChild: 1, customSchedules: false})
-        expect(planLimits({plan: "plus", stripeSubscriptionStatus: "active"})).toMatchObject({parents: 2, children: 2, devicesPerChild: 2, customSchedules: true, priceEur: 39})
-        expect(planLimits({plan: "max", stripeSubscriptionStatus: "active"})).toMatchObject({parents: 3, children: 10, devicesPerChild: 10, priceEur: 59})
+        expect(planLimits({plan: "free"})).toMatchObject({parents: 1, children: 1, devicesPerChild: 1, customSchedules: false, timelineRetentionDays: 90})
+        expect(planLimits({plan: "plus", stripeSubscriptionStatus: "active"})).toMatchObject({parents: 2, children: 2, devicesPerChild: 2, customSchedules: true, timelineRetentionDays: 90, priceEur: 39})
+        expect(planLimits({plan: "max", stripeSubscriptionStatus: "active"})).toMatchObject({parents: 3, children: 10, devicesPerChild: 10, timelineRetentionDays: 180, priceEur: 59})
+    })
+})
+
+describe("timeline retention", () => {
+    test("defaults to 90 days and caps 180 days to 90 when the family is not on Max", () => {
+        const promoEndsAt = new Date("2027-01-31T23:59:59+01:00")
+        const during = new Date("2027-01-31T22:00:00Z")
+        const after = new Date("2027-01-31T23:00:00Z")
+        expect(effectiveTimelineRetentionDays({plan: "free"})).toBe(90)
+        expect(effectiveTimelineRetentionDays({plan: "free", timelineRetentionDays: 14})).toBe(14)
+        expect(effectiveTimelineRetentionDays({plan: "plus", stripeSubscriptionStatus: "active", timelineRetentionDays: 180})).toBe(90)
+        expect(effectiveTimelineRetentionDays({plan: "max", stripeSubscriptionStatus: "active", timelineRetentionDays: 180})).toBe(180)
+        expect(effectiveTimelineRetentionDays({plan: "max", stripeSubscriptionStatus: "canceled", timelineRetentionDays: 180})).toBe(90)
+        expect(effectiveTimelineRetentionDays({plan: "free", promoEndsAt, timelineRetentionDays: 180}, during)).toBe(180)
+        expect(effectiveTimelineRetentionDays({plan: "free", promoEndsAt, timelineRetentionDays: 180}, after)).toBe(90)
+    })
+
+    test("saving 6-month retention without Max is rejected", () => {
+        expect(() => assertTimelineRetention({plan: "free"}, 90)).not.toThrow()
+        expect(() => assertTimelineRetention({plan: "plus", stripeSubscriptionStatus: "active"}, 90)).not.toThrow()
+        expect(() => assertTimelineRetention({plan: "max", stripeSubscriptionStatus: "active"}, 180)).not.toThrow()
+        let error: {statusCode?: number; statusMessage?: string} | undefined
+        try {
+            assertTimelineRetention({plan: "plus", stripeSubscriptionStatus: "active"}, 180)
+        } catch (thrown) {
+            error = thrown as {statusCode?: number; statusMessage?: string}
+        }
+        expect(error?.statusCode).toBe(403)
+        expect(error?.statusMessage).toMatch(/max/i)
     })
 })
 

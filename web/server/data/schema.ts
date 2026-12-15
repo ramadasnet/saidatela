@@ -21,6 +21,7 @@ export const schemaStatements = [
         promo_expiry_claimed_at TEXT,
         ai_advice_enabled INTEGER NOT NULL DEFAULT 0,
         ai_advice_pending_since TEXT,
+        timeline_retention_days INTEGER NOT NULL DEFAULT 90,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     )`,
@@ -312,5 +313,6 @@ export const addedColumns = [
     {table: "children", column: "birth_year", definition: "INTEGER"},
     {table: "children", column: "birth_month", definition: "INTEGER"},
     {table: "devices", column: "force_blocked", definition: "INTEGER NOT NULL DEFAULT 0"},
-    {table: "devices", column: "force_blocked_until", definition: "TEXT"}
+    {table: "devices", column: "force_blocked_until", definition: "TEXT"},
+    {table: "families", column: "timeline_retention_days", definition: "INTEGER NOT NULL DEFAULT 90"}
 ]

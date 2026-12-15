@@ -4,7 +4,7 @@ import type {FamilyDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {countChildren, listInvites, listUsersByFamily} from "../../data/records"
 import {getSettings} from "../../utils/settings"
-import {countUnprotectedDevices, effectivePlan, isAiAdviceActive, paidPlan, planLimits} from "./entitlement"
+import {countUnprotectedDevices, effectivePlan, effectiveTimelineRetentionDays, isAiAdviceActive, paidPlan, planLimits} from "./entitlement"
 
 // Load members, invites and counts for a family.
 export async function serializeFamily(family: Doc<FamilyDocument>): Promise<FamilySummary> {
@@ -25,6 +25,7 @@ export async function serializeFamily(family: Doc<FamilyDocument>): Promise<Fami
         planPeriodEnd: family.planPeriodEnd?.toISOString(),
         promoEndsAt: plan !== paid && family.promoEndsAt ? family.promoEndsAt.toISOString() : undefined,
         aiAdvice: {enabled: isAiAdviceActive(family), weekday, time},
+        timelineRetentionDays: effectiveTimelineRetentionDays(family, now),
         members: members.map((member) => ({id: member._id, email: member.email, displayName: member.displayName, avatarUrl: member.avatarUrl, isOwner: family.ownerUserId === member._id})),
         invites: invites.map((invite) => ({id: invite._id, email: invite.email, expiresAt: invite.expiresAt.toISOString()})),
         usage: {children, parents: members.length, unprotectedDevices}

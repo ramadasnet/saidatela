@@ -199,8 +199,13 @@ export function heartbeatEventDedupeKey(deviceId: string, previousAt: Date, entr
 }
 
 // Timeline of a child, optionally filtered by device, time range and search term, newest first. Shared by the route and MCP.
-export async function childTimeline(familyId: string, childId: string, filter: {deviceId?: string; before?: Date; beforeId?: string; after?: Date; search?: string}, limit: number): Promise<TimelineEvent[]> {
-    return serializeEvents(await listEvents({familyId, childId, ...filter}, limit))
+export async function childTimeline(familyId: string, childId: string, filter: {deviceId?: string; before?: Date; beforeId?: string; after?: Date; search?: string; retentionDays?: number}, limit: number, now = new Date()): Promise<TimelineEvent[]> {
+    const {retentionDays, ...rest} = filter
+    if (retentionDays !== undefined) {
+        const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000)
+        rest.after = rest.after && rest.after > cutoff ? rest.after : cutoff
+    }
+    return serializeEvents(await listEvents({familyId, childId, ...rest}, limit))
 }
 
 // Serialize events with the device names resolved.

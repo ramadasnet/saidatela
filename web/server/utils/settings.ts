@@ -40,6 +40,7 @@ const planSchema = z.object({
     autoLocation: bool,
     aiAdvice: bool,
     mcp: bool,
+    timelineRetentionDays: int.min(1),
     priceEur: z.coerce.number().min(0),
     stripe: z.object({productId: str, priceId: str})
 })

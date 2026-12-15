@@ -191,7 +191,7 @@ export default {
                 blocks: [
                     [
                         "Account, family, children, devices and rules: until deleted.",
-                        "Timeline, including locations in it: 180 days. The last location is kept on the device entry until replaced or the device is removed.",
+                        "Timeline, including locations in it: 3 months by default (configurable per family from 1 week to 3 months, or 6 months on Max). The last location is kept on the device entry until replaced or the device is removed.",
                         "Screen time and app usage: 400 days after the last update.",
                         "Notifications: 60 days after being read, 180 days if unread.",
                         "Requests for more time: one day after they expire. Bonus records: 40 days. Device commands: 7 days.",

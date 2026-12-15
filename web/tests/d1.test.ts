@@ -57,6 +57,7 @@ import {listFamilyDevices, setDeviceForceBlock} from "../server/domain/devices/m
 import {serializeDevice} from "../server/domain/devices/serialize"
 import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
+import {updateFamilyDetails} from "../server/domain/family/manage"
 import {addNotification, settleGuardianPushes} from "../server/domain/notifications/notify"
 import {pushEndpointSchema} from "../server/domain/notifications/push"
 import {createTimeRequest} from "../server/domain/time-requests/requests"
@@ -1080,5 +1081,72 @@ describe("manual device force-block", () => {
         expect(state.restricted).toBe(false)
         expect(state.forceBlocked).toBe(false)
         expect((await getDevice(uncoveredId))?.forceBlocked).toBe(false)
+    })
+})
+
+describe("timeline retention", () => {
+    test("defaults to 90 days, enforces Max for 180 days, filters reads and purges per family", async () => {
+        const now = new Date()
+        const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000)
+        const mkFamily = async (plan: "free" | "plus" | "max", status?: string, promoEndsAt?: Date) => {
+            const familyId = createId()
+            const userId = createId()
+            const childId = createId()
+            const family = {_id: familyId, name: `Retention ${plan}`, ownerUserId: userId, plan, stripeSubscriptionStatus: status, promoEndsAt, timezone: "UTC", createdAt: now, updatedAt: now}
+            const user = {_id: userId, familyId, email: `${userId}@example.test`, providers: [], createdAt: now, updatedAt: now}
+            await insertFamily(family)
+            await insertUser(user)
+            await insertChild({_id: childId, familyId, name: "Kid", color: "#2d6a4f", config, createdAt: now, updatedAt: now})
+            return {family, user, childId}
+        }
+
+        const free = await mkFamily("free")
+        const max = await mkFamily("max", "active")
+        const downgraded = await mkFamily("max", "active")
+        const promoActive = await mkFamily("free", undefined, new Date(now.getTime() + 86_400_000))
+        const promoExpired = await mkFamily("free", undefined, new Date(now.getTime() - 86_400_000))
+
+        // Default is 90 days; Free cannot pick 180 days, but can pick 7 days.
+        expect((await getFamily(free.family._id))?.timelineRetentionDays).toBe(90)
+        await expect(updateFamilyDetails({user: free.user, family: free.family}, {timelineRetentionDays: 180})).rejects.toMatchObject({statusCode: 403})
+        const updatedFree = await updateFamilyDetails({user: free.user, family: free.family}, {timelineRetentionDays: 7})
+        expect(updatedFree.timelineRetentionDays).toBe(7)
+        expect((await getFamily(free.family._id))?.timelineRetentionDays).toBe(7)
+
+        // Max and active Max promo can pick 180 days.
+        expect((await updateFamilyDetails({user: max.user, family: max.family}, {timelineRetentionDays: 180})).timelineRetentionDays).toBe(180)
+        expect((await updateFamilyDetails({user: downgraded.user, family: downgraded.family}, {timelineRetentionDays: 180})).timelineRetentionDays).toBe(180)
+        expect((await updateFamilyDetails({user: promoActive.user, family: promoActive.family}, {timelineRetentionDays: 180})).timelineRetentionDays).toBe(180)
+        await updateFamily(downgraded.family._id, {plan: "plus", stripeSubscriptionStatus: "active", updatedAt: now})
+        await updateFamily(promoExpired.family._id, {timelineRetentionDays: 180, updatedAt: now})
+
+        const seed = async (familyId: string, childId: string) => {
+            await recordEvents(familyId, childId, [
+                {type: "extra_time", data: {tag: "d3"}, at: daysAgo(3)},
+                {type: "extra_time", data: {tag: "d10"}, at: daysAgo(10)},
+                {type: "extra_time", data: {tag: "d120"}, at: daysAgo(120)},
+                {type: "extra_time", data: {tag: "d190"}, at: daysAgo(190)}
+            ])
+        }
+        await Promise.all([
+            seed(free.family._id, free.childId),
+            seed(max.family._id, max.childId),
+            seed(downgraded.family._id, downgraded.childId),
+            seed(promoActive.family._id, promoActive.childId),
+            seed(promoExpired.family._id, promoExpired.childId)
+        ])
+
+        // Reads with retentionDays hide older events even before purgeExpired runs.
+        const freeRead = await childTimeline(free.family._id, free.childId, {retentionDays: 7}, 10, now)
+        expect(freeRead.map((event) => event.data.tag)).toEqual(["d3"])
+
+        await purgeExpired(now)
+
+        const tags = async (familyId: string, childId: string) => (await childTimeline(familyId, childId, {}, 10, now)).map((event) => event.data.tag)
+        expect(await tags(free.family._id, free.childId)).toEqual(["d3"])
+        expect(await tags(max.family._id, max.childId)).toEqual(["d3", "d10", "d120"])
+        expect(await tags(downgraded.family._id, downgraded.childId)).toEqual(["d3", "d10"])
+        expect(await tags(promoActive.family._id, promoActive.childId)).toEqual(["d3", "d10", "d120"])
+        expect(await tags(promoExpired.family._id, promoExpired.childId)).toEqual(["d3", "d10"])
     })
 })

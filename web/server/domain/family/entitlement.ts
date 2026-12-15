@@ -1,7 +1,7 @@
 // Resolve plan limits for a family and enforce them before creating children, devices and schedules.
-import {isPlanAtLeast, planIds} from "~~/shared/plans"
+import {activeSubscriptionStatuses, isPlanAtLeast, planIds} from "~~/shared/plans"
 import type {PlanLimits} from "~~/shared/types/api"
-import type {FamilyDocument, LocationSchedule, PlanId, Platform} from "~~/shared/types/domain"
+import {defaultTimelineRetentionDays, timelineRetentionOptions, type FamilyDocument, type LocationSchedule, type PlanId, type Platform, type TimelineRetentionDays} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {clearSchedulesIfUnentitled, countChildren, countDevices, listActiveDeviceChildIds, listChildIds, listChildrenWithSchedules, listDeviceIds} from "../../data/records"
 import logger from "../../utils/logger"
@@ -11,9 +11,7 @@ import {enqueueForChild} from "../devices/commands"
 import {localizedError} from "../../utils/i18n"
 import {planPriceEur} from "../billing/prices"
 
-// Subscription statuses that keep a paid plan active. scheduled_cancel still grants the plan until
-// the period ends. The schedule prune SQL must use this same list.
-export const activeSubscriptionStatuses = ["active", "trialing", "past_due", "scheduled_cancel"] as const
+export {activeSubscriptionStatuses}
 const activeStatuses = new Set<string>(activeSubscriptionStatuses)
 
 type PlanSubject = Pick<FamilyDocument, "plan" | "stripeSubscriptionStatus" | "promoEndsAt">
@@ -62,6 +60,7 @@ function limitsForPlan(id: PlanId): PlanLimits {
         autoLocation: plan.autoLocation,
         aiAdvice: plan.aiAdvice,
         mcp: plan.mcp,
+        timelineRetentionDays: plan.timelineRetentionDays,
         priceEur: planPriceEur(id, plan.priceEur)
     }
 }
@@ -129,6 +128,23 @@ export function assertAiAdvice(family: PlanSubject): void {
 // Whether the family turned AI advice on and its plan includes it.
 export function isAiAdviceActive(family: PlanSubject & Pick<FamilyDocument, "aiAdviceEnabled">): boolean {
     return Boolean(family.aiAdviceEnabled) && planLimits(family).aiAdvice
+}
+
+// Effective timeline retention window in days, capped by what the family's effective plan allows.
+export function effectiveTimelineRetentionDays(family: PlanSubject & Pick<FamilyDocument, "timelineRetentionDays">, now = new Date()): TimelineRetentionDays {
+    const stored = family.timelineRetentionDays ?? defaultTimelineRetentionDays
+    const max = limitsForPlan(effectivePlan(family, now)).timelineRetentionDays
+    if (stored <= max) {
+        return stored
+    }
+    return timelineRetentionOptions.find((days) => days <= max) ?? defaultTimelineRetentionDays
+}
+
+// Fail when the family's effective plan does not allow the chosen timeline retention window.
+export function assertTimelineRetention(family: PlanSubject, days: TimelineRetentionDays): void {
+    if (days > planLimits(family).timelineRetentionDays) {
+        throw localizedError(403, "server.errors.timelineRetentionRequiresPlan")
+    }
 }
 
 // Whether the plan covers a device: the first `devicesPerChild` paired devices of each of the first

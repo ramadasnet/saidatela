@@ -17,7 +17,7 @@ import type {AuthContext} from "../auth/session"
 import {bonusesSchema, type ChildConfigPatch} from "../children/config"
 import {updateChildEntry} from "../children/manage"
 import {mergeInstalledApps, serializeChild} from "../children/serialize"
-import {assertAiAdvice, assertCustomSchedules, isAiAdviceActive, planLimits} from "../family/entitlement"
+import {assertAiAdvice, assertCustomSchedules, effectiveTimelineRetentionDays, isAiAdviceActive, planLimits} from "../family/entitlement"
 import {getUsageRange, totalsOf} from "../usage/usage"
 
 // Timeline events relevant to parental-control advice (omits noisy Wi-Fi and location updates).
@@ -515,7 +515,8 @@ export async function generateChildRecommendation(family: Doc<FamilyDocument>, c
     const lookbackDays = getSettings().ai.advice.lookbackDays
     const today = localDate(now, family.timezone)
     const fromDate = addDays(today, -(lookbackDays - 1))
-    const since = new Date(now.getTime() - lookbackDays * 24 * 60 * 60 * 1000)
+    const eventLookbackDays = Math.min(lookbackDays, effectiveTimelineRetentionDays(family, now))
+    const since = new Date(now.getTime() - eventLookbackDays * 24 * 60 * 60 * 1000)
 
     const [devices, storedUsage, topAppUsage, events] = await Promise.all([
         listDevicesByChild(child._id),

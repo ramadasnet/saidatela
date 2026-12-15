@@ -191,7 +191,7 @@ export default {
                 blocks: [
                     [
                         "Konto, Familie, Kinder, Geräte und Regeln: bis zur Löschung.",
-                        "Verlauf einschließlich der Standorte darin: 180 Tage. Der letzte Standort bleibt beim Gerät gespeichert, bis er ersetzt oder das Gerät entfernt wird.",
+                        "Verlauf einschließlich der Standorte darin: standardmäßig 3 Monate (pro Familie einstellbar von 1 Woche bis 3 Monate, oder 6 Monate im Max-Tarif). Der letzte Standort bleibt beim Gerät gespeichert, bis er ersetzt oder das Gerät entfernt wird.",
                         "Bildschirmzeit und App-Nutzung: 400 Tage nach der letzten Aktualisierung.",
                         "Benachrichtigungen: 60 Tage nach dem Lesen, ungelesen 180 Tage.",
                         "Anfragen nach mehr Zeit: einen Tag nach Ablauf. Bonus-Einträge: 40 Tage. Gerätebefehle: 7 Tage.",

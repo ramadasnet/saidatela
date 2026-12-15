@@ -7,6 +7,10 @@ export type Doc<T> = T & {_id: string}
 
 export type Platform = "android" | "ios" | "windows" | "macos"
 export type PlanId = "free" | "plus" | "max"
+// Valid family-wide timeline event retention windows in days (6 months is Max-only; 3 months is the default).
+export const timelineRetentionOptions = [180, 90, 30, 14, 7] as const
+export type TimelineRetentionDays = (typeof timelineRetentionOptions)[number]
+export const defaultTimelineRetentionDays: TimelineRetentionDays = 90
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun"
 export type AppPolicy = "allow_always" | "block"
 export type ScheduleAction = "allow_only" | "block_all"
@@ -187,6 +191,8 @@ export interface FamilyDocument {
     aiAdviceEnabled?: boolean
     // First advice with suggested changes since a parent last applied one. Unset while nothing is ignored.
     aiAdvicePendingSince?: Date
+    // Family-wide retention window for timeline events in days (defaults to 90; 180 requires Max).
+    timelineRetentionDays?: TimelineRetentionDays
     createdAt: Date
     updatedAt: Date
 }

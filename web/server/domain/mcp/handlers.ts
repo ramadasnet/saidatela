@@ -2,7 +2,7 @@
 import type {H3Event} from "h3"
 import {z} from "zod"
 import {isValidTimezone, localDate, startOfNextLocalDay} from "~~/shared/time"
-import type {ChildDocument, DeviceDocument} from "~~/shared/types/domain"
+import {timelineRetentionOptions, type ChildDocument, type DeviceDocument, type TimelineRetentionDays} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {isId} from "../../data/ids"
 import {compareAndSetChildConfig, getChild, listChildren, listDevicesByChild, listInvites, listUsersByFamily, updateDevice} from "../../data/records"
@@ -15,7 +15,7 @@ import {mergeInstalledApps, serializeChild, serializeChildren} from "../children
 import {enqueueCommand, enqueueForChild} from "../devices/commands"
 import {createUnlockCode, issueNewPairingCode, listFamilyDevices, registerDevice, removeDevice, reactivateDevice, requestDeviceLocation, updateDeviceDetails} from "../devices/manage"
 import {serializeDevice} from "../devices/serialize"
-import {isDeviceEntitled} from "../family/entitlement"
+import {effectiveTimelineRetentionDays, isDeviceEntitled} from "../family/entitlement"
 import {childTimeline, recordEvent, recordEvents} from "../events/record"
 import {removeMember} from "../family/account"
 import {cancelFamilyInvite, inviteParent, updateFamilyDetails} from "../family/manage"
@@ -58,7 +58,12 @@ const allowAllSchema = z.object({
 
 const updateFamilySchema = z.object({
     name: z.string().trim().min(1).max(80).optional(),
-    timezone: z.string().refine(isValidTimezone, "Unknown timezone").optional()
+    timezone: z.string().refine(isValidTimezone, "Unknown timezone").optional(),
+    timelineRetentionDays: z
+        .number()
+        .int()
+        .refine((value): value is TimelineRetentionDays => timelineRetentionOptions.includes(value as TimelineRetentionDays), "Unsupported timeline retention")
+        .optional()
 })
 
 const inviteParentSchema = z.object({email: z.email()})
@@ -257,10 +262,10 @@ async function familySummary(context: AuthContext): Promise<string> {
     return JSON.stringify(await serializeFamily(context.family))
 }
 
-// Rename the family or change its timezone.
+// Rename the family, change its timezone or update timeline retention.
 async function updateFamily(context: AuthContext, args: z.infer<typeof updateFamilySchema>): Promise<string> {
     const summary = await updateFamilyDetails(context, args)
-    return `Family settings saved. Name: ${summary.name}. Timezone: ${summary.timezone}.`
+    return `Family settings saved. Name: ${summary.name}. Timezone: ${summary.timezone}. Timeline retention: ${summary.timelineRetentionDays} days.`
 }
 
 // Invite a parent by email (owner only). Returns the invite link when mail is not configured.
@@ -360,7 +365,7 @@ async function extraTime(event: H3Event, context: AuthContext, args: z.infer<typ
 async function timeline(context: AuthContext, args: z.infer<typeof timelineSchema>): Promise<string> {
     const child = await namedChild(context, args.child)
     const device = args.device ? await namedDevice(context, args.device, child.name) : undefined
-    return JSON.stringify(await childTimeline(context.family._id, child._id, {deviceId: device?._id, before: args.before ? new Date(args.before) : undefined}, args.limit))
+    return JSON.stringify(await childTimeline(context.family._id, child._id, {deviceId: device?._id, before: args.before ? new Date(args.before) : undefined, retentionDays: effectiveTimelineRetentionDays(context.family)}, args.limit))
 }
 
 // --- Notifications ---

@@ -191,7 +191,7 @@ export default {
                 blocks: [
                     [
                         "Conta, família, crianças, dispositivos e regras: até a exclusão.",
-                        "Linha do tempo, incluindo as localizações nela: 180 dias. A última localização fica no registro do dispositivo até ser substituída ou o dispositivo ser removido.",
+                        "Linha do tempo, incluindo as localizações nela: 3 meses por padrão (configurável por família de 1 semana a 3 meses, ou 6 meses no Max). A última localização fica no registro do dispositivo até ser substituída ou o dispositivo ser removido.",
                         "Tempo de tela e uso de aplicativos: 400 dias após a última atualização.",
                         "Notificações: 60 dias após a leitura, 180 dias se não lidas.",
                         "Pedidos de mais tempo: um dia após expirarem. Registros de bônus: 40 dias. Comandos de dispositivos: 7 dias.",

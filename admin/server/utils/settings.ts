@@ -37,6 +37,7 @@ const planFields = (plan: "free" | "plus" | "max"): FieldDefinition[] => [
     {key: `plans.${plan}.autoLocation`, label: "Automatic location", type: "boolean"},
     {key: `plans.${plan}.aiAdvice`, label: "AI advice", type: "boolean"},
     {key: `plans.${plan}.mcp`, label: "MCP access", type: "boolean"},
+    {key: `plans.${plan}.timelineRetentionDays`, label: "Timeline retention (days)", type: "number"},
     ...(plan === "free"
         ? []
         : [

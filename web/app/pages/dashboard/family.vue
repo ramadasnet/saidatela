@@ -4,7 +4,7 @@ import {CalendarClock, CreditCard, Mail, RotateCcw, Trash2} from "lucide-vue-nex
 import type {MessageKey} from "~~/shared/i18n"
 import {isPlanAtLeast} from "~~/shared/plans"
 import type {FamilySummary, PlanLimits, PlansResponse} from "~~/shared/types/api"
-import type {PlanId} from "~~/shared/types/domain"
+import {defaultTimelineRetentionDays, timelineRetentionOptions, type PlanId, type TimelineRetentionDays} from "~~/shared/types/domain"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
 const {t, dateTime, price} = useI18n()
@@ -26,7 +26,16 @@ const {data: plansData} = await useFetch<PlansResponse>("/api/plans", {
 const plans = computed(() => plansData.value.plans)
 const billingConfigured = computed(() => plansData.value.billingConfigured)
 const {data: family, refresh} = await useFamily()
-const {form: settings, dirty: settingsDirty, saved: settingsSaved, reset: resetSettings} = useFormSync(() => ({name: family.value?.name ?? "", timezone: family.value?.timezone ?? ""}))
+const {
+    form: settings,
+    dirty: settingsDirty,
+    saved: settingsSaved,
+    reset: resetSettings
+} = useFormSync(() => ({
+    name: family.value?.name ?? "",
+    timezone: family.value?.timezone ?? "",
+    timelineRetentionDays: family.value?.timelineRetentionDays ?? defaultTimelineRetentionDays
+}))
 const inviteEmail = ref("")
 const inviteLink = ref("")
 const {busy, error, success, run} = useApiAction()
@@ -93,6 +102,12 @@ async function removeMember(id: string, email: string) {
     }
     await run(() => api(`/api/family/members/${id}`, {method: "DELETE"}), t("dashboard.family.removed"))
     await refresh()
+}
+
+// Timeline retention option label, annotated with the Max plan name when locked on lower plans.
+function retentionOptionLabel(days: TimelineRetentionDays): string {
+    const label = t(`dashboard.family.timelineRetentionOptions.days${days}` as MessageKey)
+    return family.value && days > family.value.limits.timelineRetentionDays ? t("dashboard.family.timelineRetentionMaxOnly", {label, plan: plans.value.max.name}) : label
 }
 
 // Stripe subscription status in words; unknown statuses are shown as they come.
@@ -179,6 +194,12 @@ async function portal() {
                         {{ t("dashboard.family.timezone") }} <small>{{ t("dashboard.family.timezoneHelp") }}</small>
                         <select v-model="settings.timezone" class="select">
                             <option v-for="zone in timezones" :key="zone" :value="zone">{{ zone }}</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        {{ t("dashboard.family.timelineRetention") }} <small>{{ t("dashboard.family.timelineRetentionHelp") }}</small>
+                        <select v-model.number="settings.timelineRetentionDays" class="select">
+                            <option v-for="days in timelineRetentionOptions" :key="days" :value="days" :disabled="days > family.limits.timelineRetentionDays">{{ retentionOptionLabel(days) }}</option>
                         </select>
                     </label>
                 </div>

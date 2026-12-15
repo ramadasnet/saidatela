@@ -4,6 +4,9 @@ import type {PlanId} from "./types/domain"
 
 export const planIds: PlanId[] = ["free", "plus", "max"]
 
+// Subscription statuses that keep a paid plan active. scheduled_cancel still grants the plan until the period ends.
+export const activeSubscriptionStatuses = ["active", "trialing", "past_due", "scheduled_cancel"] as const
+
 // What a plan allows, translated with `t`, used by the pricing page. `included` is false for the
 // features the plan lacks.
 export function planFeatureList(

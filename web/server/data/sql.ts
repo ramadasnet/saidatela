@@ -4,6 +4,8 @@ import {createHash} from "node:crypto"
 import {mkdirSync} from "node:fs"
 import path from "node:path"
 import {Database} from "bun:sqlite"
+import {activeSubscriptionStatuses, planIds} from "~~/shared/plans"
+import {timelineRetentionOptions} from "~~/shared/types/domain"
 import logger from "../utils/logger"
 import {getSettings, MissingSettingError, type Settings} from "../utils/settings"
 import {resolveSettingsDir} from "../utils/settings-files"
@@ -309,7 +311,8 @@ export async function pingDatabase(): Promise<void> {
 // Delete rows that have passed their retention window. SQLite has no TTL indexes; reads also ignore expired rows.
 export async function purgeExpired(now = new Date()): Promise<void> {
     const day = 24 * 60 * 60 * 1000
-    const retention = getSettings().devices.retention
+    const settings = getSettings()
+    const retention = settings.devices.retention
     const instant = now.toISOString()
     const ago = (days: number) => new Date(now.getTime() - days * day).toISOString()
     await execute(`DELETE FROM sessions WHERE expires_at <= ?`, [instant])
@@ -321,6 +324,29 @@ export async function purgeExpired(now = new Date()): Promise<void> {
     await execute(`DELETE FROM bonus_uses WHERE created_at <= ?`, [ago(40)])
     await execute(`DELETE FROM device_commands WHERE created_at <= ?`, [ago(7)])
     await execute(`DELETE FROM events WHERE at <= ?`, [ago(retention.eventsDays)])
+    for (const days of timelineRetentionOptions) {
+        if (days >= retention.eventsDays) {
+            continue
+        }
+        const higherPlans = planIds.filter((id) => settings.plans[id].timelineRetentionDays > days)
+        if (!higherPlans.length) {
+            await execute(`DELETE FROM events WHERE at <= ?`, [ago(days)])
+            continue
+        }
+        if (higherPlans.length === planIds.length) {
+            await execute(`DELETE FROM events WHERE at <= ? AND family_id IN (SELECT id FROM families WHERE timeline_retention_days <= ?)`, [ago(days), days])
+            continue
+        }
+        const statusPlaceholders = activeSubscriptionStatuses.map(() => "?").join(", ")
+        const planPlaceholders = higherPlans.map(() => "?").join(", ")
+        const cappedChecks = [`(stripe_subscription_status IS NULL OR stripe_subscription_status NOT IN (${statusPlaceholders}) OR plan NOT IN (${planPlaceholders}))`]
+        const params: SqlValue[] = [ago(days), days, ...activeSubscriptionStatuses, ...higherPlans]
+        if (settings.plans[settings.promo.plan].timelineRetentionDays > days) {
+            cappedChecks.push("(promo_ends_at IS NULL OR promo_ends_at <= ?)")
+            params.push(instant)
+        }
+        await execute(`DELETE FROM events WHERE at <= ? AND family_id IN (SELECT id FROM families WHERE timeline_retention_days <= ? OR (${cappedChecks.join(" AND ")}))`, params)
+    }
     await execute(`DELETE FROM usage_days WHERE updated_at <= ?`, [ago(retention.usageDays)])
     await execute(`DELETE FROM app_usage WHERE updated_at <= ?`, [ago(retention.usageDays)])
     // Read notifications go 60 days after being read; unread ones get 180 days from creation to be seen.
