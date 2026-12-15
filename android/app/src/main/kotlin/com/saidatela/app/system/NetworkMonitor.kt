@@ -196,7 +196,9 @@ class NetworkMonitor(
         }?.ssid
     }
 
-    private fun WifiInfo.usableBssid(): String? = bssid?.takeUnless { it == "02:00:00:00:00:00" }
+    private fun WifiInfo.usableBssid(): String? = bssid?.takeUnless {
+        it.isBlank() || it == "02:00:00:00:00:00" || it == "00:00:00:00:00:00"
+    }
 
     /** Default network callback; the flags constructor (Android 12+) asks for location info so the SSID is included. */
     private inner class DefaultCallback : ConnectivityManager.NetworkCallback {
