@@ -15,6 +15,9 @@ class WifiTimelineTest {
     private val none = WifiTimeline.Connection("none", null)
     private val timeline = WifiTimeline()
 
+    private fun WifiTimeline.observe(connection: WifiTimeline.Connection, now: Long) =
+        observe(connection, now, 1_700_000_000_000 + now)
+
     @Test
     fun briefDefaultNetworkLossDoesNotReportAReturnToTheSameSsid() {
         assertEquals("Home", timeline.observe(home, 0).connectedSsid)
@@ -33,8 +36,12 @@ class WifiTimelineTest {
         val lost = timeline.observe(cellular, 61_000)
         assertEquals(cellular, lost.heartbeat)
         assertTrue(lost.lostWifi)
+        assertEquals(1_700_000_001_000, lost.wifiAwaySince)
         assertFalse(timeline.observe(cellular, 62_000).lostWifi)
-        assertEquals("Home", timeline.observe(home, 70_000).connectedSsid)
+        assertEquals(lost.wifiAwaySince, timeline.observe(cellular, 63_000).wifiAwaySince)
+        val returned = timeline.observe(home, 70_000)
+        assertEquals("Home", returned.connectedSsid)
+        assertNull(returned.wifiAwaySince)
     }
 
     @Test

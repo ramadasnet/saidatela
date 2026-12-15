@@ -18,7 +18,7 @@ const bodySchema = z.object({
     usedSecondsToday: z.number().min(0).max(86_400),
     foregroundApp: z.string().max(200).optional(),
     batteryLevel: z.number().min(0).max(100).optional(),
-    network: z.object({type: z.string().max(20), ssid: z.string().max(64).nullable().optional()}).optional(),
+    network: z.object({type: z.string().max(20), ssid: z.string().max(64).nullable().optional(), wifiAwaySince: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional()}).optional(),
     vpn: z.object({active: z.boolean(), name: z.string().max(120).nullable().optional()}).optional(),
     protection: z.object({active: z.boolean(), reactivateAt: z.string().nullable().optional()}).optional(),
     appVersion: z.string().max(40).optional(),
@@ -60,8 +60,11 @@ export default defineEventHandler(async (event) => {
     await serializeByKey(device._id, async () => {
         const fresh = await getDevice(device._id)
         const previous = fresh ? fresh.lastHeartbeat : device.lastHeartbeat
-        const network = child.config.privacyMode ? undefined : body.network
-        const wifi: ReturnType<typeof wifiHeartbeatTransition> = child.config.privacyMode ? {events: []} : wifiHeartbeatTransition(previous, network, now, settings.timeline.wifiDisconnectAfterSeconds)
+        const reportedNetwork = child.config.privacyMode ? undefined : body.network
+        const network = reportedNetwork && {type: reportedNetwork.type, ssid: reportedNetwork.ssid}
+        const wifi: ReturnType<typeof wifiHeartbeatTransition> = child.config.privacyMode
+            ? {events: []}
+            : wifiHeartbeatTransition(previous, network, now, settings.timeline.wifiDisconnectAfterSeconds, device.platform === "android" ? reportedNetwork?.wifiAwaySince : undefined)
         const derived = heartbeatEvents(device.platform, previous, {batteryLevel: body.batteryLevel, missingPermissions}, settings.batteryLowPercent)
         derived.push(...wifi.events)
         await recordEvents(

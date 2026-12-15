@@ -26,7 +26,8 @@ data class NetworkSnapshot(
     val ssid: String? = null,
     val vpnActive: Boolean = false,
     val vpnName: String? = null,
-    val privateDnsNetwork: PrivateDnsNetwork? = null
+    val privateDnsNetwork: PrivateDnsNetwork? = null,
+    val wifiAwaySince: Long? = null
 )
 
 /**
@@ -151,8 +152,8 @@ class NetworkMonitor(
             handler.removeCallbacks(retrySsid)
             handler.postDelayed(retrySsid, 1_000L)
         }
-        val update = timeline.observe(WifiTimeline.Connection(type, ssid), SystemClock.elapsedRealtime())
-        mutableSnapshot.update { it.copy(type = update.heartbeat?.type, ssid = update.heartbeat?.ssid) }
+        val update = timeline.observe(WifiTimeline.Connection(type, ssid), SystemClock.elapsedRealtime(), System.currentTimeMillis())
+        mutableSnapshot.update { it.copy(type = update.heartbeat?.type, ssid = update.heartbeat?.ssid, wifiAwaySince = update.wifiAwaySince) }
         if (update.lostWifi) onWifiLost()
         update.connectedSsid?.let(onWifiConnected)
         update.recheckInMillis?.let { handler.postDelayed(refreshDefault, it) }

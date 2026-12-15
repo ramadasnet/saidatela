@@ -138,7 +138,7 @@ class SyncManager(
                     usedSecondsToday = usage.usedSeconds(),
                     foregroundApp = if (privacyMode) null else foreground.current.value,
                     batteryLevel = deviceInfo.batteryLevel(),
-                    network = network?.type?.let { NetworkInfo(type = it, ssid = network.ssid) },
+                    network = network?.type?.let { NetworkInfo(type = it, ssid = network.ssid, wifiAwaySince = network.wifiAwaySince) },
                     vpn = network?.let { VpnInfo(active = it.vpnActive, name = it.vpnName) },
                     protection = cached?.protection?.let { ProtectionReport(active = it.active, reactivateAt = it.reactivateAt) },
                     appVersion = deviceInfo.appVersion,

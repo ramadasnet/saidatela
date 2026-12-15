@@ -167,7 +167,7 @@ export function batteryBaseline(heartbeat: DeviceHeartbeatInfo | undefined): num
 // after a recorded outage is recorded here unless a client report already ended the outage. `lastSsid`
 // is set when a connection is recorded, so the device's last recorded SSID stays in step and a later
 // client report of the same connection is deduplicated.
-export function wifiHeartbeatTransition(previous: DeviceHeartbeatInfo | undefined, network: DeviceHeartbeatInfo["network"], now: Date, delaySeconds: number): {baseline?: WifiTimeline; events: EventInput[]; lastSsid?: string} {
+export function wifiHeartbeatTransition(previous: DeviceHeartbeatInfo | undefined, network: DeviceHeartbeatInfo["network"], now: Date, delaySeconds: number, wifiAwaySince?: number): {baseline?: WifiTimeline; events: EventInput[]; lastSsid?: string} {
     const nowMs = now.getTime()
     const before = previous?.wifiTimeline ?? (previous?.network?.type === "wifi" && previous.network.ssid ? {ssid: previous.network.ssid} : undefined)
     const events: EventInput[] = []
@@ -185,7 +185,9 @@ export function wifiHeartbeatTransition(previous: DeviceHeartbeatInfo | undefine
         return {baseline: {ssid: named, observedAt: nowMs}, events}
     }
     if (before.disconnected) return {baseline: before, events}
-    const awaySince = pending && before.returnedAt === undefined ? before.awaySince! : nowMs
+    const lastSeenOnWifi = before.returnedAt ?? before.observedAt ?? (previous?.network?.type === "wifi" ? previous.at.getTime() : undefined)
+    const start = wifiAwaySince === undefined ? nowMs : Math.min(nowMs, Math.max(wifiAwaySince, lastSeenOnWifi ?? wifiAwaySince))
+    const awaySince = pending && before.returnedAt === undefined ? before.awaySince! : start
     if (nowMs - awaySince < delaySeconds * 1000) return {baseline: {ssid: before.ssid, awaySince}, events}
     // The outage start is kept so client reports can tell a reconnection from a stale queued connection.
     return {baseline: {ssid: before.ssid, awaySince, disconnected: true}, events: [{type: "wifi_disconnected", data: {ssid: before.ssid}, at: new Date(awaySince)}]}

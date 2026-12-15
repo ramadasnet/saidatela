@@ -11,7 +11,8 @@ internal class WifiTimeline {
         val heartbeat: Connection?,
         val connectedSsid: String? = null,
         val lostWifi: Boolean = false,
-        val recheckInMillis: Long? = null
+        val recheckInMillis: Long? = null,
+        val wifiAwaySince: Long? = null
     )
 
     private var onWifi: Boolean? = null
@@ -19,27 +20,30 @@ internal class WifiTimeline {
     private var pendingKey: String? = null
     private var pendingConnection: Connection? = null
     private var pendingSince = 0L
+    private var pendingObservedAt = 0L
+    private var wifiAwaySince: Long? = null
 
-    fun observe(connection: Connection, now: Long): Update {
+    fun observe(connection: Connection, now: Long, observedAt: Long): Update {
         // A pending transition that already lasted the whole window (e.g. while asleep) is committed before this one.
         val matured = pendingConnection?.takeIf { now - pendingSince >= STABILITY_MILLIS }
         if (matured != null && keyOf(connection) != pendingKey) {
-            val first = commitPending(matured)
-            val update = observe(connection, now)
+            val first = commitPending(matured, pendingObservedAt)
+            val update = observe(connection, now, observedAt)
             return update.copy(
                 connectedSsid = update.connectedSsid ?: first.connectedSsid,
                 lostWifi = update.lostWifi || first.lostWifi
             )
         }
 
-        val key = keyOf(connection) ?: return commitPending(connection)
+        val key = keyOf(connection) ?: return commitPending(connection, observedAt)
         if (key != pendingKey) {
             pendingKey = key
             pendingSince = now
+            pendingObservedAt = observedAt
         }
         pendingConnection = connection
         val remaining = STABILITY_MILLIS - (now - pendingSince)
-        return if (remaining > 0) Update(heartbeat = null, recheckInMillis = remaining) else commitPending(connection)
+        return if (remaining > 0) Update(heartbeat = null, recheckInMillis = remaining) else commitPending(connection, pendingObservedAt)
     }
 
     private fun keyOf(connection: Connection): String? {
@@ -52,16 +56,18 @@ internal class WifiTimeline {
         }
     }
 
-    private fun commitPending(connection: Connection): Update {
+    private fun commitPending(connection: Connection, observedAt: Long): Update {
         pendingKey = null
         pendingConnection = null
         val wifi = connection.type == "wifi"
         val ssid = connection.ssid
         val lost = !wifi && onWifi != false
         val connected = ssid?.takeIf { wifi && it != lastSsid }
+        if (lost && onWifi == true) wifiAwaySince = observedAt
+        if (wifi) wifiAwaySince = null
         onWifi = wifi
         if (!wifi) lastSsid = null else if (ssid != null) lastSsid = ssid
-        return Update(connection, connected, lost)
+        return Update(connection, connected, lost, wifiAwaySince = wifiAwaySince)
     }
 
     companion object {
