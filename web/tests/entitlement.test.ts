@@ -102,6 +102,19 @@ describe("timeline retention", () => {
         expect(error?.statusCode).toBe(403)
         expect(error?.statusMessage).toMatch(/max/i)
     })
+
+    test("caps plan and effective retention by global devices.retention.eventsDays", () => {
+        const settings = getSettings()
+        const prevEventsDays = settings.devices.retention.eventsDays
+        try {
+            settings.devices.retention.eventsDays = 90
+            expect(planLimits({plan: "max", stripeSubscriptionStatus: "active"}).timelineRetentionDays).toBe(90)
+            expect(effectiveTimelineRetentionDays({plan: "max", stripeSubscriptionStatus: "active", timelineRetentionDays: 180})).toBe(90)
+            expect(() => assertTimelineRetention({plan: "max", stripeSubscriptionStatus: "active"}, 180)).toThrow()
+        } finally {
+            settings.devices.retention.eventsDays = prevEventsDays
+        }
+    })
 })
 
 describe("custom schedules", () => {

@@ -49,7 +49,8 @@ export function effectivePlan(family: PlanSubject, now = new Date()): PlanId {
 
 // Public limits payload for one plan, with the live Stripe price when it was loaded.
 function limitsForPlan(id: PlanId): PlanLimits {
-    const plan = getSettings().plans[id]
+    const settings = getSettings()
+    const plan = settings.plans[id]
     return {
         name: plan.name,
         parents: plan.parents,
@@ -60,7 +61,7 @@ function limitsForPlan(id: PlanId): PlanLimits {
         autoLocation: plan.autoLocation,
         aiAdvice: plan.aiAdvice,
         mcp: plan.mcp,
-        timelineRetentionDays: plan.timelineRetentionDays,
+        timelineRetentionDays: Math.min(plan.timelineRetentionDays, settings.devices.retention.eventsDays),
         priceEur: planPriceEur(id, plan.priceEur)
     }
 }
