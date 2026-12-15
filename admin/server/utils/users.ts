@@ -6,7 +6,7 @@ import {iso, eventFromRow, userFromRow, type EventRow, type UserRow} from "../..
 import {one, query, type SqlValue} from "../../../web/server/data/sql"
 import {countPendingInvites, deleteMcpConnectionsForUser, deleteSessionsForUser, getFamily, getUser, listChildren, listDevicesByFamily, listMcpConnections, listUsersByFamily, updateUserPreferences} from "../../../web/server/data/records"
 import {isDeviceOnline} from "../../../web/server/domain/devices/serialize"
-import {effectivePlan} from "../../../web/server/domain/family/entitlement"
+import {effectivePlan, effectiveTimelineRetentionDays} from "../../../web/server/domain/family/entitlement"
 import {familySupportAccess} from "../../../web/server/domain/account/preferences"
 import {defaultMeasurementSystem} from "~~/shared/measurement"
 import {resolveChildAge} from "~~/shared/screen-time"
@@ -144,7 +144,8 @@ async function familyView(family: Doc<FamilyDocument>, members: Doc<UserDocument
     let events: EventView[] = []
     if (consent) {
         const deviceLabels = new Map(deviceList.map((device) => [device.id, device.label]))
-        const rows = await query<EventRow>(`SELECT * FROM events WHERE family_id = ? ORDER BY at DESC LIMIT ?`, [family._id, eventLimit])
+        const cutoff = iso(new Date(now.getTime() - effectiveTimelineRetentionDays(family, now) * 24 * 60 * 60 * 1000))
+        const rows = await query<EventRow>(`SELECT * FROM events WHERE family_id = ? AND at > ? ORDER BY at DESC LIMIT ?`, [family._id, cutoff, eventLimit])
         events = rows.rows.map(eventFromRow).map((entry) => ({
             id: entry._id,
             type: entry.type,
