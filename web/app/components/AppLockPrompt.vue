@@ -9,8 +9,11 @@ function dismiss() {
         return
     }
     open.value = false
+    if (!auth.user) {
+        return
+    }
     try {
-        localStorage.setItem(appLockPromptKey, "1")
+        localStorage.setItem(appLockPromptKey, auth.user.id)
     } catch {}
 }
 
@@ -23,11 +26,11 @@ async function enable() {
 
 onMounted(async () => {
     await detect()
-    if (!supported.value || auth.appLockEnabled) {
+    if (!supported.value || auth.appLockEnabled || !auth.user) {
         return
     }
     try {
-        if (localStorage.getItem(appLockPromptKey)) {
+        if (localStorage.getItem(appLockPromptKey) === auth.user.id) {
             return
         }
     } catch {}

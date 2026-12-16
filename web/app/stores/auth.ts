@@ -7,6 +7,9 @@ async function endSession() {
     const subscription = await registration?.pushManager?.getSubscription().catch(() => null)
     await api("/api/auth/logout", {method: "POST", body: {pushEndpoint: subscription?.endpoint}})
     await subscription?.unsubscribe().catch(() => false)
+    try {
+        localStorage.removeItem(appLockPromptKey)
+    } catch {}
 }
 
 // Central client-side session state.
@@ -34,9 +37,6 @@ export const useAuthStore = defineStore("auth", {
         async recoverWithEmail(target: string) {
             const recovering = useState("app-lock-recovering", () => false)
             await endSession()
-            try {
-                localStorage.removeItem(appLockPromptKey)
-            } catch {}
             recovering.value = true
             window.location.replace(`/login?redirect=${encodeURIComponent(target)}`)
         }
