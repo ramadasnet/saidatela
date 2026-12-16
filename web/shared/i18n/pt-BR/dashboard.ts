@@ -368,7 +368,7 @@ const dashboard: Messages["dashboard"] = {
         missingPermissions: "Permissões pendentes neste dispositivo:",
         missingPermissionsHint: "Abra o app Saidatela no dispositivo e revise as permissões.",
         privateDnsTitle: "Use o DNS privado do Android com o NextDNS",
-        privateDnsDescription: "Nenhuma configuração ativa do NextDNS foi detectada. Configure o DNS privado do Android seguindo os passos abaixo ou ative o filtro no app NextDNS.",
+        privateDnsDescription: "O Saidatela não detectou este perfil do NextDNS no DNS privado do Android neste dispositivo. Configure o DNS privado do Android seguindo os passos abaixo para manter o filtro NextDNS ativo.",
         privateDnsOpenSettings: "No dispositivo, abra Configurações > Rede e Internet > DNS privado. Se as configurações estiverem bloqueadas, pause a proteção primeiro na área dos responsáveis.",
         privateDnsChooseProvider: "Selecione Nome do host do provedor de DNS privado.",
         privateDnsSaveHostname: "Digite o nome do host abaixo e toque em Salvar.",

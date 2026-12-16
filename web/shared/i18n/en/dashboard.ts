@@ -367,7 +367,7 @@ export default {
         missingPermissions: "Missing permissions on this device:",
         missingPermissionsHint: "Open the Saidatela app on the device and review the permissions.",
         privateDnsTitle: "Use Android Private DNS for NextDNS",
-        privateDnsDescription: "No active NextDNS setup was detected. Configure Android’s built-in Private DNS below, or enable filtering in the NextDNS app.",
+        privateDnsDescription: "Saidatela has not detected this NextDNS profile in Android’s Private DNS on this device. Set up Android’s built-in Private DNS below to keep NextDNS filtering active.",
         privateDnsOpenSettings: "On the device, open Settings > Network & internet > Private DNS. If Settings is blocked, pause protection from the Guardian area first.",
         privateDnsChooseProvider: "Select Private DNS provider hostname.",
         privateDnsSaveHostname: "Enter the hostname below and tap Save.",
