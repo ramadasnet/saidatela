@@ -61,7 +61,6 @@
 
     <!-- Lets the VPN name resolver look up third party VPN apps (package visibility filtering on Android 11+). -->
     <queries>
-        <package android:name="io.nextdns.NextDNS" />
         <intent>
             <action android:name="android.net.VpnService" />
         </intent>

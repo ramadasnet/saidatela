@@ -141,7 +141,7 @@ Field semantics:
     - `allow_always`: usable even when the allowance is exhausted. Time of day windows and `block_all` schedules still apply.
     - `block`: must never open. If detected in the foreground it must be closed immediately and the block screen shown.
 - `config.system`: `settingsBlocked` blocks the OS Settings app, `storeBlocked` blocks Play Store / App Store.
-- `config.nextDns`: when enabled, use the NextDNS encrypted endpoint for the given code (`https://dns.nextdns.io/<code>` for DoH, `<code>.dns.nextdns.io` for DoT). On Android, the guardian configures Private DNS or enables filtering in the NextDNS app. When disabled or `null`, remove any client-managed DNS override; on Android the guardian must remove the Private DNS hostname or turn off filtering in the NextDNS app.
+- `config.nextDns`: when enabled, use the NextDNS encrypted endpoint for the given code (`https://dns.nextdns.io/<code>` for DoH, `<code>.dns.nextdns.io` for DoT). On Android, the guardian configures Private DNS. When disabled or `null`, remove any client-managed DNS override; on Android the guardian must remove the Private DNS hostname.
 - `config.bonuses`: the [time bonuses](#time-bonuses) the guardians configured, or `null` when the child has none.
 - `config.autoLocation` is true only when the effective plan (Plus or Max) allows automatic tracking and privacy mode is off. Clients must start/stop automatic collection on every state using this flag. Free accounts retain manual requests but cannot automatically track location.
 - `config.privacyMode` defaults to false. When true, clients must stop automatic location collection (not merely uploads) and should not send Wi-Fi, VPN or `setting_changed` events. Manual locate commands still work. The server stores only device pairing/removal, protection pause/restart and extra-time/bonus events in the timeline; notifications and emails are unaffected. This setting applies even to devices not covered by the plan.
@@ -209,7 +209,7 @@ Send every 60 seconds while the screen is on, at least every 15 minutes while id
 
 `network.wifiAwaySince` is optional on Android off-Wi-Fi heartbeats: the first observation of a confirmed Wi-Fi loss, in Unix milliseconds. Other clients continue to use the time of the first off-Wi-Fi heartbeat.
 
-`dnsMode` is optional and reported by Android: `private_dns` for the configured NextDNS profile in Android Private DNS, `vpn` when the official NextDNS app is identified as the active VPN, or `none` when neither is detected. The app check requires Android 11 or later and visibility of the VPN owner UID; it does not verify the NextDNS profile code. The dashboard recommends Private DNS when NextDNS is enabled but the active device reports `none` or omits `dnsMode`.
+`dnsMode` is optional and reported by Android: `private_dns` for the configured NextDNS profile in Android Private DNS, or `none` when it is not detected. Older app versions report `vpn` while they still use the removed Saidatela DNS tunnel; current clients never send it. The dashboard recommends Private DNS when NextDNS is enabled and the active device reports anything other than `private_dns` (including `vpn` and a missing `dnsMode`). After NextDNS is turned off, it warns to remove Private DNS for Android devices unless they report `none`.
 
 Response `200`: the full [device state](#device-state).
 

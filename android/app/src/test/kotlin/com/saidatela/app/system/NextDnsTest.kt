@@ -18,24 +18,14 @@ class NextDnsTest {
     }
 
     @Test
-    fun `matching private DNS wins over an active NextDNS app`() {
+    fun `only the configured private DNS profile is reported`() {
         val host = "abc123.dns.nextdns.io"
         val code = NextDns.enabledCode(NextDnsConfig(enabled = true, code = " abc123 "))
-        assertEquals("private_dns", NextDns.mode(code, host, nextDnsAppRunning = true))
-        assertEquals("vpn", NextDns.mode(code, null, nextDnsAppRunning = true))
-        assertEquals("none", NextDns.mode(code, "other.dns.nextdns.io", nextDnsAppRunning = false))
+        assertEquals("private_dns", NextDns.mode(code, host))
+        assertEquals("none", NextDns.mode(code, null))
+        assertEquals("none", NextDns.mode(code, "other.dns.nextdns.io"))
         val disabled = NextDns.enabledCode(NextDnsConfig(enabled = false, code = "abc123"))
-        assertEquals("none", NextDns.mode(disabled, host, nextDnsAppRunning = false))
-        assertEquals("vpn", NextDns.mode(disabled, host, nextDnsAppRunning = true))
-    }
-
-    @Test
-    fun `only a VPN owned by the installed NextDNS app is detected`() {
-        assertTrue(NextDns.isNextDnsVpn(12345, vpnTransport = true, ownerUid = 12345))
-        assertFalse(NextDns.isNextDnsVpn(null, vpnTransport = true, ownerUid = 12345))
-        assertFalse(NextDns.isNextDnsVpn(12345, vpnTransport = false, ownerUid = 12345))
-        assertFalse(NextDns.isNextDnsVpn(12345, vpnTransport = true, ownerUid = 12346))
-        assertFalse(NextDns.isNextDnsVpn(12345, vpnTransport = true, ownerUid = -1))
+        assertEquals("none", NextDns.mode(disabled, host))
     }
 
     @Test

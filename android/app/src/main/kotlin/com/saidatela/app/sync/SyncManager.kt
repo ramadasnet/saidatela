@@ -143,7 +143,7 @@ class SyncManager(
                     appVersion = deviceInfo.appVersion,
                     osVersion = deviceInfo.osVersion,
                     missingPermissions = permissions.missingPermissions(),
-                    dnsMode = NextDns.mode(dnsCode, dnsHostname, NextDns.isNextDnsAppRunning(context)),
+                    dnsMode = NextDns.mode(dnsCode, dnsHostname),
                     appUsage = appUsage,
                     appUsageChildId = appUsageChildId.takeIf { appUsage != null }
                 )

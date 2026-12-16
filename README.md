@@ -7,7 +7,7 @@ Protect your child devices! Saidatela is a parental control platform: native chi
 | Folder                                     | What it is                                                                                                           |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | [`web/`](web/README.md)                    | Nuxt 4 + Bun web app: landing, features, pricing, support, parents dashboard, parent API, device API, Stripe billing |
-| [`android/`](android/README.md)            | Kotlin + Jetpack Compose child app (Device Admin, Accessibility Service, NextDNS via Private DNS or the NextDNS app) |
+| [`android/`](android/README.md)            | Kotlin + Jetpack Compose child app (Device Admin, Accessibility Service, NextDNS via Private DNS)                    |
 | [`windows/`](windows/README.md)            | Native Windows child app (Windows service, desktop agent and local DNS forwarder for NextDNS)                        |
 | [`ios/`](ios/README.md)                    | Swift + SwiftUI child app built on the Screen Time API (FamilyControls, ManagedSettings, DeviceActivity)             |
 | [`macos/`](macos/README.md)                | Swift + SwiftUI menu bar child app with Liquid Glass, a root guard daemon and NextDNS through NEDNSSettingsManager   |

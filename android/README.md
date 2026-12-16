@@ -44,14 +44,14 @@ The version catalog lives in `gradle/libs.versions.toml` (Kotlin 2.5, Compose BO
 
 No environment specific value is hard-coded. Everything comes from `gradle.properties` and can be overridden with an environment variable of the same name at build time (for CI). They end up as `BuildConfig` fields.
 
-| Property                       | Default                  | Purpose                                                                                                                     |
-| ------------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `SDT_API_BASE_URL`             | `http://10.0.2.2:3010`   | Default server origin (emulator -> host). Overridden at runtime by the `api` query parameter of the pairing QR / deep link. |
-| `SDT_PAIR_SCHEME`              | `saidatela`              | Deep link scheme registered for `<scheme>://pair?code=...&api=...`.                                                         |
-| `SDT_HEARTBEAT_ACTIVE_SECONDS` | `60`                     | Heartbeat interval while the screen is on.                                                                                  |
-| `SDT_HEARTBEAT_IDLE_MINUTES`   | `15`                     | WorkManager heartbeat interval while idle (minimum 15).                                                                     |
-| `SDT_APPS_SYNC_HOURS`          | `24`                     | Installed apps inventory interval.                                                                                          |
-| `SDT_LOCATION_TIMEOUT_SECONDS` | `30`                     | Timeout for a fresh location fix.                                                                                           |
+| Property                       | Default                | Purpose                                                                                                                     |
+| ------------------------------ | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `SDT_API_BASE_URL`             | `http://10.0.2.2:3010` | Default server origin (emulator -> host). Overridden at runtime by the `api` query parameter of the pairing QR / deep link. |
+| `SDT_PAIR_SCHEME`              | `saidatela`            | Deep link scheme registered for `<scheme>://pair?code=...&api=...`.                                                         |
+| `SDT_HEARTBEAT_ACTIVE_SECONDS` | `60`                   | Heartbeat interval while the screen is on.                                                                                  |
+| `SDT_HEARTBEAT_IDLE_MINUTES`   | `15`                   | WorkManager heartbeat interval while idle (minimum 15).                                                                     |
+| `SDT_APPS_SYNC_HOURS`          | `24`                   | Installed apps inventory interval.                                                                                          |
+| `SDT_LOCATION_TIMEOUT_SECONDS` | `30`                   | Timeout for a fresh location fix.                                                                                           |
 
 Plain HTTP (cleartext) is allowed in debug builds only (`app/src/debug/AndroidManifest.xml`), so the debug app can reach the local dev server. Release builds need an `https://` origin.
 
@@ -81,12 +81,12 @@ The workflow uses JDK 17 and [Gradle Play Publisher](https://github.com/Triple-T
 
 Repository secrets (Settings > Secrets and variables > Actions). The workflow writes them under `$RUNNER_TEMP` and does not print them:
 
-| Secret                          | Purpose                                                                                                                                              |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SDT_UPLOAD_KEYSTORE_BASE64`    | Base64-encoded JKS upload keystore. The key alias is `upload`.                                                                                      |
-| `SDT_UPLOAD_STORE_PASSWORD`     | Keystore password.                                                                                                                                   |
-| `SDT_UPLOAD_KEY_PASSWORD`       | Key password for alias `upload`.                                                                                                                     |
-| `SDT_PLAY_SERVICE_ACCOUNT_JSON` | Play Console service account JSON with permission to upload `com.saidatela.app`.                                                                    |
+| Secret                          | Purpose                                                                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SDT_UPLOAD_KEYSTORE_BASE64`    | Base64-encoded JKS upload keystore. The key alias is `upload`.                                                                                                      |
+| `SDT_UPLOAD_STORE_PASSWORD`     | Keystore password.                                                                                                                                                  |
+| `SDT_UPLOAD_KEY_PASSWORD`       | Key password for alias `upload`.                                                                                                                                    |
+| `SDT_PLAY_SERVICE_ACCOUNT_JSON` | Play Console service account JSON with permission to upload `com.saidatela.app`.                                                                                    |
 | `SDT_GOOGLE_SERVICES_JSON`      | Firebase `google-services.json` for `com.saidatela.app`. Not set yet. Publishing fails when it is missing, so a build without push notifications is never uploaded. |
 
 ### `google-services.json` (Firebase Cloud Messaging)
@@ -143,9 +143,9 @@ To add a language (for example French):
 
 ## NextDNS
 
-Guardians can set the Private DNS provider hostname to `<code>.dns.nextdns.io` in Android Settings (Android 9 or later), or configure and enable the official NextDNS app. Saidatela checks for the configured Private DNS hostname and, on Android 11 or later, checks whether Android identifies the installed NextDNS app as the active VPN owner. Android can hide the owner UID from other apps, so an active NextDNS app may not be detected. Installing the app alone does not count as active filtering.
+Guardians set the Private DNS provider hostname to `<code>.dns.nextdns.io` in Android Settings (Android 9 or later). Saidatela checks for the configured Private DNS hostname and reports `dnsMode` `private_dns` or `none`. It does not detect the NextDNS app: Android hides another app's VPN owner UID, so Saidatela cannot tell whose VPN is active or which profile it uses.
 
-Saidatela does not change either configuration. When turning off NextDNS or unlinking, remove the Private DNS hostname or disable filtering in the NextDNS app on the device.
+Saidatela does not change this setting. When turning off NextDNS or unlinking, remove the Private DNS hostname on the device.
 
 ## Limitations: Device Admin vs Device Owner
 
