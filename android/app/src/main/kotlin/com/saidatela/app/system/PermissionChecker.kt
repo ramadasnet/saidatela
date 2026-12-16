@@ -15,6 +15,7 @@ import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import com.saidatela.app.R
 import com.saidatela.app.data.model.NextDnsConfig
 import com.saidatela.app.service.AppAccessibilityService
@@ -51,13 +52,18 @@ data class PermissionStatus(
     val runtimePermissions: List<String> = emptyList()
 )
 
-data class PermissionHealth(val missingRequired: Boolean = false, val missingVpnConsent: Boolean = false) {
-    val needsRepair: Boolean get() = missingRequired || missingVpnConsent
+data class PermissionHealth(
+    val missingRequired: Boolean = false,
+    val missingVpnConsent: Boolean = false,
+    val missingAccessibilityConsent: Boolean = false
+) {
+    val needsRepair: Boolean get() = missingRequired || missingVpnConsent || missingAccessibilityConsent
 
     companion object {
-        fun from(permissions: List<PermissionStatus>): PermissionHealth = PermissionHealth(
+        fun from(permissions: List<PermissionStatus>, accessibilityEnabled: Boolean = false): PermissionHealth = PermissionHealth(
             missingRequired = permissions.any { it.required && !it.granted },
-            missingVpnConsent = permissions.any { it.id == PermissionId.VPN && !it.granted }
+            missingVpnConsent = permissions.any { it.id == PermissionId.VPN && !it.granted },
+            missingAccessibilityConsent = accessibilityEnabled && permissions.any { it.id == PermissionId.ACCESSIBILITY && !it.granted }
         )
     }
 }
@@ -67,6 +73,10 @@ class PermissionChecker(private val context: Context) {
 
     private val adminComponent = ComponentName(context, SaidatelaDeviceAdminReceiver::class.java)
     private val accessibilityComponent = ComponentName(context, AppAccessibilityService::class.java)
+    internal val accessibilityDisclosure = context.getSharedPreferences("accessibility_disclosure", Context.MODE_PRIVATE)
+    var accessibilityConsent: Boolean
+        get() = accessibilityDisclosure.getBoolean("agreed", false)
+        set(agreed) = accessibilityDisclosure.edit { putBoolean("agreed", agreed) }
 
     fun needsDnsVpn(config: NextDnsConfig?): Boolean {
         val code = NextDns.enabledCode(config) ?: return false
@@ -74,10 +84,12 @@ class PermissionChecker(private val context: Context) {
     }
 
     /** All permissions with their current status, including VPN consent when the DNS tunnel is needed. */
-    fun all(needsDnsVpn: Boolean): List<PermissionStatus> {
+    fun all(needsDnsVpn: Boolean): List<PermissionStatus> = all(needsDnsVpn, isAccessibilityEnabled())
+
+    private fun all(needsDnsVpn: Boolean, accessibilityEnabled: Boolean): List<PermissionStatus> {
         val list = mutableListOf(
             PermissionStatus(PermissionId.USAGE_ACCESS, R.string.permission_usage_title, R.string.permission_usage_text, isUsageAccessGranted(), kind = PermissionKind.SETTINGS),
-            PermissionStatus(PermissionId.ACCESSIBILITY, R.string.permission_accessibility_title, R.string.permission_accessibility_text, isAccessibilityEnabled(), kind = PermissionKind.SETTINGS),
+            PermissionStatus(PermissionId.ACCESSIBILITY, R.string.permission_accessibility_title, R.string.permission_accessibility_text, accessibilityEnabled && accessibilityConsent, kind = PermissionKind.SETTINGS),
             PermissionStatus(PermissionId.OVERLAY, R.string.permission_overlay_title, R.string.permission_overlay_text, canDrawOverlays(), kind = PermissionKind.SETTINGS),
             PermissionStatus(PermissionId.DEVICE_ADMIN, R.string.permission_device_admin_title, R.string.permission_device_admin_text, isDeviceAdminActive(), kind = PermissionKind.SETTINGS),
             PermissionStatus(PermissionId.NOTIFICATIONS, R.string.permission_notifications_title, R.string.permission_notifications_text, areNotificationsEnabled(), kind = if (Build.VERSION.SDK_INT >= 33) PermissionKind.RUNTIME else PermissionKind.SETTINGS, runtimePermissions = if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()),
@@ -91,7 +103,10 @@ class PermissionChecker(private val context: Context) {
         return list
     }
 
-    fun health(nextDns: NextDnsConfig?): PermissionHealth = PermissionHealth.from(all(needsDnsVpn(nextDns)))
+    fun health(nextDns: NextDnsConfig?): PermissionHealth {
+        val accessibilityEnabled = isAccessibilityEnabled()
+        return PermissionHealth.from(all(needsDnsVpn(nextDns), accessibilityEnabled), accessibilityEnabled)
+    }
 
     fun missingPermissions(nextDns: NextDnsConfig?): List<String> = all(needsDnsVpn(nextDns)).filter { !it.granted }.map { it.id.wireId }
 

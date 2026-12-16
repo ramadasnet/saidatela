@@ -42,6 +42,7 @@ class EnforcementControllerTest {
     private class FakeHost(override val ownPackage: String = OWN) : EnforcementHost {
         val shownBlocks = mutableListOf<BlockReason>()
         var missingRequired = false
+        var accessibilityEnabled = false
         var reportedPermissions: (NextDnsConfig?) -> List<PermissionStatus> = { emptyList() }
 
         override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
@@ -50,7 +51,7 @@ class EnforcementControllerTest {
 
         override fun launcherPackages(): Set<String> = setOf(LAUNCHER)
         override fun permissionHealth(nextDns: NextDnsConfig?): PermissionHealth =
-            PermissionHealth.from(reportedPermissions(nextDns)).let { it.copy(missingRequired = it.missingRequired || missingRequired) }
+            PermissionHealth.from(reportedPermissions(nextDns), accessibilityEnabled).let { it.copy(missingRequired = it.missingRequired || missingRequired) }
     }
 
     private val dataStore = InMemoryDataStore()
@@ -161,6 +162,24 @@ class EnforcementControllerTest {
         assertFalse(controller.refreshPermissions())
         consentGranted = false
         publish(base)
+        assertFalse(controller.refreshPermissions())
+    }
+
+    @Test
+    fun `enabled accessibility without consent prompts for repair without blocking otherwise allowed apps`() = runBlocking<Unit> {
+        publish(state(settingsBlocked = true))
+        var consent = false
+        host.reportedPermissions = {
+            listOf(PermissionStatus(PermissionId.ACCESSIBILITY, 0, 0, granted = host.accessibilityEnabled && consent, kind = PermissionKind.SETTINGS))
+        }
+
+        assertFalse(controller.refreshPermissions())
+        host.accessibilityEnabled = true
+        assertTrue(controller.refreshPermissions())
+        assertEquals(Decision.Allow(countsUsage = true), controller.evaluate("com.example.notes"))
+        assertEquals(Decision.Block(BlockReason.APP_BLOCKED), controller.evaluate("com.tiktok"))
+        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
+        consent = true
         assertFalse(controller.refreshPermissions())
     }
 

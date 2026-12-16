@@ -47,7 +47,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -231,11 +230,11 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
         fun respond(agreed: Boolean) {
             if (!showAccessibilityDisclosure) return
             showAccessibilityDisclosure = false
-            context.getSharedPreferences("accessibility_disclosure", Context.MODE_PRIVATE).edit {
-                putBoolean("agreed", agreed)
-            }
-            if (agreed) {
+            checker.accessibilityConsent = agreed
+            if (agreed && !checker.isAccessibilityEnabled()) {
                 launchPermission(PermissionId.ACCESSIBILITY, checker.settingsIntent(PermissionId.ACCESSIBILITY))
+            } else {
+                refresh()
             }
         }
 
@@ -245,7 +244,8 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
             title = { Text(stringResource(R.string.accessibility_disclosure_title)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.accessibility_disclosure_text))
+                    val nextStep = if (checker.isAccessibilityEnabled()) R.string.accessibility_disclosure_enabled else R.string.accessibility_disclosure_enable
+                    Text(stringResource(R.string.accessibility_disclosure_text, stringResource(nextStep)))
                 }
             },
             confirmButton = {

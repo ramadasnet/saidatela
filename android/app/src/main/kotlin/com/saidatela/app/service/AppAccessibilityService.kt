@@ -1,6 +1,7 @@
 package com.saidatela.app.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -31,6 +32,8 @@ class AppAccessibilityService : AccessibilityService() {
     private var settingsActivity = ""
     private val handler = Handler(Looper.getMainLooper())
     private var windowScanPending = false
+    private var monitoring = false
+    private val consentListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> updateMonitoring() }
     private val trailingWindowScan = Runnable {
         windowScanPending = false
         refreshVisibleWindows(force = true)
@@ -38,15 +41,26 @@ class AppAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        graph.permissions.accessibilityDisclosure.registerOnSharedPreferenceChangeListener(consentListener)
+        updateMonitoring()
+    }
+
+    private fun updateMonitoring() {
+        if (!graph.permissions.accessibilityConsent) {
+            stopMonitoring()
+            return
+        }
+        if (monitoring) return
+        monitoring = true
         graph.foreground.accessibilityConnected = true
         graph.enforcement.homeAction = { performGlobalAction(GLOBAL_ACTION_HOME) }
         graph.enforcement.dismissPictureInPictureAction = { packageName -> dismissPictureInPicture(packageName) }
         refreshVisibleWindows(force = true)
-        Log.i(TAG, "Accessibility service connected")
+        Log.i(TAG, "Accessibility monitoring started")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
+        if (!monitoring || event == null) return
         refreshVisibleWindows(force = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
         val packageName = event.packageName?.toString() ?: return
 
@@ -72,13 +86,23 @@ class AppAccessibilityService : AccessibilityService() {
         // Nothing to interrupt: the service does not produce feedback.
     }
 
-    override fun onDestroy() {
+    private fun stopMonitoring() {
+        if (!monitoring) return
+        monitoring = false
         graph.foreground.accessibilityConnected = false
+        graph.foreground.update(null)
         graph.foreground.updateVisible(emptySet())
         handler.removeCallbacks(trailingWindowScan)
+        windowScanPending = false
         graph.enforcement.homeAction = null
         graph.enforcement.dismissPictureInPictureAction = null
-        if (graph.isInitialized && graph.secureStore.isPaired && !graph.permissions.isAccessibilityEnabled()) {
+    }
+
+    override fun onDestroy() {
+        graph.permissions.accessibilityDisclosure.unregisterOnSharedPreferenceChangeListener(consentListener)
+        val wasMonitoring = monitoring
+        stopMonitoring()
+        if (wasMonitoring && graph.secureStore.isPaired && !graph.permissions.isAccessibilityEnabled()) {
             graph.scope.launch {
                 try {
                     graph.events.record(DeviceEvent.PROTECTION_DISABLED, mapOf("method" to "accessibility_disabled", "reactivateAt" to null))
