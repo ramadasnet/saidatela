@@ -47,10 +47,12 @@ export function useAppLockSetup() {
             if (auth.appLockEnabled) {
                 await api(appLockEndpoint, {method: "POST", body: {action: "disable"}})
                 auth.appLockEnabled = false
+                announceAppLock("disabled")
             } else if (options.value) {
                 const credential = await startRegistration({optionsJSON: options.value})
                 await api(appLockEndpoint, {method: "POST", body: {action: "register", credential}})
                 auth.appLockEnabled = true
+                announceAppLock("enabled")
             }
         } catch {
             failed.value = true

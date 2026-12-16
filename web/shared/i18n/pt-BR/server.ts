@@ -9,6 +9,7 @@ const server: Messages["server"] = {
         authRequired: "É necessário fazer login",
         appLocked: "Desbloqueie o app para continuar",
         appLockVerification: "Não foi possível verificar o dispositivo",
+        appLockEmailOnly: "Depois de sair do bloqueio do app, entre neste dispositivo com um link por e-mail",
         ownerOnly: "Somente o responsável principal da família pode fazer isso",
         familyMissing: "O registro da família não foi encontrado",
         supportConsentChanged: "As informações de acesso do suporte mudaram. Recarregue a página e tente novamente.",

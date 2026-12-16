@@ -7,6 +7,7 @@ export default {
         authRequired: "Authentication required",
         appLocked: "Unlock the app to continue",
         appLockVerification: "Device verification failed",
+        appLockEmailOnly: "After leaving the app lock, sign in on this device with an email link",
         ownerOnly: "Only the family owner can do this",
         familyMissing: "Family record is missing",
         supportConsentChanged: "Support access details changed. Reload the page and try again.",

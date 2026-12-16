@@ -382,6 +382,7 @@ const site: Messages["site"] = {
         sameEmail: "Contas com o mesmo e-mail entram na mesma conta de responsável",
         free: "Grátis para uma criança e um dispositivo, faça upgrade quando quiser",
         inviteNotice: "Você está aceitando um convite. Entre com o e-mail para o qual o convite foi enviado.",
+        recoveryNotice: "Você saiu do bloqueio do app, então este dispositivo só entra com um link por e-mail. Informe seu e-mail para receber um link de acesso.",
         continueWith: "Continuar com {provider}",
         orEmail: "ou use seu e-mail",
         email: "E-mail",

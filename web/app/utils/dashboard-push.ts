@@ -27,3 +27,9 @@ export async function syncPushSubscription(subscription: PushSubscription | null
     }
     return true
 }
+
+// This browser's dashboard push subscription, if any. Never registers the worker or asks for permission.
+export async function currentPushSubscription() {
+    const registration = await navigator.serviceWorker?.getRegistration("/dashboard").catch(() => undefined)
+    return (await registration?.pushManager?.getSubscription().catch(() => null)) ?? null
+}

@@ -385,6 +385,7 @@ const site: Messages["site"] = {
         sameEmail: "Konten mit derselben E-Mail-Adresse führen zum selben Konto für Erziehungsberechtigte",
         free: "Kostenlos für ein Kind und ein Gerät, Upgrade jederzeit möglich",
         inviteNotice: "Du nimmst gerade eine Einladung an. Melde dich mit der E-Mail-Adresse an, an die die Einladung geschickt wurde.",
+        recoveryNotice: "Du hast die App-Sperre verlassen, daher meldet sich dieses Gerät nur per E-Mail-Link an. Gib deine E-Mail-Adresse ein, um einen Anmeldelink zu erhalten.",
         continueWith: "Weiter mit {provider}",
         orEmail: "oder mit deiner E-Mail",
         email: "E-Mail-Adresse",

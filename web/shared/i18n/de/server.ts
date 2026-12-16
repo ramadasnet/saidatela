@@ -9,6 +9,7 @@ const server: Messages["server"] = {
         authRequired: "Anmeldung erforderlich",
         appLocked: "Entsperre die App, um fortzufahren",
         appLockVerification: "Die Geräteprüfung ist fehlgeschlagen",
+        appLockEmailOnly: "Nach dem Verlassen der App-Sperre meldest du dich auf diesem Gerät mit einem E-Mail-Link an",
         ownerOnly: "Nur der Familienverwalter kann das tun",
         familyMissing: "Der Familieneintrag fehlt",
         supportConsentChanged: "Die Angaben zum Support-Zugriff haben sich geändert. Lade die Seite neu und versuche es erneut.",

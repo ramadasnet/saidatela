@@ -2,7 +2,7 @@
 import {describe, expect, test} from "bun:test"
 import {readdirSync, readFileSync} from "node:fs"
 import {join} from "node:path"
-import {appLockOptionsLifetimeMs, appLockOptionsStale, isAppLockedResponse, observeAppLockedResponses} from "../app/utils/app-lock"
+import {appLockOptionsLifetimeMs, appLockOptionsStale, appRecoveryLoginPath, isAppLockSignal, isAppLockedResponse, nextAppLockState, observeAppLockedResponses} from "../app/utils/app-lock"
 
 const origin = "https://saidatela.test"
 
@@ -18,7 +18,7 @@ describe("appLockOptionsStale", () => {
     })
 
     test("refreshes before the server's 5-minute challenge lifetime", () => {
-        const source = readFileSync(join(import.meta.dir, "../server/api/auth/app-lock.post.ts"), "utf8")
+        const source = readFileSync(join(import.meta.dir, "../server/domain/auth/app-lock.ts"), "utf8")
         const lifetime = source.match(/challengeLifetimeMs = (\d+) \* (\d+) \* (\d+)/)
         expect(lifetime).not.toBeNull()
         const serverLifetime = lifetime!.slice(1).reduce((product, value) => product * Number(value), 1)
@@ -73,5 +73,45 @@ describe("observeAppLockedResponses", () => {
         expect(locked).toBe(true)
         expect(result).toBe(response)
         expect(await result.text()).toBe("locked")
+    })
+})
+
+describe("nextAppLockState", () => {
+    const tab = (enabled: boolean, obscured = false, signedIn = true) => ({enabled, obscured, signedIn})
+
+    test("a tab opened before enrollment locks on the server's 423 or another tab's lock", () => {
+        expect(nextAppLockState(tab(false), "locked")).toEqual({enabled: true, obscured: true})
+        expect(nextAppLockState(tab(true), "locked")).toEqual({enabled: true, obscured: true})
+    })
+
+    test("a signed-out tab (the unlock page) records the lock without obscuring itself", () => {
+        expect(nextAppLockState(tab(false, false, false), "locked")).toEqual({enabled: true, obscured: false})
+    })
+
+    test("enrolling elsewhere arms the lock without hiding the dashboard", () => {
+        expect(nextAppLockState(tab(false), "enabled")).toEqual({enabled: true, obscured: false})
+        expect(nextAppLockState(tab(true, true), "enabled")).toEqual({enabled: true, obscured: true})
+    })
+
+    test("disabling or unlocking elsewhere reveals the dashboard", () => {
+        expect(nextAppLockState(tab(true, true), "disabled")).toEqual({enabled: false, obscured: false})
+        expect(nextAppLockState(tab(true, true), "unlocked")).toEqual({enabled: true, obscured: false})
+    })
+})
+
+describe("isAppLockSignal", () => {
+    test("accepts only the known state names", () => {
+        for (const signal of ["enabled", "disabled", "locked", "unlocked"]) {
+            expect(isAppLockSignal(signal)).toBe(true)
+        }
+        for (const value of ["unlock", "", null, undefined, 423, {type: "locked"}]) {
+            expect(isAppLockSignal(value)).toBe(false)
+        }
+    })
+})
+
+describe("appRecoveryLoginPath", () => {
+    test("opens the email-only login and returns to the locked page", () => {
+        expect(appRecoveryLoginPath("/dashboard/children/1?tab=apps")).toBe("/login?recovery=1&redirect=%2Fdashboard%2Fchildren%2F1%3Ftab%3Dapps")
     })
 })

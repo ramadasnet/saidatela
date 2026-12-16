@@ -10,10 +10,23 @@ import {removeSessionPushSubscription} from "../../data/push-subscriptions"
 import {deleteSessionByTokenHash, getSessionAccount, getUser, insertSession, setLastLogin, updateUserPreferences} from "../../data/records"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
-import {getSettings} from "../../utils/settings"
+import {getSettings, loginFlags} from "../../utils/settings"
 import {localizedError, requestLocale} from "../../utils/i18n"
 
 export const appLockCookie = "saidatela_app_unlock"
+// Set when a guardian leaves an enrolled app lock for email sign in: OAuth could reuse a provider session that is
+// still signed in on the device, so only an email link may sign in here until one does, or for an hour. The window
+// stays short because an installed iOS app does not share cookies with Safari, where the emailed link may open.
+export const appLockRecoveryCookie = "saidatela_app_lock_recovery"
+const appLockRecoverySeconds = 60 * 60
+
+export function hasAppLockRecovery(event: H3Event) {
+    return Boolean(getCookie(event, appLockRecoveryCookie)) && loginFlags(getSettings()).magicLinkLogin
+}
+
+export function startAppLockRecovery(event: H3Event) {
+    setCookie(event, appLockRecoveryCookie, "1", {httpOnly: true, secure: getSettings().app.url.startsWith("https://"), sameSite: "lax", path: "/", maxAge: appLockRecoverySeconds})
+}
 
 export interface AuthContext {
     user: Doc<UserDocument>
@@ -38,6 +51,7 @@ export async function createSession(event: H3Event, userId: string): Promise<voi
     const durationSeconds = settings.session.days * 24 * 60 * 60
     await setLastLogin(userId, new Date())
     await syncLocale(event, userId)
+    deleteCookie(event, appLockRecoveryCookie, {path: "/"})
     setCookie(event, settings.session.cookie, token, {
         httpOnly: true,
         secure: getSettings().app.url.startsWith("https://"),

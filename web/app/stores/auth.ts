@@ -2,10 +2,9 @@
 import {defineStore} from "pinia"
 import type {SessionUser} from "~~/shared/types/api"
 
-async function endSession() {
-    const registration = await navigator.serviceWorker?.getRegistration("/dashboard").catch(() => undefined)
-    const subscription = await registration?.pushManager?.getSubscription().catch(() => null)
-    await api("/api/auth/logout", {method: "POST", body: {pushEndpoint: subscription?.endpoint}})
+async function endSession(recovery = false) {
+    const subscription = await currentPushSubscription()
+    await api("/api/auth/logout", {method: "POST", body: {pushEndpoint: subscription?.endpoint, recovery: recovery || undefined}})
     await subscription?.unsubscribe().catch(() => false)
     try {
         localStorage.removeItem(appLockPromptKey)
@@ -34,11 +33,18 @@ export const useAuthStore = defineStore("auth", {
             this.appLockEnabled = false
             await navigateTo(redirect)
         },
+        // Only called once the guardian confirmed on the lock screen that unsaved edits are discarded and push
+        // alerts end on this device. The server then allows only an email link to sign in again here.
         async recoverWithEmail(target: string) {
             const recovering = useState("app-lock-recovering", () => false)
-            await endSession()
             recovering.value = true
-            window.location.replace(`/login?redirect=${encodeURIComponent(target)}`)
+            try {
+                await endSession(true)
+            } catch (error) {
+                recovering.value = false
+                throw error
+            }
+            window.location.replace(appRecoveryLoginPath(target))
         }
     }
 })

@@ -24,6 +24,16 @@ async function enable() {
     }
 }
 
+// Enrolling in another tab closes this prompt, so its button cannot act on the changed state.
+watch(
+    () => auth.appLockEnabled,
+    (enabled) => {
+        if (enabled) {
+            open.value = false
+        }
+    }
+)
+
 onMounted(async () => {
     await detect()
     if (!supported.value || auth.appLockEnabled || !auth.user) {
