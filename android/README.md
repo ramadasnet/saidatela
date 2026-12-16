@@ -168,7 +168,7 @@ Saidatela uses the legacy Device Admin API plus an accessibility service, not De
 
 ## Google Play policy notes
 
-- **Accessibility service**: Play requires the `IsAccessibilityTool` flag to be false for non assistive uses and a prominent in-app disclosure. The onboarding screen explains what the service does before sending the user to Settings, and the service description (`strings.xml`) states that no content is recorded or transmitted. Declare the "Parental control" core functionality in the Play Console _AccessibilityService API_ declaration form.
+- **Accessibility service**: Play requires a prominent in-app disclosure for non-assistive uses. During onboarding and permission repair, Saidatela explains which data the service uses, why, and what it shares. Only **Agree** opens Android Accessibility settings; **No thanks** keeps the user in the app. Declare the "Parental control" core functionality in the Play Console _AccessibilityService API_ declaration form.
 - **Device admin**: allowed for parental control apps; the Play listing must describe it. Do not request the deprecated password policies (only `force-lock` / `watch-login` are declared).
 - **`QUERY_ALL_PACKAGES`**: requires a declaration; parental control is an accepted use case.
 - **Background location**: requires a Play Console declaration and the in-app explanation shown in the permissions screen.
