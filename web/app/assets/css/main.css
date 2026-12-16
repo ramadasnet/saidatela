@@ -156,6 +156,7 @@ main {
     font-family: var(--font-mono);
     font-size: 0.72rem;
     font-weight: 500;
+    line-height: 1.6;
     text-transform: uppercase;
     letter-spacing: 0.1em;
 }
