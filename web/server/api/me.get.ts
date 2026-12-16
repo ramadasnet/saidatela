@@ -3,5 +3,6 @@ import {getAuthContext, serializeUser} from "../domain/auth/session"
 
 export default defineEventHandler(async (event) => {
     const context = await getAuthContext(event)
-    return {user: context ? serializeUser(context) : null}
+    setHeader(event, "Cache-Control", "no-store")
+    return {user: context && !context.appLock ? serializeUser(context) : null, appLock: Boolean(context?.appLock)}
 })

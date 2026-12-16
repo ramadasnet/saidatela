@@ -140,7 +140,15 @@ Web Push VAPID keys are generated automatically on first use and stored in D1 (`
 
 The default contact is `mailto:<app.support.email>`. Keep any custom private keys out of source control. After rotating the pair, guardians need to turn their browser's notifications off and on again.
 
-Guardians opt in separately on each browser or installed app via **Account → Push notifications**. Push mirrors existing dashboard notifications without showing names or activity details on the lock screen; time request emails are unchanged. Signing out removes the subscription for that browser only, and providers' expired endpoints are pruned automatically. The additive `push_subscriptions` and `app_state` tables are created by the usual D1 schema bootstrap.
+Guardians opt in separately on each browser or installed app via **App settings → Push notifications**. Push mirrors existing dashboard notifications without showing names or activity details on the lock screen; time request emails are unchanged. Signing out removes the subscription for that browser only, and providers' expired endpoints are pruned automatically. The additive `push_subscriptions` and `app_state` tables are created by the usual D1 schema bootstrap.
+
+### Dashboard app lock
+
+Installed dashboard apps that report a user-verifying platform authenticator (such as supported Android and iOS devices) can opt in on first use or in **App settings → App lock**. WebAuthn lets the device verify with biometrics or its screen lock; Saidatela does not receive either. Use the configured `app.url` origin over HTTPS for WebAuthn (localhost works for development).
+
+The app asks for verification on launch and after five minutes in the background. Protected APIs require a current server-side unlock lease for an enrolled sign-in. The lock applies to that browser/app session, not to the whole account; signing in again starts a fresh session that can be enrolled separately.
+
+The D1/SQLite schema bootstrap adds `app_lock_credentials` and `app_lock_challenges`. Rolling back to the previous build stops enforcing app lock; to remove enrollment data as well, drop those two tables and clear the corresponding bootstrap marker from `app_schema` before reapplying the migration.
 
 ## Development
 

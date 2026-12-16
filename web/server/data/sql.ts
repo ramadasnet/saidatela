@@ -109,7 +109,7 @@ async function connect(): Promise<void> {
         const file = path.resolve(resolveSettingsDir(), database.sqlite.path)
         mkdirSync(path.dirname(file), {recursive: true})
         local = new Database(file, {create: true})
-        local.exec("PRAGMA journal_mode = WAL")
+        local.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON")
         logger.info("Database.connect", `SQLite ${file}`)
     } else {
         throw new MissingSettingError("database.sqlite.path")

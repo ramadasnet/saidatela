@@ -7,6 +7,8 @@ const server: Messages["server"] = {
         invalidId: "Identificador inválido",
         invalidRequest: "Alguns dos valores enviados são inválidos",
         authRequired: "É necessário fazer login",
+        appLocked: "Desbloqueie o app para continuar",
+        appLockVerification: "Não foi possível verificar o dispositivo",
         ownerOnly: "Somente o responsável principal da família pode fazer isso",
         familyMissing: "O registro da família não foi encontrado",
         supportConsentChanged: "As informações de acesso do suporte mudaram. Recarregue a página e tente novamente.",

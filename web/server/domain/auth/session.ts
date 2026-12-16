@@ -13,6 +13,8 @@ import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 import {localizedError, requestLocale} from "../../utils/i18n"
 
+export const appLockCookie = "saidatela_app_unlock"
+
 export interface AuthContext {
     user: Doc<UserDocument>
     family: Doc<FamilyDocument>
@@ -72,7 +74,7 @@ export function getSessionTokenHash(event: H3Event): string | null {
 }
 
 // Load the session behind the dashboard cookie. Unknown and expired tokens are cleared from the cookie.
-export async function getAuthContext(event: H3Event): Promise<AuthContext | null> {
+export async function getAuthContext(event: H3Event) {
     const tokenHash = getSessionTokenHash(event)
     if (!tokenHash) {
         return null
@@ -91,14 +93,26 @@ export async function getAuthContext(event: H3Event): Promise<AuthContext | null
         logger.error("Session.requireAuth", `User ${user._id}`, "Family is missing")
         throw localizedError(500, "server.errors.familyMissing")
     }
-    return {user, family}
+    return {user, family, sessionId: session.id, appLock: session.appLock}
+}
+
+export function getAppUnlockHash(event: H3Event) {
+    const token = getCookie(event, appLockCookie)
+    return token ? hashSecret(token) : null
+}
+
+export function hasAppUnlock(lock: {hash: string | null; expiresAt: string | null}, hash: string | null, now = new Date().toISOString()) {
+    return Boolean(hash && lock.hash === hash && lock.expiresAt && lock.expiresAt > now)
 }
 
 // Require an authenticated parent and load the family the parent belongs to.
-export async function requireAuth(event: H3Event): Promise<AuthContext> {
+export async function requireAuth(event: H3Event) {
     const context = await getAuthContext(event)
     if (!context) {
         throw localizedError(401, "server.errors.authRequired")
+    }
+    if (context.appLock && !hasAppUnlock(context.appLock, getAppUnlockHash(event))) {
+        throw localizedError(423, "server.errors.appLocked")
     }
     return context
 }
@@ -134,6 +148,7 @@ export async function destroySession(event: H3Event, pushEndpoint?: string): Pro
         logger.info("Session.destroy", deleted ? "Session deleted" : "Session was already absent")
     }
     deleteCookie(event, cookieName, {path: "/"})
+    deleteCookie(event, appLockCookie, {path: "/"})
 }
 
 // Convert the database user into the public session payload.

@@ -7,6 +7,8 @@ const server: Messages["server"] = {
         invalidId: "Ungültige Kennung",
         invalidRequest: "Einige der übermittelten Werte sind ungültig",
         authRequired: "Anmeldung erforderlich",
+        appLocked: "Entsperre die App, um fortzufahren",
+        appLockVerification: "Die Geräteprüfung ist fehlgeschlagen",
         ownerOnly: "Nur der Familienverwalter kann das tun",
         familyMissing: "Der Familieneintrag fehlt",
         supportConsentChanged: "Die Angaben zum Support-Zugriff haben sich geändert. Lade die Seite neu und versuche es erneut.",

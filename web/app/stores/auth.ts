@@ -6,6 +6,7 @@ import type {SessionUser} from "~~/shared/types/api"
 export const useAuthStore = defineStore("auth", {
     state: () => ({
         user: null as SessionUser | null,
+        appLockEnabled: false,
         loaded: false
     }),
     actions: {
@@ -23,6 +24,7 @@ export const useAuthStore = defineStore("auth", {
             await api("/api/auth/logout", {method: "POST", body: {pushEndpoint: subscription?.endpoint}})
             await subscription?.unsubscribe().catch(() => false)
             this.setUser(null)
+            this.appLockEnabled = false
             await navigateTo(redirect)
         }
     }

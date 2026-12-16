@@ -1,6 +1,20 @@
 // English texts of the parents dashboard.
 export default {
     pwa: {
+        settingsTitle: "App settings",
+        settingsShort: "App",
+        settingsHelp: "Manage the dashboard app and notifications on this device.",
+        lockTitle: "App lock",
+        lockPrompt: "Protect with biometrics or screen lock?",
+        lockHelp: "Use your device’s fingerprint, face recognition or screen lock code to open the app. It locks when you reopen it or after five minutes in the background.",
+        lockUnsupported: "Open the installed dashboard app on a device with biometrics or a screen lock to use this feature.",
+        lockFailed: "Couldn't verify your device or update the app lock. Try again.",
+        lockEnable: "Enable app lock",
+        lockNotNow: "Not now",
+        lockedTitle: "App locked",
+        lockedHelp: "Verify with your device to return to your dashboard.",
+        unlock: "Unlock app",
+        unlockFallback: "Sign in with email instead",
         installTitle: "Dashboard app",
         installHelp: "Open your dashboard directly from your home screen or desktop.",
         installIos: "In Safari, tap Share, then Add to Home Screen.",

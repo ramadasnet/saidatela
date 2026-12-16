@@ -4,6 +4,7 @@ import {existsSync, mkdtempSync, rmSync} from "node:fs"
 import {tmpdir} from "node:os"
 import path from "node:path"
 import webPush from "web-push"
+import {consumeAppLockChallenge, deleteAppLock, getAppLockCredential, insertAppLockCredential, lockAppLock, renewAppLock, saveAppLockChallenge, unlockAppLock} from "../server/data/app-lock"
 import {createId} from "../server/data/ids"
 import {hasPushSubscription, maxPushSubscriptionsPerUser, savePushSubscription, removeSessionPushSubscription} from "../server/data/push-subscriptions"
 import {
@@ -49,7 +50,7 @@ import {
 } from "../server/data/records"
 import {closeDatabase, ensureSchema, execute, isDuplicateColumnError, isUniqueViolation, one, pingDatabase, purgeExpired, query} from "../server/data/sql"
 import {serializeAccount, setPreferences, setSupportAccess} from "../server/domain/account/preferences"
-import {serializeUser} from "../server/domain/auth/session"
+import {hasAppUnlock, serializeUser} from "../server/domain/auth/session"
 import {createChildEntry, updateChildEntry} from "../server/domain/children/manage"
 import {serializeChildren} from "../server/domain/children/serialize"
 import {settleForceBlock} from "../server/domain/devices/force-block"
@@ -107,6 +108,51 @@ afterAll(async () => {
 })
 
 describe("D1 constraints", () => {
+    test("app lock challenges are one-use, expiring, and bound to the session and purpose", async () => {
+        const now = new Date()
+        const id = createId()
+        const expiresAt = new Date(now.getTime() + 60_000)
+        await insertSession({_id: id, userId: createId(), tokenHash: createId(), createdAt: now, expiresAt})
+        await saveAppLockChallenge(id, "register", "enroll", expiresAt)
+        expect(await consumeAppLockChallenge(createId(), "register", now)).toBeUndefined()
+        expect(await consumeAppLockChallenge(id, "unlock", now)).toBeUndefined()
+        expect(await consumeAppLockChallenge(id, "register", now)).toBe("enroll")
+        expect(await consumeAppLockChallenge(id, "register", now)).toBeUndefined()
+        await saveAppLockChallenge(id, "unlock", "assert", expiresAt)
+        expect(await consumeAppLockChallenge(id, "unlock", expiresAt)).toBeUndefined()
+    })
+
+    test("app lock leases are session-bound, cannot be renewed after expiry, and are revoked on lock or logout", async () => {
+        const now = new Date()
+        const instant = now.toISOString()
+        const later = new Date(now.getTime() + 30_000).toISOString()
+        const expiresAt = new Date(now.getTime() + 60_000)
+        const id = createId()
+        const tokenHash = createId()
+        const otherTokenHash = createId()
+        const userId = createId()
+        await insertSession({_id: id, userId, tokenHash, createdAt: now, expiresAt})
+        await insertSession({_id: createId(), userId, tokenHash: otherTokenHash, createdAt: now, expiresAt})
+        await insertAppLockCredential(id, "credential", "public-key", 4, "first", later)
+        const lock = (await getSessionAccount(tokenHash, now))!.appLock!
+        expect(hasAppUnlock(lock, null, instant)).toBe(false)
+        expect(hasAppUnlock(lock, "wrong", instant)).toBe(false)
+        expect(hasAppUnlock(lock, "first", instant)).toBe(true)
+        expect(hasAppUnlock(lock, "first", later)).toBe(false)
+        expect((await getSessionAccount(otherTokenHash, now))?.appLock).toBeNull()
+        expect(await renewAppLock(id, "first", later, expiresAt.toISOString())).toBe(0)
+        await lockAppLock(id)
+        expect(hasAppUnlock((await getSessionAccount(tokenHash, now))!.appLock!, "first", instant)).toBe(false)
+        expect(await deleteAppLock(id, "first", instant)).toBe(0)
+        expect(await unlockAppLock(id, "credential", 4, 5, "second", later)).toBe(1)
+        expect(await unlockAppLock(id, "credential", 4, 5, "retry", later)).toBe(0)
+        expect(await deleteAppLock(id, "second", instant)).toBe(1)
+        expect((await getSessionAccount(tokenHash, now))?.appLock).toBeNull()
+        await insertAppLockCredential(id, "credential", "public-key", 5, "third", later)
+        await deleteSessionByTokenHash(tokenHash)
+        expect(await getAppLockCredential(id)).toBeNull()
+    })
+
     test("guardian push is opt-in by browser, follows current family and locale, and prunes only expired endpoints", async () => {
         const now = new Date()
         const familyId = createId()

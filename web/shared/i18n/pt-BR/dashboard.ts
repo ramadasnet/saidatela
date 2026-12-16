@@ -3,6 +3,20 @@ import type {Messages} from "../en"
 
 const dashboard: Messages["dashboard"] = {
     pwa: {
+        settingsTitle: "Configurações do app",
+        settingsShort: "App",
+        settingsHelp: "Gerencie o app do painel e as notificações neste dispositivo.",
+        lockTitle: "Bloqueio do app",
+        lockPrompt: "Proteger com biometria ou bloqueio de tela?",
+        lockHelp: "Abra o app com sua digital, reconhecimento facial ou código de bloqueio de tela. Ele é bloqueado ao reabrir ou após cinco minutos em segundo plano.",
+        lockUnsupported: "Abra o app do painel instalado em um dispositivo com biometria ou bloqueio de tela para usar este recurso.",
+        lockFailed: "Não foi possível verificar o dispositivo ou alterar o bloqueio do app. Tente novamente.",
+        lockEnable: "Ativar bloqueio do app",
+        lockNotNow: "Agora não",
+        lockedTitle: "App bloqueado",
+        lockedHelp: "Confirme sua identidade no dispositivo para voltar ao painel.",
+        unlock: "Desbloquear app",
+        unlockFallback: "Entrar por e-mail",
         installTitle: "App do painel",
         installHelp: "Abra o painel diretamente da tela inicial ou da área de trabalho.",
         installIos: "No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.",

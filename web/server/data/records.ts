@@ -391,16 +391,31 @@ export async function deleteSessionsForUser(userId: string): Promise<void> {
 }
 
 // Preserve the distinction between an invalid token, a deleted user, and a missing family.
-export async function getSessionAccount(tokenHash: string, now: Date): Promise<{user: Doc<UserDocument> | null; family: Doc<FamilyDocument> | null} | null> {
-    const row = await one<Omit<FamilyRow & UserRow, "id"> & {id: string | null; user_id: string | null; user_created_at: string; user_updated_at: string}>(
+export async function getSessionAccount(tokenHash: string, now: Date) {
+    const row = await one<
+        Omit<FamilyRow & UserRow, "id"> & {
+            id: string | null
+            user_id: string | null
+            user_created_at: string
+            user_updated_at: string
+            session_id: string
+            credential_id: string | null
+            unlock_hash: string | null
+            unlock_expires_at: string | null
+        }
+    >(
         `SELECT f.*, u.id AS user_id, u.email, u.display_name, u.avatar_url, u.family_id,
-                u.providers, u.preferences, u.created_at AS user_created_at, u.updated_at AS user_updated_at, u.last_login_at
+                u.providers, u.preferences, u.created_at AS user_created_at, u.updated_at AS user_updated_at, u.last_login_at,
+                s.id AS session_id, a.credential_id, a.unlock_hash, a.unlock_expires_at
          FROM sessions s LEFT JOIN users u ON u.id = s.user_id LEFT JOIN families f ON f.id = u.family_id
+         LEFT JOIN app_lock_credentials a ON a.session_id = s.id
          WHERE s.token_hash = ? AND s.expires_at > ?`,
         [tokenHash, iso(now)]
     )
     return row
         ? {
+              id: row.session_id,
+              appLock: row.credential_id ? {hash: row.unlock_hash, expiresAt: row.unlock_expires_at} : null,
               user: row.user_id ? userFromRow({...row, id: row.user_id, created_at: row.user_created_at, updated_at: row.user_updated_at}) : null,
               family: row.id ? familyFromRow({...row, id: row.id}) : null
           }

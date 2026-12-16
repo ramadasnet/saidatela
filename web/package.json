@@ -1,6 +1,6 @@
 {
     "name": "@saidatela/web",
-    "version": "26.507.1813",
+    "version": "26.513.1540",
     "type": "module",
     "private": true,
     "scripts": {
@@ -16,6 +16,8 @@
     },
     "dependencies": {
         "@pinia/nuxt": "^1.0.3",
+        "@simplewebauthn/browser": "^14.2.0",
+        "@simplewebauthn/server": "^14.2.1",
         "anyhow": "^3.4.0",
         "lucide-vue-next": "^1.0.0",
         "mapbox-gl": "^3.36.1",

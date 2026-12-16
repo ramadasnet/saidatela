@@ -5,6 +5,8 @@ export default {
         invalidId: "Invalid identifier",
         invalidRequest: "Some of the submitted values are invalid",
         authRequired: "Authentication required",
+        appLocked: "Unlock the app to continue",
+        appLockVerification: "Device verification failed",
         ownerOnly: "Only the family owner can do this",
         familyMissing: "Family record is missing",
         supportConsentChanged: "Support access details changed. Reload the page and try again.",

@@ -3,6 +3,20 @@ import type {Messages} from "../en"
 
 const dashboard: Messages["dashboard"] = {
     pwa: {
+        settingsTitle: "App-Einstellungen",
+        settingsShort: "App",
+        settingsHelp: "Verwalte die Dashboard-App und Mitteilungen auf diesem Gerät.",
+        lockTitle: "App-Sperre",
+        lockPrompt: "Mit Biometrie oder Displaysperre schützen?",
+        lockHelp: "Öffne die App mit Fingerabdruck, Gesichtserkennung oder dem Code für die Displaysperre. Sie wird beim erneuten Öffnen oder nach fünf Minuten im Hintergrund gesperrt.",
+        lockUnsupported: "Öffne die installierte Dashboard-App auf einem Gerät mit Biometrie oder Displaysperre, um diese Funktion zu nutzen.",
+        lockFailed: "Das Gerät konnte nicht bestätigt oder die App-Sperre nicht geändert werden. Versuche es erneut.",
+        lockEnable: "App-Sperre aktivieren",
+        lockNotNow: "Nicht jetzt",
+        lockedTitle: "App gesperrt",
+        lockedHelp: "Bestätige deine Identität auf deinem Gerät, um zum Dashboard zurückzukehren.",
+        unlock: "App entsperren",
+        unlockFallback: "Stattdessen per E-Mail anmelden",
         installTitle: "Dashboard-App",
         installHelp: "Öffne dein Dashboard direkt vom Home-Bildschirm oder Desktop.",
         installIos: "Tippe in Safari auf Teilen und dann auf Zum Home-Bildschirm.",
