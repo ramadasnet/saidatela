@@ -209,7 +209,7 @@ Send every 60 seconds while the screen is on, at least every 15 minutes while id
 
 `network.wifiAwaySince` is optional on Android off-Wi-Fi heartbeats: the first observation of a confirmed Wi-Fi loss, in Unix milliseconds. Other clients continue to use the time of the first off-Wi-Fi heartbeat.
 
-`dnsMode` is optional and reported by Android: `private_dns` for the configured NextDNS profile in Android Private DNS, or `none` when it is not detected. Older app versions report `vpn` while they still use the removed Saidatela DNS tunnel; current clients never send it. The dashboard recommends Private DNS when NextDNS is enabled and the active device reports anything other than `private_dns` (including `vpn` and a missing `dnsMode`). After NextDNS is turned off, it warns to remove Private DNS for Android devices unless they report `none`.
+`dnsMode` is optional and reported by Android: `private_dns` for the configured NextDNS profile in Android Private DNS, or `none` when it is not detected. Older app versions report `vpn` while they still use the removed Saidatela DNS tunnel; current clients never send it. When NextDNS is enabled and a plan-covered active Android device reports anything other than `private_dns` (including `vpn` and a missing `dnsMode`), the dashboard recommends Private DNS on Android 9 or later (or unknown OS versions) and shows an unsupported-OS notice on older Android versions. After NextDNS is turned off, it warns to remove Private DNS for all Android devices regardless of the reported `dnsMode`.
 
 Response `200`: the full [device state](#device-state).
 
