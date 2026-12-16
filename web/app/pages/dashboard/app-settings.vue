@@ -5,6 +5,18 @@ const {t} = useI18n()
 const auth = useAuthStore()
 const {supported, busy, failed, options, detect, prepare, toggle} = useAppLockSetup()
 
+// Clear stale registration options when another tab enrolls, and fetch fresh ones when it disables app lock.
+watch(
+    () => auth.appLockEnabled,
+    (enabled) => {
+        if (enabled) {
+            options.value = undefined
+        } else {
+            void prepare()
+        }
+    }
+)
+
 onMounted(async () => {
     await detect()
     void prepare()
