@@ -7,7 +7,7 @@
         <ConfirmDialog />
     </div>
     <AppLockScreen v-if="showAppLock" :target="route.fullPath" @unlocked="appLockObscured = false" />
-    <UnsavedChangesDialog />
+    <UnsavedChangesDialog :obscured="showAppLock" />
 </template>
 
 <script setup lang="ts">

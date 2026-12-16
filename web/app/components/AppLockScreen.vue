@@ -11,12 +11,16 @@ const options = shallowRef<PublicKeyCredentialRequestOptionsJSON>()
 const loading = ref(true)
 const busy = ref(false)
 const failed = ref(false)
+const refreshAfter = 4 * 60_000
+let preparedAt = 0
 
 async function prepare() {
     loading.value = true
+    options.value = undefined
     try {
         const {authentication} = await api<{authentication: PublicKeyCredentialRequestOptionsJSON}>(appLockEndpoint, {method: "POST", body: {action: "unlock-options"}})
         options.value = authentication
+        preparedAt = Date.now()
     } catch {
         failed.value = true
     } finally {
@@ -24,9 +28,15 @@ async function prepare() {
     }
 }
 
+function refreshIfStale() {
+    if (!document.hidden && !busy.value && !loading.value && options.value && Date.now() - preparedAt >= refreshAfter) {
+        void prepare()
+    }
+}
+
 async function unlock() {
     failed.value = false
-    if (!options.value) {
+    if (!options.value || Date.now() - preparedAt >= refreshAfter) {
         return prepare()
     }
     busy.value = true
@@ -38,7 +48,6 @@ async function unlock() {
         verified = true
     } catch {
         failed.value = true
-        options.value = undefined
         await prepare()
     } finally {
         busy.value = false
@@ -52,18 +61,23 @@ async function recover() {
     busy.value = true
     failed.value = false
     try {
-        try {
-            localStorage.removeItem(appLockPromptKey)
-        } catch {}
-        await auth.logout(`/login?redirect=${encodeURIComponent(target)}`)
+        await auth.recoverWithEmail(target)
     } catch {
         failed.value = true
-    } finally {
         busy.value = false
     }
 }
 
-onMounted(prepare)
+let refreshTimer: number
+onMounted(() => {
+    void prepare()
+    document.addEventListener("visibilitychange", refreshIfStale)
+    refreshTimer = window.setInterval(refreshIfStale, 30_000)
+})
+onBeforeUnmount(() => {
+    document.removeEventListener("visibilitychange", refreshIfStale)
+    window.clearInterval(refreshTimer)
+})
 </script>
 
 <template>

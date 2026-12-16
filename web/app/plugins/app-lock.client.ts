@@ -12,6 +12,14 @@ export default defineNuxtPlugin(() => {
         }
     }
 
+    globalThis.$fetch = globalThis.$fetch.create({
+        onResponseError({response}) {
+            if (response.status === 423 && response.url.startsWith(`${window.location.origin}/api/`)) {
+                lock()
+            }
+        }
+    })
+
     async function renew() {
         if (obscured.value || !active()) {
             return
@@ -49,9 +57,12 @@ export default defineNuxtPlugin(() => {
             lock()
         }
     })
-    window.setInterval(() => {
+    function renewWhenVisible() {
         if (!document.hidden) {
             void renew()
         }
-    }, 60_000)
+    }
+    window.addEventListener("focus", renewWhenVisible)
+    window.addEventListener("online", renewWhenVisible)
+    window.setInterval(renewWhenVisible, 60_000)
 })
