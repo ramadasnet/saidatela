@@ -141,7 +141,7 @@ export default {
                         "Localização: posição, precisão, horário e, quando disponível, um endereço."
                     ],
                     "A localização é coletada quando um responsável a solicita. No Plus e no Max, os dispositivos também podem informá-la automaticamente em movimento. O modo de privacidade, por criança, desativa a localização automática e limita a linha do tempo a pareamento, remoção de dispositivos, proteção e tempo extra. Horários por localização são verificados com a área que você define.",
-                    "Não registramos mensagens, chamadas, fotos, digitação nem o conteúdo da tela. No Android, o serviço de acessibilidade é usado para reconhecer e bloquear aplicativos. O filtro NextDNS usa o DNS privado do Android ou o app NextDNS. A câmera é usada apenas para ler o código de pareamento."
+                    "Não registramos mensagens, chamadas, fotos, digitação nem o conteúdo da tela. No Android, o serviço de acessibilidade é usado para reconhecer e bloquear aplicativos, e o filtro NextDNS usa o DNS privado do Android ou o app NextDNS. A câmera é usada apenas para ler o código de pareamento."
                 ]
             },
             {
