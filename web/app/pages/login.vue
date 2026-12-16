@@ -3,10 +3,14 @@
 import {ArrowRight, Check, Mail} from "lucide-vue-next"
 
 definePageMeta({
-    middleware: () => {
-        const user = useAuthStore().user
-        if (user) {
+    middleware: (to) => {
+        const auth = useAuthStore()
+        if (auth.user) {
             return navigateTo("/dashboard")
+        }
+        // A locked session unlocks, or leaves for email sign in, from the lock screen: signing in here would replace it.
+        if (auth.appLockEnabled) {
+            return navigateTo(appUnlockPath(appUnlockTarget(to.query.redirect)), {replace: true})
         }
     }
 })

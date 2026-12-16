@@ -1,14 +1,13 @@
 // Start the social login flow by redirecting to the provider.
 import {beginOAuth} from "../../domain/auth/oauth"
-import {hasAppLockRecovery, normalizeRedirect} from "../../domain/auth/session"
-import {tr} from "../../utils/i18n"
+import {appLockOAuthRedirect, oauthBlockedByAppLock} from "../../domain/auth/session"
 import {getProviderParam} from "../../utils/provider-param"
 
 export default defineEventHandler(async (event) => {
     const provider = getProviderParam(event)
-    if (hasAppLockRecovery(event)) {
-        const params = new URLSearchParams({recovery: "1", redirect: normalizeRedirect(getQuery(event).redirect), error: tr("server.errors.appLockEmailOnly")})
-        return sendRedirect(event, `/login?${params.toString()}`)
+    const block = await oauthBlockedByAppLock(event)
+    if (block) {
+        return sendRedirect(event, appLockOAuthRedirect(block, getQuery(event).redirect))
     }
     const url = await beginOAuth(event, provider)
     return sendRedirect(event, url)
