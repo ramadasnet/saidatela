@@ -7,9 +7,7 @@ const config = useRuntimeConfig()
 
 <template>
     <div class="shell page-shell">
-        <div class="page-heading">
-            <h1 class="eyebrow">{{ t("site.support.eyebrow") }}</h1>
-        </div>
+        <h1 class="help-heading">{{ t("site.support.title") }}</h1>
         <iframe
             v-if="config.public.supportChatUrl"
             class="support-frame"
@@ -29,3 +27,10 @@ const config = useRuntimeConfig()
         </div>
     </div>
 </template>
+
+<style scoped>
+.help-heading {
+    margin-bottom: 16px;
+    font-size: 1rem;
+}
+</style>

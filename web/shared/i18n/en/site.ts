@@ -362,7 +362,7 @@ export default {
     support: {
         seoTitle: "Help",
         seoDescription: "Get help with Saidatela.",
-        eyebrow: "Help",
+        title: "Help",
         chatTitle: "{app} support chat",
         contactTitle: "Contact us",
         contactLead: "The chat assistant is not configured yet. Send an email to",
