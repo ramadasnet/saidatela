@@ -25,8 +25,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,7 +42,6 @@ import com.saidatela.app.system.ChildNotifications
 import com.saidatela.app.system.DeviceSettingsReader
 import com.saidatela.app.system.NetworkMonitor
 import com.saidatela.app.system.NetworkSnapshot
-import com.saidatela.app.system.NextDns
 import com.saidatela.app.system.UsageStatsForeground
 import com.saidatela.app.work.WorkScheduler
 
@@ -108,8 +105,7 @@ class MonitorService : LifecycleService() {
                         graph.events.record(DeviceEvent.VPN_CONNECTED, mapOf("name" to name))
                     }
                 }
-            },
-            trackPrivateDns = { NextDns.enabledCode(graph.stateStore.current?.config?.nextDns) != null }
+            }
         )
         usageStatsForeground = UsageStatsForeground(this)
         launcherPackages = graph.inventory.launcherPackages()
@@ -127,26 +123,11 @@ class MonitorService : LifecycleService() {
 
         lifecycleScope.launch {
             graph.usageSession.restore()
-            graph.stateStore.read()?.let { graph.sync.syncDns(it) }
             if (isScreenInteractive()) onScreenOn() else onScreenOff()
         }
 
         // Runs on its own so a slow settings check never delays monitoring startup.
         lifecycleScope.launch { checkDeviceSettings() }
-
-        lifecycleScope.launch {
-            graph.stateStore.state.map { NextDns.enabledCode(it?.config?.nextDns) }.distinctUntilChanged().collect {
-                network.refreshPrivateDns()
-            }
-        }
-
-        lifecycleScope.launch {
-            network.snapshot.map { it.privateDnsNetwork }.distinctUntilChanged().collect {
-                val state = graph.stateStore.read() ?: return@collect
-                if (NextDns.enabledCode(state.config.nextDns) == null) return@collect
-                graph.sync.syncDns(state)
-            }
-        }
 
         // Refresh the block screen and the persistent notification whenever the state changes. Re-checking the
         // warnings here also delivers them while the screen is off (cross device usage can cross a threshold).

@@ -61,6 +61,7 @@
 
     <!-- Lets the VPN name resolver look up third party VPN apps (package visibility filtering on Android 11+). -->
     <queries>
+        <package android:name="io.nextdns.NextDNS" />
         <intent>
             <action android:name="android.net.VpnService" />
         </intent>
@@ -131,16 +132,6 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
-        </service>
-
-        <!-- Local VPN capturing only DNS traffic and forwarding it to NextDNS over DoH. -->
-        <service
-            android:name=".service.DnsVpnService"
-            android:exported="true"
-            android:permission="android.permission.BIND_VPN_SERVICE">
-            <intent-filter>
-                <action android:name="android.net.VpnService" />
-            </intent-filter>
         </service>
 
         <!-- Firebase Cloud Messaging entry point. -->

@@ -201,7 +201,6 @@ class AppAccessibilityService : AccessibilityService() {
                     onboarding = onboarding,
                     settingsBlocked = permission != null && graph.enforcement.evaluate(packageName, allowPermissionFlow = false) is Decision.Block,
                     adminActive = permission == PermissionId.DEVICE_ADMIN && graph.permissions.isDeviceAdminActive(),
-                    ownVpnRunning = dnsCode != null && DnsVpnService.isRunning,
                     protectPrivateDns = dnsCode != null && !onboarding && packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES &&
                         NextDns.matchesActiveOrConfigured(this, dnsCode)
                 )) {

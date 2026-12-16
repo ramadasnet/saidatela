@@ -10,7 +10,6 @@ import kotlinx.coroutines.sync.withLock
 import com.saidatela.app.data.store.QueueStore
 import com.saidatela.app.data.store.SecureStore
 import com.saidatela.app.data.store.StateStore
-import com.saidatela.app.service.DnsVpnService
 import com.saidatela.app.service.EnforcementController
 import com.saidatela.app.service.MonitorService
 import com.saidatela.app.service.UsageSession
@@ -55,7 +54,6 @@ class Unlinker(
         notifications.cancelAll()
 
         context.stopService(Intent(context, MonitorService::class.java))
-        DnsVpnService.stop(context)
         enforcement?.clearActiveBlock()
 
         mutablePaired.value = false

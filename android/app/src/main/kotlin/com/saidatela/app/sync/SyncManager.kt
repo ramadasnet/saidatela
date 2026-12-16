@@ -28,7 +28,6 @@ import com.saidatela.app.data.model.VpnInfo
 import com.saidatela.app.data.store.QueueStore
 import com.saidatela.app.data.store.SecureStore
 import com.saidatela.app.data.store.StateStore
-import com.saidatela.app.service.DnsVpnService
 import com.saidatela.app.service.EnforcementController
 import com.saidatela.app.service.ForegroundTracker
 import com.saidatela.app.service.UsageSession
@@ -143,8 +142,8 @@ class SyncManager(
                     protection = cached?.protection?.let { ProtectionReport(active = it.active, reactivateAt = it.reactivateAt) },
                     appVersion = deviceInfo.appVersion,
                     osVersion = deviceInfo.osVersion,
-                    missingPermissions = permissions.missingPermissions(nextDns),
-                    dnsMode = NextDns.mode(dnsCode, dnsHostname, DnsVpnService.isRunning),
+                    missingPermissions = permissions.missingPermissions(),
+                    dnsMode = NextDns.mode(dnsCode, dnsHostname, NextDns.isNextDnsAppRunning(context)),
                     appUsage = appUsage,
                     appUsageChildId = appUsageChildId.takeIf { appUsage != null }
                 )
@@ -217,7 +216,7 @@ class SyncManager(
 
     /**
      * Stores a server state: keeps the local protection while a report is pending (merged atomically in the store),
-     * syncs the reactivation alarm, anchors the usage counters, starts / stops the DNS tunnel and processes the
+     * syncs the reactivation alarm, anchors the usage counters and processes the
      * commands. A state answering a request that did not send the local usage (a bonus) is applied with
      * `reportedUsage = false` and keeps the last reported usage anchor.
      */
@@ -229,24 +228,9 @@ class SyncManager(
             usage.markSynced(merged.allowance.usedSeconds)
         }
 
-        syncDns(merged)
         location.applyAutoTrackingState(merged.config.autoLocation)
         enforcement.refreshActiveBlock()
         handleCommands(server.commands)
-    }
-
-    /** Starts or stops the DNS tunnel according to the NextDNS configuration (independent of the protection pause). */
-    fun syncDns(state: DeviceState) {
-        val code = NextDns.enabledCode(state.config.nextDns)
-        if (code == null) {
-            DnsVpnService.stop(context)
-            return
-        }
-        when (NextDns.tunnelAction(code, NextDns.privateDnsNetwork(context))) {
-            NextDns.TunnelAction.KEEP -> Unit
-            NextDns.TunnelAction.START -> DnsVpnService.start(context, code)
-            NextDns.TunnelAction.STOP -> DnsVpnService.stop(context)
-        }
     }
 
     /**

@@ -141,7 +141,7 @@ export default {
                         "Location: position, accuracy, time and, when available, an address."
                     ],
                     "A location is collected when a guardian asks for it. On Plus and Max, devices can also report it automatically while moving. Privacy mode, set per child, turns automatic location off and reduces the timeline to pairing, device removal, protection and extra time. Location schedules are checked against the area you define.",
-                    "We do not record messages, calls, photos, keystrokes or screen content. On Android, the accessibility service is used to recognize and block apps. The local VPN is used only to apply the NextDNS profile you configure, and the camera only to scan the pairing code."
+                    "We do not record messages, calls, photos, keystrokes or screen content. On Android, the accessibility service is used to recognize and block apps. NextDNS filtering uses Android’s Private DNS settings or the NextDNS app. The camera is used only to scan the pairing code."
                 ]
             },
             {

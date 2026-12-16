@@ -3,20 +3,23 @@ import {privateDnsRecommendation, shouldWarnAboutPrivateDnsAfterDisable} from ".
 import type {DeviceSummary} from "../shared/types/api"
 
 describe("Android Private DNS recommendation", () => {
-    const device = {platform: "android", status: "active", lastHeartbeat: {dnsMode: "vpn", at: "2026-12-10T12:00:00Z"}} satisfies Pick<DeviceSummary, "platform" | "status" | "lastHeartbeat">
+    const device = {platform: "android", status: "active", lastHeartbeat: {dnsMode: "none", at: "2026-12-10T12:00:00Z"}} satisfies Pick<DeviceSummary, "platform" | "status" | "lastHeartbeat">
     const config = {enabled: true, code: "ABC123"}
 
-    test("returns the profile hostname for a device using the fallback", () => {
+    test("returns the profile hostname when no NextDNS mode is reported", () => {
         expect(privateDnsRecommendation(device, config)).toBe("abc123.dns.nextdns.io")
+        expect(privateDnsRecommendation({...device, lastHeartbeat: {at: device.lastHeartbeat.at}}, config)).toBe("abc123.dns.nextdns.io")
+        expect(privateDnsRecommendation({...device, lastHeartbeat: undefined}, config)).toBe("abc123.dns.nextdns.io")
     })
 
-    test("hides the notice when the integration or tunnel is not in use", () => {
+    test("hides the notice for ineligible devices and devices already reporting NextDNS", () => {
         expect(privateDnsRecommendation(device, {...config, enabled: false})).toBeUndefined()
+        expect(privateDnsRecommendation(device, {...config, code: " "})).toBeUndefined()
         expect(privateDnsRecommendation(device, null)).toBeUndefined()
         expect(privateDnsRecommendation({...device, platform: "ios"}, config)).toBeUndefined()
+        expect(privateDnsRecommendation({...device, status: "pending"}, config)).toBeUndefined()
         expect(privateDnsRecommendation({...device, lastHeartbeat: {...device.lastHeartbeat, dnsMode: "private_dns"}}, config)).toBeUndefined()
-        expect(privateDnsRecommendation({...device, lastHeartbeat: {...device.lastHeartbeat, dnsMode: "none"}}, config)).toBeUndefined()
-        expect(privateDnsRecommendation({...device, lastHeartbeat: undefined}, config)).toBeUndefined()
+        expect(privateDnsRecommendation({...device, lastHeartbeat: {...device.lastHeartbeat, dnsMode: "vpn"}}, config)).toBeUndefined()
     })
 })
 

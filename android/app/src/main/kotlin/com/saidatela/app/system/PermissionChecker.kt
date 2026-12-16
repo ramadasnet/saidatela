@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.net.VpnService
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -17,7 +16,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.saidatela.app.R
-import com.saidatela.app.data.model.NextDnsConfig
 import com.saidatela.app.service.AppAccessibilityService
 import com.saidatela.app.service.SaidatelaDeviceAdminReceiver
 
@@ -30,15 +28,13 @@ enum class PermissionId(val wireId: String, @StringRes val consequence: Int, val
     NOTIFICATIONS("notifications", R.string.permission_consequence_notifications),
     LOCATION("location", R.string.permission_consequence_location),
     BACKGROUND_LOCATION("background_location", R.string.permission_consequence_background_location),
-    BATTERY("battery", R.string.permission_consequence_battery),
-    VPN("vpn", R.string.permission_consequence_vpn)
+    BATTERY("battery", R.string.permission_consequence_battery)
 }
 
-/** How a permission is obtained: a Settings screen, a runtime permission dialog or the VPN consent dialog. */
+/** How a permission is obtained: a Settings screen or a runtime permission dialog. */
 enum class PermissionKind {
     SETTINGS,
-    RUNTIME,
-    VPN_CONSENT
+    RUNTIME
 }
 
 /** Status of one permission for the onboarding list. `title` and `description` are string resources. */
@@ -54,15 +50,13 @@ data class PermissionStatus(
 
 data class PermissionHealth(
     val missingRequired: Boolean = false,
-    val missingVpnConsent: Boolean = false,
     val missingAccessibilityConsent: Boolean = false
 ) {
-    val needsRepair: Boolean get() = missingRequired || missingVpnConsent || missingAccessibilityConsent
+    val needsRepair: Boolean get() = missingRequired || missingAccessibilityConsent
 
     companion object {
         fun from(permissions: List<PermissionStatus>, accessibilityEnabled: Boolean = false): PermissionHealth = PermissionHealth(
             missingRequired = permissions.any { it.required && !it.granted },
-            missingVpnConsent = permissions.any { it.id == PermissionId.VPN && !it.granted },
             missingAccessibilityConsent = accessibilityEnabled && permissions.any { it.id == PermissionId.ACCESSIBILITY && !it.granted }
         )
     }
@@ -78,16 +72,11 @@ class PermissionChecker(private val context: Context) {
         get() = accessibilityDisclosure.getBoolean("agreed", false)
         set(agreed) = accessibilityDisclosure.edit { putBoolean("agreed", agreed) }
 
-    fun needsDnsVpn(config: NextDnsConfig?): Boolean {
-        val code = NextDns.enabledCode(config) ?: return false
-        return !NextDns.matchesActiveOrConfigured(context, code)
-    }
+    /** All permissions with their current status. */
+    fun all(): List<PermissionStatus> = all(isAccessibilityEnabled())
 
-    /** All permissions with their current status, including VPN consent when the DNS tunnel is needed. */
-    fun all(needsDnsVpn: Boolean): List<PermissionStatus> = all(needsDnsVpn, isAccessibilityEnabled())
-
-    private fun all(needsDnsVpn: Boolean, accessibilityEnabled: Boolean): List<PermissionStatus> {
-        val list = mutableListOf(
+    private fun all(accessibilityEnabled: Boolean): List<PermissionStatus> =
+        listOf(
             PermissionStatus(PermissionId.USAGE_ACCESS, R.string.permission_usage_title, R.string.permission_usage_text, isUsageAccessGranted(), kind = PermissionKind.SETTINGS),
             PermissionStatus(PermissionId.ACCESSIBILITY, R.string.permission_accessibility_title, R.string.permission_accessibility_text, accessibilityEnabled && accessibilityConsent, kind = PermissionKind.SETTINGS),
             PermissionStatus(PermissionId.OVERLAY, R.string.permission_overlay_title, R.string.permission_overlay_text, canDrawOverlays(), kind = PermissionKind.SETTINGS),
@@ -97,18 +86,13 @@ class PermissionChecker(private val context: Context) {
             PermissionStatus(PermissionId.BACKGROUND_LOCATION, R.string.permission_background_location_title, R.string.permission_background_location_text, hasBackgroundLocation(), kind = PermissionKind.RUNTIME, runtimePermissions = if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
             PermissionStatus(PermissionId.BATTERY, R.string.permission_battery_title, R.string.permission_battery_text, isIgnoringBatteryOptimizations(), kind = PermissionKind.SETTINGS)
         )
-        if (needsDnsVpn) {
-            list.add(PermissionStatus(PermissionId.VPN, R.string.permission_vpn_title, R.string.permission_vpn_text, isVpnPrepared(), kind = PermissionKind.VPN_CONSENT))
-        }
-        return list
-    }
 
-    fun health(nextDns: NextDnsConfig?): PermissionHealth {
+    fun health(): PermissionHealth {
         val accessibilityEnabled = isAccessibilityEnabled()
-        return PermissionHealth.from(all(needsDnsVpn(nextDns), accessibilityEnabled), accessibilityEnabled)
+        return PermissionHealth.from(all(accessibilityEnabled), accessibilityEnabled)
     }
 
-    fun missingPermissions(nextDns: NextDnsConfig?): List<String> = all(needsDnsVpn(nextDns)).filter { !it.granted }.map { it.id.wireId }
+    fun missingPermissions(): List<String> = all().filter { !it.granted }.map { it.id.wireId }
 
     /** True when the "usage access" special permission is granted. */
     fun isUsageAccessGranted(): Boolean {
@@ -158,12 +142,6 @@ class PermissionChecker(private val context: Context) {
         return power.isIgnoringBatteryOptimizations(context.packageName)
     }
 
-    /** True when the user already consented to the VPN (VpnService.prepare returns null). */
-    fun isVpnPrepared(): Boolean = VpnService.prepare(context) == null
-
-    /** Intent for the VPN consent dialog, null when consent was already given. */
-    fun vpnConsentIntent(): Intent? = VpnService.prepare(context)
-
     /** Settings intent that lets the user grant the given permission. */
     fun settingsIntent(id: PermissionId): Intent {
         val packageUri = Uri.parse("package:${context.packageName}")
@@ -179,7 +157,6 @@ class PermissionChecker(private val context: Context) {
             PermissionId.NOTIFICATIONS -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             PermissionId.LOCATION, PermissionId.BACKGROUND_LOCATION -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
             PermissionId.BATTERY -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
-            PermissionId.VPN -> vpnConsentIntent() ?: Intent(Settings.ACTION_VPN_SETTINGS)
         }
     }
 }

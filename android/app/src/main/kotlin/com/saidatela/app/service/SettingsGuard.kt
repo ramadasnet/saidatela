@@ -68,7 +68,7 @@ class SettingsGuard(
     }
 
     /** True for packages whose screens are inspected. */
-    fun isGuardedPackage(packageName: String?): Boolean = packageName != null && (PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName) || PolicyInput.DEFAULT_STORE_PACKAGES.contains(packageName) || GUARDED_EXTRA.contains(packageName) || packageName == PolicyInput.VPN_DIALOGS_PACKAGE)
+    fun isGuardedPackage(packageName: String?): Boolean = packageName != null && (PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName) || PolicyInput.DEFAULT_STORE_PACKAGES.contains(packageName) || GUARDED_EXTRA.contains(packageName))
 
     /** Decides whether the current window (class name + visible text) is a protected screen. */
     fun isProtectedScreen(
@@ -78,13 +78,12 @@ class SettingsGuard(
         onboarding: Boolean,
         settingsBlocked: Boolean,
         adminActive: Boolean,
-        ownVpnRunning: Boolean,
         protectPrivateDns: Boolean
     ): Boolean {
         if (root?.packageName?.toString() != packageName) return false
         val texts = mutableListOf<String>()
         val privateDnsControl = collectText(root, texts, 0, protectPrivateDns)
-        return isProtectedScreen(packageName, className?.toString().orEmpty(), texts, root.window?.title?.toString().orEmpty(), onboarding, settingsBlocked, adminActive, ownVpnRunning, protectPrivateDns, privateDnsControl)
+        return isProtectedScreen(packageName, className?.toString().orEmpty(), texts, root.window?.title?.toString().orEmpty(), onboarding, settingsBlocked, adminActive, protectPrivateDns, privateDnsControl)
     }
 
     internal fun isProtectedScreen(
@@ -95,7 +94,6 @@ class SettingsGuard(
         onboarding: Boolean = false,
         settingsBlocked: Boolean = false,
         adminActive: Boolean = false,
-        ownVpnRunning: Boolean = false,
         protectPrivateDns: Boolean = false,
         privateDnsControl: Boolean = false
     ): Boolean {
@@ -108,10 +106,6 @@ class SettingsGuard(
         val settings = packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES
         val permission = requestedPermission.takeIf { settings }
         if (settings && !onboarding && protectPrivateDns && (privateDnsControl || cls.contains("privatedns"))) return true
-        if (packageName == PolicyInput.VPN_DIALOGS_PACKAGE) {
-            val ownVpn = ownVpnRunning && labels.any { it == appLabel.lowercase() || it == DnsVpnService.SESSION_NAME.lowercase() }
-            return ownVpn && (cls.endsWith("managedialog") || labels.any { it in VPN_DISCONNECT_ACTIONS })
-        }
 
         if (settings && (onboarding || permission != null)) {
             if (SENSITIVE_SETTINGS_CLASSES.any(cls::contains) || title in SENSITIVE_SETTINGS_TITLES) return true
@@ -185,17 +179,11 @@ class SettingsGuard(
             "com.google.android.permissioncontroller"
         )
         private val GUARDED_EXTRA = setOf("com.google.android.packageinstaller", "com.android.packageinstaller")
-        private val VPN_DISCONNECT_ACTIONS = setOf(
-            "disconnect", "disconnect vpn",
-            "trennen", "verbindung trennen", "vpn trennen",
-            "desconectar", "desconectar vpn", "desligar"
-        )
         private val DEVICE_ADMIN_CLASSES = listOf("deviceadminadd", "deviceadminsettings", "deviceadmindetails")
 
         /** True when `packageName` hosts the system flow for `permission`. */
         fun isPermissionFlowPackage(permission: PermissionId?, packageName: String): Boolean = when (permission) {
             null -> false
-            PermissionId.VPN -> packageName == PolicyInput.VPN_DIALOGS_PACKAGE
             PermissionId.BACKGROUND_LOCATION -> packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES || packageName in PERMISSION_CONTROLLER_PACKAGES
             else -> packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES
         }

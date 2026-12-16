@@ -28,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,17 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.saidatela.app.AppGraph
 import com.saidatela.app.R
@@ -61,24 +52,6 @@ import com.saidatela.app.ui.components.PageScaffold
 import com.saidatela.app.ui.theme.BrandAmber
 import com.saidatela.app.ui.theme.BrandGreen
 
-/** Affiliate link used wherever the UI mentions NextDNS. */
-private const val NEXT_DNS_URL = "https://nextdns.io/?from=rwtvvhda"
-
-/** `text` with every "NextDNS" substring turned into a tappable link to nextdns.io. */
-private fun nextDnsLinks(text: String, linkStyle: SpanStyle): AnnotatedString = buildAnnotatedString {
-    var index = 0
-    while (true) {
-        val at = text.indexOf("NextDNS", index)
-        if (at < 0) {
-            append(text, index, text.length)
-            return@buildAnnotatedString
-        }
-        append(text, index, at)
-        withLink(LinkAnnotation.Url(NEXT_DNS_URL, TextLinkStyles(style = linkStyle))) { append("NextDNS") }
-        index = at + "NextDNS".length
-    }
-}
-
 /**
  * Walks the parent through every permission with an explanation and a button opening the right Settings screen.
  * Re-checks on resume. `onDone` is enabled once the required permissions are granted; `onBack` is optional.
@@ -87,9 +60,7 @@ private fun nextDnsLinks(text: String, linkStyle: SpanStyle): AnnotatedString = 
 fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     val checker = AppGraph.permissions
-    val state by AppGraph.stateStore.state.collectAsStateWithLifecycle()
-    fun currentPermissions() = checker.all(checker.needsDnsVpn(state?.config?.nextDns))
-    var items by remember { mutableStateOf(currentPermissions()) }
+    var items by remember { mutableStateOf(checker.all()) }
     var reportedMissing by remember { mutableStateOf<List<String>?>(null) }
     var optionalMissing by remember { mutableStateOf<List<PermissionStatus>>(emptyList()) }
     var showOptionalDialog by remember { mutableStateOf(false) }
@@ -97,7 +68,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
 
     /** Reloads the statuses. */
     fun refresh() {
-        items = currentPermissions()
+        items = checker.all()
         AppGraph.enforcement.refreshPermissions()
         MonitorService.refreshNotification(context)
         val missing = items.filter { !it.granted }.map { it.id.wireId }
@@ -105,10 +76,6 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
             reportedMissing = missing
             AppGraph.scope.launch { AppGraph.sync.heartbeat("permissions", force = true) }
         }
-    }
-
-    LaunchedEffect(state?.config?.nextDns) {
-        refresh()
     }
 
     LifecycleResumeEffect(Unit) {
@@ -178,10 +145,6 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                     onPermissionResult()
                 }
             }
-            PermissionKind.VPN_CONSENT -> {
-                val consent = checker.vpnConsentIntent()
-                if (consent != null) launchPermission(item.id, consent) else refresh()
-            }
             PermissionKind.SETTINGS -> launchPermission(item.id, checker.settingsIntent(item.id))
         }
     }
@@ -194,7 +157,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     }
 
     fun continueSetup(confirmed: Boolean = false) {
-        val current = currentPermissions()
+        val current = checker.all()
         items = current
         if (current.any { it.required && !it.granted }) {
             showOptionalDialog = false
@@ -263,11 +226,10 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
             title = { Text(stringResource(R.string.permissions_missing_optional_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    val linkStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
                     optionalMissing.forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(text = stringResource(item.title), style = MaterialTheme.typography.titleSmall)
-                            Text(text = nextDnsLinks(stringResource(item.id.consequence), linkStyle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(text = stringResource(item.id.consequence), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -295,9 +257,8 @@ private fun PermissionCard(item: PermissionStatus, onRequest: () -> Unit) {
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val title = stringResource(item.title)
-                val linkStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
                 Text(text = if (item.required) stringResource(R.string.permissions_required, title) else title, style = MaterialTheme.typography.titleMedium)
-                Text(text = nextDnsLinks(stringResource(item.description), linkStyle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = stringResource(item.description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!item.granted) {
                 OutlinedButton(onClick = onRequest) { Text(stringResource(R.string.permissions_grant)) }
