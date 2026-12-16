@@ -29,6 +29,7 @@ export function isDeviceOnline(device: Pick<DeviceDocument, "lastSeenAt" | "stat
 
 // Serialize a device document. Pairing info is only included right after a code was issued.
 // A device the plan does not cover enforces no manual block (see buildDeviceState), so it is not shown as blocked either.
+// Only paired devices count against the plan, so a pending device is never reported as covered.
 export function serializeDevice(device: Doc<DeviceDocument>, pairing?: PairingInfo, now = new Date(), entitled = true): DeviceSummary {
     const forceBlocked = entitled && isForceBlockActive(device, now)
     return {
@@ -50,6 +51,7 @@ export function serializeDevice(device: Doc<DeviceDocument>, pairing?: PairingIn
         allowAllAppsUntil: device.allowAllAppsUntil && device.allowAllAppsUntil.getTime() > now.getTime() ? device.allowAllAppsUntil.toISOString() : undefined,
         forceBlocked,
         forceBlockedUntil: forceBlocked && device.forceBlockedUntil ? device.forceBlockedUntil.toISOString() : undefined,
+        entitled: entitled && device.status === "active",
         pairing
     }
 }

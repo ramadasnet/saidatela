@@ -47,6 +47,12 @@ describe("serializeDevice", () => {
         expect(summary.lastHeartbeat?.missingPermissions).toEqual(["accessibility", "notifications"])
         expect(summary.lastHeartbeat?.at).toBe(at.toISOString())
     })
+
+    test("reports plan coverage only for paired devices", () => {
+        expect(serializeDevice(device({}) as never).entitled).toBe(true)
+        expect(serializeDevice(device({}) as never, undefined, new Date(), false).entitled).toBe(false)
+        expect(serializeDevice(device({status: "pending"}) as never).entitled).toBe(false)
+    })
 })
 
 describe("mergeInstalledApps", () => {

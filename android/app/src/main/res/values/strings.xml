@@ -91,7 +91,6 @@
     <string name="permission_consequence_location">Guardians cannot locate this device and the Wi-Fi network name stays unknown.</string>
     <string name="permission_consequence_background_location">The device cannot be located reliably while the app is in the background.</string>
     <string name="permission_consequence_battery">Background monitoring and syncs may be delayed.</string>
-    <string name="permission_consequence_vpn">The configured NextDNS filtering will not work.</string>
     <string name="permission_usage_title">Usage access</string>
     <string name="permission_usage_text">Lets Saidatela see which app is being used to count screen time.</string>
     <string name="permission_accessibility_title">Accessibility service</string>
@@ -114,8 +113,6 @@
     <string name="permission_background_location_text">Lets location requests work while the app is not open. Choose \"Allow all the time\".</string>
     <string name="permission_battery_title">Ignore battery optimizations</string>
     <string name="permission_battery_text">Keeps the protection running reliably in the background.</string>
-    <string name="permission_vpn_title">DNS filtering (VPN)</string>
-    <string name="permission_vpn_text">Routes DNS requests through NextDNS as configured by the guardians. Only DNS traffic is handled.</string>
 
     <!-- Home -->
     <string name="home_title">Hi %1$s!</string>

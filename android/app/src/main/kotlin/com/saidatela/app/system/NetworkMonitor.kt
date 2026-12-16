@@ -3,7 +3,6 @@ package com.saidatela.app.system
 import android.content.Context
 import android.location.LocationManager
 import android.net.ConnectivityManager
-import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -19,7 +18,6 @@ import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import com.saidatela.app.service.DnsVpnService
 
 /** Snapshot of the connectivity relevant for heartbeats and timeline events. */
 data class NetworkSnapshot(
@@ -27,13 +25,12 @@ data class NetworkSnapshot(
     val ssid: String? = null,
     val vpnActive: Boolean = false,
     val vpnName: String? = null,
-    val privateDnsNetwork: PrivateDnsNetwork? = null,
     val wifiAwaySince: Long? = null
 )
 
 /**
- * Observes the default network (type + wifi SSID) and third party VPNs. Saidatela's own DNS tunnel is not reported
- * as a VPN. Listeners are notified through `snapshot`; the callbacks `onWifiConnected` / `onVpnConnected` fire on
+ * Observes the default network (type + wifi SSID) and third party VPNs.
+ * Listeners are notified through `snapshot`; the callbacks `onWifiConnected` / `onVpnConnected` fire on
  * transitions so the caller can produce timeline events. The Wi-Fi callbacks and heartbeat snapshot use stabilized
  * observations of the default network.
  */
@@ -41,8 +38,7 @@ class NetworkMonitor(
     private val context: Context,
     private val onWifiConnected: (ssid: String, at: Instant) -> Unit,
     private val onWifiLost: () -> Unit,
-    private val onVpnConnected: (name: String) -> Unit,
-    private val trackPrivateDns: () -> Boolean
+    private val onVpnConnected: (name: String) -> Unit
 ) {
     private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
@@ -120,20 +116,11 @@ class NetworkMonitor(
      */
     fun refresh() {
         if (!running) return
-        val active = refreshDefaultNetwork()
-        if (trackPrivateDns()) updatePrivateDns(active?.let(connectivity::getLinkProperties)) else updatePrivateDns(null)
+        refreshDefaultNetwork()
         handleVpnChange()
     }
 
-    fun refreshPrivateDns() {
-        if (trackPrivateDns()) updatePrivateDns(connectivity.activeNetwork?.let(connectivity::getLinkProperties)) else updatePrivateDns(null)
-    }
-
-    private fun updatePrivateDns(properties: LinkProperties?) {
-        mutableSnapshot.update { it.copy(privateDnsNetwork = properties?.let(NextDns::privateDnsNetwork)) }
-    }
-
-    private fun refreshDefaultNetwork(): Network? {
+    private fun refreshDefaultNetwork() {
         handler.removeCallbacks(refreshDefault)
         val active = connectivity.activeNetwork
         val capabilities = active?.let(connectivity::getNetworkCapabilities)
@@ -159,17 +146,14 @@ class NetworkMonitor(
         val connectedAt = update.connectedAt
         if (update.connectedSsid != null && connectedAt != null) onWifiConnected(update.connectedSsid, Instant.ofEpochMilli(connectedAt))
         update.recheckInMillis?.let { handler.postDelayed(refreshDefault, it) }
-        return active
     }
 
-    /** Detects third party VPNs (anything with the VPN transport that is not our own tunnel). */
+    /** Detects third party VPNs. */
     private fun handleVpnChange() {
-        val ownTunnel = DnsVpnService.isRunning
         val vpnNetworks = connectivity.allNetworks.filter { network ->
             connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
         }
-        // When our own tunnel is up it accounts for one VPN network; anything beyond that is a third party VPN.
-        val thirdParty = if (ownTunnel) vpnNetworks.size > 1 else vpnNetworks.isNotEmpty()
+        val thirdParty = vpnNetworks.isNotEmpty()
         // Resolve the VPN app name at runtime (owner UID -> app label), falling back to the generic "VPN" name.
         val name = if (thirdParty) vpnNames.resolve(vpnNetworks) ?: VPN_NAME else null
         mutableSnapshot.update { it.copy(vpnActive = thirdParty, vpnName = name) }
@@ -225,17 +209,12 @@ class NetworkMonitor(
             handler.post(refreshDefault)
         }
 
-        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-            if (defaultCallback === this) updatePrivateDns(linkProperties.takeIf { trackPrivateDns() })
-        }
-
         override fun onLost(network: Network) {
             if (defaultCallback !== this) return
             if (callbackWifi?.first == network) callbackWifi = null
             handler.post {
                 if (defaultCallback === this) {
                     refreshDefaultNetwork()
-                    refreshPrivateDns()
                 }
             }
         }

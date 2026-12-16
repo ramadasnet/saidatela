@@ -18,24 +18,14 @@ class NextDnsTest {
     }
 
     @Test
-    fun `matching private DNS wins and disabling integration reports none`() {
+    fun `only the configured private DNS profile is reported`() {
         val host = "abc123.dns.nextdns.io"
         val code = NextDns.enabledCode(NextDnsConfig(enabled = true, code = " abc123 "))
-        assertEquals("private_dns", NextDns.mode(code, host, tunnelRunning = true))
-        assertEquals("vpn", NextDns.mode(code, null, tunnelRunning = true))
-        assertEquals("none", NextDns.mode(code, "other.dns.nextdns.io", tunnelRunning = false))
+        assertEquals("private_dns", NextDns.mode(code, host))
+        assertEquals("none", NextDns.mode(code, null))
+        assertEquals("none", NextDns.mode(code, "other.dns.nextdns.io"))
         val disabled = NextDns.enabledCode(NextDnsConfig(enabled = false, code = "abc123"))
-        assertEquals("none", NextDns.mode(disabled, host, tunnelRunning = true))
-    }
-
-    @Test
-    fun `offline leaves the tunnel unchanged but reconnecting without matching private DNS starts it`() {
-        val code = "abc123"
-        assertEquals(NextDns.TunnelAction.KEEP, NextDns.tunnelAction(code, null))
-        assertEquals(NextDns.TunnelAction.START, NextDns.tunnelAction(code, PrivateDnsNetwork(null)))
-        assertEquals(NextDns.TunnelAction.START, NextDns.tunnelAction(code, PrivateDnsNetwork("other.dns.nextdns.io")))
-        assertEquals(NextDns.TunnelAction.STOP, NextDns.tunnelAction(code, PrivateDnsNetwork("abc123.dns.nextdns.io")))
-        assertEquals(NextDns.TunnelAction.STOP, NextDns.tunnelAction(null, null))
+        assertEquals("none", NextDns.mode(disabled, host))
     }
 
     @Test

@@ -25,7 +25,6 @@ import com.saidatela.app.domain.BlockReason
 import com.saidatela.app.domain.Decision
 import com.saidatela.app.domain.LocationFix
 import com.saidatela.app.domain.PolicyEngine
-import com.saidatela.app.domain.PolicyInput
 import com.saidatela.app.domain.TimeRules
 import com.saidatela.app.system.PermissionId
 import com.saidatela.app.system.PermissionHealth
@@ -43,15 +42,15 @@ class EnforcementControllerTest {
         val shownBlocks = mutableListOf<BlockReason>()
         var missingRequired = false
         var accessibilityEnabled = false
-        var reportedPermissions: (NextDnsConfig?) -> List<PermissionStatus> = { emptyList() }
+        var reportedPermissions: () -> List<PermissionStatus> = { emptyList() }
 
         override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
             shownBlocks += reason
         }
 
         override fun launcherPackages(): Set<String> = setOf(LAUNCHER)
-        override fun permissionHealth(nextDns: NextDnsConfig?): PermissionHealth =
-            PermissionHealth.from(reportedPermissions(nextDns), accessibilityEnabled).let { it.copy(missingRequired = it.missingRequired || missingRequired) }
+        override fun permissionHealth(): PermissionHealth =
+            PermissionHealth.from(reportedPermissions(), accessibilityEnabled).let { it.copy(missingRequired = it.missingRequired || missingRequired) }
     }
 
     private val dataStore = InMemoryDataStore()
@@ -143,24 +142,13 @@ class EnforcementControllerTest {
     }
 
     @Test
-    fun `missing fallback consent prompts for repair without blocking apps`() = runBlocking<Unit> {
+    fun `enabling NextDNS does not require permission repair or block otherwise allowed apps`() = runBlocking<Unit> {
         val base = state()
         val enabled = base.copy(config = base.config.copy(nextDns = NextDnsConfig(enabled = true, code = "abc123")))
-        val vpnConsent = PermissionStatus(PermissionId.VPN, 0, 0, granted = false, kind = PermissionKind.VPN_CONSENT)
-        var needsFallback = false
-        var consentGranted = false
-        host.reportedPermissions = { config ->
-            if (config?.enabled == true && needsFallback) listOf(vpnConsent.copy(granted = consentGranted)) else emptyList()
-        }
 
         publish(enabled)
         assertFalse(controller.refreshPermissions())
-        needsFallback = true
-        assertTrue(controller.refreshPermissions())
         assertEquals(Decision.Allow(countsUsage = true), controller.evaluate("com.example.notes"))
-        consentGranted = true
-        assertFalse(controller.refreshPermissions())
-        consentGranted = false
         publish(base)
         assertFalse(controller.refreshPermissions())
     }
@@ -196,10 +184,6 @@ class EnforcementControllerTest {
         assertEquals(Decision.Block(BlockReason.APP_BLOCKED), controller.evaluate("com.tiktok"))
         assertTrue(controller.shouldGuardSettings())
 
-        requestedPermission = PermissionId.VPN
-        assertEquals(Decision.Allow(countsUsage = false), controller.evaluate(PolicyInput.VPN_DIALOGS_PACKAGE))
-        assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
-
         requestedPermission = null
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
         assertTrue(controller.shouldGuardSettings())
@@ -219,17 +203,6 @@ class EnforcementControllerTest {
         stateStore.onboardingStep.first { it == StateStore.STEP_DONE }
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.onForeground(SETTINGS))
         assertTrue(controller.shouldGuardSettings())
-    }
-
-    @Test
-    fun `a missing required permission never blocks the VPN consent dialog`() = runBlocking<Unit> {
-        stateStore.setOnboardingStep(StateStore.STEP_DONE)
-        stateStore.onboardingStep.first { it == StateStore.STEP_DONE }
-        host.missingRequired = true
-        publish(state())
-        controller.refreshPermissions()
-
-        assertTrue(controller.evaluate(PolicyInput.VPN_DIALOGS_PACKAGE) is Decision.Allow)
     }
 
     @Test

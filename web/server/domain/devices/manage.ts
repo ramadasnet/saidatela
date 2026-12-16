@@ -145,7 +145,8 @@ export async function setDeviceForceBlock(event: H3Event, context: AuthContext, 
         throw localizedError(409, "server.errors.deviceNotPaired")
     }
     const {family, user} = context
-    if (blocked && !(await isDeviceEntitled(family, device._id))) {
+    const entitled = await isDeviceEntitled(family, device._id)
+    if (blocked && !entitled) {
         throw localizedError(403, "server.errors.deviceNotCovered")
     }
     let forceBlockedUntil: Date | null = null
@@ -168,5 +169,5 @@ export async function setDeviceForceBlock(event: H3Event, context: AuthContext, 
     const updated: Doc<DeviceDocument> = {...device, ...patch, protection}
     event.waitUntil(enqueueCommand(updated, resume ? "reactivate" : "sync"))
     logger.info("Devices.forceBlock", `Device ${device._id}`, `User ${user._id}`, blocked ? `blocked${forceBlockedUntil ? ` until ${forceBlockedUntil.toISOString()}` : ""}` : "unblocked")
-    return serializeDevice(updated, undefined, now)
+    return serializeDevice(updated, undefined, now, entitled)
 }

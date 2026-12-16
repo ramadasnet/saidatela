@@ -13,15 +13,14 @@ app/src/main/kotlin/com/saidatela/app/
 │   ├── model/              State and request/response models (mirror docs/device-api.md)
 │   └── store/              DataStore (state, usage, queues, guardian code counter) and EncryptedSharedPreferences (token)
 ├── domain/                 Pure, unit tested logic: PolicyEngine, TimeRules, AllowanceCalculator, UsageTracker, GuardianCode
-├── dns/                    IPv4/UDP DNS packet parser, checksums and the DoH client
-├── service/                MonitorService, AppAccessibilityService, DnsVpnService, FCM service, receivers, enforcement glue
+├── service/                MonitorService, AppAccessibilityService, FCM service, receivers, enforcement glue
 ├── sync/                   SyncManager (heartbeats, commands, apps), ProtectionManager, EventReporter, PairingManager, Unlinker
 ├── system/                 Android facades: permissions, notifications, network, location, alarms, app inventory
 ├── ui/                     Compose screens (pairing, QR scanner, permissions, home, guardian area, blocked)
 └── work/                   WorkManager workers (idle heartbeat, daily app inventory)
 ```
 
-Enforcement approach: **Device Admin + AccessibilityService + UsageStatsManager + local VpnService for DNS**. There is no Device Owner / managed provisioning, so the app can be installed on an already set up device (see limitations below).
+Enforcement approach: **Device Admin + AccessibilityService + UsageStatsManager**. There is no Device Owner / managed provisioning, so the app can be installed on an already set up device (see limitations below).
 
 ## Building
 
@@ -34,7 +33,7 @@ Requirements:
 ```bash
 cd android
 ./gradlew :app:assembleDebug        # debug APK in app/build/outputs/apk/debug/
-./gradlew :app:testDebugUnitTest    # JVM unit tests (PolicyEngine, TimeRules, DNS packets...)
+./gradlew :app:testDebugUnitTest    # JVM unit tests (PolicyEngine, TimeRules, NextDNS status...)
 ./gradlew :app:assembleRelease      # release APK, needs a signing configuration
 ./gradlew :app:bundleRelease        # release AAB for Google Play, needs a signing configuration
 ```
@@ -45,17 +44,14 @@ The version catalog lives in `gradle/libs.versions.toml` (Kotlin 2.5, Compose BO
 
 No environment specific value is hard-coded. Everything comes from `gradle.properties` and can be overridden with an environment variable of the same name at build time (for CI). They end up as `BuildConfig` fields.
 
-| Property                       | Default                  | Purpose                                                                                                                     |
-| ------------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `SDT_API_BASE_URL`             | `http://10.0.2.2:3010`   | Default server origin (emulator -> host). Overridden at runtime by the `api` query parameter of the pairing QR / deep link. |
-| `SDT_PAIR_SCHEME`              | `saidatela`              | Deep link scheme registered for `<scheme>://pair?code=...&api=...`.                                                         |
-| `SDT_HEARTBEAT_ACTIVE_SECONDS` | `60`                     | Heartbeat interval while the screen is on.                                                                                  |
-| `SDT_HEARTBEAT_IDLE_MINUTES`   | `15`                     | WorkManager heartbeat interval while idle (minimum 15).                                                                     |
-| `SDT_APPS_SYNC_HOURS`          | `24`                     | Installed apps inventory interval.                                                                                          |
-| `SDT_LOCATION_TIMEOUT_SECONDS` | `30`                     | Timeout for a fresh location fix.                                                                                           |
-| `SDT_DNS_TUN_ADDRESS`          | `10.111.222.1`           | Address of the local DNS tunnel interface.                                                                                  |
-| `SDT_DNS_FAKE_SERVER`          | `10.111.222.3`           | Fake DNS server advertised to the system and routed into the tunnel.                                                        |
-| `SDT_DOH_BASE_URL`             | `https://dns.nextdns.io` | DoH endpoint base; the NextDNS configuration code is appended.                                                              |
+| Property                       | Default                | Purpose                                                                                                                     |
+| ------------------------------ | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `SDT_API_BASE_URL`             | `http://10.0.2.2:3010` | Default server origin (emulator -> host). Overridden at runtime by the `api` query parameter of the pairing QR / deep link. |
+| `SDT_PAIR_SCHEME`              | `saidatela`            | Deep link scheme registered for `<scheme>://pair?code=...&api=...`.                                                         |
+| `SDT_HEARTBEAT_ACTIVE_SECONDS` | `60`                   | Heartbeat interval while the screen is on.                                                                                  |
+| `SDT_HEARTBEAT_IDLE_MINUTES`   | `15`                   | WorkManager heartbeat interval while idle (minimum 15).                                                                     |
+| `SDT_APPS_SYNC_HOURS`          | `24`                   | Installed apps inventory interval.                                                                                          |
+| `SDT_LOCATION_TIMEOUT_SECONDS` | `30`                   | Timeout for a fresh location fix.                                                                                           |
 
 Plain HTTP (cleartext) is allowed in debug builds only (`app/src/debug/AndroidManifest.xml`), so the debug app can reach the local dev server. Release builds need an `https://` origin.
 
@@ -85,12 +81,12 @@ The workflow uses JDK 17 and [Gradle Play Publisher](https://github.com/Triple-T
 
 Repository secrets (Settings > Secrets and variables > Actions). The workflow writes them under `$RUNNER_TEMP` and does not print them:
 
-| Secret                          | Purpose                                                                                                                                              |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SDT_UPLOAD_KEYSTORE_BASE64`    | Base64-encoded JKS upload keystore. The key alias is `upload`.                                                                                      |
-| `SDT_UPLOAD_STORE_PASSWORD`     | Keystore password.                                                                                                                                   |
-| `SDT_UPLOAD_KEY_PASSWORD`       | Key password for alias `upload`.                                                                                                                     |
-| `SDT_PLAY_SERVICE_ACCOUNT_JSON` | Play Console service account JSON with permission to upload `com.saidatela.app`.                                                                    |
+| Secret                          | Purpose                                                                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SDT_UPLOAD_KEYSTORE_BASE64`    | Base64-encoded JKS upload keystore. The key alias is `upload`.                                                                                                      |
+| `SDT_UPLOAD_STORE_PASSWORD`     | Keystore password.                                                                                                                                                  |
+| `SDT_UPLOAD_KEY_PASSWORD`       | Key password for alias `upload`.                                                                                                                                    |
+| `SDT_PLAY_SERVICE_ACCOUNT_JSON` | Play Console service account JSON with permission to upload `com.saidatela.app`.                                                                                    |
 | `SDT_GOOGLE_SERVICES_JSON`      | Firebase `google-services.json` for `com.saidatela.app`. Not set yet. Publishing fails when it is missing, so a build without push notifications is never uploaded. |
 
 ### `google-services.json` (Firebase Cloud Messaging)
@@ -115,7 +111,7 @@ To add a language (for example French):
 ## Runtime behaviour
 
 - **Pairing**: 10 character code typed (auto uppercase) or scanned from the dashboard QR (`saidatela://pair?code=...&api=...`). `POST /api/device/pair`, token stored in EncryptedSharedPreferences, state stored in DataStore.
-- **Permissions walkthrough**: usage access, accessibility service, display over other apps, device admin, notifications, location + background location, ignore battery optimizations, VPN consent (only when NextDNS is enabled). Required ones must be granted to continue. Each Grant tap authorizes the matching system flow until Android returns its result, even while a policy blocks Settings. With accessibility enabled, the guard still blocks tampering such as opening Saidatela's App info or deactivating device admin. Finishing the walkthrough uploads a full app inventory.
+- **Permissions walkthrough**: usage access, accessibility service, display over other apps, device admin, notifications, location + background location, and ignore battery optimizations. Required ones must be granted to continue. Each Grant tap authorizes the matching system flow until Android returns its result, even while a policy blocks Settings. With accessibility enabled, the guard still blocks tampering such as opening Saidatela's App info or deactivating device admin. Finishing the walkthrough uploads a full app inventory.
 - **Guardian codes**: the parent reads a time based code (TOTP, HMAC-SHA256, 8 digits, new every minute) from the dashboard. The app verifies it offline with the `guardianCode` parameters of the device state (`domain/GuardianCode.kt`) and stores the last accepted counter so a code works only once.
 - **State sync**: heartbeat every 60 s while the screen is on (`MonitorService`), every 15 min while idle (WorkManager), immediately on FCM data messages and when the app opens. Commands are executed and acknowledged; the last state is persisted so enforcement works offline using the family `timezone`.
 - **Low battery**: below 10% on battery power, routine heartbeats and automatic location updates use 1.5× their normal intervals (90 s active, 22.5 min idle, and a 7.5 min minimum for automatic location by default). Normal timing returns at 10% or when connected to power. Push, requested location, and local enforcement are unchanged.
@@ -126,7 +122,7 @@ To add a language (for example French):
 - **Child notifications**: allowance < 15 / < 5 min, device locks in < 15 / < 5 min, extra time granted; each once per family day. Opening a blocked app also posts a "<App> was blocked" notification with the reason. A persistent low priority notification belongs to the foreground service.
 - **Timeline events**: `wifi_connected` (on a named network change or return after Wi-Fi loss; brief transitions under one minute are ignored), `vpn_connected` (third party VPNs only), queued offline and flushed with exponential backoff. `app_installed` is derived server side from `PUT /api/device/apps`.
 - **Installed apps**: every app with a launcher entry (preinstalled ones included) plus Settings and the stores, without Saidatela and the home launchers. Uploaded after pairing, once the permissions walkthrough is finished, on package added / removed / fully removed, and daily.
-- **Unlink**: any `401` wipes token, state (guardian code parameters and last accepted counter included) and queues, stops the services and the DNS tunnel and returns to pairing.
+- **Unlink**: any `401` wipes token, state (guardian code parameters and last accepted counter included) and queues, stops the services and returns to pairing.
 
 ## Permissions rationale
 
@@ -142,19 +138,14 @@ To add a language (for example French):
 | `FOREGROUND_SERVICE(_SPECIAL_USE)`                    | The monitor service runs as a foreground service (special use subtype: parental control).                                                                  |
 | `SCHEDULE_EXACT_ALARM`                                | Re-enable protection exactly at `reactivateAt`, offline. Falls back to inexact alarms.                                                                     |
 | `QUERY_ALL_PACKAGES`                                  | Build the installed apps inventory for the dashboard (parental control apps qualify).                                                                      |
-| `BIND_VPN_SERVICE` + VPN consent                      | Local DNS-only tunnel for NextDNS.                                                                                                                         |
 | `CAMERA`                                              | Scan the pairing QR code (only during pairing).                                                                                                            |
 | `RECEIVE_BOOT_COMPLETED`                              | Resume protection after a reboot.                                                                                                                          |
 
-## NextDNS (DNS VpnService)
+## NextDNS
 
-When `config.nextDns.enabled` is true, `DnsVpnService` establishes a VPN interface that:
+Guardians set the Private DNS provider hostname to `<code>.dns.nextdns.io` in Android Settings (Android 9 or later). Saidatela checks for the configured Private DNS hostname and reports `dnsMode` `private_dns` or `none`. It does not detect the NextDNS app: Android hides another app's VPN owner UID, so Saidatela cannot tell whose VPN is active or which profile it uses.
 
-- advertises a fake DNS server (`SDT_DNS_FAKE_SERVER`) and routes **only** that `/32`, so all system DNS queries enter the tunnel while every other packet uses the normal network;
-- excludes Saidatela itself (`addDisallowedApplication`) so its own HTTPS/DoH traffic never loops;
-- parses each IPv4/UDP packet (`dns/DnsPacket.kt`), forwards the DNS message to `https://dns.nextdns.io/<code>` with `application/dns-message` (RFC 8484) and writes the answer back with recomputed IPv4 and UDP checksums.
-
-The tunnel stops when the parent disables NextDNS or the device is unlinked. It keeps running while protection is paused (pausing only concerns app blocking). Only UDP over IPv4 is handled; DNS over TCP, IPv6 DNS servers and DoT/DoH configured by other apps bypass the tunnel. Android allows a single VPN at a time: if the child enables another VPN app the tunnel is revoked (`onRevoke`) and the third party VPN is reported as a `vpn_connected` event.
+Saidatela does not change this setting. When turning off NextDNS or unlinking, remove the Private DNS hostname on the device.
 
 ## Limitations: Device Admin vs Device Owner
 
@@ -172,9 +163,8 @@ Saidatela uses the legacy Device Admin API plus an accessibility service, not De
 - **Device admin**: allowed for parental control apps; the Play listing must describe it. Do not request the deprecated password policies (only `force-lock` / `watch-login` are declared).
 - **`QUERY_ALL_PACKAGES`**: requires a declaration; parental control is an accepted use case.
 - **Background location**: requires a Play Console declaration and the in-app explanation shown in the permissions screen.
-- **VpnService**: the app must declare the VPN usage in the Play Console; the tunnel handles only DNS and does not collect traffic.
 - **Foreground service special use**: the manifest declares the `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` reason; describe it in the Play Console FGS declaration.
 
 ## Verification status
 
-The unit tests (`./gradlew :app:testDebugUnitTest`) and the debug build pass, but the app has not been run on a device yet. Before the first release, exercise on real devices: accessibility bouncing on stock Android and Samsung One UI, the blocked screen over the lock screen, alarm based reactivation with the app killed, the DNS tunnel with IPv6 networks, and FCM delivery in Doze.
+Before release, exercise on real devices: accessibility bouncing on stock Android and Samsung One UI, the blocked screen over the lock screen, alarm based reactivation with the app killed, recognition of the configured NextDNS Private DNS hostname, and FCM delivery in Doze.

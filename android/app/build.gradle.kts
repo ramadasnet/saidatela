@@ -86,9 +86,6 @@ android {
         buildConfigField("int", "HEARTBEAT_IDLE_MINUTES", envValue("SDT_HEARTBEAT_IDLE_MINUTES", "15"))
         buildConfigField("int", "APPS_SYNC_HOURS", envValue("SDT_APPS_SYNC_HOURS", "24"))
         buildConfigField("int", "LOCATION_TIMEOUT_SECONDS", envValue("SDT_LOCATION_TIMEOUT_SECONDS", "30"))
-        buildConfigField("String", "DNS_TUN_ADDRESS", quoted(envValue("SDT_DNS_TUN_ADDRESS", "10.111.222.1")))
-        buildConfigField("String", "DNS_FAKE_SERVER", quoted(envValue("SDT_DNS_FAKE_SERVER", "10.111.222.3")))
-        buildConfigField("String", "DOH_BASE_URL", quoted(envValue("SDT_DOH_BASE_URL", "https://dns.nextdns.io")))
     }
 
     // Release signing: the keystore properties file at SDT_RELEASE_PROPERTIES (storeFile, storePassword, keyAlias, keyPassword)

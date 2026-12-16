@@ -141,7 +141,7 @@ export default {
                         "Standort: Position, Genauigkeit, Zeitpunkt und, wenn verfügbar, eine Adresse."
                     ],
                     "Ein Standort wird erfasst, wenn eine sorgeberechtigte Person ihn abfragt. Mit Plus und Max können Geräte ihn während der Bewegung auch automatisch melden. Der Privatsphäre-Modus je Kind schaltet den automatischen Standort aus und beschränkt den Verlauf auf Kopplung, Entfernen von Geräten, Schutz und Zusatzzeit. Standortbasierte Zeitpläne werden mit dem von dir festgelegten Bereich abgeglichen.",
-                    "Wir erfassen keine Nachrichten, Anrufe, Fotos, Tastatureingaben oder Bildschirminhalte. Unter Android dient der Bedienungshilfen-Dienst dazu, Apps zu erkennen und zu sperren. Das lokale VPN wendet nur das von dir eingerichtete NextDNS-Profil an, und die Kamera liest nur den Kopplungscode."
+                    "Wir erfassen keine Nachrichten, Anrufe, Fotos, Tastatureingaben oder Bildschirminhalte. Unter Android dient der Bedienungshilfen-Dienst dazu, Apps zu erkennen und zu sperren, und die NextDNS-Filterung nutzt das private DNS von Android. Die Kamera wird nur zum Scannen des Kopplungscodes verwendet."
                 ]
             },
             {

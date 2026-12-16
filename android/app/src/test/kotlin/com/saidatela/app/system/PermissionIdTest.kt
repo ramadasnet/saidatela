@@ -13,7 +13,7 @@ class PermissionIdTest {
     @Test
     fun `wire ids match the server contract`() {
         assertEquals(
-            listOf("usage_access", "accessibility", "overlay", "device_admin", "notifications", "location", "background_location", "battery", "vpn"),
+            listOf("usage_access", "accessibility", "overlay", "device_admin", "notifications", "location", "background_location", "battery"),
             PermissionId.entries.map { it.wireId }
         )
     }

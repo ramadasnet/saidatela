@@ -89,7 +89,6 @@
     <string name="permission_consequence_location">Erziehungsberechtigte können das Gerät nicht orten und der WLAN-Name bleibt unbekannt.</string>
     <string name="permission_consequence_background_location">Das Gerät kann nicht zuverlässig geortet werden, solange die App im Hintergrund ist.</string>
     <string name="permission_consequence_battery">Hintergrundüberwachung und Synchronisationen können sich verzögern.</string>
-    <string name="permission_consequence_vpn">Die konfigurierte NextDNS-Filterung funktioniert nicht.</string>
     <string name="permission_usage_title">Nutzungszugriff</string>
     <string name="permission_usage_text">Damit sieht Saidatela, welche App gerade genutzt wird, und kann die Bildschirmzeit zählen.</string>
     <string name="permission_accessibility_title">Bedienungshilfe</string>
@@ -112,8 +111,6 @@
     <string name="permission_background_location_text">Damit funktionieren Standortanfragen auch, wenn die App nicht geöffnet ist. Wähle „Immer zulassen“.</string>
     <string name="permission_battery_title">Akkuoptimierung ignorieren</string>
     <string name="permission_battery_text">Sorgt dafür, dass der Schutz im Hintergrund zuverlässig läuft.</string>
-    <string name="permission_vpn_title">DNS-Filter (VPN)</string>
-    <string name="permission_vpn_text">Leitet DNS-Anfragen wie von den Erziehungsberechtigten eingestellt über NextDNS. Es wird nur DNS-Verkehr verarbeitet.</string>
 
     <!-- Home -->
     <string name="home_title">Hallo %1$s!</string>

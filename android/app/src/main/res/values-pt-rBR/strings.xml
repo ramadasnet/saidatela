@@ -90,7 +90,6 @@
     <string name="permission_consequence_location">Os responsáveis não podem localizar o dispositivo e o nome da rede Wi-Fi fica desconhecido.</string>
     <string name="permission_consequence_background_location">O dispositivo não pode ser localizado de forma confiável com o app em segundo plano.</string>
     <string name="permission_consequence_battery">O monitoramento em segundo plano e as sincronizações podem atrasar.</string>
-    <string name="permission_consequence_vpn">O filtro NextDNS configurado não vai funcionar.</string>
     <string name="permission_usage_title">Acesso ao uso</string>
     <string name="permission_usage_text">Permite que o Saidatela veja qual app está sendo usado para contar o tempo de tela.</string>
     <string name="permission_accessibility_title">Serviço de acessibilidade</string>
@@ -113,8 +112,6 @@
     <string name="permission_background_location_text">Faz os pedidos de localização funcionarem mesmo com o app fechado. Escolha \"Permitir o tempo todo\".</string>
     <string name="permission_battery_title">Ignorar otimizações de bateria</string>
     <string name="permission_battery_text">Mantém a proteção funcionando de forma confiável em segundo plano.</string>
-    <string name="permission_vpn_title">Filtro de DNS (VPN)</string>
-    <string name="permission_vpn_text">Envia as consultas DNS pelo NextDNS, conforme configurado pelos responsáveis. Apenas o tráfego DNS é tratado.</string>
 
     <!-- Home -->
     <string name="home_title">Oi, %1$s!</string>

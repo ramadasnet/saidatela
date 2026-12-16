@@ -89,28 +89,11 @@ class SettingsGuardTest {
     }
 
     @Test
-    fun `VPN consent does not authorize the active VPN controls`() {
-        guard.startPermissionRequest(PermissionId.VPN)
-        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "ConfirmDialog", listOf("Connection request", "Cancel", "OK")))
-        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", listOf("Connection request", "Cancel", "OK")))
-        assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "ManageDialog", listOf("Saidatela DNS", "Disconnect"), ownVpnRunning = true))
-    }
-
-    @Test
-    fun `Saidatela VPN ManageDialog is guarded after onboarding including AlertDialog windows`() {
-        assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "com.android.vpndialogs.ManageDialog", listOf("Saidatela DNS"), ownVpnRunning = true))
-        for (action in listOf("Disconnect", "Trennen", "Verbindung trennen", "Desconectar", "Desligar")) {
-            assertTrue(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", listOf("Saidatela", action, "OK"), ownVpnRunning = true))
-        }
-        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "com.android.vpndialogs.ConfirmDialog", listOf("Connection request", "Cancel", "OK"), ownVpnRunning = true))
-    }
-
-    @Test
     fun `third party VPN disconnect stays available after onboarding`() {
         val dialogTexts = listOf("Other VPN", "Disconnect", "OK")
         assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "com.android.vpndialogs.ManageDialog", dialogTexts))
-        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", dialogTexts, ownVpnRunning = true))
-        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", listOf("Saidatela", "Disconnect", "OK")))
+        assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "android.app.AlertDialog", dialogTexts))
+        assertFalse(guard.isGuardedPackage("com.android.vpndialogs"))
     }
 
     @Test
@@ -132,12 +115,6 @@ class SettingsGuardTest {
         guard.startPermissionRequest(PermissionId.ACCESSIBILITY)
         guard.onForeground(settings, own)
         guard.onForeground("com.google.android.apps.nexuslauncher", own)
-        assertNull(guard.requestedPermission)
-
-        guard.startPermissionRequest(PermissionId.VPN)
-        guard.onForeground("com.android.vpndialogs", own)
-        assertEquals(PermissionId.VPN, guard.requestedPermission)
-        guard.onForeground(settings, own)
         assertNull(guard.requestedPermission)
 
         guard.startPermissionRequest(PermissionId.BACKGROUND_LOCATION)
