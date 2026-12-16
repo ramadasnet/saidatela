@@ -2,7 +2,7 @@
 import {describe, expect, test} from "bun:test"
 import {readdirSync, readFileSync} from "node:fs"
 import {join} from "node:path"
-import {appLockOptionsLifetimeMs, appLockOptionsStale, isAppLockedResponse} from "../app/utils/app-lock"
+import {appLockOptionsLifetimeMs, appLockOptionsStale, isAppLockedResponse, observeAppLockedResponses} from "../app/utils/app-lock"
 
 const origin = "https://saidatela.test"
 
@@ -48,5 +48,30 @@ describe("isAppLockedResponse", () => {
         for (const use of uses) {
             expect(use).toContain("server.errors.appLocked")
         }
+    })
+})
+
+describe("observeAppLockedResponses", () => {
+    test("also observes a client that was created before the fetch transport was wrapped", async () => {
+        const response = new Response("locked", {status: 423})
+        Object.defineProperty(response, "url", {value: `${origin}/api/family`})
+        const request = new Request(response.url, {method: "PATCH", body: JSON.stringify({name: "New name"})})
+        const transport = {
+            fetch: (async (input, init) => {
+                expect(input).toBe(request)
+                expect(init?.credentials).toBe("same-origin")
+                return response
+            }) satisfies typeof globalThis.fetch
+        }
+        const existingClient = () => transport.fetch(request, {credentials: "same-origin"})
+        let locked = false
+        transport.fetch = observeAppLockedResponses(transport.fetch, origin, () => {
+            locked = true
+        })
+
+        const result = await existingClient()
+        expect(locked).toBe(true)
+        expect(result).toBe(response)
+        expect(await result.text()).toBe("locked")
     })
 })

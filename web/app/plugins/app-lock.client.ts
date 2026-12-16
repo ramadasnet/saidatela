@@ -12,13 +12,8 @@ export default defineNuxtPlugin(() => {
         }
     }
 
-    globalThis.$fetch = globalThis.$fetch.create({
-        onResponseError({response}) {
-            if (isAppLockedResponse(response.status, response.url, window.location.origin)) {
-                lock()
-            }
-        }
-    })
+    // Nuxt captures its $fetch before plugins run; ofetch still reads the browser transport at request time.
+    globalThis.fetch = observeAppLockedResponses(globalThis.fetch.bind(globalThis), window.location.origin, lock)
 
     async function renew() {
         if (obscured.value || !active()) {

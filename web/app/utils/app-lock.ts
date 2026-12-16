@@ -12,6 +12,16 @@ export function isAppLockedResponse(status: number, url: string, origin: string)
     return status === 423 && url.startsWith(`${origin}/api/`)
 }
 
+export function observeAppLockedResponses(fetch: typeof globalThis.fetch, origin: string, onLocked: () => void): typeof globalThis.fetch {
+    return async (input, init) => {
+        const response = await fetch(input, init)
+        if (isAppLockedResponse(response.status, response.url, origin)) {
+            onLocked()
+        }
+        return response
+    }
+}
+
 export function appUnlockPath(redirect: string) {
     return `/dashboard/unlock?redirect=${encodeURIComponent(redirect)}`
 }
