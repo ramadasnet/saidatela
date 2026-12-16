@@ -14,7 +14,7 @@ export default defineNuxtPlugin(() => {
 
     globalThis.$fetch = globalThis.$fetch.create({
         onResponseError({response}) {
-            if (response.status === 423 && response.url.startsWith(`${window.location.origin}/api/`)) {
+            if (isAppLockedResponse(response.status, response.url, window.location.origin)) {
                 lock()
             }
         }

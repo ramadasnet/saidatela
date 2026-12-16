@@ -17,7 +17,7 @@ export function useAppLockSetup() {
     }
 
     async function prepare() {
-        if (busy.value || !supported.value || auth.appLockEnabled || (options.value && Date.now() - preparedAt.value < 4 * 60_000)) {
+        if (busy.value || !supported.value || auth.appLockEnabled || (options.value && !appLockOptionsStale(preparedAt.value))) {
             return
         }
         busy.value = true

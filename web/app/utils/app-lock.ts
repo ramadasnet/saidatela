@@ -1,5 +1,16 @@
 export const appLockEndpoint = "/api/auth/app-lock"
 export const appLockPromptKey = "saidatela:app-lock-prompted"
+// WebAuthn challenges expire on the server after 5 minutes, so prepared options are refreshed a minute earlier.
+export const appLockOptionsLifetimeMs = 4 * 60_000
+
+export function appLockOptionsStale(preparedAt: number, now = Date.now()) {
+    return now - preparedAt >= appLockOptionsLifetimeMs
+}
+
+// The API only answers 423 when the session's app lock is engaged, so any 423 from our own API means "locked".
+export function isAppLockedResponse(status: number, url: string, origin: string) {
+    return status === 423 && url.startsWith(`${origin}/api/`)
+}
 
 export function appUnlockPath(redirect: string) {
     return `/dashboard/unlock?redirect=${encodeURIComponent(redirect)}`

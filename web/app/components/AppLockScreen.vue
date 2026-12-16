@@ -11,7 +11,6 @@ const options = shallowRef<PublicKeyCredentialRequestOptionsJSON>()
 const loading = ref(true)
 const busy = ref(false)
 const failed = ref(false)
-const refreshAfter = 4 * 60_000
 let preparedAt = 0
 
 async function prepare() {
@@ -29,14 +28,14 @@ async function prepare() {
 }
 
 function refreshIfStale() {
-    if (!document.hidden && !busy.value && !loading.value && options.value && Date.now() - preparedAt >= refreshAfter) {
+    if (!document.hidden && !busy.value && !loading.value && options.value && appLockOptionsStale(preparedAt)) {
         void prepare()
     }
 }
 
 async function unlock() {
     failed.value = false
-    if (!options.value || Date.now() - preparedAt >= refreshAfter) {
+    if (!options.value || appLockOptionsStale(preparedAt)) {
         return prepare()
     }
     busy.value = true
