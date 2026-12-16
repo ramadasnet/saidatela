@@ -137,8 +137,7 @@ export default {
         forceBlocked: "Blocked",
         online: "Online",
         offline: "Offline",
-        noDevices: "Add a device on {name}'s page to start protecting it.",
-        extraToday: "Extra time today"
+        noDevices: "Add a device on {name}'s page to start protecting it."
     },
     timeBudget: {
         timesUp: "Time's up",

@@ -137,8 +137,7 @@ const dashboard: Messages["dashboard"] = {
         forceBlocked: "Bloqueado",
         online: "Online",
         offline: "Offline",
-        noDevices: "Adicione um dispositivo na página de {name} para começar a protegê-lo.",
-        extraToday: "Tempo extra hoje"
+        noDevices: "Adicione um dispositivo na página de {name} para começar a protegê-lo."
     },
     timeBudget: {
         timesUp: "Acabou o tempo",
