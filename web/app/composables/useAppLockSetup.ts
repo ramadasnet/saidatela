@@ -38,7 +38,7 @@ export function useAppLockSetup() {
         if (busy.value) {
             return
         }
-        if (!auth.appLockEnabled && !options.value) {
+        if (!auth.appLockEnabled && (!options.value || appLockOptionsStale(preparedAt.value))) {
             return prepare()
         }
         busy.value = true
