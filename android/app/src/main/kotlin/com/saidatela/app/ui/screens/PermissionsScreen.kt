@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -91,6 +93,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     var reportedMissing by remember { mutableStateOf<List<String>?>(null) }
     var optionalMissing by remember { mutableStateOf<List<PermissionStatus>>(emptyList()) }
     var showOptionalDialog by remember { mutableStateOf(false) }
+    var showAccessibilityDisclosure by rememberSaveable { mutableStateOf(false) }
 
     /** Reloads the statuses. */
     fun refresh() {
@@ -151,6 +154,11 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
 
     /** Opens the system flow for this permission until the user returns to Saidatela or leaves that flow. */
     fun request(item: PermissionStatus) {
+        if (item.id == PermissionId.ACCESSIBILITY) {
+            showAccessibilityDisclosure = true
+            return
+        }
+
         // Android silently ignores a background location request while foreground location is not granted.
         val runtimePermissions = if (item.id == PermissionId.BACKGROUND_LOCATION && !checker.hasFineLocation()) {
             items.first { it.id == PermissionId.LOCATION }.runtimePermissions
@@ -216,6 +224,37 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                 TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_back)) }
             }
         }
+    }
+
+    if (showAccessibilityDisclosure) {
+        fun respond(agreed: Boolean) {
+            if (!showAccessibilityDisclosure) return
+            showAccessibilityDisclosure = false
+            checker.accessibilityConsent = agreed
+            if (agreed && !checker.isAccessibilityEnabled()) {
+                launchPermission(PermissionId.ACCESSIBILITY, checker.settingsIntent(PermissionId.ACCESSIBILITY))
+            } else {
+                refresh()
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            title = { Text(stringResource(R.string.accessibility_disclosure_title)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    val nextStep = if (checker.isAccessibilityEnabled()) R.string.accessibility_disclosure_enabled else R.string.accessibility_disclosure_enable
+                    Text(stringResource(R.string.accessibility_disclosure_text, stringResource(nextStep)))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { respond(agreed = true) }) { Text(stringResource(R.string.accessibility_disclosure_agree)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { respond(agreed = false) }) { Text(stringResource(R.string.accessibility_disclosure_decline)) }
+            }
+        )
     }
 
     if (showOptionalDialog) {
