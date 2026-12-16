@@ -365,7 +365,7 @@ const site: Messages["site"] = {
     support: {
         seoTitle: "Ajuda",
         seoDescription: "Tire suas dúvidas sobre o Saidatela.",
-        eyebrow: "Ajuda",
+        title: "Ajuda",
         chatTitle: "Chat de suporte do {app}",
         contactTitle: "Fale com a gente",
         contactLead: "O assistente de chat ainda não está configurado. Envie um e-mail para",
