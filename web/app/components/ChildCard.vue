@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Overview card for one child: time budget, devices and quick extra time.
+// Overview card for one child: time budget and devices.
 import {ArrowRight, EyeOff, Lock, LockOpen, Smartphone, Tablet} from "lucide-vue-next"
 import type {ChildSummary, DeviceSummary} from "~~/shared/types/api"
 
@@ -59,9 +59,5 @@ async function toggleForceBlock(device: DeviceSummary) {
         </ul>
         <p v-else class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.childCard.noDevices", {name: child.name}) }}</p>
         <p v-if="error" class="alert alert-error" style="margin: 0">{{ error }}</p>
-        <div class="extra">
-            <span class="label">{{ t("dashboard.childCard.extraToday") }}</span>
-            <ExtraTimeButtons :child="child" />
-        </div>
     </article>
 </template>

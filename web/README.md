@@ -128,6 +128,8 @@ If pins appear over a blank map, check the browser Network panel for the style's
 
 The dashboard is installable over HTTPS (or on localhost). In dashboard **Account**, use **Install app** when offered by the browser. On iPhone and iPad, use Safari's **Share → Add to Home Screen**, then open the installed app. The dashboard requires an internet connection; its service worker does not cache pages or family data.
 
+To regenerate the Android maskable dashboard icons from the web favicon, run `python3 web/scripts/generate-maskable-icons.py` from the repo root with FFmpeg's `librsvg` decoder installed.
+
 Web Push VAPID keys are generated automatically on first use and stored in D1 (`app_state`), so push notifications work out of the box with no manual setup. To supply or rotate your own key pair or override the VAPID contact, optionally configure:
 
 | Setting                                                 | Environment variable     | Infisical secret     |

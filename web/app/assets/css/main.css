@@ -2267,19 +2267,6 @@ main {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.child-card .extra {
-    display: grid;
-    gap: 10px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
-}
-.child-card .extra .label {
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--ink-3);
-}
 .avatar {
     width: 44px;
     height: 44px;
