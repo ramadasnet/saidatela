@@ -8,6 +8,7 @@ const untrackedPrefixes = ["/invite", "/authorize", "/login"]
 const dashboardSections: Record<string, string> = {
     "/dashboard": "Dashboard",
     "/dashboard/account": "Dashboard – Account",
+    "/dashboard/app-settings": "Dashboard – App settings",
     "/dashboard/children/[id]": "Dashboard – Child",
     "/dashboard/family": "Dashboard – Family",
     "/dashboard/map": "Dashboard – Map",
