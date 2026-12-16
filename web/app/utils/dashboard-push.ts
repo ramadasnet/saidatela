@@ -1,3 +1,13 @@
+export const dashboardPushRecoveryKey = "saidatela:dashboard-push-recovery"
+
+export function pendingDashboardPushRecovery() {
+    try {
+        return localStorage.getItem(dashboardPushRecoveryKey)
+    } catch {
+        return null
+    }
+}
+
 export function decodePushKey(publicKey: string) {
     return Uint8Array.from(atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0))
 }
@@ -25,6 +35,23 @@ export async function syncPushSubscription(subscription: PushSubscription | null
         if (isPushConflict(error)) return false
         throw error
     }
+    return true
+}
+
+export async function restoreRecoveredPush(
+    permission: NotificationPermission,
+    getStatus: () => Promise<{publicKey: string | null; canRestore: boolean}>,
+    getPushManager: () => Promise<Pick<PushManager, "getSubscription" | "subscribe">>,
+    save: (body: PushSubscriptionJSON) => Promise<unknown>
+) {
+    if (permission !== "granted") return false
+    const {publicKey, canRestore} = await getStatus()
+    if (!canRestore || !publicKey) return false
+    const manager = await getPushManager()
+    const existing = await manager.getSubscription()
+    if (existing && !usesPushKey(existing, publicKey)) return false
+    const subscription = existing ?? (await manager.subscribe({userVisibleOnly: true, applicationServerKey: decodePushKey(publicKey)}))
+    await save(subscription.toJSON())
     return true
 }
 

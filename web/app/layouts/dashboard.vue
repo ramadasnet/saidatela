@@ -50,11 +50,12 @@ import type {Component} from "vue"
 import type {MessageKey} from "~~/shared/i18n"
 
 const {t} = useI18n()
-const {$registerDashboardWorker} = useNuxtApp()
+const {$registerDashboardWorker, $restoreDashboardPush} = useNuxtApp()
 useHead({link: [{rel: "manifest", href: "/dashboard.webmanifest"}]})
 onMounted(() => {
     if ("serviceWorker" in navigator) {
         void $registerDashboardWorker().catch(() => {})
+        void $restoreDashboardPush()
     }
 })
 

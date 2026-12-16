@@ -1,5 +1,5 @@
 import {expect, mock, test} from "bun:test"
-import {isPushConflict, syncPushSubscription} from "../app/utils/dashboard-push"
+import {isPushConflict, restoreRecoveredPush, syncPushSubscription} from "../app/utils/dashboard-push"
 
 test("restores a rotated subscription with granted permission and the current VAPID key", async () => {
     const body = {endpoint: "https://fcm.googleapis.com/fcm/send/rotated", keys: {p256dh: "key", auth: "auth"}}
@@ -39,4 +39,39 @@ test("restores a rotated subscription with granted permission and the current VA
         throw failure
     })
     await expect(syncPushSubscription(subscription, status, "granted", save)).rejects.toBe(failure)
+})
+
+test("recovery checks permission and account before restoring browser push", async () => {
+    const body = {endpoint: "https://fcm.googleapis.com/fcm/send/recovered", keys: {p256dh: "key", auth: "auth"}}
+    const subscription = {
+        endpoint: body.endpoint,
+        expirationTime: null,
+        options: {applicationServerKey: new Uint8Array([1, 2, 3]).buffer, userVisibleOnly: true},
+        getKey: () => null,
+        unsubscribe: async () => true,
+        toJSON: () => body
+    }
+    const getStatus = mock(async () => ({publicKey: "AQID", canRestore: true}))
+    const getSubscription = mock(async (): Promise<PushSubscription | null> => subscription)
+    const subscribe = mock(async (_options?: PushSubscriptionOptionsInit) => subscription)
+    const getPushManager = mock(async () => ({getSubscription, subscribe}))
+    const save = mock(async (_body: PushSubscriptionJSON) => undefined)
+    const restore = (permission: NotificationPermission) => restoreRecoveredPush(permission, getStatus, getPushManager, save)
+
+    expect(await restore("denied")).toBe(false)
+    expect(await restore("default")).toBe(false)
+    expect(getStatus).not.toHaveBeenCalled()
+    getStatus.mockResolvedValueOnce({publicKey: "AQID", canRestore: false})
+    expect(await restore("granted")).toBe(false)
+    expect(getPushManager).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+
+    expect(await restore("granted")).toBe(true)
+    expect(subscribe).not.toHaveBeenCalled()
+    expect(save.mock.calls).toEqual([[body]])
+
+    getSubscription.mockResolvedValueOnce(null)
+    expect(await restore("granted")).toBe(true)
+    expect(subscribe.mock.calls).toEqual([[{userVisibleOnly: true, applicationServerKey: new Uint8Array([1, 2, 3])}]])
+    expect(save.mock.calls).toEqual([[body], [body]])
 })

@@ -18,7 +18,7 @@ export default {
         recoverTitle: "Sign in with email?",
         recoverHelp: "You will be signed out on this device. To get back in, request a sign in link by email.",
         recoverUnsaved: "Unsaved changes in the dashboard will be discarded.",
-        recoverPush: "Push notifications stop on this device. Turn them on again in App settings after you sign in.",
+        recoverPush: "Push notifications pause on this device and resume after you sign back into the same account if permission is still granted.",
         recoverConfirm: "Sign out and use email",
         installTitle: "Dashboard app",
         installHelp: "Open your dashboard directly from your home screen or desktop.",

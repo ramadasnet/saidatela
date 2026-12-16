@@ -60,7 +60,7 @@ import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
 import {updateFamilyDetails} from "../server/domain/family/manage"
 import {addNotification, settleGuardianPushes} from "../server/domain/notifications/notify"
-import {pushEndpointSchema} from "../server/domain/notifications/push"
+import {matchesPushRecovery, pushEndpointSchema, pushRecoveryProof, pushRecoverySchema} from "../server/domain/notifications/push"
 import {createTimeRequest} from "../server/domain/time-requests/requests"
 import {removeMember} from "../server/domain/family/account"
 import {getSettings, resetSettings} from "../server/utils/settings"
@@ -240,6 +240,14 @@ describe("D1 constraints", () => {
             resetSettings()
             resetVapidKeysCache()
         }
+    })
+
+    test("a push recovery proof can only be used by the account that received it", () => {
+        const owner = createId()
+        const proof = pushRecoveryProof(owner)
+        expect(pushRecoverySchema.safeParse(proof).success).toBe(true)
+        expect(matchesPushRecovery(owner, proof)).toBe(true)
+        expect(matchesPushRecovery(createId(), proof)).toBe(false)
     })
 
     test("Web Push accepts subscription URLs from Chrome, Firefox, Safari and Edge", () => {

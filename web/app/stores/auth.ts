@@ -4,11 +4,18 @@ import type {SessionUser} from "~~/shared/types/api"
 
 async function endSession(recovery = false) {
     const subscription = await currentPushSubscription()
-    await api("/api/auth/logout", {method: "POST", body: {pushEndpoint: subscription?.endpoint, recovery: recovery || undefined}})
-    await subscription?.unsubscribe().catch(() => false)
+    const result = await api<{ok: boolean; pushRecovery?: string}>("/api/auth/logout", {method: "POST", body: {pushEndpoint: subscription?.endpoint, recovery: recovery || undefined}})
+    let resumePush = false
     try {
+        if (result.pushRecovery) {
+            localStorage.setItem(dashboardPushRecoveryKey, result.pushRecovery)
+            resumePush = true
+        }
         localStorage.removeItem(appLockPromptKey)
     } catch {}
+    if (!resumePush) {
+        await subscription?.unsubscribe().catch(() => false)
+    }
 }
 
 // Central client-side session state.
@@ -33,8 +40,7 @@ export const useAuthStore = defineStore("auth", {
             this.appLockEnabled = false
             await navigateTo(redirect)
         },
-        // Only called once the guardian confirmed on the lock screen that unsaved edits are discarded and push
-        // alerts end on this device. The server then allows only an email link to sign in again here.
+        // The lock screen confirms discarding edits before signing out for recovery.
         async recoverWithEmail(target: string) {
             const recovering = useState("app-lock-recovering", () => false)
             recovering.value = true

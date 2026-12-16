@@ -20,7 +20,7 @@ const dashboard: Messages["dashboard"] = {
         recoverTitle: "Entrar por e-mail?",
         recoverHelp: "Você sairá da conta neste dispositivo. Para entrar de novo, peça um link de acesso por e-mail.",
         recoverUnsaved: "As alterações não salvas no painel serão descartadas.",
-        recoverPush: "As notificações push param neste dispositivo. Ative-as de novo nas configurações do app depois de entrar.",
+        recoverPush: "As notificações push são pausadas neste dispositivo e voltam quando você entra de novo na mesma conta, se a permissão ainda estiver ativa.",
         recoverConfirm: "Sair e usar e-mail",
         installTitle: "App do painel",
         installHelp: "Abra o painel diretamente da tela inicial ou da área de trabalho.",

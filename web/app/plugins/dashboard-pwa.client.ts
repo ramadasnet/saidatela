@@ -23,5 +23,27 @@ export default defineNuxtPlugin(() => {
         }))
     }
 
-    return {provide: {installPrompt, registerDashboardWorker}}
+    let restoringPush: Promise<void> | undefined
+    function restoreDashboardPush() {
+        const recovery = pendingDashboardPushRecovery()
+        if (!recovery || !("Notification" in window && "serviceWorker" in navigator && "PushManager" in window)) return
+        return (restoringPush ??= restoreRecoveredPush(
+            Notification.permission,
+            () => api<{publicKey: string | null; canRestore: boolean}>("/api/notifications/push", {method: "POST", body: {recovery}}),
+            async () => {
+                const registration = await registerDashboardWorker()
+                return (registration.active ? registration : await navigator.serviceWorker.ready).pushManager
+            },
+            (body) => api("/api/notifications/push", {method: "PUT", body: {...body, recovery}})
+        )
+            .then((restored) => {
+                if (restored && pendingDashboardPushRecovery() === recovery) localStorage.removeItem(dashboardPushRecoveryKey)
+            })
+            .catch(() => {})
+            .finally(() => {
+                restoringPush = undefined
+            }))
+    }
+
+    return {provide: {installPrompt, registerDashboardWorker, restoreDashboardPush}}
 })

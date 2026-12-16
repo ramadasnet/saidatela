@@ -20,7 +20,7 @@ const dashboard: Messages["dashboard"] = {
         recoverTitle: "Per E-Mail anmelden?",
         recoverHelp: "Du wirst auf diesem Gerät abgemeldet. Um wieder hineinzukommen, fordere einen Anmeldelink per E-Mail an.",
         recoverUnsaved: "Ungespeicherte Änderungen im Dashboard gehen verloren.",
-        recoverPush: "Push-Mitteilungen werden auf diesem Gerät beendet. Aktiviere sie nach der Anmeldung in den App-Einstellungen erneut.",
+        recoverPush: "Push-Mitteilungen pausieren auf diesem Gerät. Sie werden fortgesetzt, wenn du dich wieder beim selben Konto anmeldest und Mitteilungen weiterhin erlaubt sind.",
         recoverConfirm: "Abmelden und E-Mail nutzen",
         installTitle: "Dashboard-App",
         installHelp: "Öffne dein Dashboard direkt vom Home-Bildschirm oder Desktop.",
