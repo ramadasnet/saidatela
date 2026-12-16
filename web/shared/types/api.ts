@@ -130,6 +130,8 @@ export interface DeviceSummary {
     forceBlocked: boolean
     // ISO instant when the next planned schedule starts and lifts the manual block, if any.
     forceBlockedUntil?: string
+    // True when the family's plan covers this paired device. Uncovered devices keep pairing but enforce nothing.
+    entitled: boolean
     pairing?: {code: string; qr: string; expiresAt: string}
 }
 

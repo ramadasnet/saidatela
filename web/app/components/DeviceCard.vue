@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Manage one device: pairing, protection, codes, rename and removal. Locate opens the map, which asks the device.
 import {KeyRound, Laptop, Lock, LockOpen, MapPin, Pencil, QrCode, ShieldCheck, Smartphone, Tablet, Trash2} from "lucide-vue-next"
-import {privateDnsRecommendation} from "~~/shared/next-dns"
+import {privateDnsRecommendation, privateDnsUnsupported} from "~~/shared/next-dns"
 import type {DeviceSummary} from "~~/shared/types/api"
 import type {NextDnsConfig} from "~~/shared/types/domain"
 
@@ -16,6 +16,7 @@ const unlockCode = ref<{code: string; expiresAt: string} | null>(null)
 const renaming = ref(false)
 const name = ref(props.device.name)
 const privateDnsHostname = computed(() => privateDnsRecommendation(props.device, props.nextDns))
+const nextDnsUnsupported = computed(() => privateDnsUnsupported(props.device, props.nextDns))
 
 async function showPairing() {
     const updated = await run(() => $fetch<DeviceSummary>(`/api/devices/${props.device.id}/pairing-code`, {method: "POST"}))
@@ -151,6 +152,7 @@ async function remove() {
             </ol>
             <CopyCode :code="privateDnsHostname" text />
         </div>
+        <p v-else-if="nextDnsUnsupported" class="alert alert-warn">{{ t("dashboard.devices.privateDnsUnsupported") }}</p>
 
         <div v-if="pairing && device.status === 'pending'" class="qr-box">
             <img :src="pairing.qr" :alt="t('dashboard.devices.qrAlt')" />

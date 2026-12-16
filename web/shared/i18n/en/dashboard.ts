@@ -371,6 +371,7 @@ export default {
         privateDnsOpenSettings: "On the device, open Settings > Network & internet > Private DNS. If Settings is blocked, pause protection from the Guardian area first.",
         privateDnsChooseProvider: "Select Private DNS provider hostname.",
         privateDnsSaveHostname: "Enter the hostname below and tap Save.",
+        privateDnsUnsupported: "NextDNS filtering needs Android 9 or later on this device.",
         permissions: {
             usage_access: "Usage access is off: screen time cannot be measured.",
             accessibility: "Accessibility is off: apps are not closed in real time and the Settings tamper guard is limited.",

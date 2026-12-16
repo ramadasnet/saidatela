@@ -372,6 +372,7 @@ const dashboard: Messages["dashboard"] = {
         privateDnsOpenSettings: "No dispositivo, abra Configurações > Rede e Internet > DNS privado. Se as configurações estiverem bloqueadas, pause a proteção primeiro na área dos responsáveis.",
         privateDnsChooseProvider: "Selecione Nome do host do provedor de DNS privado.",
         privateDnsSaveHostname: "Digite o nome do host abaixo e toque em Salvar.",
+        privateDnsUnsupported: "A filtragem do NextDNS requer Android 9 ou posterior neste dispositivo.",
         permissions: {
             usage_access: "Acesso ao uso desativado: o tempo de tela não pode ser medido.",
             accessibility: "Acessibilidade desativada: apps não são fechados em tempo real e a proteção das Configurações fica limitada.",
