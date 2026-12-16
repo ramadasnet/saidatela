@@ -379,6 +379,7 @@ export default {
         sameEmail: "Accounts with the same email address sign in to the same guardian account",
         free: "Free for one child and one device, upgrade any time",
         inviteNotice: "You are accepting an invitation. Sign in with the email address the invitation was sent to.",
+        recoveryNotice: "You left the app lock, so this device signs in with an email link only. Enter your email to get a sign in link.",
         continueWith: "Continue with {provider}",
         orEmail: "or use your email",
         email: "Email address",

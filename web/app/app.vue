@@ -1,10 +1,13 @@
 <template>
     <NuxtRouteAnnouncer />
-    <NuxtLayout>
-        <NuxtPage />
-    </NuxtLayout>
-    <ConfirmDialog />
-    <UnsavedChangesDialog />
+    <div v-show="!showAppLock">
+        <NuxtLayout>
+            <NuxtPage />
+        </NuxtLayout>
+        <ConfirmDialog />
+    </div>
+    <AppLockScreen v-if="showAppLock" :target="route.fullPath" @unlocked="appLockObscured = false" />
+    <UnsavedChangesDialog :obscured="showAppLock" />
 </template>
 
 <script setup lang="ts">
@@ -14,6 +17,17 @@ import {locales} from "~~/shared/i18n"
 const {locale, t} = useI18n()
 const config = useRuntimeConfig()
 const route = useRoute()
+const auth = useAuthStore()
+const appLockObscured = useState("app-lock-obscured", () => false)
+const showAppLock = computed(() => appLockObscured.value && auth.appLockEnabled)
+watch(
+    () => auth.appLockEnabled,
+    (enabled) => {
+        if (!enabled) {
+            appLockObscured.value = false
+        }
+    }
+)
 // Stores the visitor country during server rendering for every layout, so client navigation keeps it.
 useImpressum()
 

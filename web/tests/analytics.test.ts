@@ -21,6 +21,7 @@ describe("dashboardSection", () => {
         expect(dashboardSection("/dashboard")).toEqual({url: "/dashboard", title: "Dashboard"})
         expect(dashboardSection("/dashboard/")).toEqual({url: "/dashboard", title: "Dashboard"})
         expect(dashboardSection("/dashboard/account")).toEqual({url: "/dashboard/account", title: "Dashboard – Account"})
+        expect(dashboardSection("/dashboard/app-settings")).toEqual({url: "/dashboard/app-settings", title: "Dashboard – App settings"})
         expect(dashboardSection("/dashboard/family")).toEqual({url: "/dashboard/family", title: "Dashboard – Family"})
         expect(dashboardSection("/Dashboard/Map/")).toEqual({url: "/dashboard/map", title: "Dashboard – Map"})
         expect(dashboardSection("/dashboard/notifications")).toEqual({url: "/dashboard/notifications", title: "Dashboard – Notifications"})

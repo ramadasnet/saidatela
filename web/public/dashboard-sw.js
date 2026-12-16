@@ -10,7 +10,7 @@ self.addEventListener("push", (event) => {
 })
 
 // Browsers may rotate or expire a subscription in the background: store the replacement for the signed-in
-// guardian right away instead of waiting for the next visit to Account settings.
+// guardian right away when the session allows it, or on the next visit to App settings.
 self.addEventListener("pushsubscriptionchange", (event) => {
     event.waitUntil(
         (async () => {

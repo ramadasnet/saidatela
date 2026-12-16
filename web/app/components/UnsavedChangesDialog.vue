@@ -3,6 +3,8 @@
 const {pending, hasUnsavedChanges, confirmLeave, decide} = useUnsavedChanges()
 const {t} = useI18n()
 const router = useRouter()
+defineProps<{obscured?: boolean}>()
+const recovering = useState("app-lock-recovering", () => false)
 const saveButton = ref<HTMLButtonElement>()
 let removeRouterGuard: (() => void) | null = null
 
@@ -10,7 +12,7 @@ let removeRouterGuard: (() => void) | null = null
 watch(saveButton, (button) => button?.focus())
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
-    if (!hasUnsavedChanges()) {
+    if (recovering.value || !hasUnsavedChanges()) {
         return
     }
     event.preventDefault()
@@ -35,7 +37,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <OverlayDialog v-if="pending" :title="t('dashboard.unsaved.title')" @close="decide('cancel')">
+    <OverlayDialog v-if="pending && !obscured" :title="t('dashboard.unsaved.title')" @close="decide('cancel')">
         <p class="confirm-message">{{ t("dashboard.unsaved.message") }}</p>
         <div class="form-actions">
             <button ref="saveButton" class="button button-primary" type="button" :disabled="pending.saving" @click="decide('save')">{{ t("dashboard.unsaved.saveAndLeave") }}</button>

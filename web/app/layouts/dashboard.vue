@@ -33,6 +33,7 @@
             </main>
         </div>
         <AddChildDialog v-if="addingChild" :timezone="family?.timezone" @close="addingChild = false" @created="refreshFamily()" />
+        <AppLockPrompt />
         <nav class="mobile-tabs" :aria-label="t('dashboard.nav.mobileLabel')">
             <NuxtLink v-for="item in navItems" :key="item.to" :to="item.to" :class="{'child-active': item.to === '/dashboard' && route.path.startsWith('/dashboard/children')}">
                 <component :is="item.icon" :size="20" />
@@ -44,16 +45,17 @@
 
 <script setup lang="ts">
 // Dashboard shell with the side navigation; children are loaded once and shared through the store.
-import {Activity, EyeOff, LayoutDashboard, MapPin, Plus, UserRound, Users} from "lucide-vue-next"
+import {Activity, EyeOff, LayoutDashboard, MapPin, Plus, Settings, UserRound, Users} from "lucide-vue-next"
 import type {Component} from "vue"
 import type {MessageKey} from "~~/shared/i18n"
 
 const {t} = useI18n()
-const {$registerDashboardWorker} = useNuxtApp()
+const {$registerDashboardWorker, $restoreDashboardPush} = useNuxtApp()
 useHead({link: [{rel: "manifest", href: "/dashboard.webmanifest"}]})
 onMounted(() => {
     if ("serviceWorker" in navigator) {
         void $registerDashboardWorker().catch(() => {})
+        void $restoreDashboardPush()
     }
 })
 
@@ -63,7 +65,8 @@ const navItems: {to: string; label: MessageKey; short: MessageKey; icon: Compone
     {to: "/dashboard/map", label: "dashboard.nav.map", short: "dashboard.nav.mapShort", icon: MapPin},
     {to: "/dashboard/timeline", label: "dashboard.nav.timeline", short: "dashboard.nav.timelineShort", icon: Activity},
     {to: "/dashboard/family", label: "dashboard.nav.family", short: "dashboard.nav.familyShort", icon: Users},
-    {to: "/dashboard/account", label: "dashboard.nav.account", short: "dashboard.nav.accountShort", icon: UserRound}
+    {to: "/dashboard/account", label: "dashboard.nav.account", short: "dashboard.nav.accountShort", icon: UserRound},
+    {to: "/dashboard/app-settings", label: "dashboard.pwa.settingsTitle", short: "dashboard.pwa.settingsShort", icon: Settings}
 ]
 const children = useChildrenStore()
 const auth = useAuthStore()

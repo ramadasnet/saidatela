@@ -1,12 +1,16 @@
 <script setup lang="ts">
-// Parents login: Google, Microsoft, Apple or email magic link.
+// Parents login: Google, Microsoft, Apple or email magic link. After leaving the app lock, email link only.
 import {ArrowRight, Check, Mail} from "lucide-vue-next"
 
 definePageMeta({
-    middleware: () => {
-        const user = useAuthStore().user
-        if (user) {
+    middleware: (to) => {
+        const auth = useAuthStore()
+        if (auth.user) {
             return navigateTo("/dashboard")
+        }
+        // A locked session unlocks, or leaves for email sign in, from the lock screen: signing in here would replace it.
+        if (auth.appLockEnabled) {
+            return navigateTo(appUnlockPath(appUnlockTarget(to.query.redirect)), {replace: true})
         }
     }
 })
@@ -22,12 +26,20 @@ const {data: flags} = await useFetch("/api/auth/providers", {
         googleLogin: config.public.googleLogin,
         microsoftLogin: config.public.microsoftLogin,
         appleLogin: config.public.appleLogin,
-        magicLinkLogin: config.public.magicLinkLogin
+        magicLinkLogin: config.public.magicLinkLogin,
+        appLockRecovery: false
     })
 })
 const route = useRoute()
 const redirect = computed(() => (typeof route.query.redirect === "string" ? route.query.redirect : "/dashboard"))
 const invite = computed(() => (typeof route.query.invite === "string" ? route.query.invite : undefined))
+// The server also refuses provider sign in for this browser after an app lock recovery (see /api/auth/providers).
+const recovery = computed(() => flags.value.magicLinkLogin && (flags.value.appLockRecovery || route.query.recovery === "1"))
+const providers = computed(() => ({
+    google: flags.value.googleLogin && !recovery.value,
+    microsoft: flags.value.microsoftLogin && !recovery.value,
+    apple: flags.value.appleLogin && !recovery.value
+}))
 const email = ref("")
 // Browser timezone, used for the family created on the first sign in (client only).
 const timezone = ref<string>()
@@ -70,12 +82,13 @@ async function sendLink() {
                 </ul>
             </section>
             <section class="card">
-                <div class="alerts" v-if="route.query.error || invite">
+                <div class="alerts" v-if="route.query.error || invite || recovery">
+                    <p v-if="recovery" class="alert alert-info">{{ t("site.login.recoveryNotice") }}</p>
                     <p v-if="invite" class="alert alert-info">{{ t("site.login.inviteNotice") }}</p>
                     <p v-if="route.query.error" class="alert alert-error">{{ route.query.error }}</p>
                 </div>
                 <div class="login-list">
-                    <a v-if="flags.googleLogin" class="login-option" :href="providerUrl('google')">
+                    <a v-if="providers.google" class="login-option" :href="providerUrl('google')">
                         <span class="provider-mark">
                             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                                 <path fill="#4285F4" d="M23.5 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.65z" />
@@ -87,7 +100,7 @@ async function sendLink() {
                         <span>{{ t("site.login.continueWith", {provider: "Google"}) }}</span>
                         <ArrowRight :size="17" />
                     </a>
-                    <a v-if="flags.microsoftLogin" class="login-option" :href="providerUrl('microsoft')">
+                    <a v-if="providers.microsoft" class="login-option" :href="providerUrl('microsoft')">
                         <span class="provider-mark">
                             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                                 <path fill="#F25022" d="M1 1h10.5v10.5H1z" />
@@ -99,7 +112,7 @@ async function sendLink() {
                         <span>{{ t("site.login.continueWith", {provider: "Microsoft"}) }}</span>
                         <ArrowRight :size="17" />
                     </a>
-                    <a v-if="flags.appleLogin" class="login-option" :href="providerUrl('apple')">
+                    <a v-if="providers.apple" class="login-option" :href="providerUrl('apple')">
                         <span class="provider-mark">
                             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                                 <path
@@ -113,7 +126,7 @@ async function sendLink() {
                     </a>
                 </div>
                 <template v-if="flags.magicLinkLogin">
-                    <div v-if="flags.googleLogin || flags.microsoftLogin || flags.appleLogin" class="divider">{{ t("site.login.orEmail") }}</div>
+                    <div v-if="providers.google || providers.microsoft || providers.apple" class="divider">{{ t("site.login.orEmail") }}</div>
                     <form class="stack" @submit.prevent="sendLink">
                         <label class="field">
                             {{ t("site.login.email") }}

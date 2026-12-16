@@ -2,7 +2,7 @@
 import {decodePushKey, isPushConflict, syncPushSubscription, usesPushKey} from "../utils/dashboard-push"
 
 const {t} = useI18n()
-const {$registerDashboardWorker} = useNuxtApp()
+const {$registerDashboardWorker, $restoreDashboardPush} = useNuxtApp()
 const endpoint = "/api/notifications/push"
 const mode = ref<"loading" | "unsupported" | "unconfigured" | "ready" | "error">("loading")
 const blocked = ref(false)
@@ -23,6 +23,7 @@ async function load() {
     }
     mode.value = "loading"
     try {
+        await $restoreDashboardPush()
         registration = await $registerDashboardWorker()
         if (!registration.active) {
             registration = await navigator.serviceWorker.ready
@@ -31,7 +32,9 @@ async function load() {
         const status = await api<{publicKey: string | null; subscribed: boolean}>(endpoint, {method: "POST", body: {endpoint: subscription?.endpoint}})
         publicKey = status.publicKey ?? ""
         blocked.value = Notification.permission === "denied"
-        enabled.value = await syncPushSubscription(subscription, status, Notification.permission, saveSubscription)
+        // A retained recovery subscription must not be silently adopted by a different account.
+        const permission = pendingDashboardPushRecovery() ? "default" : Notification.permission
+        enabled.value = await syncPushSubscription(subscription, status, permission, saveSubscription)
         mode.value = publicKey ? "ready" : "unconfigured"
     } catch {
         mode.value = "error"
@@ -78,6 +81,9 @@ async function toggle() {
             }
             enabled.value = true
         }
+        try {
+            localStorage.removeItem(dashboardPushRecoveryKey)
+        } catch {}
     } catch {
         failed.value = true
     } finally {

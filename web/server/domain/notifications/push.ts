@@ -2,6 +2,7 @@ import webPush from "web-push"
 import {z} from "zod"
 import type {NotificationType} from "~~/shared/types/domain"
 import {getOrCreateVapidKeys, listFamilyPushSubscriptions, removePushSubscription} from "../../data/push-subscriptions"
+import {hashSecret, hashesMatch} from "../../utils/codes"
 import {preferredLocale, tr} from "../../utils/i18n"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
@@ -32,6 +33,16 @@ export const pushSubscriptionSchema = z.object({
         auth: z.string().regex(/^[A-Za-z0-9_-]{22}$/)
     })
 })
+
+export const pushRecoverySchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+
+export function pushRecoveryProof(userId: string) {
+    return hashSecret(`dashboard-push-recovery:${userId}`)
+}
+
+export function matchesPushRecovery(userId: string, proof: string) {
+    return hashesMatch(pushRecoveryProof(userId), proof)
+}
 
 export async function guardianPushConfig() {
     const {webPush: config, app} = getSettings()

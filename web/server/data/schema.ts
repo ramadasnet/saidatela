@@ -56,6 +56,21 @@ export const schemaStatements = [
         expires_at TEXT NOT NULL
     )`,
     `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
+    `CREATE TABLE IF NOT EXISTS app_lock_credentials (
+        session_id TEXT PRIMARY KEY REFERENCES sessions (id) ON DELETE CASCADE,
+        credential_id TEXT NOT NULL,
+        public_key TEXT NOT NULL,
+        counter INTEGER NOT NULL,
+        unlock_hash TEXT,
+        unlock_expires_at TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS app_lock_challenges (
+        session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+        purpose TEXT NOT NULL,
+        challenge TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        PRIMARY KEY (session_id, purpose)
+    )`,
     `CREATE TABLE IF NOT EXISTS login_tokens (
         id TEXT PRIMARY KEY,
         email TEXT NOT NULL,

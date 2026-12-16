@@ -140,7 +140,17 @@ Web Push VAPID keys are generated automatically on first use and stored in D1 (`
 
 The default contact is `mailto:<app.support.email>`. Keep any custom private keys out of source control. After rotating the pair, guardians need to turn their browser's notifications off and on again.
 
-Guardians opt in separately on each browser or installed app via **Account → Push notifications**. Push mirrors existing dashboard notifications without showing names or activity details on the lock screen; time request emails are unchanged. Signing out removes the subscription for that browser only, and providers' expired endpoints are pruned automatically. The additive `push_subscriptions` and `app_state` tables are created by the usual D1 schema bootstrap.
+Guardians opt in separately on each browser or installed app via **App settings → Push notifications**. Push mirrors existing dashboard notifications without showing names or activity details on the lock screen; time request emails are unchanged. Signing out removes the subscription for that browser only, and providers' expired endpoints are pruned automatically. The additive `push_subscriptions` and `app_state` tables are created by the usual D1 schema bootstrap.
+
+### Dashboard app lock
+
+Installed dashboard apps that report a user-verifying platform authenticator (such as supported Android and iOS devices) can opt in on first use or in **App settings → App lock**. WebAuthn lets the device verify with biometrics or its screen lock; Saidatela does not receive either. Use the configured `app.url` origin over HTTPS for WebAuthn (localhost works for development).
+
+The app asks for verification on launch and after five minutes in the background. Protected APIs require a current server-side unlock lease for an enrolled sign-in. The lock applies to that browser/app session, not to the whole account; signing in again starts a fresh session that can be enrolled separately. Each enrollment registers its passkey with its own random WebAuthn user handle, so enrolling another session on the same device does not replace an earlier session's passkey. Tabs share enroll, disable, lock and unlock state over a `BroadcastChannel`, and any tab that gets a 423 from the API locks even if it never saw the enrollment.
+
+**Sign in with email instead** on the lock screen asks for confirmation before discarding unsaved edits, then signs out and opens the email-only login. Push notifications pause during recovery and resume after signing back into the same account in the same browser or installed app if notification permission is still granted. While magic links are configured, the browser keeps an httpOnly `saidatela_app_lock_recovery` cookie for an hour, or until its next sign in: Google, Microsoft and Apple are hidden on `/login` and refused when started, so a provider session still signed in on the device cannot get back in. The same applies while the browser still holds a locked session (enrolled, not unlocked): `/login` sends it to the lock screen, and provider sign in is refused both when started and when it returns to the callback. This is defence in depth, not a hard barrier: after the hour, or after clearing site data, `/login` offers every provider again. The window is short because an installed iOS app does not share cookies with Safari, where the emailed link may open.
+
+The D1/SQLite schema bootstrap adds `app_lock_credentials` and `app_lock_challenges`. Rolling back to the previous build stops enforcing app lock; to remove enrollment data as well, drop those two tables and clear the corresponding bootstrap marker from `app_schema` before reapplying the migration.
 
 ## Development
 

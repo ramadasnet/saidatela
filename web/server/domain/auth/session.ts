@@ -10,8 +10,49 @@ import {removeSessionPushSubscription} from "../../data/push-subscriptions"
 import {deleteSessionByTokenHash, getSessionAccount, getUser, insertSession, setLastLogin, updateUserPreferences} from "../../data/records"
 import {generateOpaqueToken, hashSecret} from "../../utils/codes"
 import logger from "../../utils/logger"
-import {getSettings} from "../../utils/settings"
-import {localizedError, requestLocale} from "../../utils/i18n"
+import {getSettings, loginFlags} from "../../utils/settings"
+import {localizedError, requestLocale, tr} from "../../utils/i18n"
+
+export const appLockCookie = "saidatela_app_unlock"
+// Set when a guardian leaves an enrolled app lock for email sign in: OAuth could reuse a provider session that is
+// still signed in on the device, so only an email link may sign in here until one does, or for an hour. The window
+// stays short because an installed iOS app does not share cookies with Safari, where the emailed link may open.
+export const appLockRecoveryCookie = "saidatela_app_lock_recovery"
+const appLockRecoverySeconds = 60 * 60
+
+export function hasAppLockRecovery(event: H3Event) {
+    return Boolean(getCookie(event, appLockRecoveryCookie)) && loginFlags(getSettings()).magicLinkLogin
+}
+
+export function startAppLockRecovery(event: H3Event) {
+    setCookie(event, appLockRecoveryCookie, "1", {httpOnly: true, secure: getSettings().app.url.startsWith("https://"), sameSite: "lax", path: "/", maxAge: appLockRecoverySeconds})
+}
+
+export type AppLockOAuthBlock = "recovery" | "locked"
+
+// Provider sign in must not replace a session the app lock guards: neither while this browser recovers from the lock
+// by email, nor while it still holds a locked session (a provider still signed in on the device would get back in
+// without the lock). Only when email sign in is configured, so a browser is never left with no way to sign in.
+export async function oauthBlockedByAppLock(event: H3Event): Promise<AppLockOAuthBlock | null> {
+    if (!loginFlags(getSettings()).magicLinkLogin) {
+        return null
+    }
+    if (getCookie(event, appLockRecoveryCookie)) {
+        return "recovery"
+    }
+    const tokenHash = getSessionTokenHash(event)
+    const session = tokenHash ? await getSessionAccount(tokenHash, new Date()) : null
+    return session?.user && session.appLock && !hasAppUnlock(session.appLock, getAppUnlockHash(event)) ? "locked" : null
+}
+
+// Where a refused provider sign in goes: the lock screen for a locked session, otherwise the email-only login.
+export function appLockOAuthRedirect(block: AppLockOAuthBlock, redirect: unknown): string {
+    const target = normalizeRedirect(redirect)
+    if (block === "locked") {
+        return `/dashboard/unlock?redirect=${encodeURIComponent(target)}`
+    }
+    return `/login?${new URLSearchParams({recovery: "1", redirect: target, error: tr("server.errors.appLockEmailOnly")}).toString()}`
+}
 
 export interface AuthContext {
     user: Doc<UserDocument>
@@ -36,6 +77,7 @@ export async function createSession(event: H3Event, userId: string): Promise<voi
     const durationSeconds = settings.session.days * 24 * 60 * 60
     await setLastLogin(userId, new Date())
     await syncLocale(event, userId)
+    deleteCookie(event, appLockRecoveryCookie, {path: "/"})
     setCookie(event, settings.session.cookie, token, {
         httpOnly: true,
         secure: getSettings().app.url.startsWith("https://"),
@@ -72,7 +114,7 @@ export function getSessionTokenHash(event: H3Event): string | null {
 }
 
 // Load the session behind the dashboard cookie. Unknown and expired tokens are cleared from the cookie.
-export async function getAuthContext(event: H3Event): Promise<AuthContext | null> {
+export async function getAuthContext(event: H3Event) {
     const tokenHash = getSessionTokenHash(event)
     if (!tokenHash) {
         return null
@@ -91,14 +133,26 @@ export async function getAuthContext(event: H3Event): Promise<AuthContext | null
         logger.error("Session.requireAuth", `User ${user._id}`, "Family is missing")
         throw localizedError(500, "server.errors.familyMissing")
     }
-    return {user, family}
+    return {user, family, sessionId: session.id, appLock: session.appLock}
+}
+
+export function getAppUnlockHash(event: H3Event) {
+    const token = getCookie(event, appLockCookie)
+    return token ? hashSecret(token) : null
+}
+
+export function hasAppUnlock(lock: {hash: string | null; expiresAt: string | null}, hash: string | null, now = new Date().toISOString()) {
+    return Boolean(hash && lock.hash === hash && lock.expiresAt && lock.expiresAt > now)
 }
 
 // Require an authenticated parent and load the family the parent belongs to.
-export async function requireAuth(event: H3Event): Promise<AuthContext> {
+export async function requireAuth(event: H3Event) {
     const context = await getAuthContext(event)
     if (!context) {
         throw localizedError(401, "server.errors.authRequired")
+    }
+    if (context.appLock && !hasAppUnlock(context.appLock, getAppUnlockHash(event))) {
+        throw localizedError(423, "server.errors.appLocked")
     }
     return context
 }
@@ -134,6 +188,7 @@ export async function destroySession(event: H3Event, pushEndpoint?: string): Pro
         logger.info("Session.destroy", deleted ? "Session deleted" : "Session was already absent")
     }
     deleteCookie(event, cookieName, {path: "/"})
+    deleteCookie(event, appLockCookie, {path: "/"})
 }
 
 // Convert the database user into the public session payload.
