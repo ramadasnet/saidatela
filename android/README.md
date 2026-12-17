@@ -122,7 +122,7 @@ To add a language (for example French):
 - **Child notifications**: allowance < 15 / < 5 min, device locks in < 15 / < 5 min, extra time granted; each once per family day. Opening a blocked app also posts a "<App> was blocked" notification with the reason. A persistent low priority notification belongs to the foreground service.
 - **Timeline events**: `wifi_connected` (on a named network change or return after Wi-Fi loss; brief transitions under one minute are ignored), `vpn_connected` (third party VPNs only), queued offline and flushed with exponential backoff. `app_installed` is derived server side from `PUT /api/device/apps`.
 - **Installed apps**: every app with a launcher entry (preinstalled ones included) plus Settings and the stores, without Saidatela and the home launchers. Uploaded after pairing, once the permissions walkthrough is finished, on package added / removed / fully removed, and daily.
-- **Unlink**: any `401` wipes token, state (guardian code parameters and last accepted counter included) and queues, stops the services and returns to pairing.
+- **Unlink**: any `401` wipes token, state (guardian code parameters and last accepted counter included), queues and accessibility consent (accepted or revoked), stops the services and returns to pairing. The next onboarding asks for accessibility consent again.
 
 ## Permissions rationale
 

@@ -52,6 +52,7 @@ import com.saidatela.app.system.AccessibilityConsent
 import com.saidatela.app.system.PermissionId
 import com.saidatela.app.system.PermissionKind
 import com.saidatela.app.system.PermissionStatus
+import com.saidatela.app.system.canReviewAccessibilityDisclosure
 import com.saidatela.app.ui.components.AlertMessage
 import com.saidatela.app.ui.components.PageScaffold
 import com.saidatela.app.ui.theme.BrandAmber
@@ -134,7 +135,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, guardian
     /** Opens the system flow for this permission until the user returns to Saidatela or leaves that flow. */
     fun request(item: PermissionStatus) {
         if (item.id == PermissionId.ACCESSIBILITY) {
-            showAccessibilityDisclosure = guardian || checker.accessibilityConsentState != AccessibilityConsent.REVOKED
+            showAccessibilityDisclosure = canReviewAccessibilityDisclosure(checker.accessibilityConsentState, guardian)
             return
         }
 
@@ -188,7 +189,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, guardian
 
     PageScaffold(title = stringResource(R.string.permissions_title), subtitle = stringResource(R.string.permissions_subtitle)) {
         items.forEach { item ->
-            val revokedForChild = item.id == PermissionId.ACCESSIBILITY && !guardian && accessibilityConsent == AccessibilityConsent.REVOKED
+            val revokedForChild = item.id == PermissionId.ACCESSIBILITY && !canReviewAccessibilityDisclosure(accessibilityConsent, guardian)
             PermissionCard(item = item, onRequest = if (revokedForChild) null else { { request(item) } })
             if (revokedForChild) {
                 AlertMessage(stringResource(R.string.accessibility_disclosure_revoked_child, stringResource(R.string.parent_area_title)), warning = true)

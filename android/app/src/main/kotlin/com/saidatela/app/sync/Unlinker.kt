@@ -18,7 +18,10 @@ import com.saidatela.app.system.ProtectionScheduler
 import com.saidatela.app.ui.MainActivity
 import com.saidatela.app.work.WorkScheduler
 
-/** Handles the 401 / unlink flow: wipes token, state (guardian code included), stops every service and returns to pairing. */
+/**
+ * Handles the 401 / unlink flow: wipes token, state (guardian code included) and accessibility consent, stops every
+ * service and returns to pairing.
+ */
 class Unlinker(
     private val context: Context,
     private val secureStore: SecureStore,
@@ -27,6 +30,7 @@ class Unlinker(
     private val queueStore: QueueStore,
     private val notifications: ChildNotifications,
     private val scheduler: ProtectionScheduler,
+    private val resetAccessibilityConsent: () -> Unit,
     private val enforcement: EnforcementController? = null
 ) {
     private val mutex = Mutex()
@@ -49,6 +53,8 @@ class Unlinker(
         stateStore.clear()
         usageSession.resetAfterUnlink()
         queueStore.clear()
+        // Consent belongs to this pairing: the accessibility service stops monitoring and the next onboarding asks again.
+        resetAccessibilityConsent()
         scheduler.cancel()
         WorkScheduler.cancel(context)
         notifications.cancelAll()

@@ -6,6 +6,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -92,11 +93,7 @@ class PermissionChecker(private val context: Context) {
     private val adminComponent = ComponentName(context, SaidatelaDeviceAdminReceiver::class.java)
     private val accessibilityComponent = ComponentName(context, AppAccessibilityService::class.java)
     internal val accessibilityDisclosure = context.getSharedPreferences("accessibility_disclosure", Context.MODE_PRIVATE)
-    val accessibilityConsentState: AccessibilityConsent
-        get() = accessibilityConsentState(
-            accessibilityDisclosure.getInt(ACCEPTED_VERSION_KEY, 0),
-            accessibilityDisclosure.getBoolean(REVOKED_BY_GUARDIAN_KEY, false)
-        )
+    val accessibilityConsentState: AccessibilityConsent get() = readAccessibilityConsent(accessibilityDisclosure)
 
     /** True only when the current disclosure is accepted and no guardian revoked it. */
     val accessibilityConsent: Boolean get() = accessibilityConsentState == AccessibilityConsent.ACCEPTED
@@ -114,8 +111,14 @@ class PermissionChecker(private val context: Context) {
     /** Withdraws consent from the Guardian area. Only the Guardian area can grant it again. */
     fun revokeAccessibilityConsent() = writeAccessibilityConsent(AccessibilityConsent.REVOKED)
 
+    /**
+     * Forgets every answer to the disclosure (unlink). Consent is then missing, not revoked: the accessibility service
+     * stops monitoring and the next onboarding asks for consent again.
+     */
+    fun resetAccessibilityConsent() = resetAccessibilityConsent(accessibilityDisclosure)
+
     private fun writeAccessibilityConsent(state: AccessibilityConsent) = accessibilityDisclosure.edit {
-        remove("agreed")
+        remove(LEGACY_AGREED_KEY)
         if (state == AccessibilityConsent.ACCEPTED) putInt(ACCEPTED_VERSION_KEY, ACCESSIBILITY_DISCLOSURE_VERSION) else remove(ACCEPTED_VERSION_KEY)
         if (state == AccessibilityConsent.REVOKED) putBoolean(REVOKED_BY_GUARDIAN_KEY, true) else remove(REVOKED_BY_GUARDIAN_KEY)
     }
@@ -212,6 +215,21 @@ class PermissionChecker(private val context: Context) {
 private const val ACCESSIBILITY_DISCLOSURE_VERSION = 1
 private const val ACCEPTED_VERSION_KEY = "accepted_version"
 private const val REVOKED_BY_GUARDIAN_KEY = "revoked_by_guardian"
+private const val LEGACY_AGREED_KEY = "agreed"
+
+/** Removes every key of the `accessibility_disclosure` preferences, the legacy `agreed` key included. */
+internal fun resetAccessibilityConsent(prefs: SharedPreferences) = prefs.edit {
+    remove(ACCEPTED_VERSION_KEY)
+    remove(REVOKED_BY_GUARDIAN_KEY)
+    remove(LEGACY_AGREED_KEY)
+}
+
+internal fun readAccessibilityConsent(prefs: SharedPreferences): AccessibilityConsent =
+    accessibilityConsentState(prefs.getInt(ACCEPTED_VERSION_KEY, 0), prefs.getBoolean(REVOKED_BY_GUARDIAN_KEY, false))
+
+/** Outside the Guardian area, the accessibility card opens the disclosure (Review) unless a guardian revoked consent. */
+internal fun canReviewAccessibilityDisclosure(consent: AccessibilityConsent, guardian: Boolean): Boolean =
+    guardian || consent != AccessibilityConsent.REVOKED
 
 internal fun hasCurrentAccessibilityConsent(acceptedVersion: Int): Boolean = acceptedVersion == ACCESSIBILITY_DISCLOSURE_VERSION
 
