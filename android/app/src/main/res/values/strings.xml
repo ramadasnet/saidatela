@@ -4,7 +4,7 @@
 
     <!-- System components -->
     <string name="accessibility_service_label">Saidatela protection</string>
-    <string name="accessibility_service_description">Saidatela uses this service to see which app is in the foreground so it can enforce the screen time, schedules and app rules set by the guardians. It closes blocked apps and shows the blocked screen. When privacy mode is off, app names and usage times are shared with guardians. No app content is recorded or sent.</string>
+    <string name="accessibility_service_description">Saidatela uses Android Accessibility to identify active or visible apps and enforce the guardian’s screen time, schedules and app rules. Usage reports are sent to Saidatela’s servers and linked to personal identifiers (the paired device ID and linked child profile ID) so the right guardian can see them.</string>
     <string name="device_admin_description">Protects Saidatela from being deactivated or uninstalled by the child.</string>
     <string name="device_admin_disable_warning">Disabling Saidatela will remove the parental controls on this device. Guardians will be notified.</string>
     <string name="device_admin_explanation">Saidatela needs device admin rights so the child cannot remove the parental controls.</string>
@@ -96,11 +96,17 @@
     <string name="permission_accessibility_title">Accessibility service</string>
     <string name="permission_accessibility_text">Lets Saidatela close blocked apps immediately and show the blocked screen.</string>
     <string name="accessibility_disclosure_title">Accessibility data and consent</string>
-    <string name="accessibility_disclosure_text">Saidatela uses Android’s Accessibility Service to identify apps in use or visible on this device by their package identifiers. This helps measure screen time, enforce schedules and app rules, and close blocked apps. To prevent tampering, Saidatela checks window titles, visible text and control labels on protected system screens (such as Settings). These details are checked on the device and are not saved or sent. Saidatela does not record messages, keystrokes or browsing history.\n\nSaidatela uses personal identifiers (the paired device ID and linked child profile ID) to apply the right rules and tie reports to the right child and device. Saidatela’s servers link total screen time to these identifiers for the guardian dashboard. When privacy mode is off, Saidatela also sends the current app’s identifier and per-app identifiers, names and usage times to its servers for the guardian’s reports. Saidatela does not sell this data or use it for advertising.\n\n%1$s To revoke access, ask your guardian to pause protection if needed, then turn off Saidatela protection in Android Settings under Accessibility.</string>
+    <string name="accessibility_disclosure_text">Saidatela sends total screen time to its servers and links it to personal identifiers: the paired device ID and linked child profile ID. Saidatela uses these identifiers to apply the right rules and share reports with the linked parent or guardian account. When privacy mode is off, Saidatela also sends which app is in use, app names and package identifiers, when apps are used, and how long each app is used. Saidatela also reports whether accessibility protection is available and when it is turned off so the guardian can see the device’s protection status. Saidatela does not sell this data or use it for advertising.\n\nAndroid’s Accessibility Service tells Saidatela which apps are in use or visible, even when Saidatela is not open. Saidatela uses this information to measure screen time, enforce the guardian’s schedules and app rules, and close blocked apps. On protected system screens, Saidatela checks window titles, visible text and control labels on this device to prevent unauthorized changes. Saidatela does not save or send those screen details or record messages, keystrokes or browsing history.</string>
     <string name="accessibility_disclosure_enable">If you agree, Android Settings will open so you can turn the service on.</string>
-    <string name="accessibility_disclosure_enabled">The service is already enabled in Android Settings. If you agree, Saidatela will start using it.</string>
-    <string name="accessibility_disclosure_agree">Agree</string>
+    <string name="accessibility_disclosure_enabled">The service is already on in Android Settings. Saidatela will only start using it if you agree.</string>
+    <string name="accessibility_disclosure_agree">Agree and continue</string>
+    <string name="accessibility_disclosure_guardian_expired">The protection pause ended. Leave the Guardian area and unlock it again to change accessibility consent.</string>
     <string name="accessibility_disclosure_decline">No thanks</string>
+    <string name="accessibility_disclosure_review">Review</string>
+    <string name="accessibility_disclosure_revoke">Revoke accessibility consent</string>
+    <string name="accessibility_disclosure_revocation_note">A guardian can revoke consent in Saidatela: %1$s → %2$s → %3$s.</string>
+    <string name="accessibility_disclosure_revoked_child">A guardian revoked this consent. Only a guardian can give it again in the %1$s.</string>
+    <string name="accessibility_disclosure_revoked_settings">Saidatela no longer uses Accessibility. You can also turn off “%1$s” in Android Settings under Accessibility.</string>
     <string name="permission_overlay_title">Display over other apps</string>
     <string name="permission_overlay_text">Needed to show the blocked screen on top of other apps.</string>
     <string name="permission_device_admin_title">Device admin</string>

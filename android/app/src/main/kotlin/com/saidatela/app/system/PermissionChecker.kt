@@ -6,6 +6,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -48,17 +49,41 @@ data class PermissionStatus(
     val runtimePermissions: List<String> = emptyList()
 )
 
+/**
+ * Consent to the accessibility disclosure. `MISSING` covers "never accepted" and "accepted an older version": the
+ * child-facing repair flow may ask again. `REVOKED` means a guardian withdrew consent in the Guardian area: only the
+ * Guardian area may grant it again.
+ */
+enum class AccessibilityConsent {
+    ACCEPTED,
+    MISSING,
+    REVOKED
+}
+
+/**
+ * `missingAccessibilityConsent` is a gap the child-facing repair flow may fix. `accessibilityRevoked` (a guardian
+ * withdrew consent) is not a repair gap: it never asks for repair.
+ */
 data class PermissionHealth(
     val missingRequired: Boolean = false,
-    val missingAccessibilityConsent: Boolean = false
+    val missingAccessibilityConsent: Boolean = false,
+    val accessibilityRevoked: Boolean = false
 ) {
     val needsRepair: Boolean get() = missingRequired || missingAccessibilityConsent
 
     companion object {
-        fun from(permissions: List<PermissionStatus>, accessibilityEnabled: Boolean = false): PermissionHealth = PermissionHealth(
-            missingRequired = permissions.any { it.required && !it.granted },
-            missingAccessibilityConsent = accessibilityEnabled && permissions.any { it.id == PermissionId.ACCESSIBILITY && !it.granted }
-        )
+        fun from(
+            permissions: List<PermissionStatus>,
+            accessibilityEnabled: Boolean = false,
+            accessibilityConsent: AccessibilityConsent = AccessibilityConsent.MISSING
+        ): PermissionHealth {
+            val revoked = accessibilityConsent == AccessibilityConsent.REVOKED
+            return PermissionHealth(
+                missingRequired = permissions.any { it.required && !it.granted },
+                missingAccessibilityConsent = accessibilityEnabled && !revoked && permissions.any { it.id == PermissionId.ACCESSIBILITY && !it.granted },
+                accessibilityRevoked = revoked
+            )
+        }
     }
 }
 
@@ -68,9 +93,35 @@ class PermissionChecker(private val context: Context) {
     private val adminComponent = ComponentName(context, SaidatelaDeviceAdminReceiver::class.java)
     private val accessibilityComponent = ComponentName(context, AppAccessibilityService::class.java)
     internal val accessibilityDisclosure = context.getSharedPreferences("accessibility_disclosure", Context.MODE_PRIVATE)
-    var accessibilityConsent: Boolean
-        get() = accessibilityDisclosure.getBoolean("agreed", false)
-        set(agreed) = accessibilityDisclosure.edit { putBoolean("agreed", agreed) }
+    val accessibilityConsentState: AccessibilityConsent get() = readAccessibilityConsent(accessibilityDisclosure)
+
+    /** True only when the current disclosure is accepted and no guardian revoked it. */
+    val accessibilityConsent: Boolean get() = accessibilityConsentState == AccessibilityConsent.ACCEPTED
+
+    /**
+     * Records the answer to the disclosure. After a guardian revoked consent, only the Guardian area (`byGuardian`)
+     * can change it: other callers are ignored. Returns true when consent is now accepted.
+     */
+    fun respondToAccessibilityDisclosure(agreed: Boolean, byGuardian: Boolean): Boolean {
+        val next = accessibilityConsentAfterResponse(accessibilityConsentState, agreed, byGuardian)
+        writeAccessibilityConsent(next)
+        return next == AccessibilityConsent.ACCEPTED
+    }
+
+    /** Withdraws consent from the Guardian area. Only the Guardian area can grant it again. */
+    fun revokeAccessibilityConsent() = writeAccessibilityConsent(AccessibilityConsent.REVOKED)
+
+    /**
+     * Forgets every answer to the disclosure (unlink). Consent is then missing, not revoked: the accessibility service
+     * stops monitoring and the next onboarding asks for consent again.
+     */
+    fun resetAccessibilityConsent() = resetAccessibilityConsent(accessibilityDisclosure)
+
+    private fun writeAccessibilityConsent(state: AccessibilityConsent) = accessibilityDisclosure.edit {
+        remove(LEGACY_AGREED_KEY)
+        if (state == AccessibilityConsent.ACCEPTED) putInt(ACCEPTED_VERSION_KEY, ACCESSIBILITY_DISCLOSURE_VERSION) else remove(ACCEPTED_VERSION_KEY)
+        if (state == AccessibilityConsent.REVOKED) putBoolean(REVOKED_BY_GUARDIAN_KEY, true) else remove(REVOKED_BY_GUARDIAN_KEY)
+    }
 
     /** All permissions with their current status. */
     fun all(): List<PermissionStatus> = all(isAccessibilityEnabled())
@@ -89,7 +140,7 @@ class PermissionChecker(private val context: Context) {
 
     fun health(): PermissionHealth {
         val accessibilityEnabled = isAccessibilityEnabled()
-        return PermissionHealth.from(all(accessibilityEnabled), accessibilityEnabled)
+        return PermissionHealth.from(all(accessibilityEnabled), accessibilityEnabled, accessibilityConsentState)
     }
 
     fun missingPermissions(): List<String> = all().filter { !it.granted }.map { it.id.wireId }
@@ -143,13 +194,13 @@ class PermissionChecker(private val context: Context) {
     }
 
     /** Settings intent that lets the user grant the given permission. */
-    fun settingsIntent(id: PermissionId): Intent {
+    fun settingsIntent(id: PermissionId): Intent? {
         val packageUri = Uri.parse("package:${context.packageName}")
         return when (id) {
             PermissionId.USAGE_ACCESS -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, packageUri)
                 .takeIf { it.resolveActivity(context.packageManager) != null }
                 ?: Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-            PermissionId.ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            PermissionId.ACCESSIBILITY -> if (accessibilityConsent) Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) else null
             PermissionId.OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
             PermissionId.DEVICE_ADMIN -> Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                 .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
@@ -159,4 +210,43 @@ class PermissionChecker(private val context: Context) {
             PermissionId.BATTERY -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
         }
     }
+}
+
+private const val ACCESSIBILITY_DISCLOSURE_VERSION = 1
+private const val ACCEPTED_VERSION_KEY = "accepted_version"
+private const val REVOKED_BY_GUARDIAN_KEY = "revoked_by_guardian"
+private const val LEGACY_AGREED_KEY = "agreed"
+
+/** Removes every key of the `accessibility_disclosure` preferences, the legacy `agreed` key included. */
+internal fun resetAccessibilityConsent(prefs: SharedPreferences) = prefs.edit {
+    remove(ACCEPTED_VERSION_KEY)
+    remove(REVOKED_BY_GUARDIAN_KEY)
+    remove(LEGACY_AGREED_KEY)
+}
+
+internal fun readAccessibilityConsent(prefs: SharedPreferences): AccessibilityConsent =
+    accessibilityConsentState(prefs.getInt(ACCEPTED_VERSION_KEY, 0), prefs.getBoolean(REVOKED_BY_GUARDIAN_KEY, false))
+
+/** Outside the Guardian area, the accessibility card opens the disclosure (Review) unless a guardian revoked consent. */
+internal fun canReviewAccessibilityDisclosure(consent: AccessibilityConsent, guardian: Boolean): Boolean =
+    guardian || consent != AccessibilityConsent.REVOKED
+
+internal fun hasCurrentAccessibilityConsent(acceptedVersion: Int): Boolean = acceptedVersion == ACCESSIBILITY_DISCLOSURE_VERSION
+
+/** A guardian revocation wins over any stored version. */
+internal fun accessibilityConsentState(acceptedVersion: Int, revokedByGuardian: Boolean): AccessibilityConsent = when {
+    revokedByGuardian -> AccessibilityConsent.REVOKED
+    hasCurrentAccessibilityConsent(acceptedVersion) -> AccessibilityConsent.ACCEPTED
+    else -> AccessibilityConsent.MISSING
+}
+
+/**
+ * Consent after an answer to the disclosure. Outside the Guardian area a guardian revocation cannot be changed; a
+ * guardian who declines again keeps it revoked.
+ */
+internal fun accessibilityConsentAfterResponse(current: AccessibilityConsent, agreed: Boolean, byGuardian: Boolean): AccessibilityConsent = when {
+    current == AccessibilityConsent.REVOKED && !byGuardian -> AccessibilityConsent.REVOKED
+    agreed -> AccessibilityConsent.ACCEPTED
+    current == AccessibilityConsent.REVOKED -> AccessibilityConsent.REVOKED
+    else -> AccessibilityConsent.MISSING
 }

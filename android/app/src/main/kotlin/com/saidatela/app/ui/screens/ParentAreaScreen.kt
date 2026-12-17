@@ -44,7 +44,8 @@ fun ParentAreaScreen(onClose: () -> Unit) {
             onBack = {
                 AppGraph.settingsGuard.finishPermissionRequest()
                 showPermissions = false
-            }
+            },
+            guardian = true
         )
         return
     }
