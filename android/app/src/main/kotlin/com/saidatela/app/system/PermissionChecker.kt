@@ -69,8 +69,10 @@ class PermissionChecker(private val context: Context) {
     private val accessibilityComponent = ComponentName(context, AppAccessibilityService::class.java)
     internal val accessibilityDisclosure = context.getSharedPreferences("accessibility_disclosure", Context.MODE_PRIVATE)
     var accessibilityConsent: Boolean
-        get() = accessibilityDisclosure.getBoolean("agreed", false)
-        set(agreed) = accessibilityDisclosure.edit { putBoolean("agreed", agreed) }
+        get() = hasCurrentAccessibilityConsent(accessibilityDisclosure.getInt("accepted_version", 0))
+        set(agreed) = accessibilityDisclosure.edit {
+            if (agreed) putInt("accepted_version", ACCESSIBILITY_DISCLOSURE_VERSION) else remove("accepted_version")
+        }
 
     /** All permissions with their current status. */
     fun all(): List<PermissionStatus> = all(isAccessibilityEnabled())
@@ -143,13 +145,13 @@ class PermissionChecker(private val context: Context) {
     }
 
     /** Settings intent that lets the user grant the given permission. */
-    fun settingsIntent(id: PermissionId): Intent {
+    fun settingsIntent(id: PermissionId): Intent? {
         val packageUri = Uri.parse("package:${context.packageName}")
         return when (id) {
             PermissionId.USAGE_ACCESS -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, packageUri)
                 .takeIf { it.resolveActivity(context.packageManager) != null }
                 ?: Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-            PermissionId.ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            PermissionId.ACCESSIBILITY -> if (accessibilityConsent) Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) else null
             PermissionId.OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
             PermissionId.DEVICE_ADMIN -> Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                 .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
@@ -160,3 +162,7 @@ class PermissionChecker(private val context: Context) {
         }
     }
 }
+
+private const val ACCESSIBILITY_DISCLOSURE_VERSION = 1
+
+internal fun hasCurrentAccessibilityConsent(acceptedVersion: Int): Boolean = acceptedVersion == ACCESSIBILITY_DISCLOSURE_VERSION

@@ -10,8 +10,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +26,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
@@ -57,10 +61,12 @@ import com.saidatela.app.ui.theme.BrandGreen
  * Re-checks on resume. `onDone` is enabled once the required permissions are granted; `onBack` is optional.
  */
 @Composable
-fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
+fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, canRevokeAccessibility: Boolean = false) {
     val context = LocalContext.current
     val checker = AppGraph.permissions
     var items by remember { mutableStateOf(checker.all()) }
+    var accessibilityEnabled by remember { mutableStateOf(checker.isAccessibilityEnabled()) }
+    var accessibilityConsent by remember { mutableStateOf(checker.accessibilityConsent) }
     var reportedMissing by remember { mutableStateOf<List<String>?>(null) }
     var optionalMissing by remember { mutableStateOf<List<PermissionStatus>>(emptyList()) }
     var showOptionalDialog by remember { mutableStateOf(false) }
@@ -69,6 +75,8 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     /** Reloads the statuses. */
     fun refresh() {
         items = checker.all()
+        accessibilityEnabled = checker.isAccessibilityEnabled()
+        accessibilityConsent = checker.accessibilityConsent
         AppGraph.enforcement.refreshPermissions()
         MonitorService.refreshNotification(context)
         val missing = items.filter { !it.granted }.map { it.id.wireId }
@@ -108,7 +116,8 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
         refresh()
     }
 
-    fun launchPermission(id: PermissionId, intent: Intent) {
+    fun launchPermission(id: PermissionId, intent: Intent?) {
+        if (intent == null) return
         AppGraph.settingsGuard.startPermissionRequest(id)
         try {
             activityLauncher.launch(intent)
@@ -177,6 +186,15 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     PageScaffold(title = stringResource(R.string.permissions_title), subtitle = stringResource(R.string.permissions_subtitle)) {
         items.forEach { item ->
             PermissionCard(item = item, onRequest = { request(item) })
+            if (item.id == PermissionId.ACCESSIBILITY && canRevokeAccessibility && accessibilityConsent) {
+                OutlinedButton(
+                    onClick = {
+                        checker.accessibilityConsent = false
+                        refresh()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(stringResource(R.string.accessibility_disclosure_revoke)) }
+            }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             if (requiredMissing) {
@@ -201,23 +219,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
             }
         }
 
-        AlertDialog(
-            onDismissRequest = {},
-            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-            title = { Text(stringResource(R.string.accessibility_disclosure_title)) },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    val nextStep = if (checker.isAccessibilityEnabled()) R.string.accessibility_disclosure_enabled else R.string.accessibility_disclosure_enable
-                    Text(stringResource(R.string.accessibility_disclosure_text, stringResource(nextStep)))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { respond(agreed = true) }) { Text(stringResource(R.string.accessibility_disclosure_agree)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { respond(agreed = false) }) { Text(stringResource(R.string.accessibility_disclosure_decline)) }
-            }
-        )
+        AccessibilityDisclosure(accessibilityEnabled, onResponse = ::respond)
     }
 
     if (showOptionalDialog) {
@@ -244,6 +246,50 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     }
 }
 
+@Composable
+private fun AccessibilityDisclosure(accessibilityEnabled: Boolean, onResponse: (Boolean) -> Unit) {
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(stringResource(R.string.accessibility_disclosure_title), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.accessibility_disclosure_text), style = MaterialTheme.typography.bodyLarge)
+                    val nextStep = if (accessibilityEnabled) R.string.accessibility_disclosure_enabled else R.string.accessibility_disclosure_enable
+                    Text(stringResource(nextStep), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(
+                            R.string.accessibility_disclosure_revocation_note,
+                            stringResource(R.string.parent_area_title),
+                            stringResource(R.string.parent_permissions_review),
+                            stringResource(R.string.accessibility_disclosure_revoke)
+                        ),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
+                Column(modifier = Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onResponse(true) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.accessibility_disclosure_agree))
+                    }
+                    OutlinedButton(onClick = { onResponse(false) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.accessibility_disclosure_decline))
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** One permission row with status icon, explanation and action button. */
 @Composable
 private fun PermissionCard(item: PermissionStatus, onRequest: () -> Unit) {
@@ -261,7 +307,8 @@ private fun PermissionCard(item: PermissionStatus, onRequest: () -> Unit) {
                 Text(text = stringResource(item.description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!item.granted) {
-                OutlinedButton(onClick = onRequest) { Text(stringResource(R.string.permissions_grant)) }
+                val action = if (item.id == PermissionId.ACCESSIBILITY) R.string.accessibility_disclosure_review else R.string.permissions_grant
+                OutlinedButton(onClick = onRequest) { Text(stringResource(action)) }
             }
         }
     }
