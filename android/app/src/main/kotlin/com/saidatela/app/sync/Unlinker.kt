@@ -49,12 +49,12 @@ class Unlinker(
         if (!secureStore.isPaired && stateStore.read() == null) return@withLock
         Log.w(TAG, "Unlinking device: $reason")
 
+        // Clearing state can close the blocked screen and cancel the coroutine that initiated unlink.
+        resetAccessibilityConsent()
         secureStore.clearAll()
         stateStore.clear()
         usageSession.resetAfterUnlink()
         queueStore.clear()
-        // Consent belongs to this pairing: the accessibility service stops monitoring and the next onboarding asks again.
-        resetAccessibilityConsent()
         scheduler.cancel()
         WorkScheduler.cancel(context)
         notifications.cancelAll()
