@@ -102,7 +102,7 @@
     <string name="accessibility_disclosure_decline">Nein, danke</string>
     <string name="accessibility_disclosure_review">Prüfen</string>
     <string name="accessibility_disclosure_revoke">Einwilligung zur Bedienungshilfe widerrufen</string>
-    <string name="accessibility_disclosure_revocation_note">Du kannst deine Einwilligung in Saidatela widerrufen: %1$s → %2$s → %3$s.</string>
+    <string name="accessibility_disclosure_revocation_note">Ein Erziehungsberechtigter kann die Einwilligung in Saidatela widerrufen: %1$s → %2$s → %3$s.</string>
     <string name="accessibility_disclosure_revoked_child">Ein Erziehungsberechtigter hat diese Einwilligung widerrufen. Nur Erziehungsberechtigte können sie im %1$s erneut erteilen.</string>
     <string name="accessibility_disclosure_revoked_settings">Saidatela nutzt die Bedienungshilfe nicht mehr. Du kannst „%1$s“ auch in den Android-Einstellungen unter Bedienungshilfen ausschalten.</string>
     <string name="permission_overlay_title">Über anderen Apps einblenden</string>

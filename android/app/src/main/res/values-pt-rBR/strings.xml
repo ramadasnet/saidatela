@@ -103,7 +103,7 @@
     <string name="accessibility_disclosure_decline">Não, obrigado</string>
     <string name="accessibility_disclosure_review">Ver detalhes</string>
     <string name="accessibility_disclosure_revoke">Revogar consentimento de acessibilidade</string>
-    <string name="accessibility_disclosure_revocation_note">Você pode revogar o consentimento no Saidatela: %1$s → %2$s → %3$s.</string>
+    <string name="accessibility_disclosure_revocation_note">Um responsável pode revogar o consentimento no Saidatela: %1$s → %2$s → %3$s.</string>
     <string name="accessibility_disclosure_revoked_child">Um responsável revogou este consentimento. Só um responsável pode concedê-lo novamente na %1$s.</string>
     <string name="accessibility_disclosure_revoked_settings">O Saidatela não usa mais a acessibilidade. Você também pode desativar “%1$s” nas Configurações do Android, em Acessibilidade.</string>
     <string name="permission_overlay_title">Sobrepor a outros apps</string>
