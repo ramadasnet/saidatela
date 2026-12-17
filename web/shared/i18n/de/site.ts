@@ -177,7 +177,8 @@ const site: Messages["site"] = {
                 description: "Wöchentliche Empfehlungen für jedes Kind, mit einem Klick anwendbar. Optional, nur im Max-Tarif verfügbar.",
                 note: "iOS kann installierte Apps nicht melden, daher stützen sich die Ratschläge dort auf Bildschirmzeit und Ereignisse."
             },
-            mcp: {name: "MCP-Server", description: "Steuere die Geräte deiner Kinder direkt über ChatGPT, Claude, Grok Bot und andere KI-Assistenten."}
+            mcp: {name: "MCP-Server", description: "Steuere die Geräte deiner Kinder direkt über ChatGPT, Claude, Grok Bot und andere KI-Assistenten."},
+            appLock: {name: "App-Sperre für das Dashboard", description: "Schütze die installierte Dashboard-App mit Fingerabdruck, Gesichtserkennung oder der Displaysperre deines Handys oder Computers."}
         }
     },
     compare: {

@@ -174,7 +174,8 @@ export default {
                 description: "Weekly recommendations for each child, applied in one click. Optional, available only on the Max plan.",
                 note: "iOS cannot report installed apps, so its advice relies on screen time and activity."
             },
-            mcp: {name: "MCP server", description: "Control your child devices directly from ChatGPT, Claude, Grok Bot and other AI assistants."}
+            mcp: {name: "MCP server", description: "Control your child devices directly from ChatGPT, Claude, Grok Bot and other AI assistants."},
+            appLock: {name: "Dashboard app lock", description: "Protect the installed guardian dashboard app with your phone or computer's fingerprint, face recognition or screen lock."}
         }
     },
     compare: {

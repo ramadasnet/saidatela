@@ -34,7 +34,8 @@ const rows: {id: RowId; android: Support; ios: Support; windows: Support; macos:
     {id: "guardianCode", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
     {id: "notifications", android: "yes", ios: "yes", windows: "yes", macos: "yes"},
     {id: "aiAdvice", android: "yes", ios: "partial", windows: "yes", macos: "yes", note: true, plan: "aiAdvice"},
-    {id: "mcp", android: "yes", ios: "yes", windows: "yes", macos: "yes", plan: "mcp"}
+    {id: "mcp", android: "yes", ios: "yes", windows: "yes", macos: "yes", plan: "mcp"},
+    {id: "appLock", android: "yes", ios: "yes", windows: "yes", macos: "yes"}
 ]
 const plans = config.public.plans as Record<PlanId, PlanLimits>
 const rowPlans = (row: (typeof rows)[number]) => planIds.map((id) => ({id, name: plans[id].name, included: !row.plan || plans[id][row.plan]}))
