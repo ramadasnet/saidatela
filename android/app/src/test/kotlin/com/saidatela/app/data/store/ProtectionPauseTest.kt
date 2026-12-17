@@ -1,14 +1,18 @@
 package com.saidatela.app.data.store
 
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import com.saidatela.app.data.model.DeviceState
 import com.saidatela.app.data.model.ProtectionRequest
 import com.saidatela.app.data.model.ProtectionState
+import com.saidatela.app.sync.hasActiveGuardianPause
 import org.junit.Test
 
 /**
@@ -27,6 +31,16 @@ class ProtectionPauseTest {
     private val pauseReport = ProtectionRequest(active = false, method = "code", reactivateAfterMinutes = 10)
 
     private fun state(protection: ProtectionState) = DeviceState(protection = protection)
+
+    @Test
+    fun `guardian pause stops authorizing consent at its deadline even if protection has not resumed`() {
+        val deadline = Instant.parse(pause.reactivateAt!!)
+        assertTrue(hasActiveGuardianPause(pause, deadline.minusSeconds(1)))
+        assertFalse(hasActiveGuardianPause(pause, deadline))
+        assertFalse(hasActiveGuardianPause(active, deadline.minusSeconds(1)))
+        assertFalse(hasActiveGuardianPause(pause.copy(reactivateAt = null), deadline.minusSeconds(1)))
+        assertFalse(hasActiveGuardianPause(pause.copy(disabledBy = null), deadline.minusSeconds(1)))
+    }
 
     @Test
     fun `a local pause survives a server state that predates it`() = runBlocking<Unit> {

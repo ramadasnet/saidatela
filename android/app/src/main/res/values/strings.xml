@@ -100,6 +100,7 @@
     <string name="accessibility_disclosure_enable">If you agree, Android Settings will open so you can turn the service on.</string>
     <string name="accessibility_disclosure_enabled">The service is already on in Android Settings. Saidatela will only start using it if you agree.</string>
     <string name="accessibility_disclosure_agree">Agree and continue</string>
+    <string name="accessibility_disclosure_guardian_expired">The protection pause ended. Leave the Guardian area and unlock it again to change accessibility consent.</string>
     <string name="accessibility_disclosure_decline">No thanks</string>
     <string name="accessibility_disclosure_review">Review</string>
     <string name="accessibility_disclosure_revoke">Revoke accessibility consent</string>

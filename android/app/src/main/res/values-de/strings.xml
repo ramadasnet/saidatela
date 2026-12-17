@@ -98,6 +98,7 @@
     <string name="accessibility_disclosure_enable">Wenn du zustimmst, öffnen sich die Android-Einstellungen. Dort kannst du den Dienst einschalten.</string>
     <string name="accessibility_disclosure_enabled">Der Dienst ist in den Android-Einstellungen bereits aktiviert. Saidatela nutzt ihn erst, wenn du zustimmst.</string>
     <string name="accessibility_disclosure_agree">Zustimmen und weiter</string>
+    <string name="accessibility_disclosure_guardian_expired">Die Schutzpause ist abgelaufen. Verlasse den Bereich für Erziehungsberechtigte und entsperre ihn erneut, um die Einwilligung zur Bedienungshilfe zu ändern.</string>
     <string name="accessibility_disclosure_decline">Nein, danke</string>
     <string name="accessibility_disclosure_review">Prüfen</string>
     <string name="accessibility_disclosure_revoke">Einwilligung zur Bedienungshilfe widerrufen</string>

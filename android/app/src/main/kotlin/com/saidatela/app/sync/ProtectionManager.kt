@@ -33,6 +33,8 @@ class ProtectionManager(
     /** Emits whenever the local protection state changes (UI and enforcement refresh). */
     val changes: StateFlow<Long> = mutableChanges
 
+    fun hasActiveGuardianPause(): Boolean = hasActiveGuardianPause(stateStore.current?.protection, Instant.now())
+
     /**
      * Pauses protection with a guardian code verified offline. `reactivateAfterMinutes` must be one of
      * [PAUSE_MINUTES]. Enforcement stops immediately; the server report is queued when it cannot be delivered.
@@ -153,3 +155,7 @@ class ProtectionManager(
         const val DEFAULT_PAUSE_MINUTES = 10
     }
 }
+
+internal fun hasActiveGuardianPause(protection: ProtectionState?, now: Instant): Boolean =
+    protection?.active == false && protection.disabledBy == "code" &&
+        TimeRules.parseInstant(protection.reactivateAt)?.isAfter(now) == true

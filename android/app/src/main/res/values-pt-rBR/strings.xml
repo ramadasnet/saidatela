@@ -99,6 +99,7 @@
     <string name="accessibility_disclosure_enable">Se você concordar, as Configurações do Android serão abertas para que você possa ativar o serviço.</string>
     <string name="accessibility_disclosure_enabled">O serviço já está ativado nas Configurações do Android. O Saidatela só vai usá-lo se você concordar.</string>
     <string name="accessibility_disclosure_agree">Concordo e quero continuar</string>
+    <string name="accessibility_disclosure_guardian_expired">A pausa da proteção terminou. Saia da área dos responsáveis e desbloqueie-a novamente para alterar o consentimento de acessibilidade.</string>
     <string name="accessibility_disclosure_decline">Não, obrigado</string>
     <string name="accessibility_disclosure_review">Ver detalhes</string>
     <string name="accessibility_disclosure_revoke">Revogar consentimento de acessibilidade</string>

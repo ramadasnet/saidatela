@@ -75,6 +75,13 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, guardian
     var optionalMissing by remember { mutableStateOf<List<PermissionStatus>>(emptyList()) }
     var showOptionalDialog by remember { mutableStateOf(false) }
     var showAccessibilityDisclosure by rememberSaveable { mutableStateOf(false) }
+    var guardianPauseExpired by rememberSaveable { mutableStateOf(false) }
+
+    fun canChangeAccessibilityConsent(): Boolean {
+        if (!guardian || AppGraph.protection.hasActiveGuardianPause()) return true
+        guardianPauseExpired = true
+        return false
+    }
 
     /** Reloads the statuses. */
     fun refresh() {
@@ -135,7 +142,8 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, guardian
     /** Opens the system flow for this permission until the user returns to Saidatela or leaves that flow. */
     fun request(item: PermissionStatus) {
         if (item.id == PermissionId.ACCESSIBILITY) {
-            showAccessibilityDisclosure = canReviewAccessibilityDisclosure(checker.accessibilityConsentState, guardian)
+            showAccessibilityDisclosure = canChangeAccessibilityConsent() &&
+                canReviewAccessibilityDisclosure(checker.accessibilityConsentState, guardian)
             return
         }
 
@@ -197,14 +205,19 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, guardian
             if (item.id == PermissionId.ACCESSIBILITY && guardian && accessibilityConsent == AccessibilityConsent.ACCEPTED) {
                 OutlinedButton(
                     onClick = {
-                        checker.revokeAccessibilityConsent()
-                        refresh()
+                        if (canChangeAccessibilityConsent()) {
+                            checker.revokeAccessibilityConsent()
+                            refresh()
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(R.string.accessibility_disclosure_revoke)) }
             }
             if (item.id == PermissionId.ACCESSIBILITY && guardian && accessibilityConsent == AccessibilityConsent.REVOKED && accessibilityEnabled) {
                 AlertMessage(stringResource(R.string.accessibility_disclosure_revoked_settings, stringResource(R.string.accessibility_service_label)), warning = true)
+            }
+            if (item.id == PermissionId.ACCESSIBILITY && guardianPauseExpired) {
+                AlertMessage(stringResource(R.string.accessibility_disclosure_guardian_expired), warning = true)
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
@@ -222,6 +235,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, guardian
         fun respond(agreed: Boolean) {
             if (!showAccessibilityDisclosure) return
             showAccessibilityDisclosure = false
+            if (!canChangeAccessibilityConsent()) return
             val accepted = checker.respondToAccessibilityDisclosure(agreed, byGuardian = guardian)
             if (accepted && !checker.isAccessibilityEnabled()) {
                 launchPermission(PermissionId.ACCESSIBILITY, checker.settingsIntent(PermissionId.ACCESSIBILITY))
