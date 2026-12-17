@@ -177,7 +177,8 @@ const site: Messages["site"] = {
                 description: "Recomendações semanais para cada criança, aplicadas com um clique. Opcional, disponível somente no plano Max.",
                 note: "O iOS não informa os apps instalados, então os conselhos se baseiam no tempo de tela e nas atividades."
             },
-            mcp: {name: "Servidor MCP", description: "Controle os dispositivos dos seus filhos diretamente pelo ChatGPT, Claude, Grok Bot e outros assistentes de IA."}
+            mcp: {name: "Servidor MCP", description: "Controle os dispositivos dos seus filhos diretamente pelo ChatGPT, Claude, Grok Bot e outros assistentes de IA."},
+            appLock: {name: "Bloqueio do app do painel", description: "Proteja o app do painel instalado com a digital, o reconhecimento facial ou o bloqueio de tela do seu celular ou computador."}
         }
     },
     compare: {
