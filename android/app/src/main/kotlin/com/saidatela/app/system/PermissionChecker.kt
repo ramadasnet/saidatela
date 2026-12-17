@@ -71,6 +71,7 @@ class PermissionChecker(private val context: Context) {
     var accessibilityConsent: Boolean
         get() = hasCurrentAccessibilityConsent(accessibilityDisclosure.getInt("accepted_version", 0))
         set(agreed) = accessibilityDisclosure.edit {
+            remove("agreed")
             if (agreed) putInt("accepted_version", ACCESSIBILITY_DISCLOSURE_VERSION) else remove("accepted_version")
         }
 
