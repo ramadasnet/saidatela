@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import com.saidatela.app.AppGraph
 import com.saidatela.app.R
 import com.saidatela.app.service.MonitorService
+import com.saidatela.app.system.AccessibilityConsent
 import com.saidatela.app.system.PermissionId
 import com.saidatela.app.system.PermissionKind
 import com.saidatela.app.system.PermissionStatus
@@ -59,14 +60,16 @@ import com.saidatela.app.ui.theme.BrandGreen
 /**
  * Walks the parent through every permission with an explanation and a button opening the right Settings screen.
  * Re-checks on resume. `onDone` is enabled once the required permissions are granted; `onBack` is optional.
+ * `guardian` is true only inside the authenticated Guardian area: only there can accessibility consent be revoked, or
+ * given again after a guardian revoked it.
  */
 @Composable
-fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, canRevokeAccessibility: Boolean = false) {
+fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, guardian: Boolean = false) {
     val context = LocalContext.current
     val checker = AppGraph.permissions
     var items by remember { mutableStateOf(checker.all()) }
     var accessibilityEnabled by remember { mutableStateOf(checker.isAccessibilityEnabled()) }
-    var accessibilityConsent by remember { mutableStateOf(checker.accessibilityConsent) }
+    var accessibilityConsent by remember { mutableStateOf(checker.accessibilityConsentState) }
     var reportedMissing by remember { mutableStateOf<List<String>?>(null) }
     var optionalMissing by remember { mutableStateOf<List<PermissionStatus>>(emptyList()) }
     var showOptionalDialog by remember { mutableStateOf(false) }
@@ -76,7 +79,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, canRevok
     fun refresh() {
         items = checker.all()
         accessibilityEnabled = checker.isAccessibilityEnabled()
-        accessibilityConsent = checker.accessibilityConsent
+        accessibilityConsent = checker.accessibilityConsentState
         AppGraph.enforcement.refreshPermissions()
         MonitorService.refreshNotification(context)
         val missing = items.filter { !it.granted }.map { it.id.wireId }
@@ -131,7 +134,7 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, canRevok
     /** Opens the system flow for this permission until the user returns to Saidatela or leaves that flow. */
     fun request(item: PermissionStatus) {
         if (item.id == PermissionId.ACCESSIBILITY) {
-            showAccessibilityDisclosure = true
+            showAccessibilityDisclosure = guardian || checker.accessibilityConsentState != AccessibilityConsent.REVOKED
             return
         }
 
@@ -185,15 +188,22 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, canRevok
 
     PageScaffold(title = stringResource(R.string.permissions_title), subtitle = stringResource(R.string.permissions_subtitle)) {
         items.forEach { item ->
-            PermissionCard(item = item, onRequest = { request(item) })
-            if (item.id == PermissionId.ACCESSIBILITY && canRevokeAccessibility && accessibilityConsent) {
+            val revokedForChild = item.id == PermissionId.ACCESSIBILITY && !guardian && accessibilityConsent == AccessibilityConsent.REVOKED
+            PermissionCard(item = item, onRequest = if (revokedForChild) null else { { request(item) } })
+            if (revokedForChild) {
+                AlertMessage(stringResource(R.string.accessibility_disclosure_revoked_child, stringResource(R.string.parent_area_title)), warning = true)
+            }
+            if (item.id == PermissionId.ACCESSIBILITY && guardian && accessibilityConsent == AccessibilityConsent.ACCEPTED) {
                 OutlinedButton(
                     onClick = {
-                        checker.accessibilityConsent = false
+                        checker.revokeAccessibilityConsent()
                         refresh()
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(R.string.accessibility_disclosure_revoke)) }
+            }
+            if (item.id == PermissionId.ACCESSIBILITY && guardian && accessibilityConsent == AccessibilityConsent.REVOKED && accessibilityEnabled) {
+                AlertMessage(stringResource(R.string.accessibility_disclosure_revoked_settings, stringResource(R.string.accessibility_service_label)), warning = true)
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
@@ -211,8 +221,8 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null, canRevok
         fun respond(agreed: Boolean) {
             if (!showAccessibilityDisclosure) return
             showAccessibilityDisclosure = false
-            checker.accessibilityConsent = agreed
-            if (agreed && !checker.isAccessibilityEnabled()) {
+            val accepted = checker.respondToAccessibilityDisclosure(agreed, byGuardian = guardian)
+            if (accepted && !checker.isAccessibilityEnabled()) {
                 launchPermission(PermissionId.ACCESSIBILITY, checker.settingsIntent(PermissionId.ACCESSIBILITY))
             } else {
                 refresh()
@@ -290,9 +300,9 @@ private fun AccessibilityDisclosure(accessibilityEnabled: Boolean, onResponse: (
     }
 }
 
-/** One permission row with status icon, explanation and action button. */
+/** One permission row with status icon, explanation and action button (none without `onRequest`). */
 @Composable
-private fun PermissionCard(item: PermissionStatus, onRequest: () -> Unit) {
+private fun PermissionCard(item: PermissionStatus, onRequest: (() -> Unit)?) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(
@@ -306,7 +316,7 @@ private fun PermissionCard(item: PermissionStatus, onRequest: () -> Unit) {
                 Text(text = if (item.required) stringResource(R.string.permissions_required, title) else title, style = MaterialTheme.typography.titleMedium)
                 Text(text = stringResource(item.description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!item.granted) {
+            if (!item.granted && onRequest != null) {
                 val action = if (item.id == PermissionId.ACCESSIBILITY) R.string.accessibility_disclosure_review else R.string.permissions_grant
                 OutlinedButton(onClick = onRequest) { Text(stringResource(action)) }
             }

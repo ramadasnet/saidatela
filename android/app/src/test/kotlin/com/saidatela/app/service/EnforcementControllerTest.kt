@@ -27,6 +27,7 @@ import com.saidatela.app.domain.LocationFix
 import com.saidatela.app.domain.PolicyEngine
 import com.saidatela.app.domain.TimeRules
 import com.saidatela.app.system.PermissionId
+import com.saidatela.app.system.AccessibilityConsent
 import com.saidatela.app.system.PermissionHealth
 import com.saidatela.app.system.PermissionKind
 import com.saidatela.app.system.PermissionStatus
@@ -42,6 +43,7 @@ class EnforcementControllerTest {
         val shownBlocks = mutableListOf<BlockReason>()
         var missingRequired = false
         var accessibilityEnabled = false
+        var accessibilityConsent = AccessibilityConsent.MISSING
         var reportedPermissions: () -> List<PermissionStatus> = { emptyList() }
 
         override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
@@ -50,7 +52,7 @@ class EnforcementControllerTest {
 
         override fun launcherPackages(): Set<String> = setOf(LAUNCHER)
         override fun permissionHealth(): PermissionHealth =
-            PermissionHealth.from(reportedPermissions(), accessibilityEnabled).let { it.copy(missingRequired = it.missingRequired || missingRequired) }
+            PermissionHealth.from(reportedPermissions(), accessibilityEnabled, accessibilityConsent).let { it.copy(missingRequired = it.missingRequired || missingRequired) }
     }
 
     private val dataStore = InMemoryDataStore()
@@ -169,6 +171,26 @@ class EnforcementControllerTest {
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.evaluate(SETTINGS))
         consent = true
         assertFalse(controller.refreshPermissions())
+    }
+
+    @Test
+    fun `guardian revoked accessibility consent does not prompt for repair until a guardian gives it again`() = runBlocking<Unit> {
+        publish(state())
+        host.reportedPermissions = {
+            listOf(PermissionStatus(PermissionId.ACCESSIBILITY, 0, 0, granted = host.accessibilityEnabled && host.accessibilityConsent == AccessibilityConsent.ACCEPTED, kind = PermissionKind.SETTINGS))
+        }
+        host.accessibilityEnabled = true
+
+        host.accessibilityConsent = AccessibilityConsent.REVOKED
+        assertFalse(controller.refreshPermissions())
+        assertFalse(controller.permissionRepairNeeded)
+
+        host.accessibilityConsent = AccessibilityConsent.ACCEPTED
+        assertFalse(controller.refreshPermissions())
+
+        // A missing or outdated consent (not revoked) still asks for repair.
+        host.accessibilityConsent = AccessibilityConsent.MISSING
+        assertTrue(controller.refreshPermissions())
     }
 
     @Test

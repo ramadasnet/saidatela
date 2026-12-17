@@ -104,6 +104,8 @@
     <string name="accessibility_disclosure_review">Review</string>
     <string name="accessibility_disclosure_revoke">Revoke accessibility consent</string>
     <string name="accessibility_disclosure_revocation_note">You can revoke consent in Saidatela: %1$s → %2$s → %3$s.</string>
+    <string name="accessibility_disclosure_revoked_child">A guardian revoked this consent. Only a guardian can give it again in the %1$s.</string>
+    <string name="accessibility_disclosure_revoked_settings">Saidatela no longer uses Accessibility. You can also turn off “%1$s” in Android Settings under Accessibility.</string>
     <string name="permission_overlay_title">Display over other apps</string>
     <string name="permission_overlay_text">Needed to show the blocked screen on top of other apps.</string>
     <string name="permission_device_admin_title">Device admin</string>
