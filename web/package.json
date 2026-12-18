@@ -1,6 +1,6 @@
 {
     "name": "@saidatela/web",
-    "version": "26.514.201",
+    "version": "26.515.206",
     "type": "module",
     "private": true,
     "scripts": {
@@ -18,7 +18,7 @@
         "@pinia/nuxt": "^1.0.4",
         "@simplewebauthn/browser": "^14.2.0",
         "@simplewebauthn/server": "^14.2.1",
-        "anyhow": "^4.0.0",
+        "anyhow": "^4.0.2",
         "lucide-vue-next": "^1.0.0",
         "mapbox-gl": "^3.37.1",
         "nodemailer": "^10.6.7",
@@ -28,7 +28,7 @@
         "setmeup": "^2.1.1",
         "stripe": "23.2.0",
         "vue": "^3.5.47",
-        "vue-router": "^5.7.2",
+        "vue-router": "^5.7.5",
         "web-push": "^4.0.0",
         "zod": "^4.6.7"
     },
@@ -38,6 +38,6 @@
         "@types/qrcode": "^1.5.6",
         "@types/web-push": "^3.6.4",
         "typescript": "6",
-        "vue-tsc": "^3.4.2"
+        "vue-tsc": "^3.4.3"
     }
 }
