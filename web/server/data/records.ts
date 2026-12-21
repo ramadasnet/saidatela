@@ -15,6 +15,7 @@ import type {
     LoginTokenDocument,
     McpConnectionDocument,
     NotificationDocument,
+    NotificationType,
     OAuthAuthorizationDocument,
     OAuthClientDocument,
     OAuthTransactionDocument,
@@ -1204,7 +1205,10 @@ export async function insertNotification(notification: Doc<NotificationDocument>
 }
 
 // Newest first, ordered by created_at and id so notifications sharing a timestamp page stably: `beforeId` is the id of the last item of the previous page.
-export async function listNotifications(familyId: string, limit: number, before?: Date, beforeId?: string, unreadOnly = false): Promise<Doc<NotificationDocument>[]> {
+export async function listNotifications(familyId: string, limit: number, before?: Date, beforeId?: string, unreadOnly = false, types?: readonly NotificationType[]): Promise<Doc<NotificationDocument>[]> {
+    if (types?.length === 0) {
+        return []
+    }
     const clauses = ["family_id = ?"]
     const params: SqlValue[] = [familyId]
     if (before) {
@@ -1218,6 +1222,10 @@ export async function listNotifications(familyId: string, limit: number, before?
     }
     if (unreadOnly) {
         clauses.push("read_at IS NULL")
+    }
+    if (types) {
+        clauses.push(`type IN (${types.map(() => "?").join(", ")})`)
+        params.push(...types)
     }
     params.push(limit)
     const result = await query<NotificationRow>(`SELECT * FROM notifications WHERE ${clauses.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT ?`, params)

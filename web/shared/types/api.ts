@@ -1,7 +1,23 @@
 // JSON payloads exchanged between the server, the dashboard and the child apps.
 import type {Locale} from "../i18n"
 import type {MeasurementSystem} from "../measurement"
-import type {AiRecommendationAction, AppPolicy, BonusConfig, ChildConfig, ClockWindow, DeviceCommandType, DeviceHeartbeatInfo, EventType, NotificationType, PlanId, Platform, ProtectionMethod, TimelineRetentionDays, Weekday} from "./domain"
+import type {
+    AiRecommendationAction,
+    AppPolicy,
+    BonusConfig,
+    ChildConfig,
+    ClockWindow,
+    DeviceCommandType,
+    DeviceHeartbeatInfo,
+    EventType,
+    NotificationLevel,
+    NotificationType,
+    PlanId,
+    Platform,
+    ProtectionMethod,
+    TimelineRetentionDays,
+    Weekday
+} from "./domain"
 
 // ---- Parent dashboard ----
 
@@ -36,6 +52,7 @@ export interface AccountSummary {
     mcpConnections: McpConnectionSummary[]
     locale?: Locale
     measurementSystem: MeasurementSystem
+    notificationLevel: NotificationLevel
     // Active consent for Saidatela support to view the family data; null when absent or lapsed.
     supportAccess: {grantedAt: string; expiresAt: string} | null
     supportAccessDays: number

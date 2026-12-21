@@ -59,12 +59,12 @@ import {serializeDevice} from "../server/domain/devices/serialize"
 import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
 import {updateFamilyDetails} from "../server/domain/family/manage"
-import {addNotification, settleGuardianPushes} from "../server/domain/notifications/notify"
-import {matchesPushRecovery, pushEndpointSchema, pushRecoveryProof, pushRecoverySchema} from "../server/domain/notifications/push"
+import {addNotification, listFamilyNotifications, settleGuardianPushes} from "../server/domain/notifications/notify"
+import {matchesPushRecovery, pushEndpointSchema, pushRecoveryProof, pushRecoverySchema, sendGuardianPush} from "../server/domain/notifications/push"
 import {createTimeRequest} from "../server/domain/time-requests/requests"
 import {removeMember} from "../server/domain/family/account"
 import {getSettings, resetSettings} from "../server/utils/settings"
-import type {ChildConfig} from "../shared/types/domain"
+import type {ChildConfig, NotificationType} from "../shared/types/domain"
 import {localDate, minutesToClock} from "../shared/time"
 import {recordEvents, recordEventOnce, childTimeline, deviceEventDedupeKey} from "../server/domain/events/record"
 
@@ -160,6 +160,7 @@ describe("D1 constraints", () => {
         const otherUserId = createId()
         const endpoints = ["live", "expired", "retry", "other", "logged-out"].map((id) => `https://fcm.googleapis.com/fcm/send/${id}`)
         const keys = {p256dh: "test-key", auth: "test-auth"}
+        await insertFamily({_id: familyId, name: "Family", ownerUserId: userId, timezone: "UTC", plan: "free", createdAt: now, updatedAt: now})
         await insertUser({_id: userId, email: `${userId}@example.com`, familyId, preferences: {locale: "de"}, providers: [], createdAt: now, updatedAt: now})
         await insertUser({_id: otherUserId, email: `${otherUserId}@example.com`, familyId: createId(), providers: [], createdAt: now, updatedAt: now})
         const tokenHash = createId()
@@ -199,6 +200,21 @@ describe("D1 constraints", () => {
             expect(JSON.stringify(payload)).not.toContain("Private name")
             expect(await hasPushSubscription(userId, endpoints[1]!)).toBe(false)
             expect(await hasPushSubscription(userId, endpoints[2]!)).toBe(true)
+
+            expect(await setUserFamily(otherUserId, familyId, now)).toBe(true)
+            await updateUserPreferences(otherUserId, {notificationLevel: "important"}, now)
+            send.mockClear()
+            await sendGuardianPush(familyId, createId(), "time_requested")
+            expect(send.mock.calls.map(([subscription]) => subscription.endpoint).sort()).toEqual([endpoints[0]!, endpoints[2]!].sort())
+
+            send.mockClear()
+            await sendGuardianPush(familyId, createId(), "protection_tampered")
+            expect(send.mock.calls.map(([subscription]) => subscription.endpoint).sort()).toEqual([endpoints[0]!, endpoints[2]!, endpoints[3]!].sort())
+
+            await updateUserPreferences(userId, {notificationLevel: "important"}, now)
+            send.mockClear()
+            await sendGuardianPush(familyId, createId(), "bonus_used")
+            expect(send).not.toHaveBeenCalled()
         } finally {
             send.mockRestore()
             for (const [key, value] of Object.entries({SDT_webPush_publicKey: previousPublicKey, SDT_webPush_privateKey: previousPrivateKey})) {
@@ -501,6 +517,24 @@ describe("D1 constraints", () => {
         expect((await getUser(userId))?.preferences).toEqual({locale: "pt-BR", measurementSystem: "imperial"})
         expect(serializeUser({user: (await getUser(userId))!, family}).measurementSystem).toBe("imperial")
         expect(serializeUser({user: (await getUser(otherUserId))!, family}).measurementSystem).toBe("metric")
+    })
+
+    test("defaults to all and saves the notification level per guardian", async () => {
+        const now = new Date()
+        const userId = createId()
+        const otherUserId = createId()
+        const family = {_id: createId(), name: "Family", ownerUserId: userId, timezone: "UTC", plan: "free" as const, createdAt: now, updatedAt: now}
+        await insertFamily(family)
+        const user = {_id: userId, email: `${userId}@example.com`, familyId: family._id, providers: [], preferences: {locale: "de" as const}, createdAt: now, updatedAt: now}
+        const otherUser = {...user, _id: otherUserId, email: `${otherUserId}@example.com`, preferences: undefined}
+        await insertUser(user)
+        await insertUser(otherUser)
+
+        expect((await serializeAccount(user, family, [])).notificationLevel).toBe("all")
+        const updated = await setPreferences(user, {notificationLevel: "important"})
+        expect((await serializeAccount(updated, family, [])).notificationLevel).toBe("important")
+        expect((await getUser(userId))?.preferences).toEqual({locale: "de", notificationLevel: "important"})
+        expect((await serializeAccount((await getUser(otherUserId))!, family, [])).notificationLevel).toBe("all")
     })
 
     test("only Max can write location schedules, and only entitled mobile devices receive them", async () => {
@@ -919,6 +953,38 @@ describe("heartbeat missingPermissions", () => {
 })
 
 describe("notifications", () => {
+    test("filters the shared notification history by each guardian's level before paging", async () => {
+        const now = new Date()
+        const family = {_id: createId(), timezone: "UTC"}
+        const allUserId = createId()
+        const importantUserId = createId()
+        await insertFamily({...family, name: "Family", ownerUserId: allUserId, plan: "free", createdAt: now, updatedAt: now})
+        await insertUser({_id: allUserId, email: `${allUserId}@example.com`, familyId: family._id, providers: [], preferences: {notificationLevel: "all"}, createdAt: now, updatedAt: now})
+        await insertUser({_id: importantUserId, email: `${importantUserId}@example.com`, familyId: family._id, providers: [], preferences: {notificationLevel: "important"}, createdAt: now, updatedAt: now})
+
+        const allLevel = (await getUser(allUserId))?.preferences?.notificationLevel
+        const importantLevel = (await getUser(importantUserId))?.preferences?.notificationLevel
+        const important: NotificationType[] = ["protection_tampered", "device_paired", "plan_changed", "member_joined", "ai_advice_disabled"]
+        const routine: NotificationType[] = ["time_requested", "bonus_used", "protection_paused", "time_request_decided"]
+        const types = [...routine, ...important]
+        const insert = (type: NotificationType) => insertNotification({_id: createId(), familyId: family._id, type, title: type, message: type, createdAt: new Date(now.getTime() - types.indexOf(type))})
+        for (const type of routine) await insert(type)
+        expect(await listFamilyNotifications(family, "en", {level: importantLevel})).toEqual([])
+        for (const type of important) await insert(type)
+
+        expect((await listFamilyNotifications(family, "en", {level: allLevel})).map(({type}) => type)).toEqual(types)
+        expect((await listFamilyNotifications(family, "en")).map(({type}) => type)).toEqual(types)
+        expect((await listFamilyNotifications(family, "en", {level: importantLevel})).map(({type}) => type)).toEqual(important)
+        const [first] = await listFamilyNotifications(family, "en", {limit: 1, level: importantLevel})
+        expect(first?.type).toBe("protection_tampered")
+        const next = await listFamilyNotifications(family, "en", {level: importantLevel, before: new Date(first!.createdAt), beforeId: first!.id})
+        expect(next.map(({type}) => type)).toEqual(important.slice(1))
+        await markNotificationsRead(family._id, now, [first!.id])
+        const unread = await listFamilyNotifications(family, "en", {level: importantLevel, unreadOnly: true})
+        expect(unread.map(({type}) => type)).toEqual(important.slice(1))
+        expect(await listNotifications(family._id, 50, undefined, undefined, false, [])).toEqual([])
+    })
+
     test("marks only the given ids read, pages with before and purges read after 60 days and unread after 180", async () => {
         const now = new Date()
         const familyId = createId()

@@ -1,3 +1,4 @@
+import type {NotificationLevel} from "~~/shared/types/domain"
 import {execute, one, query} from "./sql"
 
 export interface PushSubscriptionKeys {
@@ -85,10 +86,10 @@ export async function removeSessionPushSubscription(tokenHash: string, endpoint:
     await execute(`DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = (SELECT user_id FROM sessions WHERE token_hash = ?)`, [endpoint, tokenHash])
 }
 
-// Join current membership and locale so family moves and language changes apply immediately.
+// Join current membership and preferences so family moves and preference changes apply immediately.
 export async function listFamilyPushSubscriptions(familyId: string) {
-    const {rows} = await query<PushSubscriptionKeys & {endpoint: string; userId: string; locale: string | null}>(
-        `SELECT s.endpoint, s.p256dh, s.auth, s.user_id AS userId, json_extract(u.preferences, '$.locale') AS locale
+    const {rows} = await query<PushSubscriptionKeys & {endpoint: string; userId: string; locale: string | null; notificationLevel: NotificationLevel | null}>(
+        `SELECT s.endpoint, s.p256dh, s.auth, s.user_id AS userId, json_extract(u.preferences, '$.locale') AS locale, json_extract(u.preferences, '$.notificationLevel') AS notificationLevel
          FROM users u JOIN push_subscriptions s ON u.id = s.user_id WHERE u.family_id = ?`,
         [familyId]
     )
