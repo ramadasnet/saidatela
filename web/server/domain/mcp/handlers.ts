@@ -375,10 +375,11 @@ async function notificationsList(context: AuthContext): Promise<string> {
     return JSON.stringify(await listFamilyNotifications(context.family, "en", {level: context.user.preferences?.notificationLevel}))
 }
 
-// Mark all dashboard notifications as read.
+// Mark dashboard notifications visible to the parent as read.
 async function notificationsRead(context: AuthContext): Promise<string> {
-    await markFamilyNotificationsRead(context.family._id)
-    return "All notifications are marked as read."
+    const level = context.user.preferences?.notificationLevel
+    await markFamilyNotificationsRead(context.family._id, undefined, level)
+    return level === "important" ? "All important notifications are marked as read." : "All notifications are marked as read."
 }
 
 // --- Extra time requests ---

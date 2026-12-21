@@ -245,7 +245,7 @@ export const mcpTools: McpToolDefinition[] = [
     },
     {
         name: "mark_notifications_read",
-        description: "Mark every dashboard notification of the family as read.",
+        description: "Mark every dashboard notification visible at the parent's notification level as read for the family.",
         inputSchema: {...objectSchema, properties: {}},
         annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true}
     },

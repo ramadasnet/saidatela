@@ -104,7 +104,7 @@ export async function listFamilyNotifications(
     }))
 }
 
-// Mark the notifications of a family as read: all of them, or only the given ids.
-export async function markFamilyNotificationsRead(familyId: string, ids?: string[]): Promise<void> {
-    await markNotificationsRead(familyId, new Date(), ids)
+// Mark family notifications visible at the guardian's level as read.
+export async function markFamilyNotificationsRead(familyId: string, ids?: string[], level?: NotificationLevel): Promise<void> {
+    await markNotificationsRead(familyId, new Date(), ids, level === "important" ? importantNotificationTypes : undefined)
 }

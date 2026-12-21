@@ -59,7 +59,7 @@ import {serializeDevice} from "../server/domain/devices/serialize"
 import {buildDeviceState} from "../server/domain/devices/state"
 import {countUnprotectedDevices, planLimits} from "../server/domain/family/entitlement"
 import {updateFamilyDetails} from "../server/domain/family/manage"
-import {addNotification, listFamilyNotifications, settleGuardianPushes} from "../server/domain/notifications/notify"
+import {addNotification, listFamilyNotifications, markFamilyNotificationsRead, settleGuardianPushes} from "../server/domain/notifications/notify"
 import {matchesPushRecovery, pushEndpointSchema, pushRecoveryProof, pushRecoverySchema, sendGuardianPush} from "../server/domain/notifications/push"
 import {createTimeRequest} from "../server/domain/time-requests/requests"
 import {removeMember} from "../server/domain/family/account"
@@ -983,6 +983,31 @@ describe("notifications", () => {
         const unread = await listFamilyNotifications(family, "en", {level: importantLevel, unreadOnly: true})
         expect(unread.map(({type}) => type)).toEqual(important.slice(1))
         expect(await listNotifications(family._id, 50, undefined, undefined, false, [])).toEqual([])
+    })
+
+    test("marking important notifications as read leaves routine notifications unread for other guardians", async () => {
+        const now = new Date()
+        const family = {_id: createId(), timezone: "UTC"}
+        const routineId = createId()
+        const pairedId = createId()
+        const tamperedId = createId()
+        await insertNotification({_id: routineId, familyId: family._id, type: "time_requested", title: "Requested", message: "Requested", createdAt: now})
+        await insertNotification({_id: pairedId, familyId: family._id, type: "device_paired", title: "Paired", message: "Paired", createdAt: now})
+        await insertNotification({_id: tamperedId, familyId: family._id, type: "protection_tampered", title: "Tampered", message: "Tampered", createdAt: now})
+        const unreadIds = async () => (await listFamilyNotifications(family, "en", {level: "all", unreadOnly: true})).map(({id}) => id).sort()
+
+        await markNotificationsRead(family._id, now, undefined, [])
+        expect(await unreadIds()).toEqual([routineId, pairedId, tamperedId].sort())
+
+        await markFamilyNotificationsRead(family._id, [routineId, pairedId], "important")
+        expect(await unreadIds()).toEqual([routineId, tamperedId].sort())
+
+        await markFamilyNotificationsRead(family._id, undefined, "important")
+        expect(await unreadIds()).toEqual([routineId])
+        expect(await listFamilyNotifications(family, "en", {level: "important", unreadOnly: true})).toEqual([])
+
+        await markFamilyNotificationsRead(family._id, undefined, "all")
+        expect(await unreadIds()).toEqual([])
     })
 
     test("marks only the given ids read, pages with before and purges read after 60 days and unread after 180", async () => {

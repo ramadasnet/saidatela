@@ -1232,13 +1232,14 @@ export async function listNotifications(familyId: string, limit: number, before?
     return result.rows.map(notificationFromRow)
 }
 
-// Mark the unread notifications of a family as read: all of them, or only the given ids.
-export async function markNotificationsRead(familyId: string, now: Date, ids?: string[]): Promise<void> {
-    if (ids && !ids.length) {
+// Mark unread family notifications as read, optionally restricted by id and type.
+export async function markNotificationsRead(familyId: string, now: Date, ids?: string[], types?: readonly NotificationType[]): Promise<void> {
+    if (ids?.length === 0 || types?.length === 0) {
         return
     }
-    const only = ids ? ` AND id IN (${ids.map(() => "?").join(", ")})` : ""
-    await execute(`UPDATE notifications SET read_at = ? WHERE family_id = ? AND read_at IS NULL${only}`, [iso(now), familyId, ...(ids ?? [])])
+    const byId = ids ? ` AND id IN (${ids.map(() => "?").join(", ")})` : ""
+    const byType = types ? ` AND type IN (${types.map(() => "?").join(", ")})` : ""
+    await execute(`UPDATE notifications SET read_at = ? WHERE family_id = ? AND read_at IS NULL${byId}${byType}`, [iso(now), familyId, ...(ids ?? []), ...(types ?? [])])
 }
 
 export async function deleteNotificationsByChild(childId: string): Promise<void> {
