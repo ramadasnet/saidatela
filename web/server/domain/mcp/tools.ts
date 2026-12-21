@@ -239,7 +239,7 @@ export const mcpTools: McpToolDefinition[] = [
     },
     {
         name: "list_notifications",
-        description: "Recent dashboard notifications of the family, such as guardian code pauses, time bonuses, time requests and joined parents.",
+        description: "Recent dashboard notifications of the family, filtered by the parent's notification level preference (administrative changes and alerts; when set to All, also guardian code pauses, time bonuses and time requests).",
         inputSchema: {...objectSchema, properties: {}},
         annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true}
     },
