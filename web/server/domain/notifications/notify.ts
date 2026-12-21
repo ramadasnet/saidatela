@@ -1,7 +1,7 @@
 // Persist dashboard notifications for the parents of a family.
 import {defaultLocale, type Locale, type MessageKey, type MessageParams} from "~~/shared/i18n"
 import type {DashboardNotification} from "~~/shared/types/api"
-import type {Doc, NotificationDocument, NotificationI18n, NotificationType} from "~~/shared/types/domain"
+import {importantNotificationTypes, type Doc, type NotificationDocument, type NotificationI18n, type NotificationLevel, type NotificationType} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
 import {insertNotification, listNotifications, markNotificationsRead} from "../../data/records"
 import {isUniqueViolation} from "../../data/sql"
@@ -86,8 +86,13 @@ export function localized(notification: Doc<NotificationDocument>, locale: Local
 
 // Dashboard notifications of a family, newest first and paged with `before` and `beforeId` (the last item of the previous page), serialized in the requested
 // language (by default the language of the current request). Shared by the API route and MCP.
-export async function listFamilyNotifications(family: {_id: string; timezone: string}, locale: Locale = currentLocale(), page: {limit?: number; before?: Date; beforeId?: string; unreadOnly?: boolean} = {}): Promise<DashboardNotification[]> {
-    const notifications = await listNotifications(family._id, page.limit ?? 50, page.before, page.beforeId, page.unreadOnly)
+export async function listFamilyNotifications(
+    family: {_id: string; timezone: string},
+    locale: Locale = currentLocale(),
+    page: {limit?: number; before?: Date; beforeId?: string; unreadOnly?: boolean; level?: NotificationLevel} = {}
+): Promise<DashboardNotification[]> {
+    const types = page.level === "important" ? importantNotificationTypes : undefined
+    const notifications = await listNotifications(family._id, page.limit ?? 50, page.before, page.beforeId, page.unreadOnly, types)
     return notifications.map((notification) => ({
         id: notification._id,
         type: notification.type,
@@ -99,7 +104,7 @@ export async function listFamilyNotifications(family: {_id: string; timezone: st
     }))
 }
 
-// Mark the notifications of a family as read: all of them, or only the given ids.
-export async function markFamilyNotificationsRead(familyId: string, ids?: string[]): Promise<void> {
-    await markNotificationsRead(familyId, new Date(), ids)
+// Mark family notifications visible at the guardian's level as read.
+export async function markFamilyNotificationsRead(familyId: string, ids?: string[], level?: NotificationLevel): Promise<void> {
+    await markNotificationsRead(familyId, new Date(), ids, level === "important" ? importantNotificationTypes : undefined)
 }

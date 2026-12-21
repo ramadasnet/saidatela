@@ -39,6 +39,15 @@ export type EventType =
     | "battery_low"
     | "permission_removed"
 export type NotificationType = "protection_paused" | "bonus_used" | "protection_tampered" | "device_paired" | "plan_changed" | "member_joined" | "time_requested" | "time_request_decided" | "ai_advice_disabled"
+export const notificationLevels = ["all", "important"] as const
+export type NotificationLevel = (typeof notificationLevels)[number]
+export const defaultNotificationLevel: NotificationLevel = "all"
+export const importantNotificationTypes: readonly NotificationType[] = ["protection_tampered", "device_paired", "plan_changed", "member_joined", "ai_advice_disabled"]
+
+export function isImportantNotification(type: NotificationType): boolean {
+    return importantNotificationTypes.includes(type)
+}
+
 export type TimeRequestStatus = "pending" | "approved" | "denied" | "expired"
 
 // Device settings whose on / off changes the clients report as `setting_changed` events.
@@ -152,6 +161,7 @@ export interface UserPreferences {
     // Language of the emails and of the dashboard; set when the parent picks a language or signs in.
     locale?: Locale
     measurementSystem?: MeasurementSystem
+    notificationLevel?: NotificationLevel
     // When the parent allowed support to view the family data, and when that consent ends (ISO instants).
     supportAccessGrantedAt?: string | null
     supportAccessExpiresAt?: string | null

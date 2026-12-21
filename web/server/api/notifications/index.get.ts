@@ -11,7 +11,7 @@ const querySchema = z.object({
 })
 
 export default defineEventHandler(async (event) => {
-    const {family} = await requireAuth(event)
+    const {user, family} = await requireAuth(event)
     const query = await getValidatedQuery(event, querySchema.parse)
-    return listFamilyNotifications(family, undefined, {limit: query.limit, before: query.before ? new Date(query.before) : undefined, beforeId: query.beforeId, unreadOnly: query.unread === "true"})
+    return listFamilyNotifications(family, undefined, {limit: query.limit, before: query.before ? new Date(query.before) : undefined, beforeId: query.beforeId, unreadOnly: query.unread === "true", level: user.preferences?.notificationLevel})
 })

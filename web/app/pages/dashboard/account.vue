@@ -2,6 +2,7 @@
 // Account preferences, the family's AI advice toggle and the list of MCP clients approved on the consent page.
 import {defaultMeasurementSystem} from "~~/shared/measurement"
 import type {AccountSummary, FamilySummary, McpConnectionSummary} from "~~/shared/types/api"
+import {defaultNotificationLevel} from "~~/shared/types/domain"
 
 definePageMeta({layout: "dashboard", middleware: "auth"})
 const {t, dateTime, timeAgo} = useI18n()
@@ -27,6 +28,7 @@ onMounted(() => {
 })
 const {data: family} = await useFamily()
 const measurementSystem = ref(auth.user?.measurementSystem ?? defaultMeasurementSystem)
+const notificationLevel = ref(account.value?.notificationLevel ?? defaultNotificationLevel)
 const {busy, error, success, run} = useApiAction()
 const {confirm} = useConfirm()
 const accountBusy = computed(() => busy.value || status.value === "pending")
@@ -47,6 +49,10 @@ watch(
     },
     {immediate: true}
 )
+watch(
+    () => account.value?.notificationLevel,
+    (level) => (notificationLevel.value = level ?? defaultNotificationLevel)
+)
 
 // Update the account and the session copy used by other dashboard pages.
 async function saveMeasurementSystem() {
@@ -55,6 +61,15 @@ async function saveMeasurementSystem() {
         updateAccount({...account.value, measurementSystem: updated.measurementSystem})
     }
     measurementSystem.value = account.value?.measurementSystem ?? defaultMeasurementSystem
+}
+
+async function saveNotificationLevel() {
+    const updated = await run(() => api<Pick<AccountSummary, "notificationLevel">>("/api/account", {method: "PATCH", body: {notificationLevel: notificationLevel.value}}), t("dashboard.account.notificationsSaved"))
+    if (updated && account.value) {
+        updateAccount({...account.value, notificationLevel: updated.notificationLevel})
+        await refreshNuxtData("notifications")
+    }
+    notificationLevel.value = account.value?.notificationLevel ?? defaultNotificationLevel
 }
 
 // Turn the AI advice of the whole family on or off.
@@ -129,6 +144,21 @@ async function revoke(connection: McpConnectionSummary) {
                             <option value="imperial">{{ t("dashboard.account.unitsImperial") }}</option>
                         </select>
                     </div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-bottom: 16px">
+                <div class="card-header">
+                    <h3>
+                        <label for="notification-level">{{ t("dashboard.notifications.title") }}</label>
+                    </h3>
+                </div>
+                <div class="row spread">
+                    <p id="notification-level-help" class="muted" style="margin: 0; font-size: 0.9rem">{{ t("dashboard.account.notificationsHelp") }}</p>
+                    <select id="notification-level" v-model="notificationLevel" class="select compact" aria-describedby="notification-level-help" :disabled="accountBusy" @change="saveNotificationLevel">
+                        <option value="all">{{ t("dashboard.account.notificationsAll") }}</option>
+                        <option value="important">{{ t("dashboard.account.notificationsImportant") }}</option>
+                    </select>
                 </div>
             </div>
 

@@ -1,7 +1,7 @@
 // Read and update the signed-in parent's account preferences.
 import type {AccountSummary, McpConnectionSummary} from "~~/shared/types/api"
 import {defaultMeasurementSystem} from "~~/shared/measurement"
-import type {Doc, FamilyDocument, McpConnectionDocument, UserDocument, UserPreferences} from "~~/shared/types/domain"
+import {defaultNotificationLevel, type Doc, type FamilyDocument, type McpConnectionDocument, type UserDocument, type UserPreferences} from "~~/shared/types/domain"
 import {listUsersByFamily, updateFamilySupportConsent, updateUserPreferences} from "../../data/records"
 import {getSettings, isBillingConfigured} from "../../utils/settings"
 import {localizedError} from "../../utils/i18n"
@@ -30,6 +30,7 @@ export async function serializeAccount(user: Doc<UserDocument>, family: Doc<Fami
         mcpConnections,
         locale: user.preferences?.locale,
         measurementSystem: user.preferences?.measurementSystem ?? defaultMeasurementSystem,
+        notificationLevel: user.preferences?.notificationLevel ?? defaultNotificationLevel,
         supportAccess: supportAccess ? {grantedAt: supportAccess.grantedAt, expiresAt: supportAccess.expiresAt} : null,
         supportAccessDays: getSettings().admin.supportAccess.days
     }

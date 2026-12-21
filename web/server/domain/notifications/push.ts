@@ -1,6 +1,6 @@
 import * as webPush from "web-push"
 import {z} from "zod"
-import type {NotificationType} from "~~/shared/types/domain"
+import {isImportantNotification, type NotificationType} from "~~/shared/types/domain"
 import {getOrCreateVapidKeys, listFamilyPushSubscriptions, removePushSubscription} from "../../data/push-subscriptions"
 import {hashSecret, hashesMatch} from "../../utils/codes"
 import {preferredLocale, tr} from "../../utils/i18n"
@@ -56,7 +56,8 @@ export async function guardianPushConfig() {
 
 // OS notifications may be shown on a locked screen. Keep names and activity details in the dashboard.
 export async function sendGuardianPush(familyId: string, id: string, type: NotificationType, childId?: string): Promise<void> {
-    const subscriptions = await listFamilyPushSubscriptions(familyId)
+    const familySubscriptions = await listFamilyPushSubscriptions(familyId)
+    const subscriptions = isImportantNotification(type) ? familySubscriptions : familySubscriptions.filter(({notificationLevel}) => notificationLevel !== "important")
     if (subscriptions.length === 0) {
         return
     }
