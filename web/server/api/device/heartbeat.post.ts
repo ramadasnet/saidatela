@@ -2,7 +2,7 @@
 import {z} from "zod"
 import {localDate, secondsSinceLocalMidnight} from "~~/shared/time"
 import {devicePermissions, dnsModes} from "~~/shared/types/domain"
-import {getDevice, updateDevice} from "../../data/records"
+import {getChild, getDevice, updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
 import {applyProtectionReport} from "../../domain/devices/protection"
 import {buildDeviceState} from "../../domain/devices/state"
@@ -39,12 +39,20 @@ export default defineEventHandler(async (event) => {
     const now = new Date()
     const settings = getSettings().devices
     const today = localDate(now, family.timezone)
+    const privacyMode = child.config.privacyMode
+    const hasAppUsage = Boolean(body.appUsage?.length)
+    const matchesChild = appUsageMatchesChild(device, body.appUsageChildId)
+    if (privacyMode && (hasAppUsage || body.foregroundApp !== undefined || body.network)) {
+        logger.warn("Device.heartbeat", `Device ${device._id}`, "Ignoring telemetry disabled by privacy mode")
+    } else if (hasAppUsage && !matchesChild) {
+        logger.warn("Device.heartbeat", `Device ${device._id}`, "Ignoring app usage for an unknown or different child")
+    }
     // Only count usage for the current family day; stale reports for other days are ignored. The
     // report is clamped to the seconds elapsed so far in the family day so a buggy or compromised
     // device cannot inflate the shared counter and lock the child out on every device.
     if (body.date === today) {
         await recordDeviceUsage(family._id, child._id, device._id, today, body.usedSecondsToday, secondsSinceLocalMidnight(now, family.timezone))
-        if (!child.config.privacyMode && body.appUsage?.length && appUsageMatchesChild(device, body.appUsageChildId)) {
+        if (!privacyMode && body.appUsage?.length && matchesChild) {
             await recordAppUsage(family._id, child._id, device._id, today, body.appUsage)
         }
     } else {
@@ -58,11 +66,15 @@ export default defineEventHandler(async (event) => {
     // derive events from the same baseline. The dedupe keys are tied to that baseline, so a retry after a
     // failed device update does not write the same events twice.
     await serializeByKey(device._id, async () => {
-        const fresh = await getDevice(device._id)
+        const [fresh, freshChild] = await Promise.all([getDevice(device._id), getChild(child._id)])
+        const currentPrivacyMode = freshChild?.config.privacyMode ?? privacyMode
+        if (!privacyMode && currentPrivacyMode && (body.foregroundApp !== undefined || body.network)) {
+            logger.warn("Device.heartbeat", `Device ${device._id}`, "Ignoring telemetry disabled by privacy mode")
+        }
         const previous = fresh ? fresh.lastHeartbeat : device.lastHeartbeat
-        const reportedNetwork = child.config.privacyMode ? undefined : body.network
+        const reportedNetwork = currentPrivacyMode ? undefined : body.network
         const network = reportedNetwork && {type: reportedNetwork.type, ssid: reportedNetwork.ssid}
-        const wifi: ReturnType<typeof wifiHeartbeatTransition> = child.config.privacyMode
+        const wifi: ReturnType<typeof wifiHeartbeatTransition> = currentPrivacyMode
             ? {events: []}
             : wifiHeartbeatTransition(previous, network, now, settings.timeline.wifiDisconnectAfterSeconds, device.platform === "android" ? reportedNetwork?.wifiAwaySince : undefined)
         const derived = heartbeatEvents(device.platform, previous, {batteryLevel: body.batteryLevel, missingPermissions}, settings.batteryLowPercent)
@@ -70,12 +82,13 @@ export default defineEventHandler(async (event) => {
         await recordEvents(
             family._id,
             child._id,
-            derived.map((entry) => ({...entry, at: entry.at ?? now, deviceId: device._id, dedupeKey: previous ? heartbeatEventDedupeKey(device._id, previous.at, entry) : undefined}))
+            derived.map((entry) => ({...entry, at: entry.at ?? now, deviceId: device._id, dedupeKey: previous ? heartbeatEventDedupeKey(device._id, previous.at, entry) : undefined})),
+            {privacyMode: currentPrivacyMode}
         )
         await updateDevice(device._id, {
             lastSeenAt: now,
             lastHeartbeat: {
-                foregroundApp: child.config.privacyMode ? undefined : body.foregroundApp,
+                foregroundApp: currentPrivacyMode ? undefined : body.foregroundApp,
                 batteryLevel: body.batteryLevel,
                 lastBatteryLevel: body.batteryLevel ?? batteryBaseline(previous),
                 network,

@@ -286,12 +286,23 @@ private fun AccessibilityDisclosure(accessibilityEnabled: Boolean, onResponse: (
             Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp)) {
                 Column(
                     modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(stringResource(R.string.accessibility_disclosure_title), style = MaterialTheme.typography.headlineSmall)
-                    Text(stringResource(R.string.accessibility_disclosure_text), style = MaterialTheme.typography.bodyLarge)
+                    DisclosureSection(
+                        title = stringResource(R.string.accessibility_disclosure_purpose_title),
+                        body = stringResource(R.string.accessibility_disclosure_purpose_text)
+                    )
+                    DisclosureSection(
+                        title = stringResource(R.string.accessibility_disclosure_data_title),
+                        body = stringResource(R.string.accessibility_disclosure_data_text)
+                    )
+                    DisclosureSection(
+                        title = stringResource(R.string.accessibility_disclosure_privacy_title),
+                        body = stringResource(R.string.accessibility_disclosure_privacy_text)
+                    )
                     val nextStep = if (accessibilityEnabled) R.string.accessibility_disclosure_enabled else R.string.accessibility_disclosure_enable
-                    Text(stringResource(nextStep), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(nextStep), style = MaterialTheme.typography.bodyMedium)
                     Text(
                         stringResource(
                             R.string.accessibility_disclosure_revocation_note,
@@ -299,7 +310,8 @@ private fun AccessibilityDisclosure(accessibilityEnabled: Boolean, onResponse: (
                             stringResource(R.string.parent_permissions_review),
                             stringResource(R.string.accessibility_disclosure_revoke)
                         ),
-                        style = MaterialTheme.typography.bodyLarge
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Column(modifier = Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -312,6 +324,14 @@ private fun AccessibilityDisclosure(accessibilityEnabled: Boolean, onResponse: (
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DisclosureSection(title: String, body: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

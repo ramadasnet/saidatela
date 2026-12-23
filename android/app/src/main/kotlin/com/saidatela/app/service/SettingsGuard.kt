@@ -109,9 +109,12 @@ class SettingsGuard(
 
         if (settings && (onboarding || permission != null)) {
             if (SENSITIVE_SETTINGS_CLASSES.any(cls::contains) || title in SENSITIVE_SETTINGS_TITLES) return true
-            if (mentionsApp && (cls.contains("installedappdetails") || cls.contains("appinfodashboard") || title in APP_INFO_TITLES)) return true
-            if (mentionsApp && labels.any { it in APP_REMOVAL_ACTIONS }) return true
         }
+        if (settings && mentionsApp) {
+            if (cls.contains("installedappdetails") || cls.contains("appinfodashboard") || title in APP_INFO_TITLES) return true
+            if (labels.any { it in APP_REMOVAL_ACTIONS }) return true
+        }
+        if (packageName in GUARDED_EXTRA && mentionsApp && cls.contains("uninstall")) return true
 
         if (DEVICE_ADMIN_CLASSES.any(cls::contains) && mentionsApp) {
             return permission != PermissionId.DEVICE_ADMIN || !cls.endsWith("deviceadminadd") || adminActive
@@ -178,7 +181,14 @@ class SettingsGuard(
             "com.android.permissioncontroller",
             "com.google.android.permissioncontroller"
         )
-        private val GUARDED_EXTRA = setOf("com.google.android.packageinstaller", "com.android.packageinstaller")
+        private val GUARDED_EXTRA = setOf(
+            "com.google.android.packageinstaller",
+            "com.android.packageinstaller",
+            "com.samsung.android.packageinstaller",
+            "com.miui.packageinstaller",
+            "com.oplus.appdetail",
+            "com.coloros.appdetail"
+        )
         private val DEVICE_ADMIN_CLASSES = listOf("deviceadminadd", "deviceadminsettings", "deviceadmindetails")
 
         /** True when `packageName` hosts the system flow for `permission`. */
@@ -187,6 +197,18 @@ class SettingsGuard(
             PermissionId.BACKGROUND_LOCATION -> packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES || packageName in PERMISSION_CONTROLLER_PACKAGES
             else -> packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES
         }
+
+        /**
+         * True when `className` looks like an Activity (not a View/Widget) belonging to `packageName` or one of the
+         * guarded Settings / package-installer packages (e.g. GMS, Samsung and MIUI package installers hosting
+         * AOSP's `com.android.packageinstaller.UninstallerActivity`).
+         */
+        fun isGuardedActivityClass(packageName: String, className: String): Boolean =
+            className.isNotEmpty() && (
+                className.startsWith("$packageName.") ||
+                    PolicyInput.DEFAULT_SETTINGS_PACKAGES.any { className.startsWith("$it.") } ||
+                    GUARDED_EXTRA.any { className.startsWith("$it.") }
+                )
         private val SENSITIVE_SETTINGS_CLASSES = listOf("developmentsettings", "developeroptions", "datetimesettings", "masterclear", "factoryreset", "resetoptions", "resetdashboard", "usersettings", "vpnsettings")
         private val SENSITIVE_SETTINGS_TITLES = setOf(
             "developer options", "date & time", "reset options", "erase all data (factory reset)", "users", "vpn",

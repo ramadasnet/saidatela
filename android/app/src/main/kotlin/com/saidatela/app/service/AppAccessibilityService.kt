@@ -27,16 +27,29 @@ class AppAccessibilityService : AccessibilityService() {
 
     private val graph = AppGraph
     private var lastGuardCheckAt = 0L
-    private var lastWindowScanAt = 0L
+    private var lastContentBlockCheckAt = 0L
+    private var lastAllowedContentPackage: String? = null
     private var settingsWindowId = -1
     private var settingsActivity = ""
+    private var pendingGuardPackage: String? = null
     private val handler = Handler(Looper.getMainLooper())
-    private var windowScanPending = false
+    private var guardCheckPending = false
     private var monitoring = false
     private val consentListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> updateMonitoring() }
-    private val trailingWindowScan = Runnable {
-        windowScanPending = false
-        refreshVisibleWindows(force = true)
+    private val windowScans = WindowScanThrottle(
+        WINDOW_SCAN_THROTTLE_MILLIS,
+        SystemClock::uptimeMillis,
+        { runnable, at -> handler.postAtTime(runnable, at) },
+        { runnable -> handler.removeCallbacks(runnable) },
+        ::scanVisibleWindows,
+        ::enforceVisiblePackages
+    )
+    private val trailingGuardCheck = Runnable {
+        guardCheckPending = false
+        val pkg = pendingGuardPackage ?: return@Runnable
+        if (monitoring && graph.foreground.screenOn && graph.foreground.current.value == pkg) {
+            inspectGuardedScreen(pkg, settingsActivity)
+        }
     }
 
     override fun onServiceConnected() {
@@ -55,17 +68,29 @@ class AppAccessibilityService : AccessibilityService() {
         graph.foreground.accessibilityConnected = true
         graph.enforcement.homeAction = { performGlobalAction(GLOBAL_ACTION_HOME) }
         graph.enforcement.dismissPictureInPictureAction = { packageName -> dismissPictureInPicture(packageName) }
-        refreshVisibleWindows(force = true)
+        windowScans.refresh(force = true)
         Log.i(TAG, "Accessibility monitoring started")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!monitoring || event == null) return
-        refreshVisibleWindows(force = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            windowScans.refresh(enforce = true)
+            return
+        }
         val packageName = event.packageName?.toString() ?: return
 
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                // Enforce blocked packages BEFORE any synchronous Binder IPC (windowType / scanVisibleWindows) so
+                // the overlay shield and BlockedActivity attach with zero IPC delay.
+                if (graph.foreground.screenOn && packageName != this.packageName && graph.enforcement.evaluate(packageName) is Decision.Block) {
+                    graph.foreground.update(packageName, transient = false)
+                    graph.enforcement.onForeground(packageName)
+                    windowScans.refresh()
+                    return
+                }
+                windowScans.refresh(force = true)
                 graph.foreground.update(packageName, ForegroundTracker.isTransientWindow(windowType(event.windowId), packageName))
                 if (!graph.foreground.screenOn) return
                 val decision = graph.enforcement.onForeground(packageName)
@@ -75,7 +100,42 @@ class AppAccessibilityService : AccessibilityService() {
                 }
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
-                if (graph.settingsGuard.isGuardedPackage(packageName) && graph.foreground.current.value == packageName) {
+                windowScans.refresh()
+                if (packageName == this.packageName || !graph.foreground.screenOn) return
+                if (graph.enforcement.activeBlock.value?.packageName == packageName) {
+                    if (shouldEnforceContentEvent(
+                            eventWindowId = event.windowId,
+                            visibleAppWindowIds = visibleApplicationWindowIds(),
+                            packageName = packageName,
+                            foregroundPackage = graph.foreground.current.value,
+                            visiblePackages = graph.foreground.visible.value
+                        )
+                    ) {
+                        graph.enforcement.onForeground(packageName)
+                    }
+                    return
+                }
+                val now = SystemClock.uptimeMillis()
+                if (packageName != lastAllowedContentPackage || now - lastContentBlockCheckAt >= CONTENT_BLOCK_CHECK_MILLIS) {
+                    lastContentBlockCheckAt = now
+                    if (graph.enforcement.evaluate(packageName) is Decision.Block) {
+                        lastAllowedContentPackage = null
+                        if (shouldEnforceContentEvent(
+                                eventWindowId = event.windowId,
+                                visibleAppWindowIds = visibleApplicationWindowIds(),
+                                packageName = packageName,
+                                foregroundPackage = graph.foreground.current.value,
+                                visiblePackages = graph.foreground.visible.value
+                            )
+                        ) {
+                            graph.enforcement.onForeground(packageName)
+                            return
+                        }
+                    } else {
+                        lastAllowedContentPackage = packageName
+                    }
+                }
+                if (graph.foreground.current.value == packageName && graph.settingsGuard.isGuardedPackage(packageName)) {
                     guardSettings(packageName, event, force = false)
                 }
             }
@@ -92,8 +152,10 @@ class AppAccessibilityService : AccessibilityService() {
         graph.foreground.accessibilityConnected = false
         graph.foreground.update(null)
         graph.foreground.updateVisible(emptySet())
-        handler.removeCallbacks(trailingWindowScan)
-        windowScanPending = false
+        windowScans.cancel()
+        handler.removeCallbacks(trailingGuardCheck)
+        guardCheckPending = false
+        pendingGuardPackage = null
         graph.enforcement.homeAction = null
         graph.enforcement.dismissPictureInPictureAction = null
     }
@@ -105,7 +167,7 @@ class AppAccessibilityService : AccessibilityService() {
         if (wasMonitoring && graph.secureStore.isPaired && !graph.permissions.isAccessibilityEnabled()) {
             graph.scope.launch {
                 try {
-                    graph.events.record(DeviceEvent.PROTECTION_DISABLED, mapOf("method" to "accessibility_disabled", "reactivateAt" to null))
+                    graph.events.record(DeviceEvent.PROTECTION_DISABLED, mapOf("method" to "accessibility_disabled", "reactivateAt" to null), force = true)
                     graph.notifications.showProtectionIncomplete()
                     graph.enforcement.refreshPermissions()
                 } catch (ignored: Exception) {
@@ -120,22 +182,9 @@ class AppAccessibilityService : AccessibilityService() {
      * already set). On phones this is usually just the foreground app; on multi-window devices (split screen,
      * picture-in-picture, Googlebook desktop windowing) it also covers apps that stay visible without focus, so
      * enforcement and usage counting cannot be bypassed by leaving a window open next to another app.
-     * Throttled on frequent events (content and window list changes); a throttled call schedules a trailing scan
-     * so the final change is never dropped, e.g. an unfocused window closed while nothing else changes.
+     * Returns the packages found, or null when the window list is unavailable. Call it through [windowScans].
      */
-    private fun refreshVisibleWindows(force: Boolean) {
-        val now = SystemClock.uptimeMillis()
-        if (!force && now - lastWindowScanAt < WINDOW_SCAN_THROTTLE_MILLIS) {
-            if (!windowScanPending) {
-                windowScanPending = handler.postAtTime(trailingWindowScan, lastWindowScanAt + WINDOW_SCAN_THROTTLE_MILLIS)
-            }
-            return
-        }
-        if (windowScanPending) {
-            handler.removeCallbacks(trailingWindowScan)
-            windowScanPending = false
-        }
-        lastWindowScanAt = now
+    private fun scanVisibleWindows(): Set<String>? {
         val packages = try {
             windows
                 ?.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
@@ -145,6 +194,23 @@ class AppAccessibilityService : AccessibilityService() {
             null
         }
         if (packages != null) graph.foreground.updateVisible(packages)
+        return packages
+    }
+
+    /** Blocks the first blocked package among freshly scanned visible windows. */
+    private fun enforceVisiblePackages(packages: Set<String>) {
+        val blocked = visiblePackageToBlock(packages, monitoring, graph.foreground.screenOn, packageName) { graph.enforcement.evaluate(it) is Decision.Block }
+        if (blocked != null) graph.enforcement.onForeground(blocked)
+    }
+
+    /** IDs of currently visible application windows, or null when the window list is unavailable. */
+    private fun visibleApplicationWindowIds(): Set<Int>? = try {
+        windows
+            ?.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            ?.map { it.id }
+            ?.toSet()
+    } catch (error: Exception) {
+        null
     }
 
     /** Type of the window with `windowId` (AccessibilityWindowInfo.TYPE_*), null when it is not in the window list. */
@@ -180,11 +246,26 @@ class AppAccessibilityService : AccessibilityService() {
             settingsActivity = ""
         }
         val className = event.className?.toString().orEmpty()
-        if (force && (className.startsWith("$packageName.") || PolicyInput.DEFAULT_SETTINGS_PACKAGES.any { className.startsWith("$it.") })) settingsActivity = className
-        val now = System.currentTimeMillis()
-        if (!force && now - lastGuardCheckAt < GUARD_THROTTLE_MILLIS) return
+        if (force && SettingsGuard.isGuardedActivityClass(packageName, className)) settingsActivity = className
+        val now = SystemClock.uptimeMillis()
+        if (!force && now - lastGuardCheckAt < GUARD_THROTTLE_MILLIS) {
+            pendingGuardPackage = packageName
+            if (!guardCheckPending) {
+                guardCheckPending = handler.postAtTime(trailingGuardCheck, lastGuardCheckAt + GUARD_THROTTLE_MILLIS)
+            }
+            return
+        }
+        if (guardCheckPending) {
+            handler.removeCallbacks(trailingGuardCheck)
+            guardCheckPending = false
+        }
+        pendingGuardPackage = null
         lastGuardCheckAt = now
+        inspectGuardedScreen(packageName, settingsActivity.ifEmpty { className })
+    }
 
+    private fun inspectGuardedScreen(packageName: String, activityClass: String) {
+        if (!graph.enforcement.shouldGuardSettings()) return
         val root = try {
             rootInActiveWindow
         } catch (error: Exception) {
@@ -196,7 +277,7 @@ class AppAccessibilityService : AccessibilityService() {
             val onboarding = graph.enforcement.isOnboarding
             if (graph.settingsGuard.isProtectedScreen(
                     packageName,
-                    settingsActivity.ifEmpty { className },
+                    activityClass,
                     root,
                     onboarding = onboarding,
                     settingsBlocked = permission != null && graph.enforcement.evaluate(packageName, allowPermissionFlow = false) is Decision.Block,
@@ -219,7 +300,82 @@ class AppAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "AppAccessibility"
-        private const val GUARD_THROTTLE_MILLIS = 400L
+        private const val GUARD_THROTTLE_MILLIS = 150L
         private const val WINDOW_SCAN_THROTTLE_MILLIS = 400L
+        private const val CONTENT_BLOCK_CHECK_MILLIS = 250L
+
+        /** First of the freshly scanned `packages` to block, null when there is none, monitoring stopped or the screen is off. */
+        internal fun visiblePackageToBlock(
+            packages: Set<String>,
+            monitoring: Boolean,
+            screenOn: Boolean,
+            ownPackage: String,
+            isBlocked: (String) -> Boolean
+        ): String? = if (monitoring && screenOn) packages.firstOrNull { it != ownPackage && isBlocked(it) } else null
+
+        /**
+         * Decides whether a TYPE_WINDOW_CONTENT_CHANGED event should trigger block enforcement.
+         *
+         * Stale queued events from a backgrounded blocked app arrive after BlockedActivity takes focus; their window
+         * ID is no longer in `visibleAppWindowIds`, so ignoring them avoids re-attaching the touch shield and sending
+         * HOME over BlockedActivity. Visible multi-window/PiP windows and rapidly reopened windows stay in
+         * `visibleAppWindowIds` and still enforce.
+         *
+         * When the window list is unavailable (null) or reports no application windows (empty), we fail closed and
+         * allow enforcement so a transient or OEM-broken window list cannot become a bypass.
+         */
+        internal fun shouldEnforceContentEvent(
+            eventWindowId: Int,
+            visibleAppWindowIds: Set<Int>?,
+            packageName: String,
+            foregroundPackage: String?,
+            visiblePackages: Set<String>
+        ): Boolean {
+            if (visibleAppWindowIds.isNullOrEmpty()) return true
+            if (eventWindowId >= 0) return eventWindowId in visibleAppWindowIds
+            return packageName == foregroundPackage || packageName in visiblePackages
+        }
+    }
+}
+
+/**
+ * Throttles window scans on frequent events (content and window list changes). A throttled call schedules a trailing
+ * scan so the final change is never dropped, e.g. an unfocused window closed while nothing else changes. `onEnforce`
+ * only ever gets the result of a scan that just ran, never an older set.
+ */
+internal class WindowScanThrottle(
+    private val throttleMillis: Long,
+    private val clock: () -> Long,
+    private val postAt: (Runnable, Long) -> Boolean,
+    private val removeCallbacks: (Runnable) -> Unit,
+    private val scan: () -> Set<String>?,
+    private val onEnforce: (Set<String>) -> Unit
+) {
+    private var lastScanAt = 0L
+    private var pending = false
+    private val trailing = Runnable {
+        pending = false
+        refresh(force = true, enforce = true)
+    }
+
+    /** Scans now, or schedules the trailing scan when throttled. `enforce` hands a successful scan to `onEnforce`. */
+    fun refresh(force: Boolean = false, enforce: Boolean = false) {
+        val now = clock()
+        if (!force && now - lastScanAt < throttleMillis) {
+            if (!pending) pending = postAt(trailing, lastScanAt + throttleMillis)
+            return
+        }
+        lastScanAt = now
+        val packages = scan() ?: return
+        // A scan that does not enforce must leave the trailing one scheduled: it may stand for a skipped window change.
+        if (!enforce) return
+        cancel()
+        onEnforce(packages)
+    }
+
+    /** Drops the pending trailing scan. */
+    fun cancel() {
+        if (pending) removeCallbacks(trailing)
+        pending = false
     }
 }

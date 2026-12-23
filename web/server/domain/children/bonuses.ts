@@ -32,6 +32,7 @@ export function bonusesUsedUp(status: BonusStatus | null): boolean {
 // event and tells the guardians. `bonuses` is the configuration the device enforces.
 export async function useBonus(family: Doc<FamilyDocument>, child: Doc<ChildDocument>, device: Doc<DeviceDocument>, bonuses: BonusConfig | null): Promise<void> {
     if (!bonuses) {
+        logger.warn("Bonuses.use", `Device ${device._id}`, "Time bonuses are unavailable")
         throw localizedError(400, "server.errors.bonusesDisabled")
     }
     const now = new Date()
@@ -44,7 +45,9 @@ export async function useBonus(family: Doc<FamilyDocument>, child: Doc<ChildDocu
     )
     if (!inserted) {
         const used = await countBonusUses(child._id, start, end, today)
-        throw localizedError(409, used.inPeriod >= bonuses.count ? (bonuses.period === "week" ? "server.errors.bonusesUsedUpWeek" : "server.errors.bonusesUsedUpMonth") : "server.errors.bonusDailyLimit")
+        const periodLimitReached = used.inPeriod >= bonuses.count
+        logger.warn("Bonuses.use", `Device ${device._id}`, periodLimitReached ? "Bonus period limit reached" : "Daily bonus limit reached")
+        throw localizedError(409, periodLimitReached ? (bonuses.period === "week" ? "server.errors.bonusesUsedUpWeek" : "server.errors.bonusesUsedUpMonth") : "server.errors.bonusDailyLimit")
     }
     let used: {inPeriod: number; onDate: number}
     try {

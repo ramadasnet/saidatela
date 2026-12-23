@@ -41,13 +41,49 @@ class EnforcementControllerTest {
 
     private class FakeHost(override val ownPackage: String = OWN) : EnforcementHost {
         val shownBlocks = mutableListOf<BlockReason>()
+        val shownGenerations = mutableListOf<Long>()
+        val clearedGenerations = mutableListOf<Long>()
+        var shieldShows = 0
+        var shieldDismissals = 0
+        var shieldActive = false
+        var shieldGeneration = 0L
+        var pendingLaunchGeneration: Long? = null
         var missingRequired = false
         var accessibilityEnabled = false
         var accessibilityConsent = AccessibilityConsent.MISSING
         var reportedPermissions: () -> List<PermissionStatus> = { emptyList() }
 
-        override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
+        override fun showBlockShield(generation: Long) {
+            shieldShows++
+            if (generation >= shieldGeneration) {
+                shieldGeneration = generation
+                shieldActive = true
+            }
+        }
+
+        override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean, generation: Long) {
             shownBlocks += reason
+            shownGenerations += generation
+            if (generation >= shieldGeneration) {
+                shieldGeneration = generation
+                shieldActive = true
+                pendingLaunchGeneration = generation
+            }
+        }
+
+        override fun dismissBlockShield(generation: Long) {
+            shieldDismissals++
+            if (generation >= shieldGeneration) {
+                shieldActive = false
+            }
+        }
+
+        override fun clearBlock(generation: Long) {
+            clearedGenerations += generation
+            if (generation >= shieldGeneration) {
+                pendingLaunchGeneration = null
+                shieldActive = false
+            }
         }
 
         override fun launcherPackages(): Set<String> = setOf(LAUNCHER)
@@ -144,6 +180,30 @@ class EnforcementControllerTest {
     }
 
     @Test
+    fun `admin removal blocks immediately even while the permission query still reports it active`() = runBlocking<Unit> {
+        publish(state())
+        host.reportedPermissions = {
+            listOf(PermissionStatus(PermissionId.DEVICE_ADMIN, 0, 0, granted = true, kind = PermissionKind.SETTINGS))
+        }
+        val notes = "com.example.notes"
+        assertFalse(controller.refreshPermissions())
+        assertEquals(Decision.Allow(countsUsage = true), controller.evaluate(notes))
+
+        controller.setDeviceAdminRemoved(true)
+        assertEquals(Decision.Block(BlockReason.PROTECTION_INCOMPLETE), controller.onForeground(notes))
+        assertTrue(controller.refreshPermissions())
+        assertEquals(Decision.Block(BlockReason.PROTECTION_INCOMPLETE), controller.evaluate(notes))
+        assertEquals(Decision.Allow(countsUsage = true), controller.evaluate(SETTINGS))
+
+        controller.refreshPermissions()
+        controller.setDeviceAdminRemoved(false)
+        controller.refreshActiveBlock()
+        assertFalse(controller.permissionRepairNeeded)
+        assertNull(controller.activeBlock.value)
+        assertEquals(Decision.Allow(countsUsage = true), controller.evaluate(notes))
+    }
+
+    @Test
     fun `enabling NextDNS does not require permission repair or block otherwise allowed apps`() = runBlocking<Unit> {
         val base = state()
         val enabled = base.copy(config = base.config.copy(nextDns = NextDnsConfig(enabled = true, code = "abc123")))
@@ -225,6 +285,265 @@ class EnforcementControllerTest {
         stateStore.onboardingStep.first { it == StateStore.STEP_DONE }
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.onForeground(SETTINGS))
         assertTrue(controller.shouldGuardSettings())
+    }
+
+    @Test
+    fun `rapid repeated launches of a blocked app cannot starve the block screen`() = runBlocking<Unit> {
+        var now = 10_000L
+        var homeCalls = 0
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        enforcement.homeAction = { homeCalls++; true }
+        publish(state())
+
+        enforcement.onForeground("com.tiktok")
+        assertEquals(1, host.shownBlocks.size)
+        assertEquals(1, host.shieldShows)
+        assertEquals(1, homeCalls)
+
+        // Same-frame duplicate event coalesces activity launch and home IPC, but still attaches the touch shield and does not slide the window.
+        now += 50L
+        enforcement.onForeground("com.tiktok")
+        assertEquals(1, host.shownBlocks.size)
+        assertEquals(2, host.shieldShows)
+        assertEquals(1, homeCalls)
+
+        // 60ms later (110ms total since last show): the block screen must be shown again immediately.
+        now += 60L
+        enforcement.onForeground("com.tiktok")
+        assertEquals(2, host.shownBlocks.size)
+        assertEquals(2, homeCalls)
+
+        // Losing focus on BlockedActivity clears relaunch coalescing immediately so even a 20ms reopen relaunches it.
+        enforcement.onBlockScreenPaused(enforcement.activeBlock.value!!.generation)
+        now += 20L
+        enforcement.onForeground("com.tiktok")
+        assertEquals(3, host.shownBlocks.size)
+        assertEquals(3, homeCalls)
+
+        // Gaining focus on the block screen dismisses the transient overlay shield.
+        val before = host.shieldDismissals
+        val currentGeneration = enforcement.activeBlock.value!!.generation
+        enforcement.onBlockScreenResumed(currentGeneration)
+        assertEquals(before + 1, host.shieldDismissals)
+        assertFalse(host.shieldActive)
+
+        // Leaving the block screen while a block is still active attaches a preemptive transition shield to cover the
+        // window-transition gap, and landing on the launcher dismisses it once the relaunch window has passed.
+        enforcement.onBlockScreenPaused(currentGeneration, shieldTransition = true)
+        assertTrue(host.shieldActive)
+        now += 150L
+        enforcement.onForeground(LAUNCHER)
+        assertFalse(host.shieldActive)
+    }
+
+    @Test
+    fun `clearing a block cancels a pending launch separately from block screen focus`() = runBlocking<Unit> {
+        publish(state())
+
+        controller.onForeground("com.tiktok")
+        val generation = controller.activeBlock.value!!.generation
+        assertTrue(host.shieldActive)
+        assertEquals(generation, host.pendingLaunchGeneration)
+
+        // Focus acknowledgement dismisses the shield without cancelling the launch path.
+        controller.onBlockScreenResumed(generation)
+        assertFalse(host.shieldActive)
+        assertEquals(generation, host.pendingLaunchGeneration)
+        assertTrue(host.clearedGenerations.isEmpty())
+
+        // Clearing the active block cancels any pending launch and removes the shield.
+        controller.clearActiveBlock()
+        assertNull(controller.activeBlock.value)
+        assertNull(host.pendingLaunchGeneration)
+        assertFalse(host.shieldActive)
+        assertEquals(listOf(generation), host.clearedGenerations)
+    }
+
+    @Test
+    fun `stale block screen acknowledgement does not dismiss a newer shield while a current one does`() = runBlocking<Unit> {
+        var now = 10_000L
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        publish(state())
+
+        enforcement.onForeground("com.tiktok")
+        val firstGen = enforcement.activeBlock.value!!.generation
+        assertTrue(host.shieldActive)
+
+        // Coalesced duplicate within the debounce window keeps the same generation so focus still dismisses the shield.
+        now += 50L
+        enforcement.onForeground("com.tiktok")
+        assertEquals(firstGen, enforcement.activeBlock.value!!.generation)
+
+        // A new block launch advances the generation and re-attaches the shield.
+        now += 150L
+        enforcement.onForeground("com.tiktok")
+        val secondGen = enforcement.activeBlock.value!!.generation
+        assertTrue(secondGen > firstGen)
+        assertTrue(host.shieldActive)
+
+        // Stale focus callback for the first block is ignored.
+        val dismissalsBefore = host.shieldDismissals
+        enforcement.onBlockScreenResumed(firstGen)
+        assertEquals(dismissalsBefore, host.shieldDismissals)
+        assertTrue(host.shieldActive)
+
+        // Current focus callback for the second block dismisses the shield.
+        enforcement.onBlockScreenResumed(secondGen)
+        assertEquals(dismissalsBefore + 1, host.shieldDismissals)
+        assertFalse(host.shieldActive)
+    }
+
+    /** Blocks TikTok and brings its block screen to the front: the launch shield is gone, a transition shield may follow. */
+    private fun showBlockScreen(enforcement: EnforcementController): Long {
+        enforcement.onForeground("com.tiktok")
+        val generation = enforcement.activeBlock.value!!.generation
+        enforcement.onForeground(OWN)
+        enforcement.onBlockScreenResumed(generation)
+        assertFalse(host.shieldActive)
+        return generation
+    }
+
+    @Test
+    fun `leaving the block screen attaches one transition shield per visit`() = runBlocking<Unit> {
+        var now = 10_000L
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        publish(state())
+        val generation = showBlockScreen(enforcement)
+
+        // Focus loss alone (shade, keyboard picker, power menu) leaves the block screen usable.
+        enforcement.onBlockScreenPaused(generation)
+        assertFalse(host.shieldActive)
+
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        assertTrue(host.shieldActive)
+        val shows = host.shieldShows
+
+        // The launcher dismisses it and a second callback of the same visit does not bring it back.
+        now += 150L
+        enforcement.onForeground(LAUNCHER)
+        assertFalse(host.shieldActive)
+        enforcement.onForeground(OWN)
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        assertFalse(host.shieldActive)
+        assertEquals(shows, host.shieldShows)
+
+        // Back on the block screen, also before it gets focus, leaving is covered again.
+        enforcement.onBlockScreenResumed(generation, focused = false)
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        assertTrue(host.shieldActive)
+        assertEquals(shows + 1, host.shieldShows)
+    }
+
+    @Test
+    fun `no transition shield once the launcher or system UI is in front`() = runBlocking<Unit> {
+        var transient = false
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, isTransientForeground = { transient })
+        publish(state())
+
+        for (exempt in listOf(LAUNCHER, SYSTEM_UI)) {
+            val generation = showBlockScreen(enforcement)
+            enforcement.onForeground(exempt)
+            enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+            assertFalse(host.shieldActive)
+        }
+
+        // The shade only overlays the block screen: opening a blocked app from its notification stays covered.
+        val generation = showBlockScreen(enforcement)
+        transient = true
+        enforcement.onForeground(SYSTEM_UI)
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        assertTrue(host.shieldActive)
+    }
+
+    @Test
+    fun `a late launcher event before our own one does not leave the block screen uncovered`() = runBlocking<Unit> {
+        publish(state())
+        val generation = showBlockScreen(controller)
+
+        controller.onForeground(LAUNCHER)
+        controller.onForeground(OWN)
+        controller.onBlockScreenPaused(generation, shieldTransition = true)
+        assertTrue(host.shieldActive)
+    }
+
+    @Test
+    fun `a stale or cleared block attaches no transition shield`() = runBlocking<Unit> {
+        var now = 10_000L
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        publish(state())
+        val staleGeneration = showBlockScreen(enforcement)
+        now += 150L
+        val generation = showBlockScreen(enforcement)
+        assertTrue(generation > staleGeneration)
+        val shows = host.shieldShows
+
+        enforcement.onBlockScreenPaused(staleGeneration, shieldTransition = true)
+        assertEquals(shows, host.shieldShows)
+
+        enforcement.onBlockScreenResumed(generation)
+        enforcement.clearActiveBlock()
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        assertEquals(shows, host.shieldShows)
+        assertFalse(host.shieldActive)
+    }
+
+    @Test
+    fun `the main screen dismisses a transition shield but not the shield of a launching block`() = runBlocking<Unit> {
+        var now = 10_000L
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        publish(state())
+
+        // Main screen in front while the first block is still launching its block screen.
+        enforcement.onForeground("com.tiktok")
+        enforcement.onMainScreenResumed()
+        assertTrue(host.shieldActive)
+
+        now += 150L
+        val generation = showBlockScreen(enforcement)
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        assertTrue(host.shieldActive)
+        enforcement.onMainScreenResumed()
+        assertFalse(host.shieldActive)
+        assertNotNull(enforcement.activeBlock.value)
+
+        // A newer block started after the transition shield keeps its own shield.
+        enforcement.onBlockScreenResumed(generation)
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        enforcement.onForeground("com.tiktok")
+        assertTrue(enforcement.activeBlock.value!!.generation > generation)
+        enforcement.onMainScreenResumed()
+        assertTrue(host.shieldActive)
+    }
+
+    @Test
+    fun `an older clear does not remove a newer block or its shield`() = runBlocking<Unit> {
+        var now = 10_000L
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        publish(state())
+
+        enforcement.onForeground("com.tiktok")
+        val firstGen = enforcement.activeBlock.value!!.generation
+
+        now += 150L
+        enforcement.onForeground("com.tiktok")
+        val secondGen = enforcement.activeBlock.value!!.generation
+        assertTrue(secondGen > firstGen)
+        assertTrue(host.shieldActive)
+        assertEquals(secondGen, host.pendingLaunchGeneration)
+
+        // A stale clear targeting the first generation must leave the newer block, shield and pending launch intact.
+        enforcement.clearActiveBlock(expectedGeneration = firstGen)
+        assertEquals(secondGen, enforcement.activeBlock.value?.generation)
+        assertTrue(host.shieldActive)
+        assertEquals(secondGen, host.pendingLaunchGeneration)
+        assertTrue(host.clearedGenerations.isEmpty())
+
+        // Clearing the current generation removes it.
+        enforcement.clearActiveBlock(expectedGeneration = secondGen)
+        assertNull(enforcement.activeBlock.value)
+        assertFalse(host.shieldActive)
+        assertNull(host.pendingLaunchGeneration)
+        assertEquals(listOf(secondGen), host.clearedGenerations)
     }
 
     @Test

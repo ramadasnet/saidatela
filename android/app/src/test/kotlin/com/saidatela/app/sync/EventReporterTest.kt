@@ -53,4 +53,27 @@ class EventReporterTest {
         assertEquals(events, requests.filterIndexed { index, _ -> index != 1 }.flatten())
         assertTrue(queue.pendingEvents().isEmpty())
     }
+
+    @Test
+    fun `record with force true bypasses backoff so critical tamper events flush immediately`() = runBlocking {
+        val queue = QueueStore(InMemoryDataStore())
+        var attempts = 0
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            attempts++
+            val code = if (attempts == 1) 500 else 202
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("Test")
+                .body("{}".toResponseBody()).build()
+        }.build()
+        val reporter = EventReporter(DeviceApi({ "https://example.com" }, { "token" }, client = client), queue) {}
+
+        // First record fails with 500 and enters backoff.
+        reporter.record(DeviceEvent.WIFI_CONNECTED, mapOf("ssid" to "Home"))
+        assertEquals(1, attempts)
+        assertEquals(1, queue.pendingEvents().size)
+
+        // A forced critical event bypasses backoff and flushes immediately.
+        reporter.record(DeviceEvent.PROTECTION_DISABLED, mapOf("method" to "device_admin_removed", "reactivateAt" to null), force = true)
+        assertEquals(2, attempts)
+        assertTrue(queue.pendingEvents().isEmpty())
+    }
 }

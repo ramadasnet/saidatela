@@ -332,7 +332,7 @@ minutes by default) and the app calls:
 
 ### `POST /api/device/time-request`
 
-Body `{"minutes": 30}`. `400` when the amount is not a configured preset. `409` when the child has [time bonuses](#time-bonuses) and either the guardians turned requests off (`bonuses.timeRequests` is `false`) or every bonus of the current period is used. When a pending request for
+Body `{"minutes": 30}`. `400` when the amount is not a configured preset. `403` when the family's plan does not cover the device. `409` when the child has [time bonuses](#time-bonuses) and either the guardians turned requests off (`bonuses.timeRequests` is `false`) or every bonus of the current period is used. When a pending request for
 today already exists the server returns it with `200` instead of creating (and emailing) a duplicate. Expired
 requests are returned with `status: "expired"` and no longer prevent creating a new request.
 Otherwise `201` with the request summary:
