@@ -302,6 +302,14 @@ class EnforcementControllerTest {
         enforcement.onBlockScreenResumed(currentGeneration)
         assertEquals(before + 1, host.shieldDismissals)
         assertFalse(host.shieldActive)
+
+        // Losing focus while a block is still active attaches a preemptive transition shield to cover the
+        // window-transition gap, and landing on the launcher dismisses it once the relaunch window has passed.
+        enforcement.onBlockScreenPaused(shieldTransition = true)
+        assertTrue(host.shieldActive)
+        now += 150L
+        enforcement.onForeground(LAUNCHER)
+        assertFalse(host.shieldActive)
     }
 
     @Test

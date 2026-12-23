@@ -339,6 +339,9 @@ class EnforcementController(
                 // home action, our own block screen, system UI) never lift it.
                 if (active != null && (active.packageName == packageName || !isExempt(packageName))) {
                     clearActiveBlock(active.generation)
+                } else if (active != null && packageName != host.ownPackage && clock() - active.at >= RELAUNCH_DEBOUNCE_MILLIS) {
+                    // Dismiss any preemptive transition shield once the user lands on the launcher or system UI.
+                    host.dismissBlockShield(active.generation)
                 }
             }
         }
@@ -421,10 +424,18 @@ class EnforcementController(
         host.dismissBlockShield(generation)
     }
 
-    /** Clears relaunch coalescing when BlockedActivity loses focus so a rapid reopen relaunches it immediately. */
-    fun onBlockScreenPaused() {
-        synchronized(stateLock) {
+    /**
+     * Clears relaunch coalescing when BlockedActivity loses focus so a rapid reopen relaunches it immediately.
+     * When `shieldTransition` is true and a block is still active, attaches the touch shield immediately to cover
+     * the Android transition gap before AccessibilityService delivers TYPE_WINDOW_STATE_CHANGED.
+     */
+    fun onBlockScreenPaused(shieldTransition: Boolean = false) {
+        val active = synchronized(stateLock) {
             lastShownAt = 0L
+            if (shieldTransition) mutableActiveBlock.value else null
+        }
+        if (active != null) {
+            host.showBlockShield(active.generation)
         }
     }
 

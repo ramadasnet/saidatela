@@ -34,6 +34,7 @@ class BlockedActivity : ComponentActivity() {
 
     private var reason by mutableStateOf(BlockReason.APP_BLOCKED)
     private var blockGeneration = 0L
+    private var openingOwnApp = false
 
     /** Releases the "keep screen on" flag again so an untouched block screen does not drain the battery. */
     private val windowHandler = Handler(Looper.getMainLooper())
@@ -91,17 +92,22 @@ class BlockedActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        openingOwnApp = false
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             AppGraph.enforcement.onBlockScreenResumed(blockGeneration)
         } else {
-            AppGraph.enforcement.onBlockScreenPaused()
+            AppGraph.enforcement.onBlockScreenPaused(shieldTransition = !isFinishing && !openingOwnApp)
         }
     }
 
     override fun onPause() {
-        AppGraph.enforcement.onBlockScreenPaused()
+        AppGraph.enforcement.onBlockScreenPaused(shieldTransition = !isFinishing && !openingOwnApp)
         super.onPause()
     }
 
@@ -192,6 +198,7 @@ class BlockedActivity : ComponentActivity() {
 
     /** Opens the main app (used to restore missing permissions). */
     private fun openMainApp() {
+        openingOwnApp = true
         val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         startActivity(intent)
     }
