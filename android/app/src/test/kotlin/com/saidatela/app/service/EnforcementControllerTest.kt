@@ -41,11 +41,16 @@ class EnforcementControllerTest {
 
     private class FakeHost(override val ownPackage: String = OWN) : EnforcementHost {
         val shownBlocks = mutableListOf<BlockReason>()
+        var shieldShows = 0
         var shieldDismissals = 0
         var missingRequired = false
         var accessibilityEnabled = false
         var accessibilityConsent = AccessibilityConsent.MISSING
         var reportedPermissions: () -> List<PermissionStatus> = { emptyList() }
+
+        override fun showBlockShield() {
+            shieldShows++
+        }
 
         override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
             shownBlocks += reason
@@ -240,18 +245,26 @@ class EnforcementControllerTest {
 
         enforcement.onForeground("com.tiktok")
         assertEquals(1, host.shownBlocks.size)
+        assertEquals(1, host.shieldShows)
 
-        // Duplicate event right away is coalesced, but must not push the debounce window forward.
-        now += 200L
+        // Same-frame duplicate event coalesces activity launch, but still attaches the touch shield and does not slide the window.
+        now += 50L
         enforcement.onForeground("com.tiktok")
         assertEquals(1, host.shownBlocks.size)
+        assertEquals(2, host.shieldShows)
 
-        // 200ms later (400ms total since last show): the block screen must be shown again immediately.
-        now += 200L
+        // 60ms later (110ms total since last show): the block screen must be shown again immediately.
+        now += 60L
         enforcement.onForeground("com.tiktok")
         assertEquals(2, host.shownBlocks.size)
 
-        // Resuming the block screen dismisses the transient overlay shield.
+        // Losing focus on BlockedActivity clears relaunch coalescing immediately so even a 20ms reopen relaunches it.
+        enforcement.onBlockScreenPaused()
+        now += 20L
+        enforcement.onForeground("com.tiktok")
+        assertEquals(3, host.shownBlocks.size)
+
+        // Gaining focus on the block screen dismisses the transient overlay shield.
         val before = host.shieldDismissals
         enforcement.onBlockScreenResumed()
         assertEquals(before + 1, host.shieldDismissals)

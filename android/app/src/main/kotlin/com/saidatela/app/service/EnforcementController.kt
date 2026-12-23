@@ -46,6 +46,9 @@ interface EnforcementHost {
     /** Package of the app itself: never blocked nor counted. */
     val ownPackage: String
 
+    /** Attaches an immediate touch-blocking overlay shield before the home transition and block activity start. */
+    fun showBlockShield() {}
+
     /**
      * Brings up the blocked screen on top of everything and posts a notification telling why the package was blocked.
      * `afterHome` is true when the home action was just requested.
@@ -77,6 +80,10 @@ class AndroidEnforcementHost(
 
     override val ownPackage: String
         get() = context.packageName
+
+    override fun showBlockShield() {
+        showShield()
+    }
 
     override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
         // Cover the blocked app immediately with an opaque touch-blocking overlay so the child cannot tap anything
@@ -303,10 +310,12 @@ class EnforcementController(
         }
     }
 
-    /** Shows a block for a package: go home when possible and bring up the blocked screen (briefly debounced). */
+    /** Shows a block for a package: shield touches immediately, go home when possible, and bring up the blocked screen. */
     fun block(packageName: String, reason: BlockReason) {
         val now = clock()
         mutableActiveBlock.value = ActiveBlock(packageName, reason, now)
+        // Always attach the touch-blocking shield immediately, even during brief relaunch coalescing.
+        host.showBlockShield()
 
         val recentlyShown = lastShownPackage == packageName && lastShownReason == reason && now - lastShownAt < RELAUNCH_DEBOUNCE_MILLIS
         try {
@@ -328,9 +337,14 @@ class EnforcementController(
         }
     }
 
-    /** Dismisses the transient overlay shield once BlockedActivity is on screen and interactive. */
+    /** Dismisses the transient overlay shield once BlockedActivity has window focus and is interactive. */
     fun onBlockScreenResumed() {
         host.dismissBlockShield()
+    }
+
+    /** Clears relaunch coalescing when BlockedActivity loses focus so a rapid reopen relaunches it immediately. */
+    fun onBlockScreenPaused() {
+        lastShownAt = 0L
     }
 
     /** Whether the accessibility service should inspect a guarded package for tampering. */
@@ -389,7 +403,7 @@ class EnforcementController(
 
     companion object {
         private const val TAG = "Enforcement"
-        private const val RELAUNCH_DEBOUNCE_MILLIS = 350L
+        private const val RELAUNCH_DEBOUNCE_MILLIS = 100L
         private const val PROTECTED_SCREEN_SETTLE_MILLIS = 1_500L
         private const val LAUNCHER_REFRESH_MILLIS = 5 * 60_000L
     }

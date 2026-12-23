@@ -87,9 +87,18 @@ class BlockedActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        AppGraph.enforcement.onBlockScreenResumed()
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            AppGraph.enforcement.onBlockScreenResumed()
+        } else {
+            AppGraph.enforcement.onBlockScreenPaused()
+        }
+    }
+
+    override fun onPause() {
+        AppGraph.enforcement.onBlockScreenPaused()
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {

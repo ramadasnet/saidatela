@@ -29,6 +29,7 @@ class AppAccessibilityService : AccessibilityService() {
     private var lastGuardCheckAt = 0L
     private var lastWindowScanAt = 0L
     private var lastContentBlockCheckAt = 0L
+    private var lastAllowedContentPackage: String? = null
     private var settingsWindowId = -1
     private var settingsActivity = ""
     private var pendingGuardPackage: String? = null
@@ -71,7 +72,19 @@ class AppAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!monitoring || event == null) return
-        refreshVisibleWindows(force = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        val forceScan = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        refreshVisibleWindows(force = forceScan)
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            if (!graph.foreground.screenOn) return
+            for (pkg in graph.foreground.visible.value) {
+                if (pkg == this.packageName) continue
+                if (graph.enforcement.evaluate(pkg) is Decision.Block) {
+                    graph.enforcement.onForeground(pkg)
+                    return
+                }
+            }
+            return
+        }
         val packageName = event.packageName?.toString() ?: return
 
         when (event.eventType) {
@@ -90,18 +103,18 @@ class AppAccessibilityService : AccessibilityService() {
                     graph.enforcement.onForeground(packageName)
                     return
                 }
-                if (graph.foreground.current.value == packageName) {
-                    val now = SystemClock.uptimeMillis()
-                    if (now - lastContentBlockCheckAt >= CONTENT_BLOCK_CHECK_MILLIS) {
-                        lastContentBlockCheckAt = now
-                        if (graph.enforcement.evaluate(packageName) is Decision.Block) {
-                            graph.enforcement.onForeground(packageName)
-                            return
-                        }
+                val now = SystemClock.uptimeMillis()
+                if (packageName != lastAllowedContentPackage || now - lastContentBlockCheckAt >= CONTENT_BLOCK_CHECK_MILLIS) {
+                    lastContentBlockCheckAt = now
+                    if (graph.enforcement.evaluate(packageName) is Decision.Block) {
+                        lastAllowedContentPackage = null
+                        graph.enforcement.onForeground(packageName)
+                        return
                     }
-                    if (graph.settingsGuard.isGuardedPackage(packageName)) {
-                        guardSettings(packageName, event, force = false)
-                    }
+                    lastAllowedContentPackage = packageName
+                }
+                if (graph.foreground.current.value == packageName && graph.settingsGuard.isGuardedPackage(packageName)) {
+                    guardSettings(packageName, event, force = false)
                 }
             }
         }
