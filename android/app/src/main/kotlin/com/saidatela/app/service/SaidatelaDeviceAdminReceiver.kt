@@ -27,11 +27,14 @@ class SaidatelaDeviceAdminReceiver : DeviceAdminReceiver() {
         val pending = goAsync()
         AppGraph.scope.launch {
             try {
-                // There is no dedicated tamper event type in the contract: report it as a protection_disabled event
-                // with a distinct method so the timeline shows what happened.
-                AppGraph.events.record(DeviceEvent.PROTECTION_DISABLED, mapOf("method" to "device_admin_removed", "reactivateAt" to null))
-                AppGraph.notifications.showProtectionIncomplete()
                 AppGraph.enforcement.refreshPermissions()
+                AppGraph.notifications.showProtectionIncomplete()
+                if (AppGraph.foreground.screenOn) {
+                    AppGraph.foreground.current.value?.let(AppGraph.enforcement::onForeground)
+                }
+                // There is no dedicated tamper event type in the contract: report it as a protection_disabled event
+                // with a distinct method so the timeline shows what happened, bypassing backoff before uninstall.
+                AppGraph.events.record(DeviceEvent.PROTECTION_DISABLED, mapOf("method" to "device_admin_removed", "reactivateAt" to null), force = true)
             } finally {
                 pending.finish()
             }
