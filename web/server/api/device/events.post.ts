@@ -2,7 +2,7 @@
 import type {MessageKey} from "~~/shared/i18n"
 import {z} from "zod"
 import {deviceSettings} from "~~/shared/types/domain"
-import {getDevice, updateDevice} from "../../data/records"
+import {getChild, getDevice, updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
 import {deviceEventDedupeKey, filterWifiConnections, recordEvents} from "../../domain/events/record"
 import {addNotification} from "../../domain/notifications/notify"
@@ -60,7 +60,8 @@ export default defineEventHandler(async (event) => {
     // One batch at a time per device. Concurrent posts would otherwise filter against the same
     // lastSsid and both insert the same Wi-Fi connection.
     return serializeByKey(device._id, async () => {
-        const fresh = await getDevice(device._id)
+        const [fresh, freshChild] = await Promise.all([getDevice(device._id), getChild(device.childId)])
+        const privacyMode = freshChild?.config.privacyMode ?? child.config.privacyMode
         const currentSsid = fresh?.lastSsid ?? device.lastSsid
         const heartbeat = fresh ? fresh.lastHeartbeat : device.lastHeartbeat
         // Server-side Wi-Fi dedupe: only connecting to a different SSID than the last recorded one is an
@@ -70,12 +71,12 @@ export default defineEventHandler(async (event) => {
             events: reported,
             lastSsid,
             timeline
-        } = child.config.privacyMode ? {events, lastSsid: currentSsid, timeline: heartbeat?.wifiTimeline} : filterWifiConnections(currentSsid, events, heartbeat?.wifiTimeline, getSettings().devices.timeline.wifiDisconnectAfterSeconds)
+        } = privacyMode ? {events, lastSsid: currentSsid, timeline: heartbeat?.wifiTimeline} : filterWifiConnections(currentSsid, events, heartbeat?.wifiTimeline, getSettings().devices.timeline.wifiDisconnectAfterSeconds)
         const accepted = await recordEvents(
             family._id,
             device.childId,
             reported.map((entry) => ({type: entry.type, at: entry.at, data: entry.data, deviceId: device._id, dedupeKey: deviceEventDedupeKey(device._id, entry)})),
-            {sourceDeviceId: device._id, privacyMode: child.config.privacyMode}
+            {sourceDeviceId: device._id, privacyMode}
         )
         const timelineChanged = Boolean(heartbeat) && timeline !== heartbeat?.wifiTimeline
         if (lastSsid !== currentSsid || timelineChanged) {

@@ -2,7 +2,7 @@
 import {z} from "zod"
 import {localDate, secondsSinceLocalMidnight} from "~~/shared/time"
 import {devicePermissions, dnsModes} from "~~/shared/types/domain"
-import {getDevice, updateDevice} from "../../data/records"
+import {getChild, getDevice, updateDevice} from "../../data/records"
 import {requireDevice} from "../../domain/devices/auth"
 import {applyProtectionReport} from "../../domain/devices/protection"
 import {buildDeviceState} from "../../domain/devices/state"
@@ -66,11 +66,15 @@ export default defineEventHandler(async (event) => {
     // derive events from the same baseline. The dedupe keys are tied to that baseline, so a retry after a
     // failed device update does not write the same events twice.
     await serializeByKey(device._id, async () => {
-        const fresh = await getDevice(device._id)
+        const [fresh, freshChild] = await Promise.all([getDevice(device._id), getChild(child._id)])
+        const currentPrivacyMode = freshChild?.config.privacyMode ?? privacyMode
+        if (!privacyMode && currentPrivacyMode && (body.foregroundApp !== undefined || body.network)) {
+            logger.warn("Device.heartbeat", `Device ${device._id}`, "Ignoring telemetry disabled by privacy mode")
+        }
         const previous = fresh ? fresh.lastHeartbeat : device.lastHeartbeat
-        const reportedNetwork = privacyMode ? undefined : body.network
+        const reportedNetwork = currentPrivacyMode ? undefined : body.network
         const network = reportedNetwork && {type: reportedNetwork.type, ssid: reportedNetwork.ssid}
-        const wifi: ReturnType<typeof wifiHeartbeatTransition> = privacyMode
+        const wifi: ReturnType<typeof wifiHeartbeatTransition> = currentPrivacyMode
             ? {events: []}
             : wifiHeartbeatTransition(previous, network, now, settings.timeline.wifiDisconnectAfterSeconds, device.platform === "android" ? reportedNetwork?.wifiAwaySince : undefined)
         const derived = heartbeatEvents(device.platform, previous, {batteryLevel: body.batteryLevel, missingPermissions}, settings.batteryLowPercent)
@@ -79,12 +83,12 @@ export default defineEventHandler(async (event) => {
             family._id,
             child._id,
             derived.map((entry) => ({...entry, at: entry.at ?? now, deviceId: device._id, dedupeKey: previous ? heartbeatEventDedupeKey(device._id, previous.at, entry) : undefined})),
-            {privacyMode}
+            {privacyMode: currentPrivacyMode}
         )
         await updateDevice(device._id, {
             lastSeenAt: now,
             lastHeartbeat: {
-                foregroundApp: privacyMode ? undefined : body.foregroundApp,
+                foregroundApp: currentPrivacyMode ? undefined : body.foregroundApp,
                 batteryLevel: body.batteryLevel,
                 lastBatteryLevel: body.batteryLevel ?? batteryBaseline(previous),
                 network,
