@@ -89,6 +89,15 @@ class SettingsGuardTest {
     }
 
     @Test
+    fun `app info and OEM uninstall dialogs are protected even when Settings are not blocked`() {
+        assertTrue(guard.isProtectedScreen(settings, "com.android.settings.applications.InstalledAppDetails", listOf("Saidatela"), settingsBlocked = false))
+        assertTrue(guard.isProtectedScreen(settings, "SubSettings", listOf("Saidatela"), windowTitle = "App info", settingsBlocked = false))
+        assertTrue(guard.isGuardedPackage("com.samsung.android.packageinstaller"))
+        assertTrue(guard.isGuardedPackage("com.miui.packageinstaller"))
+        assertTrue(guard.isProtectedScreen("com.samsung.android.packageinstaller", "UninstallerActivity", listOf("Saidatela", "OK"), settingsBlocked = false))
+    }
+
+    @Test
     fun `third party VPN disconnect stays available after onboarding`() {
         val dialogTexts = listOf("Other VPN", "Disconnect", "OK")
         assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "com.android.vpndialogs.ManageDialog", dialogTexts))

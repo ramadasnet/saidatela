@@ -109,9 +109,12 @@ class SettingsGuard(
 
         if (settings && (onboarding || permission != null)) {
             if (SENSITIVE_SETTINGS_CLASSES.any(cls::contains) || title in SENSITIVE_SETTINGS_TITLES) return true
-            if (mentionsApp && (cls.contains("installedappdetails") || cls.contains("appinfodashboard") || title in APP_INFO_TITLES)) return true
-            if (mentionsApp && labels.any { it in APP_REMOVAL_ACTIONS }) return true
         }
+        if (settings && mentionsApp) {
+            if (cls.contains("installedappdetails") || cls.contains("appinfodashboard") || title in APP_INFO_TITLES) return true
+            if (labels.any { it in APP_REMOVAL_ACTIONS }) return true
+        }
+        if (packageName in GUARDED_EXTRA && mentionsApp && cls.contains("uninstall")) return true
 
         if (DEVICE_ADMIN_CLASSES.any(cls::contains) && mentionsApp) {
             return permission != PermissionId.DEVICE_ADMIN || !cls.endsWith("deviceadminadd") || adminActive
@@ -178,7 +181,14 @@ class SettingsGuard(
             "com.android.permissioncontroller",
             "com.google.android.permissioncontroller"
         )
-        private val GUARDED_EXTRA = setOf("com.google.android.packageinstaller", "com.android.packageinstaller")
+        private val GUARDED_EXTRA = setOf(
+            "com.google.android.packageinstaller",
+            "com.android.packageinstaller",
+            "com.samsung.android.packageinstaller",
+            "com.miui.packageinstaller",
+            "com.oplus.appdetail",
+            "com.coloros.appdetail"
+        )
         private val DEVICE_ADMIN_CLASSES = listOf("deviceadminadd", "deviceadminsettings", "deviceadmindetails")
 
         /** True when `packageName` hosts the system flow for `permission`. */

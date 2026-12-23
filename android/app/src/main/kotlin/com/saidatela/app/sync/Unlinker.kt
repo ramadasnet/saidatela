@@ -31,7 +31,8 @@ class Unlinker(
     private val notifications: ChildNotifications,
     private val scheduler: ProtectionScheduler,
     private val resetAccessibilityConsent: () -> Unit,
-    private val enforcement: EnforcementController? = null
+    private val enforcement: EnforcementController? = null,
+    private val removeDeviceAdmin: () -> Unit = {}
 ) {
     private val mutex = Mutex()
     private val mutablePaired = MutableStateFlow(secureStore.isPaired)
@@ -52,6 +53,7 @@ class Unlinker(
         // Clearing state can close the blocked screen and cancel the coroutine that initiated unlink.
         resetAccessibilityConsent()
         secureStore.clearAll()
+        runCatching { removeDeviceAdmin() }
         stateStore.clear()
         usageSession.resetAfterUnlink()
         queueStore.clear()
