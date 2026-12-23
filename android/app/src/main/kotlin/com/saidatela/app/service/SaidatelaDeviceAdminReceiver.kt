@@ -15,7 +15,12 @@ class SaidatelaDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
         Log.i(TAG, "Device admin enabled")
         if (AppGraph.isInitialized) {
-            AppGraph.notifications.cancelProtectionIncomplete()
+            val incomplete = AppGraph.enforcement.refreshPermissions()
+            AppGraph.enforcement.refreshActiveBlock()
+            val state = AppGraph.stateStore.current
+            if (!incomplete || state == null || !state.protection.active || !state.restricted) {
+                AppGraph.notifications.cancelProtectionIncomplete()
+            }
         }
     }
 
