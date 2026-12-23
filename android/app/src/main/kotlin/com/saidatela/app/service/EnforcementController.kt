@@ -276,6 +276,9 @@ class EnforcementController(
     @Volatile
     private var permissionHealth = PermissionHealth()
 
+    @Volatile
+    private var deviceAdminRemoved = false
+
     private var lastShownPackage: String? = null
 
     private var lastShownReason: BlockReason? = null
@@ -292,7 +295,7 @@ class EnforcementController(
     @Volatile
     private var exemptForeground = false
 
-    val permissionRepairNeeded: Boolean get() = permissionHealth.needsRepair
+    val permissionRepairNeeded: Boolean get() = deviceAdminRemoved || permissionHealth.needsRepair
 
     /** Effective allowance for now, or null without state. */
     fun effectiveAllowance(state: DeviceState? = stateStore.current): AllowanceCalculator.Effective? {
@@ -313,7 +316,7 @@ class EnforcementController(
         val exempt = isExempt(packageName)
 
         // A missing required permission blocks everything except Settings (needed to restore it), the launcher and us.
-        if (permissionHealth.missingRequired && state.protection.active && state.restricted && !exempt && !PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName)) {
+        if ((deviceAdminRemoved || permissionHealth.missingRequired) && state.protection.active && state.restricted && !exempt && !PolicyInput.DEFAULT_SETTINGS_PACKAGES.contains(packageName)) {
             return Decision.Block(BlockReason.PROTECTION_INCOMPLETE)
         }
 
@@ -528,6 +531,11 @@ class EnforcementController(
             launcherRefreshedAt = now
         }
         return launcherPackages
+    }
+
+    /** The ordered disable broadcast can still report admin as active until our receiver finishes. */
+    fun setDeviceAdminRemoved(removed: Boolean) {
+        deviceAdminRemoved = removed
     }
 
     /** Updates permission health and returns whether to prompt for repair. A failed check keeps the last result. */

@@ -17,10 +17,11 @@ class SaidatelaDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
         Log.i(TAG, "Device admin enabled")
         if (AppGraph.isInitialized) {
-            val incomplete = AppGraph.enforcement.refreshPermissions()
+            AppGraph.enforcement.refreshPermissions()
+            AppGraph.enforcement.setDeviceAdminRemoved(false)
             AppGraph.enforcement.refreshActiveBlock()
             val state = AppGraph.stateStore.current
-            if (!incomplete || state == null || !state.protection.active || !state.restricted) {
+            if (!AppGraph.enforcement.permissionRepairNeeded || state == null || !state.protection.active || !state.restricted) {
                 AppGraph.notifications.cancelProtectionIncomplete()
             }
         }
@@ -31,6 +32,7 @@ class SaidatelaDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onDisabled(context: Context, intent: Intent) {
         Log.w(TAG, "Device admin disabled")
         if (!AppGraph.isInitialized || !AppGraph.secureStore.isPaired) return
+        AppGraph.enforcement.setDeviceAdminRemoved(true)
         val pending = goAsync()
         AppGraph.scope.launch {
             try {

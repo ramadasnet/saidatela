@@ -180,6 +180,30 @@ class EnforcementControllerTest {
     }
 
     @Test
+    fun `admin removal blocks immediately even while the permission query still reports it active`() = runBlocking<Unit> {
+        publish(state())
+        host.reportedPermissions = {
+            listOf(PermissionStatus(PermissionId.DEVICE_ADMIN, 0, 0, granted = true, kind = PermissionKind.SETTINGS))
+        }
+        val notes = "com.example.notes"
+        assertFalse(controller.refreshPermissions())
+        assertEquals(Decision.Allow(countsUsage = true), controller.evaluate(notes))
+
+        controller.setDeviceAdminRemoved(true)
+        assertEquals(Decision.Block(BlockReason.PROTECTION_INCOMPLETE), controller.onForeground(notes))
+        assertTrue(controller.refreshPermissions())
+        assertEquals(Decision.Block(BlockReason.PROTECTION_INCOMPLETE), controller.evaluate(notes))
+        assertEquals(Decision.Allow(countsUsage = true), controller.evaluate(SETTINGS))
+
+        controller.refreshPermissions()
+        controller.setDeviceAdminRemoved(false)
+        controller.refreshActiveBlock()
+        assertFalse(controller.permissionRepairNeeded)
+        assertNull(controller.activeBlock.value)
+        assertEquals(Decision.Allow(countsUsage = true), controller.evaluate(notes))
+    }
+
+    @Test
     fun `enabling NextDNS does not require permission repair or block otherwise allowed apps`() = runBlocking<Unit> {
         val base = state()
         val enabled = base.copy(config = base.config.copy(nextDns = NextDnsConfig(enabled = true, code = "abc123")))
