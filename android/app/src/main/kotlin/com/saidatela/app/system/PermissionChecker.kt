@@ -25,7 +25,7 @@ enum class PermissionId(val wireId: String, @StringRes val consequence: Int, val
     USAGE_ACCESS("usage_access", R.string.permission_consequence_usage, required = true),
     ACCESSIBILITY("accessibility", R.string.permission_consequence_accessibility),
     OVERLAY("overlay", R.string.permission_consequence_overlay, required = true),
-    DEVICE_ADMIN("device_admin", R.string.permission_consequence_device_admin),
+    DEVICE_ADMIN("device_admin", R.string.permission_consequence_device_admin, required = true),
     NOTIFICATIONS("notifications", R.string.permission_consequence_notifications),
     LOCATION("location", R.string.permission_consequence_location),
     BACKGROUND_LOCATION("background_location", R.string.permission_consequence_background_location),
@@ -131,7 +131,7 @@ class PermissionChecker(private val context: Context) {
             PermissionStatus(PermissionId.USAGE_ACCESS, R.string.permission_usage_title, R.string.permission_usage_text, isUsageAccessGranted(), kind = PermissionKind.SETTINGS),
             PermissionStatus(PermissionId.ACCESSIBILITY, R.string.permission_accessibility_title, R.string.permission_accessibility_text, accessibilityEnabled && accessibilityConsent, kind = PermissionKind.SETTINGS),
             PermissionStatus(PermissionId.OVERLAY, R.string.permission_overlay_title, R.string.permission_overlay_text, canDrawOverlays(), kind = PermissionKind.SETTINGS),
-            PermissionStatus(PermissionId.DEVICE_ADMIN, R.string.permission_device_admin_title, R.string.permission_device_admin_text, isDeviceAdminActive(), kind = PermissionKind.SETTINGS),
+            PermissionStatus(PermissionId.DEVICE_ADMIN, R.string.permission_device_admin_title, R.string.permission_device_admin_text, isDeviceAdminActive(), required = isDeviceAdminSupported(), kind = PermissionKind.SETTINGS),
             PermissionStatus(PermissionId.NOTIFICATIONS, R.string.permission_notifications_title, R.string.permission_notifications_text, areNotificationsEnabled(), kind = if (Build.VERSION.SDK_INT >= 33) PermissionKind.RUNTIME else PermissionKind.SETTINGS, runtimePermissions = if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()),
             PermissionStatus(PermissionId.LOCATION, R.string.permission_location_title, R.string.permission_location_text, hasFineLocation(), kind = PermissionKind.RUNTIME, runtimePermissions = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
             PermissionStatus(PermissionId.BACKGROUND_LOCATION, R.string.permission_background_location_title, R.string.permission_background_location_text, hasBackgroundLocation(), kind = PermissionKind.RUNTIME, runtimePermissions = if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
@@ -168,10 +168,23 @@ class PermissionChecker(private val context: Context) {
     /** True when the app may draw over other apps. */
     fun canDrawOverlays(): Boolean = Settings.canDrawOverlays(context)
 
+    /** True when the device supports device administration (false on some low-RAM or Chromebook builds). */
+    fun isDeviceAdminSupported(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+
     /** True when the device admin receiver is active. */
     fun isDeviceAdminActive(): Boolean {
-        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        if (!isDeviceAdminSupported()) return false
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return false
         return dpm.isAdminActive(adminComponent)
+    }
+
+    /** Deactivates the device admin receiver when active (used during unlinking so the app can be uninstalled). */
+    fun removeDeviceAdmin() {
+        if (!isDeviceAdminSupported()) return
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return
+        if (dpm.isAdminActive(adminComponent)) {
+            dpm.removeActiveAdmin(adminComponent)
+        }
     }
 
     /** True when notifications can be posted. */

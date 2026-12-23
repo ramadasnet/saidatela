@@ -61,8 +61,8 @@ class PermissionIdTest {
     }
 
     @Test
-    fun `only usage access and overlay are required`() {
-        assertEquals(listOf("usage_access", "overlay"), PermissionId.entries.filter { it.required }.map { it.wireId })
+    fun `usage access, overlay and device admin are required`() {
+        assertEquals(listOf("usage_access", "overlay", "device_admin"), PermissionId.entries.filter { it.required }.map { it.wireId })
     }
 
     @Test

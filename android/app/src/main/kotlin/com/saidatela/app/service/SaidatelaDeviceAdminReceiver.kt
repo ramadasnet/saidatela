@@ -4,7 +4,9 @@ import android.app.admin.DeviceAdminReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.saidatela.app.AppGraph
 import com.saidatela.app.R
 import com.saidatela.app.data.model.DeviceEvent
@@ -15,7 +17,13 @@ class SaidatelaDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
         Log.i(TAG, "Device admin enabled")
         if (AppGraph.isInitialized) {
-            AppGraph.notifications.cancelProtectionIncomplete()
+            AppGraph.enforcement.refreshPermissions()
+            AppGraph.enforcement.setDeviceAdminRemoved(false)
+            AppGraph.enforcement.refreshActiveBlock()
+            val state = AppGraph.stateStore.current
+            if (!AppGraph.enforcement.permissionRepairNeeded || state == null || !state.protection.active || !state.restricted) {
+                AppGraph.notifications.cancelProtectionIncomplete()
+            }
         }
     }
 
@@ -24,14 +32,20 @@ class SaidatelaDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onDisabled(context: Context, intent: Intent) {
         Log.w(TAG, "Device admin disabled")
         if (!AppGraph.isInitialized || !AppGraph.secureStore.isPaired) return
+        AppGraph.enforcement.setDeviceAdminRemoved(true)
         val pending = goAsync()
         AppGraph.scope.launch {
             try {
-                // There is no dedicated tamper event type in the contract: report it as a protection_disabled event
-                // with a distinct method so the timeline shows what happened.
-                AppGraph.events.record(DeviceEvent.PROTECTION_DISABLED, mapOf("method" to "device_admin_removed", "reactivateAt" to null))
-                AppGraph.notifications.showProtectionIncomplete()
                 AppGraph.enforcement.refreshPermissions()
+                AppGraph.notifications.showProtectionIncomplete()
+                withContext(Dispatchers.Main.immediate) {
+                    if (AppGraph.foreground.screenOn) {
+                        AppGraph.foreground.current.value?.let(AppGraph.enforcement::onForeground)
+                    }
+                }
+                // There is no dedicated tamper event type in the contract: report it as a protection_disabled event
+                // with a distinct method so the timeline shows what happened, bypassing backoff before uninstall.
+                AppGraph.events.record(DeviceEvent.PROTECTION_DISABLED, mapOf("method" to "device_admin_removed", "reactivateAt" to null), force = true)
             } finally {
                 pending.finish()
             }

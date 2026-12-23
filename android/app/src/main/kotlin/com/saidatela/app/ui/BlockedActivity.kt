@@ -33,6 +33,8 @@ import com.saidatela.app.ui.theme.SaidatelaTheme
 class BlockedActivity : ComponentActivity() {
 
     private var reason by mutableStateOf(BlockReason.APP_BLOCKED)
+    private var blockGeneration = 0L
+    private var openingOwnApp = false
 
     /** Releases the "keep screen on" flag again so an untouched block screen does not drain the battery. */
     private val windowHandler = Handler(Looper.getMainLooper())
@@ -48,6 +50,7 @@ class BlockedActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         reason = readReason(intent)
+        blockGeneration = readGeneration(intent)
         configureWindow()
         keepAwake.poke()
 
@@ -79,7 +82,9 @@ class BlockedActivity : ComponentActivity() {
         lifecycleScope.launch {
             AppGraph.enforcement.activeBlock.collectLatest { block ->
                 if (block == null) {
-                    finishBlock()
+                    if (!isFinishing) {
+                        finishAndRemoveTask()
+                    }
                 } else {
                     reason = block.reason
                 }
@@ -87,14 +92,41 @@ class BlockedActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        openingOwnApp = false
+        AppGraph.enforcement.onBlockScreenResumed(blockGeneration, focused = hasWindowFocus())
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            AppGraph.enforcement.onBlockScreenResumed(blockGeneration)
+        } else {
+            // No transition shield on focus loss alone: the shade, keyboard picker, autofill and power menu take focus
+            // while this screen still covers the blocked app. Really leaving it always goes through onPause.
+            AppGraph.enforcement.onBlockScreenPaused(blockGeneration)
+        }
+    }
+
+    override fun onPause() {
+        AppGraph.enforcement.onBlockScreenPaused(blockGeneration, shieldTransition = !isFinishing && !openingOwnApp)
+        super.onPause()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val newReason = readReason(intent)
+        val newGeneration = readGeneration(intent)
         val duplicate = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
             readReason(this.intent) == newReason &&
             this.intent.getStringExtra(EXTRA_PACKAGE) == intent.getStringExtra(EXTRA_PACKAGE)
         setIntent(intent)
         reason = newReason
+        blockGeneration = newGeneration
+        if (hasWindowFocus()) {
+            AppGraph.enforcement.onBlockScreenResumed(blockGeneration)
+        }
         if (!duplicate) keepAwake.poke()
     }
 
@@ -131,6 +163,9 @@ class BlockedActivity : ComponentActivity() {
         }
     }
 
+    /** Reads the block generation from the intent, or 0 when absent. */
+    private fun readGeneration(intent: Intent?): Long = intent?.getLongExtra(EXTRA_GENERATION, 0L) ?: 0L
+
     /** Clears the block and closes the screen. */
     private fun finishBlock() {
         AppGraph.enforcement.clearActiveBlock()
@@ -166,6 +201,7 @@ class BlockedActivity : ComponentActivity() {
 
     /** Opens the main app (used to restore missing permissions). */
     private fun openMainApp() {
+        openingOwnApp = true
         val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         startActivity(intent)
     }
@@ -173,6 +209,7 @@ class BlockedActivity : ComponentActivity() {
     companion object {
         const val EXTRA_REASON = "reason"
         const val EXTRA_PACKAGE = "package"
+        const val EXTRA_GENERATION = "generation"
 
         /** How long the block screen keeps the screen on after the last interaction (battery friendly trade off). */
         private const val KEEP_SCREEN_ON_MILLIS = 60_000L

@@ -21,9 +21,9 @@ class EventReporter(
     private var backoffMillis: Long = MIN_BACKOFF
 
     /** Queues an event with the current timestamp and tries to flush right away. */
-    suspend fun record(type: String, data: Map<String, String?> = emptyMap()) {
+    suspend fun record(type: String, data: Map<String, String?> = emptyMap(), force: Boolean = false) {
         enqueue(type, data)
-        flush()
+        flush(force = force)
     }
 
     /** Queues an event without sending it, for callers that must not wait on the network. */
