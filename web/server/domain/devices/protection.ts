@@ -9,9 +9,10 @@ import {addNotification} from "../notifications/notify"
 import {localizedError} from "../../utils/i18n"
 
 // Validate the mandatory auto reactivation preset of a pause.
-export function assertReactivatePreset(minutes: number | undefined): void {
+function assertReactivatePreset(deviceId: string, minutes: number | undefined): void {
     const presets = getSettings().screenTime.reactivatePresets
     if (minutes === undefined || !presets.includes(minutes)) {
+        logger.warn("Protection.disable", `Device ${deviceId}`, `Unsupported reactivation preset: ${minutes}`)
         throw localizedError(400, "server.errors.reactivationPreset", {presets: presets.join(", ")})
     }
 }
@@ -44,7 +45,7 @@ async function recordPause(device: Doc<DeviceDocument>, reactivateAt: Date | nul
 
 // Pause protection on a device after a guardian code was accepted on it.
 export async function disableProtection(device: Doc<DeviceDocument>, reactivateAfterMinutes: number | undefined): Promise<ProtectionState> {
-    assertReactivatePreset(reactivateAfterMinutes)
+    assertReactivatePreset(device._id, reactivateAfterMinutes)
     const now = new Date()
     const plan = planProtectionDisable(device.protection, reactivateAfterMinutes!, now)
     if (!plan.apply) {
