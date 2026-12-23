@@ -41,23 +41,49 @@ class EnforcementControllerTest {
 
     private class FakeHost(override val ownPackage: String = OWN) : EnforcementHost {
         val shownBlocks = mutableListOf<BlockReason>()
+        val shownGenerations = mutableListOf<Long>()
+        val clearedGenerations = mutableListOf<Long>()
         var shieldShows = 0
         var shieldDismissals = 0
+        var shieldActive = false
+        var shieldGeneration = 0L
+        var pendingLaunchGeneration: Long? = null
         var missingRequired = false
         var accessibilityEnabled = false
         var accessibilityConsent = AccessibilityConsent.MISSING
         var reportedPermissions: () -> List<PermissionStatus> = { emptyList() }
 
-        override fun showBlockShield() {
+        override fun showBlockShield(generation: Long) {
             shieldShows++
+            if (generation >= shieldGeneration) {
+                shieldGeneration = generation
+                shieldActive = true
+            }
         }
 
-        override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
+        override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean, generation: Long) {
             shownBlocks += reason
+            shownGenerations += generation
+            if (generation >= shieldGeneration) {
+                shieldGeneration = generation
+                shieldActive = true
+                pendingLaunchGeneration = generation
+            }
         }
 
-        override fun dismissBlockShield() {
+        override fun dismissBlockShield(generation: Long) {
             shieldDismissals++
+            if (generation >= shieldGeneration) {
+                shieldActive = false
+            }
+        }
+
+        override fun clearBlock(generation: Long) {
+            clearedGenerations += generation
+            if (generation >= shieldGeneration) {
+                pendingLaunchGeneration = null
+                shieldActive = false
+            }
         }
 
         override fun launcherPackages(): Set<String> = setOf(LAUNCHER)
@@ -272,8 +298,98 @@ class EnforcementControllerTest {
 
         // Gaining focus on the block screen dismisses the transient overlay shield.
         val before = host.shieldDismissals
-        enforcement.onBlockScreenResumed()
+        val currentGeneration = enforcement.activeBlock.value!!.generation
+        enforcement.onBlockScreenResumed(currentGeneration)
         assertEquals(before + 1, host.shieldDismissals)
+        assertFalse(host.shieldActive)
+    }
+
+    @Test
+    fun `clearing a block cancels a pending launch separately from block screen focus`() = runBlocking<Unit> {
+        publish(state())
+
+        controller.onForeground("com.tiktok")
+        val generation = controller.activeBlock.value!!.generation
+        assertTrue(host.shieldActive)
+        assertEquals(generation, host.pendingLaunchGeneration)
+
+        // Focus acknowledgement dismisses the shield without cancelling the launch path.
+        controller.onBlockScreenResumed(generation)
+        assertFalse(host.shieldActive)
+        assertEquals(generation, host.pendingLaunchGeneration)
+        assertTrue(host.clearedGenerations.isEmpty())
+
+        // Clearing the active block cancels any pending launch and removes the shield.
+        controller.clearActiveBlock()
+        assertNull(controller.activeBlock.value)
+        assertNull(host.pendingLaunchGeneration)
+        assertFalse(host.shieldActive)
+        assertEquals(listOf(generation), host.clearedGenerations)
+    }
+
+    @Test
+    fun `stale block screen acknowledgement does not dismiss a newer shield while a current one does`() = runBlocking<Unit> {
+        var now = 10_000L
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        publish(state())
+
+        enforcement.onForeground("com.tiktok")
+        val firstGen = enforcement.activeBlock.value!!.generation
+        assertTrue(host.shieldActive)
+
+        // Coalesced duplicate within the debounce window keeps the same generation so focus still dismisses the shield.
+        now += 50L
+        enforcement.onForeground("com.tiktok")
+        assertEquals(firstGen, enforcement.activeBlock.value!!.generation)
+
+        // A new block launch advances the generation and re-attaches the shield.
+        now += 150L
+        enforcement.onForeground("com.tiktok")
+        val secondGen = enforcement.activeBlock.value!!.generation
+        assertTrue(secondGen > firstGen)
+        assertTrue(host.shieldActive)
+
+        // Stale focus callback for the first block is ignored.
+        val dismissalsBefore = host.shieldDismissals
+        enforcement.onBlockScreenResumed(firstGen)
+        assertEquals(dismissalsBefore, host.shieldDismissals)
+        assertTrue(host.shieldActive)
+
+        // Current focus callback for the second block dismisses the shield.
+        enforcement.onBlockScreenResumed(secondGen)
+        assertEquals(dismissalsBefore + 1, host.shieldDismissals)
+        assertFalse(host.shieldActive)
+    }
+
+    @Test
+    fun `an older clear does not remove a newer block or its shield`() = runBlocking<Unit> {
+        var now = 10_000L
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        publish(state())
+
+        enforcement.onForeground("com.tiktok")
+        val firstGen = enforcement.activeBlock.value!!.generation
+
+        now += 150L
+        enforcement.onForeground("com.tiktok")
+        val secondGen = enforcement.activeBlock.value!!.generation
+        assertTrue(secondGen > firstGen)
+        assertTrue(host.shieldActive)
+        assertEquals(secondGen, host.pendingLaunchGeneration)
+
+        // A stale clear targeting the first generation must leave the newer block, shield and pending launch intact.
+        enforcement.clearActiveBlock(expectedGeneration = firstGen)
+        assertEquals(secondGen, enforcement.activeBlock.value?.generation)
+        assertTrue(host.shieldActive)
+        assertEquals(secondGen, host.pendingLaunchGeneration)
+        assertTrue(host.clearedGenerations.isEmpty())
+
+        // Clearing the current generation removes it.
+        enforcement.clearActiveBlock(expectedGeneration = secondGen)
+        assertNull(enforcement.activeBlock.value)
+        assertFalse(host.shieldActive)
+        assertNull(host.pendingLaunchGeneration)
+        assertEquals(listOf(secondGen), host.clearedGenerations)
     }
 
     @Test

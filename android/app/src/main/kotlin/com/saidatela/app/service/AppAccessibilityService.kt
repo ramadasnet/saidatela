@@ -109,7 +109,16 @@ class AppAccessibilityService : AccessibilityService() {
                 refreshVisibleWindows(force = false)
                 if (packageName == this.packageName || !graph.foreground.screenOn) return
                 if (graph.enforcement.activeBlock.value?.packageName == packageName) {
-                    graph.enforcement.onForeground(packageName)
+                    if (shouldEnforceContentEvent(
+                            eventWindowId = event.windowId,
+                            visibleAppWindowIds = visibleApplicationWindowIds(),
+                            packageName = packageName,
+                            foregroundPackage = graph.foreground.current.value,
+                            visiblePackages = graph.foreground.visible.value
+                        )
+                    ) {
+                        graph.enforcement.onForeground(packageName)
+                    }
                     return
                 }
                 val now = SystemClock.uptimeMillis()
@@ -117,10 +126,20 @@ class AppAccessibilityService : AccessibilityService() {
                     lastContentBlockCheckAt = now
                     if (graph.enforcement.evaluate(packageName) is Decision.Block) {
                         lastAllowedContentPackage = null
-                        graph.enforcement.onForeground(packageName)
-                        return
+                        if (shouldEnforceContentEvent(
+                                eventWindowId = event.windowId,
+                                visibleAppWindowIds = visibleApplicationWindowIds(),
+                                packageName = packageName,
+                                foregroundPackage = graph.foreground.current.value,
+                                visiblePackages = graph.foreground.visible.value
+                            )
+                        ) {
+                            graph.enforcement.onForeground(packageName)
+                            return
+                        }
+                    } else {
+                        lastAllowedContentPackage = packageName
                     }
-                    lastAllowedContentPackage = packageName
                 }
                 if (graph.foreground.current.value == packageName && graph.settingsGuard.isGuardedPackage(packageName)) {
                     guardSettings(packageName, event, force = false)
@@ -197,6 +216,16 @@ class AppAccessibilityService : AccessibilityService() {
         if (packages != null) graph.foreground.updateVisible(packages)
     }
 
+    /** IDs of currently visible application windows, or null when the window list is unavailable. */
+    private fun visibleApplicationWindowIds(): Set<Int>? = try {
+        windows
+            ?.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            ?.map { it.id }
+            ?.toSet()
+    } catch (error: Exception) {
+        null
+    }
+
     /** Type of the window with `windowId` (AccessibilityWindowInfo.TYPE_*), null when it is not in the window list. */
     private fun windowType(windowId: Int): Int? = try {
         windows?.firstOrNull { it.id == windowId }?.type
@@ -230,7 +259,7 @@ class AppAccessibilityService : AccessibilityService() {
             settingsActivity = ""
         }
         val className = event.className?.toString().orEmpty()
-        if (force && (className.startsWith("$packageName.") || PolicyInput.DEFAULT_SETTINGS_PACKAGES.any { className.startsWith("$it.") })) settingsActivity = className
+        if (force && SettingsGuard.isGuardedActivityClass(packageName, className)) settingsActivity = className
         val now = SystemClock.uptimeMillis()
         if (!force && now - lastGuardCheckAt < GUARD_THROTTLE_MILLIS) {
             pendingGuardPackage = packageName
@@ -287,5 +316,28 @@ class AppAccessibilityService : AccessibilityService() {
         private const val GUARD_THROTTLE_MILLIS = 150L
         private const val WINDOW_SCAN_THROTTLE_MILLIS = 400L
         private const val CONTENT_BLOCK_CHECK_MILLIS = 250L
+
+        /**
+         * Decides whether a TYPE_WINDOW_CONTENT_CHANGED event should trigger block enforcement.
+         *
+         * Stale queued events from a backgrounded blocked app arrive after BlockedActivity takes focus; their window
+         * ID is no longer in `visibleAppWindowIds`, so ignoring them avoids re-attaching the touch shield and sending
+         * HOME over BlockedActivity. Visible multi-window/PiP windows and rapidly reopened windows stay in
+         * `visibleAppWindowIds` and still enforce.
+         *
+         * When the window list is unavailable (null) or reports no application windows (empty), we fail closed and
+         * allow enforcement so a transient or OEM-broken window list cannot become a bypass.
+         */
+        internal fun shouldEnforceContentEvent(
+            eventWindowId: Int,
+            visibleAppWindowIds: Set<Int>?,
+            packageName: String,
+            foregroundPackage: String?,
+            visiblePackages: Set<String>
+        ): Boolean {
+            if (visibleAppWindowIds.isNullOrEmpty()) return true
+            if (eventWindowId >= 0) return eventWindowId in visibleAppWindowIds
+            return packageName == foregroundPackage || packageName in visiblePackages
+        }
     }
 }

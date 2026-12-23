@@ -34,7 +34,8 @@ import com.saidatela.app.ui.BlockedActivity
 data class ActiveBlock(
     val packageName: String,
     val reason: BlockReason,
-    val at: Long
+    val at: Long,
+    val generation: Long = 0L
 )
 
 /**
@@ -47,16 +48,21 @@ interface EnforcementHost {
     val ownPackage: String
 
     /** Attaches an immediate touch-blocking overlay shield before the home transition and block activity start. */
-    fun showBlockShield() {}
+    fun showBlockShield(generation: Long = 0L) {}
 
     /**
      * Brings up the blocked screen on top of everything and posts a notification telling why the package was blocked.
      * `afterHome` is true when the home action was just requested.
      */
-    fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean)
+    fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean, generation: Long = 0L)
 
-    /** Removes any immediate touch-blocking overlay shield once the block activity is visible or the block ends. */
-    fun dismissBlockShield() {}
+    /** Removes any immediate touch-blocking overlay shield once the block activity for `generation` is visible. */
+    fun dismissBlockShield(generation: Long = 0L) {}
+
+    /** Cancels any pending block screen launch and removes the shield when the block for `generation` is cleared. */
+    fun clearBlock(generation: Long = 0L) {
+        dismissBlockShield(generation)
+    }
 
     /** Packages of the installed launchers: never blocked nor counted. */
     fun launcherPackages(): Set<String>
@@ -76,38 +82,65 @@ class AndroidEnforcementHost(
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var shieldView: View? = null
     private var pendingStart: Runnable? = null
+    private var pendingIntent: Intent? = null
+    private var pendingStartGeneration = 0L
+    private var activeGeneration = 0L
+    private var clearedGeneration = 0L
     private val dismissShieldTimeout = Runnable { removeShieldOnMain() }
+    private val pendingFollowUp = Runnable {
+        val intent = pendingIntent
+        val generation = pendingStartGeneration
+        pendingStart = null
+        pendingIntent = null
+        pendingStartGeneration = 0L
+        if (intent == null || generation <= clearedGeneration || generation < activeGeneration) return@Runnable
+        startBlockedActivity(intent)
+    }
 
     override val ownPackage: String
         get() = context.packageName
 
-    override fun showBlockShield() {
-        showShield()
+    override fun showBlockShield(generation: Long) {
+        runOnMain {
+            if (generation <= clearedGeneration || generation < activeGeneration) return@runOnMain
+            activeGeneration = generation
+            attachShieldOnMain()
+        }
     }
 
-    override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
-        // Cover the blocked app immediately with an opaque touch-blocking overlay so the child cannot tap anything
-        // while the home transition and BlockedActivity start.
-        showShield()
-        val intent = Intent(context, BlockedActivity::class.java)
-            .putExtra(BlockedActivity.EXTRA_REASON, reason.name)
-            .putExtra(BlockedActivity.EXTRA_PACKAGE, packageName)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-        startBlockedActivity(intent)
-        // The home action is asynchronous: the launcher can land on top of the blocked screen and hide it.
-        // Schedule one non-starving follow-up start without cancelling an earlier pending follow-up.
-        if (afterHome && pendingStart == null) {
-            val followUp = Runnable {
-                pendingStart = null
-                startBlockedActivity(intent)
+    override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean, generation: Long) {
+        runOnMain {
+            if (generation <= clearedGeneration || generation < activeGeneration) return@runOnMain
+            activeGeneration = generation
+            // Cover the blocked app immediately with an opaque touch-blocking overlay so the child cannot tap anything
+            // while the home transition and BlockedActivity start.
+            attachShieldOnMain()
+            val intent = Intent(context, BlockedActivity::class.java)
+                .putExtra(BlockedActivity.EXTRA_REASON, reason.name)
+                .putExtra(BlockedActivity.EXTRA_PACKAGE, packageName)
+                .putExtra(BlockedActivity.EXTRA_GENERATION, generation)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            startBlockedActivity(intent)
+            // The home action is asynchronous: the launcher can land on top of the blocked screen and hide it.
+            // Schedule one non-starving follow-up start without resetting an earlier pending timer, updating the
+            // intent/generation so it always reflects the latest block.
+            if (afterHome) {
+                pendingIntent = intent
+                pendingStartGeneration = generation
+                if (pendingStart == null) {
+                    pendingStart = pendingFollowUp
+                    handler.postDelayed(pendingFollowUp, AFTER_HOME_DELAY_MILLIS)
+                }
             }
-            pendingStart = followUp
-            handler.postDelayed(followUp, AFTER_HOME_DELAY_MILLIS)
-        }
-        // The missing permission already has its own persistent alert. Post notification off the critical path so
-        // Choreographer can draw the overlay shield on the very next frame.
-        if (reason != BlockReason.PROTECTION_INCOMPLETE) {
-            handler.post { notifications.showBlocked(inventory.label(packageName), reason) }
+            // The missing permission already has its own persistent alert. Post notification off the critical path so
+            // Choreographer can draw the overlay shield on the very next frame.
+            if (reason != BlockReason.PROTECTION_INCOMPLETE) {
+                handler.post {
+                    if (generation > clearedGeneration && generation >= activeGeneration) {
+                        notifications.showBlocked(inventory.label(packageName), reason)
+                    }
+                }
+            }
         }
     }
 
@@ -119,47 +152,60 @@ class AndroidEnforcementHost(
         }
     }
 
-    override fun dismissBlockShield() {
+    override fun dismissBlockShield(generation: Long) {
         runOnMain {
-            pendingStart?.let(handler::removeCallbacks)
-            pendingStart = null
+            if (generation < activeGeneration) return@runOnMain
             removeShieldOnMain()
         }
     }
 
-    private fun showShield() {
-        if (!Settings.canDrawOverlays(context)) return
+    override fun clearBlock(generation: Long) {
         runOnMain {
-            handler.removeCallbacks(dismissShieldTimeout)
-            if (shieldView == null) {
-                val view = View(context).apply {
-                    setBackgroundColor(ContextCompat.getColor(context, R.color.blocked_background))
-                    isClickable = true
-                    isFocusable = false
-                    setOnTouchListener { _, _ -> true }
-                }
-                val type = if (Build.VERSION.SDK_INT >= 26) {
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                } else {
-                    @Suppress("DEPRECATION")
-                    WindowManager.LayoutParams.TYPE_PHONE
-                }
-                val params = WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    type,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                    PixelFormat.OPAQUE
-                )
-                try {
-                    windowManager.addView(view, params)
-                    shieldView = view
-                } catch (error: Exception) {
-                    Log.d(TAG, "Could not attach block shield: ${error.message}")
-                }
-            }
-            handler.postDelayed(dismissShieldTimeout, SHIELD_TIMEOUT_MILLIS)
+            if (generation > clearedGeneration) clearedGeneration = generation
+            if (generation < activeGeneration) return@runOnMain
+            cancelPendingStartOnMain()
+            removeShieldOnMain()
         }
+    }
+
+    private fun attachShieldOnMain() {
+        if (!Settings.canDrawOverlays(context)) return
+        handler.removeCallbacks(dismissShieldTimeout)
+        if (shieldView == null) {
+            val view = View(context).apply {
+                setBackgroundColor(ContextCompat.getColor(context, R.color.blocked_background))
+                isClickable = true
+                isFocusable = false
+                setOnTouchListener { _, _ -> true }
+            }
+            val type = if (Build.VERSION.SDK_INT >= 26) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.OPAQUE
+            )
+            try {
+                windowManager.addView(view, params)
+                shieldView = view
+            } catch (error: Exception) {
+                Log.d(TAG, "Could not attach block shield: ${error.message}")
+            }
+        }
+        handler.postDelayed(dismissShieldTimeout, SHIELD_TIMEOUT_MILLIS)
+    }
+
+    private fun cancelPendingStartOnMain() {
+        pendingStart?.let(handler::removeCallbacks)
+        pendingStart = null
+        pendingIntent = null
+        pendingStartGeneration = 0L
     }
 
     private fun removeShieldOnMain() {
@@ -216,6 +262,10 @@ class EnforcementController(
     @Volatile
     var dismissPictureInPictureAction: ((String) -> Boolean)? = null
 
+    private val stateLock = Any()
+
+    private var blockGeneration = 0L
+
     @Volatile
     private var launcherPackages: Set<String> = emptySet()
 
@@ -225,13 +275,10 @@ class EnforcementController(
     @Volatile
     private var permissionHealth = PermissionHealth()
 
-    @Volatile
     private var lastShownPackage: String? = null
 
-    @Volatile
     private var lastShownReason: BlockReason? = null
 
-    @Volatile
     private var lastShownAt = 0L
 
     val permissionRepairNeeded: Boolean get() = permissionHealth.needsRepair
@@ -291,7 +338,7 @@ class EnforcementController(
                 // allowed app, so usage counting continues. Exempt packages (the launcher we were sent to by the
                 // home action, our own block screen, system UI) never lift it.
                 if (active != null && (active.packageName == packageName || !isExempt(packageName))) {
-                    clearActiveBlock()
+                    clearActiveBlock(active.generation)
                 }
             }
         }
@@ -311,30 +358,48 @@ class EnforcementController(
     fun refreshActiveBlock() {
         val active = mutableActiveBlock.value ?: return
         if (active.reason == BlockReason.PROTECTED_SCREEN) {
-            if (!shouldGuardSettings()) clearActiveBlock()
+            if (!shouldGuardSettings()) clearActiveBlock(active.generation)
             return
         }
         val decision = evaluate(active.packageName)
         if (decision is Decision.Allow) {
-            clearActiveBlock()
+            clearActiveBlock(active.generation)
         } else if (decision is Decision.Block && decision.reason != active.reason) {
-            mutableActiveBlock.value = active.copy(reason = decision.reason)
+            synchronized(stateLock) {
+                val current = mutableActiveBlock.value
+                if (current != null && current.generation == active.generation) {
+                    mutableActiveBlock.value = current.copy(reason = decision.reason)
+                }
+            }
         }
     }
 
     /** Shows a block for a package: shield touches immediately, go home when possible, and bring up the blocked screen. */
     fun block(packageName: String, reason: BlockReason) {
         val now = clock()
-        mutableActiveBlock.value = ActiveBlock(packageName, reason, now)
+        val generation: Long
+        val shouldLaunch: Boolean
+        synchronized(stateLock) {
+            val recentlyShown = lastShownPackage == packageName && lastShownReason == reason && now - lastShownAt < RELAUNCH_DEBOUNCE_MILLIS
+            shouldLaunch = !recentlyShown
+            val active = mutableActiveBlock.value
+            generation = if (recentlyShown && active != null && active.packageName == packageName && active.reason == reason) {
+                active.generation
+            } else {
+                ++blockGeneration
+            }
+            mutableActiveBlock.value = ActiveBlock(packageName, reason, now, generation)
+            if (shouldLaunch) {
+                lastShownPackage = packageName
+                lastShownReason = reason
+                lastShownAt = now
+            }
+        }
         // Always attach the touch-blocking shield immediately, even during brief relaunch coalescing.
-        host.showBlockShield()
+        host.showBlockShield(generation)
 
-        val recentlyShown = lastShownPackage == packageName && lastShownReason == reason && now - lastShownAt < RELAUNCH_DEBOUNCE_MILLIS
-        if (recentlyShown) return
+        if (!shouldLaunch) return
 
-        lastShownPackage = packageName
-        lastShownReason = reason
-        lastShownAt = now
         try {
             dismissPictureInPictureAction?.invoke(packageName)
         } catch (error: Exception) {
@@ -346,17 +411,21 @@ class EnforcementController(
             Log.d(TAG, "Home action failed: ${error.message}")
             false
         }
-        host.showBlockScreen(packageName, reason, wentHome)
+        host.showBlockScreen(packageName, reason, wentHome, generation)
     }
 
-    /** Dismisses the transient overlay shield once BlockedActivity has window focus and is interactive. */
-    fun onBlockScreenResumed() {
-        host.dismissBlockShield()
+    /** Dismisses the transient overlay shield once BlockedActivity for `generation` has window focus and is interactive. */
+    fun onBlockScreenResumed(generation: Long) {
+        val current = synchronized(stateLock) { blockGeneration }
+        if (generation <= 0L || generation != current) return
+        host.dismissBlockShield(generation)
     }
 
     /** Clears relaunch coalescing when BlockedActivity loses focus so a rapid reopen relaunches it immediately. */
     fun onBlockScreenPaused() {
-        lastShownAt = 0L
+        synchronized(stateLock) {
+            lastShownAt = 0L
+        }
     }
 
     /** Whether the accessibility service should inspect a guarded package for tampering. */
@@ -376,13 +445,26 @@ class EnforcementController(
         block(packageName, BlockReason.PROTECTED_SCREEN)
     }
 
-    /** Clears the active block (used when protection is paused or the screen turns off). */
-    fun clearActiveBlock() {
-        mutableActiveBlock.value = null
-        lastShownPackage = null
-        lastShownReason = null
-        lastShownAt = 0L
-        host.dismissBlockShield()
+    /**
+     * Clears the active block (used when protection is paused, unlinked, switched to an allowed app, or the screen
+     * turns off). When `expectedGeneration` is set, only clears if that generation is still active so an older clear
+     * cannot cancel or unshield a newer block.
+     */
+    fun clearActiveBlock(expectedGeneration: Long? = null) {
+        val clearedGeneration = synchronized(stateLock) {
+            val active = mutableActiveBlock.value
+            if (expectedGeneration != null && (active == null || active.generation != expectedGeneration)) {
+                return
+            }
+            mutableActiveBlock.value = null
+            lastShownPackage = null
+            lastShownReason = null
+            lastShownAt = 0L
+            active?.generation ?: blockGeneration
+        }
+        if (clearedGeneration > 0L) {
+            host.clearBlock(clearedGeneration)
+        }
     }
 
     /** True when the package is never blocked nor counted (ourselves, the launcher, system UI). */

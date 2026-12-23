@@ -98,6 +98,21 @@ class SettingsGuardTest {
     }
 
     @Test
+    fun `OEM package installers record AOSP uninstaller activity classes but ignore View classes`() {
+        val aospUninstaller = "com.android.packageinstaller.UninstallerActivity"
+        for (pkg in listOf("com.google.android.packageinstaller", "com.samsung.android.packageinstaller", "com.miui.packageinstaller")) {
+            assertTrue(SettingsGuard.isGuardedActivityClass(pkg, aospUninstaller), "Expected $aospUninstaller to be recorded for $pkg")
+            assertTrue(guard.isProtectedScreen(pkg, aospUninstaller, listOf("Saidatela", "OK"), settingsBlocked = false))
+            assertFalse(SettingsGuard.isGuardedActivityClass(pkg, "android.widget.TextView"))
+            assertFalse(SettingsGuard.isGuardedActivityClass(pkg, "android.widget.FrameLayout"))
+            assertFalse(SettingsGuard.isGuardedActivityClass(pkg, "androidx.recyclerview.widget.RecyclerView"))
+            assertFalse(SettingsGuard.isGuardedActivityClass(pkg, "android.app.AlertDialog"))
+            assertFalse(SettingsGuard.isGuardedActivityClass(pkg, ""))
+        }
+        assertTrue(SettingsGuard.isGuardedActivityClass(settings, "com.android.settings.applications.InstalledAppDetails"))
+    }
+
+    @Test
     fun `third party VPN disconnect stays available after onboarding`() {
         val dialogTexts = listOf("Other VPN", "Disconnect", "OK")
         assertFalse(guard.isProtectedScreen("com.android.vpndialogs", "com.android.vpndialogs.ManageDialog", dialogTexts))

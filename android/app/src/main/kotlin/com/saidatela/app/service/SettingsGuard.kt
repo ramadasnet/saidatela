@@ -197,6 +197,18 @@ class SettingsGuard(
             PermissionId.BACKGROUND_LOCATION -> packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES || packageName in PERMISSION_CONTROLLER_PACKAGES
             else -> packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES
         }
+
+        /**
+         * True when `className` looks like an Activity (not a View/Widget) belonging to `packageName` or one of the
+         * guarded Settings / package-installer packages (e.g. GMS, Samsung and MIUI package installers hosting
+         * AOSP's `com.android.packageinstaller.UninstallerActivity`).
+         */
+        fun isGuardedActivityClass(packageName: String, className: String): Boolean =
+            className.isNotEmpty() && (
+                className.startsWith("$packageName.") ||
+                    PolicyInput.DEFAULT_SETTINGS_PACKAGES.any { className.startsWith("$it.") } ||
+                    GUARDED_EXTRA.any { className.startsWith("$it.") }
+                )
         private val SENSITIVE_SETTINGS_CLASSES = listOf("developmentsettings", "developeroptions", "datetimesettings", "masterclear", "factoryreset", "resetoptions", "resetdashboard", "usersettings", "vpnsettings")
         private val SENSITIVE_SETTINGS_TITLES = setOf(
             "developer options", "date & time", "reset options", "erase all data (factory reset)", "users", "vpn",

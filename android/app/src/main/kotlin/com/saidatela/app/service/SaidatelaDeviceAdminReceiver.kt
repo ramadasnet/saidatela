@@ -4,7 +4,9 @@ import android.app.admin.DeviceAdminReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.saidatela.app.AppGraph
 import com.saidatela.app.R
 import com.saidatela.app.data.model.DeviceEvent
@@ -34,8 +36,10 @@ class SaidatelaDeviceAdminReceiver : DeviceAdminReceiver() {
             try {
                 AppGraph.enforcement.refreshPermissions()
                 AppGraph.notifications.showProtectionIncomplete()
-                if (AppGraph.foreground.screenOn) {
-                    AppGraph.foreground.current.value?.let(AppGraph.enforcement::onForeground)
+                withContext(Dispatchers.Main.immediate) {
+                    if (AppGraph.foreground.screenOn) {
+                        AppGraph.foreground.current.value?.let(AppGraph.enforcement::onForeground)
+                    }
                 }
                 // There is no dedicated tamper event type in the contract: report it as a protection_disabled event
                 // with a distinct method so the timeline shows what happened, bypassing backoff before uninstall.

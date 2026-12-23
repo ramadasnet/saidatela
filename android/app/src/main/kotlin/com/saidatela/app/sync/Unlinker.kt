@@ -3,10 +3,12 @@ package com.saidatela.app.sync
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import com.saidatela.app.data.store.QueueStore
 import com.saidatela.app.data.store.SecureStore
 import com.saidatela.app.data.store.StateStore
@@ -62,7 +64,9 @@ class Unlinker(
         notifications.cancelAll()
 
         context.stopService(Intent(context, MonitorService::class.java))
-        enforcement?.clearActiveBlock()
+        withContext(Dispatchers.Main.immediate) {
+            enforcement?.clearActiveBlock()
+        }
 
         mutablePaired.value = false
 
