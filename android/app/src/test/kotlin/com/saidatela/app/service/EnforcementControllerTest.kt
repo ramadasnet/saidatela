@@ -240,29 +240,35 @@ class EnforcementControllerTest {
     @Test
     fun `rapid repeated launches of a blocked app cannot starve the block screen`() = runBlocking<Unit> {
         var now = 10_000L
+        var homeCalls = 0
         val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        enforcement.homeAction = { homeCalls++; true }
         publish(state())
 
         enforcement.onForeground("com.tiktok")
         assertEquals(1, host.shownBlocks.size)
         assertEquals(1, host.shieldShows)
+        assertEquals(1, homeCalls)
 
-        // Same-frame duplicate event coalesces activity launch, but still attaches the touch shield and does not slide the window.
+        // Same-frame duplicate event coalesces activity launch and home IPC, but still attaches the touch shield and does not slide the window.
         now += 50L
         enforcement.onForeground("com.tiktok")
         assertEquals(1, host.shownBlocks.size)
         assertEquals(2, host.shieldShows)
+        assertEquals(1, homeCalls)
 
         // 60ms later (110ms total since last show): the block screen must be shown again immediately.
         now += 60L
         enforcement.onForeground("com.tiktok")
         assertEquals(2, host.shownBlocks.size)
+        assertEquals(2, homeCalls)
 
         // Losing focus on BlockedActivity clears relaunch coalescing immediately so even a 20ms reopen relaunches it.
         enforcement.onBlockScreenPaused()
         now += 20L
         enforcement.onForeground("com.tiktok")
         assertEquals(3, host.shownBlocks.size)
+        assertEquals(3, homeCalls)
 
         // Gaining focus on the block screen dismisses the transient overlay shield.
         val before = host.shieldDismissals

@@ -72,9 +72,8 @@ class AppAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!monitoring || event == null) return
-        val forceScan = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        refreshVisibleWindows(force = forceScan)
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            refreshVisibleWindows(force = false)
             if (!graph.foreground.screenOn) return
             for (pkg in graph.foreground.visible.value) {
                 if (pkg == this.packageName) continue
@@ -89,6 +88,15 @@ class AppAccessibilityService : AccessibilityService() {
 
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                // Enforce blocked packages BEFORE any synchronous Binder IPC (windowType / refreshVisibleWindows) so
+                // the overlay shield and BlockedActivity attach with zero IPC delay.
+                if (graph.foreground.screenOn && packageName != this.packageName && graph.enforcement.evaluate(packageName) is Decision.Block) {
+                    graph.foreground.update(packageName, transient = false)
+                    graph.enforcement.onForeground(packageName)
+                    refreshVisibleWindows(force = false)
+                    return
+                }
+                refreshVisibleWindows(force = true)
                 graph.foreground.update(packageName, ForegroundTracker.isTransientWindow(windowType(event.windowId), packageName))
                 if (!graph.foreground.screenOn) return
                 val decision = graph.enforcement.onForeground(packageName)
@@ -98,6 +106,7 @@ class AppAccessibilityService : AccessibilityService() {
                 }
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
+                refreshVisibleWindows(force = false)
                 if (packageName == this.packageName || !graph.foreground.screenOn) return
                 if (graph.enforcement.activeBlock.value?.packageName == packageName) {
                     graph.enforcement.onForeground(packageName)

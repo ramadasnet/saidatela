@@ -89,31 +89,42 @@ class AndroidEnforcementHost(
         // Cover the blocked app immediately with an opaque touch-blocking overlay so the child cannot tap anything
         // while the home transition and BlockedActivity start.
         showShield()
-        // The missing permission already has its own persistent alert.
-        if (reason != BlockReason.PROTECTION_INCOMPLETE) {
-            notifications.showBlocked(inventory.label(packageName), reason)
-        }
         val intent = Intent(context, BlockedActivity::class.java)
             .putExtra(BlockedActivity.EXTRA_REASON, reason.name)
             .putExtra(BlockedActivity.EXTRA_PACKAGE, packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-        pendingStart?.let(handler::removeCallbacks)
-        val start = Runnable {
-            pendingStart = null
-            try {
-                context.startActivity(intent)
-            } catch (error: Exception) {
-                Log.w(TAG, "Could not show the blocked screen: ${error.message}")
+        startBlockedActivity(intent)
+        // The home action is asynchronous: the launcher can land on top of the blocked screen and hide it.
+        // Schedule one non-starving follow-up start without cancelling an earlier pending follow-up.
+        if (afterHome && pendingStart == null) {
+            val followUp = Runnable {
+                pendingStart = null
+                startBlockedActivity(intent)
             }
+            pendingStart = followUp
+            handler.postDelayed(followUp, AFTER_HOME_DELAY_MILLIS)
         }
-        pendingStart = start
-        // The home action is asynchronous: started right away, the launcher can land on top of the blocked screen and
-        // hide it. The opaque overlay shield already covers the screen during this brief settle delay.
-        if (afterHome) handler.postDelayed(start, AFTER_HOME_DELAY_MILLIS) else start.run()
+        // The missing permission already has its own persistent alert. Post notification off the critical path so
+        // Choreographer can draw the overlay shield on the very next frame.
+        if (reason != BlockReason.PROTECTION_INCOMPLETE) {
+            handler.post { notifications.showBlocked(inventory.label(packageName), reason) }
+        }
+    }
+
+    private fun startBlockedActivity(intent: Intent) {
+        try {
+            context.startActivity(intent)
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not show the blocked screen: ${error.message}")
+        }
     }
 
     override fun dismissBlockShield() {
-        runOnMain(::removeShieldOnMain)
+        runOnMain {
+            pendingStart?.let(handler::removeCallbacks)
+            pendingStart = null
+            removeShieldOnMain()
+        }
     }
 
     private fun showShield() {
@@ -125,6 +136,7 @@ class AndroidEnforcementHost(
                     setBackgroundColor(ContextCompat.getColor(context, R.color.blocked_background))
                     isClickable = true
                     isFocusable = false
+                    setOnTouchListener { _, _ -> true }
                 }
                 val type = if (Build.VERSION.SDK_INT >= 26) {
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -318,6 +330,11 @@ class EnforcementController(
         host.showBlockShield()
 
         val recentlyShown = lastShownPackage == packageName && lastShownReason == reason && now - lastShownAt < RELAUNCH_DEBOUNCE_MILLIS
+        if (recentlyShown) return
+
+        lastShownPackage = packageName
+        lastShownReason = reason
+        lastShownAt = now
         try {
             dismissPictureInPictureAction?.invoke(packageName)
         } catch (error: Exception) {
@@ -329,12 +346,7 @@ class EnforcementController(
             Log.d(TAG, "Home action failed: ${error.message}")
             false
         }
-        if (!recentlyShown) {
-            lastShownPackage = packageName
-            lastShownReason = reason
-            lastShownAt = now
-            host.showBlockScreen(packageName, reason, wentHome)
-        }
+        host.showBlockScreen(packageName, reason, wentHome)
     }
 
     /** Dismisses the transient overlay shield once BlockedActivity has window focus and is interactive. */
