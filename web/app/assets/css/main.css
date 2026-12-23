@@ -2423,6 +2423,12 @@ main {
     color: var(--paper);
     border-color: var(--ink);
 }
+.chip.button-danger {
+    border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+}
+.chip.button-danger:hover {
+    border-color: var(--danger);
+}
 .chip svg {
     color: currentColor;
     opacity: 0.7;
