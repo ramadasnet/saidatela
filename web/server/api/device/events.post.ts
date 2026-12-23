@@ -75,7 +75,7 @@ export default defineEventHandler(async (event) => {
             family._id,
             device.childId,
             reported.map((entry) => ({type: entry.type, at: entry.at, data: entry.data, deviceId: device._id, dedupeKey: deviceEventDedupeKey(device._id, entry)})),
-            device._id
+            {sourceDeviceId: device._id, privacyMode: child.config.privacyMode}
         )
         const timelineChanged = Boolean(heartbeat) && timeline !== heartbeat?.wifiTimeline
         if (lastSsid !== currentSsid || timelineChanged) {

@@ -78,7 +78,8 @@ export default defineEventHandler(async (event) => {
         await recordEvents(
             family._id,
             child._id,
-            derived.map((entry) => ({...entry, at: entry.at ?? now, deviceId: device._id, dedupeKey: previous ? heartbeatEventDedupeKey(device._id, previous.at, entry) : undefined}))
+            derived.map((entry) => ({...entry, at: entry.at ?? now, deviceId: device._id, dedupeKey: previous ? heartbeatEventDedupeKey(device._id, previous.at, entry) : undefined})),
+            {privacyMode}
         )
         await updateDevice(device._id, {
             lastSeenAt: now,
