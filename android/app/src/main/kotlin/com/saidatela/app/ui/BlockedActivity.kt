@@ -95,6 +95,7 @@ class BlockedActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         openingOwnApp = false
+        AppGraph.enforcement.onBlockScreenResumed(blockGeneration, focused = hasWindowFocus())
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -102,12 +103,14 @@ class BlockedActivity : ComponentActivity() {
         if (hasFocus) {
             AppGraph.enforcement.onBlockScreenResumed(blockGeneration)
         } else {
-            AppGraph.enforcement.onBlockScreenPaused(shieldTransition = !isFinishing && !openingOwnApp)
+            // No transition shield on focus loss alone: the shade, keyboard picker, autofill and power menu take focus
+            // while this screen still covers the blocked app. Really leaving it always goes through onPause.
+            AppGraph.enforcement.onBlockScreenPaused(blockGeneration)
         }
     }
 
     override fun onPause() {
-        AppGraph.enforcement.onBlockScreenPaused(shieldTransition = !isFinishing && !openingOwnApp)
+        AppGraph.enforcement.onBlockScreenPaused(blockGeneration, shieldTransition = !isFinishing && !openingOwnApp)
         super.onPause()
     }
 

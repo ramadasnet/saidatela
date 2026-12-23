@@ -75,7 +75,8 @@ object AppGraph {
             usageSession,
             { location.enforcementFix },
             { settingsGuard.requestedPermission },
-            { packageName -> settingsGuard.onForeground(packageName, application.packageName, foreground.isTransient(packageName)) }
+            { packageName -> settingsGuard.onForeground(packageName, application.packageName, foreground.isTransient(packageName)) },
+            foreground::isTransient
         )
     }
 

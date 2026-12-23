@@ -247,6 +247,7 @@ class EnforcementController(
     private val locationFix: () -> LocationFix? = { null },
     private val requestedPermission: () -> PermissionId? = { null },
     private val onForegroundPackage: (String) -> Unit = {},
+    private val isTransientForeground: (String) -> Boolean = { false },
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     private val mutableActiveBlock = MutableStateFlow<ActiveBlock?>(null)
@@ -280,6 +281,16 @@ class EnforcementController(
     private var lastShownReason: BlockReason? = null
 
     private var lastShownAt = 0L
+
+    /** True from BlockedActivity being in front until it leaves: each visit attaches at most one transition shield. */
+    private var transitionShieldArmed = false
+
+    /** Generation of the last transition shield, so MainActivity never dismisses the shield of a launching block. */
+    private var transitionShieldGeneration = 0L
+
+    /** True while the launcher or another exempt package (not ourselves) is the last real foreground window. */
+    @Volatile
+    private var exemptForeground = false
 
     val permissionRepairNeeded: Boolean get() = permissionHealth.needsRepair
 
@@ -326,6 +337,8 @@ class EnforcementController(
      */
     fun onForeground(packageName: String): Decision {
         onForegroundPackage(packageName)
+        // A shade, keyboard or volume dialog only overlays the block screen: a blocked app can still be opened from it.
+        if (!isTransientForeground(packageName)) exemptForeground = packageName != host.ownPackage && isExempt(packageName)
         val active = mutableActiveBlock.value
         if (active != null && active.reason == BlockReason.PROTECTED_SCREEN && active.packageName == packageName && shouldGuardSettings() && clock() - active.at < PROTECTED_SCREEN_SETTLE_MILLIS) {
             return Decision.Block(BlockReason.PROTECTED_SCREEN)
@@ -417,26 +430,47 @@ class EnforcementController(
         host.showBlockScreen(packageName, reason, wentHome, generation)
     }
 
-    /** Dismisses the transient overlay shield once BlockedActivity for `generation` has window focus and is interactive. */
-    fun onBlockScreenResumed(generation: Long) {
-        val current = synchronized(stateLock) { blockGeneration }
-        if (generation <= 0L || generation != current) return
+    /**
+     * BlockedActivity for `generation` is in front, so leaving it may attach a transition shield again. Dismisses the
+     * transient overlay shield once the activity has window focus and is interactive.
+     */
+    fun onBlockScreenResumed(generation: Long, focused: Boolean = true) {
+        val current = synchronized(stateLock) {
+            transitionShieldArmed = true
+            exemptForeground = false
+            blockGeneration
+        }
+        if (!focused || generation <= 0L || generation != current) return
         host.dismissBlockShield(generation)
     }
 
     /**
      * Clears relaunch coalescing when BlockedActivity loses focus so a rapid reopen relaunches it immediately.
-     * When `shieldTransition` is true and a block is still active, attaches the touch shield immediately to cover
-     * the Android transition gap before AccessibilityService delivers TYPE_WINDOW_STATE_CHANGED.
+     * When `shieldTransition` is true and the block for `generation` is still active, attaches the touch shield
+     * immediately to cover the Android transition gap before AccessibilityService delivers TYPE_WINDOW_STATE_CHANGED.
+     * Skipped when this visit already attached it or the launcher or system UI is already in front, because nothing
+     * would dismiss it there before its timeout.
      */
-    fun onBlockScreenPaused(shieldTransition: Boolean = false) {
-        val active = synchronized(stateLock) {
+    fun onBlockScreenPaused(generation: Long, shieldTransition: Boolean = false) {
+        synchronized(stateLock) {
             lastShownAt = 0L
-            if (shieldTransition) mutableActiveBlock.value else null
+            if (!shieldTransition || !transitionShieldArmed) return
+            transitionShieldArmed = false
+            if (exemptForeground || mutableActiveBlock.value?.generation != generation) return
+            transitionShieldGeneration = generation
         }
-        if (active != null) {
-            host.showBlockShield(active.generation)
-        }
+        host.showBlockShield(generation)
+    }
+
+    /**
+     * MainActivity is in front: dismisses the transition shield BlockedActivity left behind. [onForeground] cannot do
+     * it because both activities share our package. The shield of a newer block is kept.
+     */
+    fun onMainScreenResumed() {
+        val generation = synchronized(stateLock) {
+            mutableActiveBlock.value?.generation?.takeIf { it == transitionShieldGeneration }
+        } ?: return
+        host.dismissBlockShield(generation)
     }
 
     /** Whether the accessibility service should inspect a guarded package for tampering. */

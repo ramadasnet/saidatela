@@ -290,7 +290,7 @@ class EnforcementControllerTest {
         assertEquals(2, homeCalls)
 
         // Losing focus on BlockedActivity clears relaunch coalescing immediately so even a 20ms reopen relaunches it.
-        enforcement.onBlockScreenPaused()
+        enforcement.onBlockScreenPaused(enforcement.activeBlock.value!!.generation)
         now += 20L
         enforcement.onForeground("com.tiktok")
         assertEquals(3, host.shownBlocks.size)
@@ -303,9 +303,9 @@ class EnforcementControllerTest {
         assertEquals(before + 1, host.shieldDismissals)
         assertFalse(host.shieldActive)
 
-        // Losing focus while a block is still active attaches a preemptive transition shield to cover the
+        // Leaving the block screen while a block is still active attaches a preemptive transition shield to cover the
         // window-transition gap, and landing on the launcher dismisses it once the relaunch window has passed.
-        enforcement.onBlockScreenPaused(shieldTransition = true)
+        enforcement.onBlockScreenPaused(currentGeneration, shieldTransition = true)
         assertTrue(host.shieldActive)
         now += 150L
         enforcement.onForeground(LAUNCHER)
@@ -367,6 +367,128 @@ class EnforcementControllerTest {
         enforcement.onBlockScreenResumed(secondGen)
         assertEquals(dismissalsBefore + 1, host.shieldDismissals)
         assertFalse(host.shieldActive)
+    }
+
+    /** Blocks TikTok and brings its block screen to the front: the launch shield is gone, a transition shield may follow. */
+    private fun showBlockScreen(enforcement: EnforcementController): Long {
+        enforcement.onForeground("com.tiktok")
+        val generation = enforcement.activeBlock.value!!.generation
+        enforcement.onForeground(OWN)
+        enforcement.onBlockScreenResumed(generation)
+        assertFalse(host.shieldActive)
+        return generation
+    }
+
+    @Test
+    fun `leaving the block screen attaches one transition shield per visit`() = runBlocking<Unit> {
+        var now = 10_000L
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        publish(state())
+        val generation = showBlockScreen(enforcement)
+
+        // Focus loss alone (shade, keyboard picker, power menu) leaves the block screen usable.
+        enforcement.onBlockScreenPaused(generation)
+        assertFalse(host.shieldActive)
+
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        assertTrue(host.shieldActive)
+        val shows = host.shieldShows
+
+        // The launcher dismisses it and a second callback of the same visit does not bring it back.
+        now += 150L
+        enforcement.onForeground(LAUNCHER)
+        assertFalse(host.shieldActive)
+        enforcement.onForeground(OWN)
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        assertFalse(host.shieldActive)
+        assertEquals(shows, host.shieldShows)
+
+        // Back on the block screen, also before it gets focus, leaving is covered again.
+        enforcement.onBlockScreenResumed(generation, focused = false)
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        assertTrue(host.shieldActive)
+        assertEquals(shows + 1, host.shieldShows)
+    }
+
+    @Test
+    fun `no transition shield once the launcher or system UI is in front`() = runBlocking<Unit> {
+        var transient = false
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, isTransientForeground = { transient })
+        publish(state())
+
+        for (exempt in listOf(LAUNCHER, SYSTEM_UI)) {
+            val generation = showBlockScreen(enforcement)
+            enforcement.onForeground(exempt)
+            enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+            assertFalse(host.shieldActive)
+        }
+
+        // The shade only overlays the block screen: opening a blocked app from its notification stays covered.
+        val generation = showBlockScreen(enforcement)
+        transient = true
+        enforcement.onForeground(SYSTEM_UI)
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        assertTrue(host.shieldActive)
+    }
+
+    @Test
+    fun `a late launcher event before our own one does not leave the block screen uncovered`() = runBlocking<Unit> {
+        publish(state())
+        val generation = showBlockScreen(controller)
+
+        controller.onForeground(LAUNCHER)
+        controller.onForeground(OWN)
+        controller.onBlockScreenPaused(generation, shieldTransition = true)
+        assertTrue(host.shieldActive)
+    }
+
+    @Test
+    fun `a stale or cleared block attaches no transition shield`() = runBlocking<Unit> {
+        var now = 10_000L
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        publish(state())
+        val staleGeneration = showBlockScreen(enforcement)
+        now += 150L
+        val generation = showBlockScreen(enforcement)
+        assertTrue(generation > staleGeneration)
+        val shows = host.shieldShows
+
+        enforcement.onBlockScreenPaused(staleGeneration, shieldTransition = true)
+        assertEquals(shows, host.shieldShows)
+
+        enforcement.onBlockScreenResumed(generation)
+        enforcement.clearActiveBlock()
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        assertEquals(shows, host.shieldShows)
+        assertFalse(host.shieldActive)
+    }
+
+    @Test
+    fun `the main screen dismisses a transition shield but not the shield of a launching block`() = runBlocking<Unit> {
+        var now = 10_000L
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        publish(state())
+
+        // Main screen in front while the first block is still launching its block screen.
+        enforcement.onForeground("com.tiktok")
+        enforcement.onMainScreenResumed()
+        assertTrue(host.shieldActive)
+
+        now += 150L
+        val generation = showBlockScreen(enforcement)
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        assertTrue(host.shieldActive)
+        enforcement.onMainScreenResumed()
+        assertFalse(host.shieldActive)
+        assertNotNull(enforcement.activeBlock.value)
+
+        // A newer block started after the transition shield keeps its own shield.
+        enforcement.onBlockScreenResumed(generation)
+        enforcement.onBlockScreenPaused(generation, shieldTransition = true)
+        enforcement.onForeground("com.tiktok")
+        assertTrue(enforcement.activeBlock.value!!.generation > generation)
+        enforcement.onMainScreenResumed()
+        assertTrue(host.shieldActive)
     }
 
     @Test

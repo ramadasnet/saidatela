@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        AppGraph.enforcement.onMainScreenResumed()
         if (AppGraph.secureStore.isPaired) {
             MonitorService.start(this)
             lifecycleScope.launch {
