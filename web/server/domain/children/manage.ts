@@ -111,7 +111,12 @@ export async function revokeExtraTime(event: H3Event, context: AuthContext, chil
     if (await clearExtraTime(family._id, child._id, today)) {
         await clearPendingForChild(child._id, "extra_time")
         event.waitUntil(enqueueForChild(child._id, "sync"))
-        await recordEvent(family._id, child._id, {type: "extra_time_revoked", data: {by: user.displayName || user.email}})
+        // The allowance is already cleared: a failed timeline write must not fail the request.
+        try {
+            await recordEvent(family._id, child._id, {type: "extra_time_revoked", data: {by: user.displayName || user.email}})
+        } catch (error: unknown) {
+            logger.error("Children.revokeExtraTime", `Child ${child._id}`, "Failed recording extra time revocation", error)
+        }
         logger.info("Children.revokeExtraTime", `Child ${child._id}`, `User ${user._id}`)
     }
     return serializeChild(child, family)
