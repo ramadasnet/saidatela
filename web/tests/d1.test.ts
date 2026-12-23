@@ -596,10 +596,12 @@ describe("D1 constraints", () => {
             createdAt: now,
             updatedAt: now
         }
+        const second = {...device, _id: createId(), name: "Phone"}
         const pending = {...device, _id: createId(), status: "pending" as const}
         await insertFamily(family)
         await insertChild(child)
         await insertDevice(device)
+        await insertDevice(second)
         await insertDevice(pending)
 
         const today = localDate(now, family.timezone)
@@ -639,6 +641,7 @@ describe("D1 constraints", () => {
         await Promise.all(work)
         expect((await buildDeviceState(device, child, family)).allowance.extraSeconds).toBe(0)
         expect((await listPendingCommands(device._id, 10)).map((command) => command.type)).toEqual(["sync"])
+        expect((await listPendingCommands(second._id, 10)).map((command) => command.type)).toEqual(["sync"])
         expect(await listPendingCommands(pending._id, 10)).toEqual([])
         expect(await timeline()).toEqual([expect.objectContaining({type: "extra_time_revoked", data: {by: "Guardian"}})])
         expect((await getUsageDay(child._id, yesterday))?.extraMinutes).toBe(15)
