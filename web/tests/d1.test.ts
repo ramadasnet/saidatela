@@ -55,6 +55,7 @@ import {hasAppUnlock, serializeUser} from "../server/domain/auth/session"
 import {useBonus} from "../server/domain/children/bonuses"
 import {createChildEntry, revokeExtraTime, updateChildEntry} from "../server/domain/children/manage"
 import {serializeChildren} from "../server/domain/children/serialize"
+import {enqueueForChild, enqueueTimeRequestExtraTime} from "../server/domain/devices/commands"
 import {settleForceBlock} from "../server/domain/devices/force-block"
 import {listFamilyDevices, setDeviceForceBlock} from "../server/domain/devices/manage"
 import {serializeDevice} from "../server/domain/devices/serialize"
@@ -618,11 +619,15 @@ describe("D1 constraints", () => {
         await insertUsageDay({...day, _id: createId(), date: yesterday})
         const requestId = createId()
         expect(await grantRequestMinutes(family._id, child._id, today, 15, requestId, now)).toBe(true)
+        await enqueueForChild(child._id, "extra_time", {minutes: 15})
+        await enqueueTimeRequestExtraTime(child._id, 15, requestId)
+        expect((await listPendingCommands(device._id, 10)).map((command) => command.type)).toEqual(["extra_time", "extra_time"])
 
         await execute("CREATE TEMP TRIGGER reject_extra_time_reset BEFORE UPDATE OF extra_minutes ON usage_days BEGIN SELECT RAISE(ABORT, 'extra time reset failed'); END")
         try {
             await expect(revoke()).rejects.toThrow("extra time reset failed")
             expect((await getUsageDay(child._id, today))?.extraMinutes).toBe(30)
+            expect(await listPendingCommands(device._id, 10)).toHaveLength(2)
             expect(work).toHaveLength(0)
             expect(await timeline()).toEqual([])
         } finally {
@@ -638,6 +643,8 @@ describe("D1 constraints", () => {
         expect(await timeline()).toEqual([expect.objectContaining({type: "extra_time_revoked", data: {by: "Guardian"}})])
         expect((await getUsageDay(child._id, yesterday))?.extraMinutes).toBe(15)
         expect(await grantRequestMinutes(family._id, child._id, today, 15, requestId, now)).toBe(false)
+        await enqueueTimeRequestExtraTime(child._id, 15, requestId)
+        expect((await listPendingCommands(device._id, 10)).map((command) => command.type)).toEqual(["sync"])
 
         expect((await revoke()).today.extraMinutes).toBe(0)
         expect(work).toHaveLength(1)

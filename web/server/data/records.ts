@@ -1008,6 +1008,11 @@ export async function deletePendingCommands(deviceId: string, type: DeviceComman
     await execute(`DELETE FROM device_commands WHERE device_id = ? AND type = ? AND acked_at IS NULL`, [deviceId, type])
 }
 
+// Stop delivery without losing the dedupe keys used by approved request retries.
+export async function cancelPendingCommands(deviceId: string, type: DeviceCommandType, now: Date): Promise<void> {
+    await execute(`UPDATE device_commands SET acked_at = ?, result = 'cancelled' WHERE device_id = ? AND type = ? AND acked_at IS NULL`, [iso(now), deviceId, type])
+}
+
 export async function insertCommand(command: Doc<DeviceCommandDocument>): Promise<void> {
     await execute(`INSERT INTO device_commands (id, family_id, device_id, type, payload, time_request_id, dedupe_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [
         command._id,

@@ -10,7 +10,7 @@ import {insertChild, updateChild} from "../../data/records"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 import type {AuthContext} from "../auth/session"
-import {enqueueForChild} from "../devices/commands"
+import {clearPendingForChild, enqueueForChild} from "../devices/commands"
 import {recordEvent} from "../events/record"
 import {assertCanAddChild, assertCustomSchedules, assertLocationSchedules, enforceChildLimit} from "../family/entitlement"
 import {addExtraTime, clearExtraTime} from "../usage/usage"
@@ -109,6 +109,7 @@ export async function revokeExtraTime(event: H3Event, context: AuthContext, chil
     const {family, user} = context
     const today = localDate(new Date(), family.timezone)
     if (await clearExtraTime(family._id, child._id, today)) {
+        await clearPendingForChild(child._id, "extra_time")
         event.waitUntil(enqueueForChild(child._id, "sync"))
         await recordEvent(family._id, child._id, {type: "extra_time_revoked", data: {by: user.displayName || user.email}})
         logger.info("Children.revokeExtraTime", `Child ${child._id}`, `User ${user._id}`)
