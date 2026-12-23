@@ -913,6 +913,12 @@ export async function addExtraMinutes(familyId: string, childId: string, date: s
     return usageDayFromRow(row)
 }
 
+// Clear a day's extra allowance without touching usage or request deduplication.
+export async function clearExtraMinutes(familyId: string, childId: string, date: string, now: Date): Promise<boolean> {
+    const changes = await execute("UPDATE usage_days SET extra_minutes = 0, updated_at = ? WHERE family_id = ? AND child_id = ? AND date = ? AND extra_minutes > 0", [iso(now), familyId, childId, date])
+    return changes > 0
+}
+
 // Increment extra minutes only when this request id has not been granted yet. Returns whether this call granted it.
 export async function grantRequestMinutes(familyId: string, childId: string, date: string, minutes: number, requestId: string, now: Date): Promise<boolean> {
     const path = jsonPath(requestId)
@@ -1000,6 +1006,11 @@ export async function deleteBonusUsesByChild(childId: string): Promise<void> {
 
 export async function deletePendingCommands(deviceId: string, type: DeviceCommandType): Promise<void> {
     await execute(`DELETE FROM device_commands WHERE device_id = ? AND type = ? AND acked_at IS NULL`, [deviceId, type])
+}
+
+// Stop delivery without losing the dedupe keys used by approved request retries.
+export async function cancelPendingCommands(deviceId: string, type: DeviceCommandType, now: Date): Promise<void> {
+    await execute(`UPDATE device_commands SET acked_at = ?, result = 'cancelled' WHERE device_id = ? AND type = ? AND acked_at IS NULL`, [iso(now), deviceId, type])
 }
 
 export async function insertCommand(command: Doc<DeviceCommandDocument>): Promise<void> {

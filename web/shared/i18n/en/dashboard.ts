@@ -171,7 +171,10 @@ export default {
         holiday: "Holiday mode"
     },
     extraTime: {
-        added: {one: "Added {count} minute for today.", other: "Added {count} minutes for today."}
+        added: {one: "Added {count} minute for today.", other: "Added {count} minutes for today."},
+        remove: "Remove extra time",
+        confirmRemove: "Remove all extra time for {name} today?",
+        removed: "Removed all extra time for today."
     },
     timeRequests: {
         title: "Extra-time requests",
@@ -456,6 +459,8 @@ export default {
             bonusUsedMonth: {one: "Used a time bonus: {count} more minute ({used} of {total} this month)", other: "Used a time bonus: {count} more minutes ({used} of {total} this month)"},
             extraTime: {one: "{count} minute of extra time given", other: "{count} minutes of extra time given"},
             extraTimeBy: {one: "{count} minute of extra time given by {by}", other: "{count} minutes of extra time given by {by}"},
+            extraTimeRevoked: "All extra time removed",
+            extraTimeRevokedBy: "All extra time removed by {by}",
             timeRequested: {one: "Asked for {count} more minute", other: "Asked for {count} more minutes"},
             timeRequestedOn: {one: "Asked for {count} more minute on {device}", other: "Asked for {count} more minutes on {device}"},
             requestApproved: {one: "{count} minute of extra time approved", other: "{count} minutes of extra time approved"},

@@ -10,10 +10,10 @@ import {insertChild, updateChild} from "../../data/records"
 import logger from "../../utils/logger"
 import {getSettings} from "../../utils/settings"
 import type {AuthContext} from "../auth/session"
-import {enqueueForChild} from "../devices/commands"
+import {clearPendingForChild, enqueueForChild} from "../devices/commands"
 import {recordEvent} from "../events/record"
 import {assertCanAddChild, assertCustomSchedules, assertLocationSchedules, enforceChildLimit} from "../family/entitlement"
-import {addExtraTime} from "../usage/usage"
+import {addExtraTime, clearExtraTime} from "../usage/usage"
 import {applyConfigPatch, type ChildConfigPatch} from "./config"
 import {deleteChildRecords} from "./remove"
 import {serializeChild} from "./serialize"
@@ -101,5 +101,23 @@ export async function grantExtraTime(event: H3Event, context: AuthContext, child
     await recordEvent(family._id, child._id, {type: "extra_time", data: {minutes, by: user.displayName || user.email}})
     logger.info("Children.extraTime", `Child ${child._id}`, `User ${user._id}`, `${minutes} minutes`)
     event.waitUntil(enqueueForChild(child._id, "extra_time", {minutes}))
+    return serializeChild(child, family)
+}
+
+// Revoke today's extra screen time and ask the child's devices to sync their limits.
+export async function revokeExtraTime(event: H3Event, context: AuthContext, child: Doc<ChildDocument>): Promise<ChildSummary> {
+    const {family, user} = context
+    const today = localDate(new Date(), family.timezone)
+    if (await clearExtraTime(family._id, child._id, today)) {
+        await clearPendingForChild(child._id, "extra_time")
+        event.waitUntil(enqueueForChild(child._id, "sync"))
+        // The allowance is already cleared: a failed timeline write must not fail the request.
+        try {
+            await recordEvent(family._id, child._id, {type: "extra_time_revoked", data: {by: user.displayName || user.email}})
+        } catch (error: unknown) {
+            logger.error("Children.revokeExtraTime", `Child ${child._id}`, "Failed recording extra time revocation", error)
+        }
+        logger.info("Children.revokeExtraTime", `Child ${child._id}`, `User ${user._id}`)
+    }
     return serializeChild(child, family)
 }

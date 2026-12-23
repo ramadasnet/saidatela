@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Timeline of a child: today's and yesterday's events first, older ones on demand, and a search over the whole history.
-import {Ban, BatteryLow, Clock, Download, Eye, EyeOff, Gift, KeyRound, LockOpen, MapPin, MapPinOff, Package, Plus, Search, ShieldAlert, ShieldCheck, ShieldOff, Signal, SignalZero, Trash2, Wifi, WifiOff} from "lucide-vue-next"
+import {Ban, BatteryLow, Clock, Download, Eye, EyeOff, Gift, KeyRound, LockOpen, MapPin, MapPinOff, Minus, Package, Plus, Search, ShieldAlert, ShieldCheck, ShieldOff, Signal, SignalZero, Trash2, Wifi, WifiOff} from "lucide-vue-next"
 import type {MessageKey} from "~~/shared/i18n"
 import type {TimelineEvent} from "~~/shared/types/api"
 import {devicePermissions, type DevicePermission} from "~~/shared/types/domain"
@@ -144,6 +144,7 @@ const icons: Record<string, {icon: unknown; tone: string}> = {
     protection_disabled: {icon: ShieldOff, tone: "danger"},
     protection_enabled: {icon: ShieldCheck, tone: "ok"},
     extra_time: {icon: Plus, tone: "ok"},
+    extra_time_revoked: {icon: Minus, tone: "warn"},
     device_paired: {icon: Package, tone: "ok"},
     device_removed: {icon: Trash2, tone: "warn"},
     location_updated: {icon: MapPin, tone: ""},
@@ -221,6 +222,8 @@ function describe(event: TimelineEvent): string {
             return t(data.period === "week" ? "dashboard.timeline.events.bonusUsedWeek" : "dashboard.timeline.events.bonusUsedMonth", {count, used: Number(data.used ?? 0), total: Number(data.count ?? 0)})
         case "extra_time":
             return by ? t("dashboard.timeline.events.extraTimeBy", {count, by}) : t("dashboard.timeline.events.extraTime", {count})
+        case "extra_time_revoked":
+            return by ? t("dashboard.timeline.events.extraTimeRevokedBy", {by}) : t("dashboard.timeline.events.extraTimeRevoked")
         case "time_requested":
             return data.deviceName ? t("dashboard.timeline.events.timeRequestedOn", {count, device: String(data.deviceName)}) : t("dashboard.timeline.events.timeRequested", {count})
         case "time_request_decided":

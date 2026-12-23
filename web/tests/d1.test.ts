@@ -21,6 +21,7 @@ import {
     getDevice,
     getFamily,
     getSessionAccount,
+    getUsageDay,
     getUser,
     grantRequestMinutes,
     insertBonusUseWithinLimits,
@@ -52,8 +53,9 @@ import {closeDatabase, ensureSchema, execute, isDuplicateColumnError, isUniqueVi
 import {serializeAccount, setPreferences, setSupportAccess} from "../server/domain/account/preferences"
 import {hasAppUnlock, serializeUser} from "../server/domain/auth/session"
 import {useBonus} from "../server/domain/children/bonuses"
-import {createChildEntry, updateChildEntry} from "../server/domain/children/manage"
+import {createChildEntry, revokeExtraTime, updateChildEntry} from "../server/domain/children/manage"
 import {serializeChildren} from "../server/domain/children/serialize"
+import {enqueueForChild, enqueueTimeRequestExtraTime} from "../server/domain/devices/commands"
 import {settleForceBlock} from "../server/domain/devices/force-block"
 import {listFamilyDevices, setDeviceForceBlock} from "../server/domain/devices/manage"
 import {serializeDevice} from "../server/domain/devices/serialize"
@@ -576,6 +578,82 @@ describe("D1 constraints", () => {
         expect((await buildDeviceState({...device, platform: "macos"}, stored, family)).config.locationSchedules).toEqual([])
         expect((await buildDeviceState(device, stored, plusFamily)).config.locationSchedules).toEqual([])
     })
+    test("revoking extra time clears only today's allowance and syncs active devices once", async () => {
+        const now = new Date()
+        const family = {_id: createId(), name: "Family", ownerUserId: createId(), timezone: "Pacific/Kiritimati", plan: "max" as const, stripeSubscriptionStatus: "active", createdAt: now, updatedAt: now}
+        const user = {_id: family.ownerUserId, email: "guardian@example.com", displayName: "Guardian", familyId: family._id, providers: [], createdAt: now, updatedAt: now}
+        const child = {_id: createId(), familyId: family._id, name: "Ada", color: "#2f5bea", config: {...config, privacyMode: true}, createdAt: now, updatedAt: now}
+        const device = {
+            _id: createId(),
+            familyId: family._id,
+            childId: child._id,
+            name: "Tablet",
+            platform: "android" as const,
+            status: "active" as const,
+            protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+            apps: [],
+            allowAllAppsUntil: null,
+            createdAt: now,
+            updatedAt: now
+        }
+        const second = {...device, _id: createId(), name: "Phone"}
+        const pending = {...device, _id: createId(), status: "pending" as const}
+        await insertFamily(family)
+        await insertChild(child)
+        await insertDevice(device)
+        await insertDevice(second)
+        await insertDevice(pending)
+
+        const today = localDate(now, family.timezone)
+        const yesterday = localDate(new Date(now.getTime() - 86_400_000), family.timezone)
+        const work: Promise<unknown>[] = []
+        const event = {waitUntil: (promise: Promise<unknown>) => work.push(promise)} as unknown as Parameters<typeof revokeExtraTime>[0]
+        const revoke = () => revokeExtraTime(event, {family, user}, child)
+        const timeline = () => childTimeline(family._id, child._id, {}, 10)
+
+        expect((await revoke()).today.extraMinutes).toBe(0)
+        expect(await getUsageDay(child._id, today)).toBeNull()
+        expect(work).toHaveLength(0)
+        expect(await timeline()).toEqual([])
+
+        const day = {_id: createId(), familyId: family._id, childId: child._id, date: today, devices: {[device._id]: 420}, extraMinutes: 15, updatedAt: now}
+        await insertUsageDay(day)
+        await insertUsageDay({...day, _id: createId(), date: yesterday})
+        const requestId = createId()
+        expect(await grantRequestMinutes(family._id, child._id, today, 15, requestId, now)).toBe(true)
+        await enqueueForChild(child._id, "extra_time", {minutes: 15})
+        await enqueueTimeRequestExtraTime(child._id, 15, requestId)
+        expect((await listPendingCommands(device._id, 10)).map((command) => command.type)).toEqual(["extra_time", "extra_time"])
+
+        await execute("CREATE TEMP TRIGGER reject_extra_time_reset BEFORE UPDATE OF extra_minutes ON usage_days BEGIN SELECT RAISE(ABORT, 'extra time reset failed'); END")
+        try {
+            await expect(revoke()).rejects.toThrow("extra time reset failed")
+            expect((await getUsageDay(child._id, today))?.extraMinutes).toBe(30)
+            expect(await listPendingCommands(device._id, 10)).toHaveLength(2)
+            expect(work).toHaveLength(0)
+            expect(await timeline()).toEqual([])
+        } finally {
+            await execute("DROP TRIGGER reject_extra_time_reset")
+        }
+
+        expect((await revoke()).today).toMatchObject({extraMinutes: 0, usedSeconds: 420, remainingSeconds: 3180})
+        expect(work).toHaveLength(1)
+        await Promise.all(work)
+        expect((await buildDeviceState(device, child, family)).allowance.extraSeconds).toBe(0)
+        expect((await listPendingCommands(device._id, 10)).map((command) => command.type)).toEqual(["sync"])
+        expect((await listPendingCommands(second._id, 10)).map((command) => command.type)).toEqual(["sync"])
+        expect(await listPendingCommands(pending._id, 10)).toEqual([])
+        expect(await timeline()).toEqual([expect.objectContaining({type: "extra_time_revoked", data: {by: "Guardian"}})])
+        expect((await getUsageDay(child._id, yesterday))?.extraMinutes).toBe(15)
+        expect(await grantRequestMinutes(family._id, child._id, today, 15, requestId, now)).toBe(false)
+        await enqueueTimeRequestExtraTime(child._id, 15, requestId)
+        expect((await listPendingCommands(device._id, 10)).map((command) => command.type)).toEqual(["sync"])
+
+        expect((await revoke()).today.extraMinutes).toBe(0)
+        expect(work).toHaveLength(1)
+        expect(await timeline()).toHaveLength(1)
+    })
+
     test("privacy filters batch and deduplicated timeline writes centrally", async () => {
         const now = new Date()
         const childId = createId()

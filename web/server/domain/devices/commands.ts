@@ -3,7 +3,7 @@ import type {DeviceCommand} from "~~/shared/types/api"
 import type {DeviceCommandType, DeviceDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
-import {acknowledgeCommand as acknowledgeCommandRow, deletePendingCommands, insertCommand, listActiveDevicesByChild, listPendingCommands} from "../../data/records"
+import {acknowledgeCommand as acknowledgeCommandRow, cancelPendingCommands, deletePendingCommands, insertCommand, listActiveDevicesByChild, listPendingCommands} from "../../data/records"
 import {isUniqueViolation} from "../../data/sql"
 import logger from "../../utils/logger"
 import {pushToDevice} from "./push"
@@ -33,6 +33,13 @@ export async function enqueueCommand(device: Doc<DeviceDocument>, type: DeviceCo
 export async function enqueueForChild(childId: string, type: DeviceCommandType, payload: Record<string, unknown> = {}): Promise<void> {
     const devices = await listActiveDevicesByChild(childId)
     await Promise.all(devices.map((device) => enqueueCommand(device, type, payload)))
+}
+
+// Clear commands of this type from the active devices' pending queues.
+export async function clearPendingForChild(childId: string, type: DeviceCommandType): Promise<void> {
+    const devices = await listActiveDevicesByChild(childId)
+    const now = new Date()
+    await Promise.all(devices.map((device) => cancelPendingCommands(device._id, type, now)))
 }
 
 // Queue an approved request's notification at most once per active device.
