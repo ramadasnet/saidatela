@@ -2,7 +2,7 @@
 import type {UsageDayDocument} from "~~/shared/types/domain"
 import type {Doc} from "~~/shared/types/domain"
 import {createId} from "../../data/ids"
-import {addExtraMinutes, compareAndSetUsageDay, getUsageDay, grantRequestMinutes, insertUsageDay, listUsageDays} from "../../data/records"
+import {addExtraMinutes, clearExtraMinutes, compareAndSetUsageDay, getUsageDay, grantRequestMinutes, insertUsageDay, listUsageDays} from "../../data/records"
 import {isUniqueViolation} from "../../data/sql"
 import logger from "../../utils/logger"
 
@@ -94,6 +94,11 @@ export async function addExtraTime(familyId: string, childId: string, date: stri
     const result = await addExtraMinutes(familyId, childId, date, minutes, new Date())
     logger.info("Usage.extraTime", `Child ${childId}`, date, `${minutes} minutes`)
     return totalsOf(result, date)
+}
+
+// Remove all extra allowance for a day, returning whether it changed.
+export function clearExtraTime(familyId: string, childId: string, date: string): Promise<boolean> {
+    return clearExtraMinutes(familyId, childId, date, new Date())
 }
 
 // Add a request's allowance exactly once. The conditional update and increment share one row.

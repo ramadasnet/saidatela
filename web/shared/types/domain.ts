@@ -26,6 +26,7 @@ export type EventType =
     | "protection_disabled"
     | "protection_enabled"
     | "extra_time"
+    | "extra_time_revoked"
     | "device_paired"
     | "device_removed"
     | "location_updated"

@@ -171,7 +171,10 @@ const dashboard: Messages["dashboard"] = {
         holiday: "Modo férias"
     },
     extraTime: {
-        added: {one: "{count} minuto adicionado para hoje.", other: "{count} minutos adicionados para hoje."}
+        added: {one: "{count} minuto adicionado para hoje.", other: "{count} minutos adicionados para hoje."},
+        remove: "Remover tempo extra",
+        confirmRemove: "Remover todo o tempo extra de {name} para hoje?",
+        removed: "Todo o tempo extra de hoje foi removido."
     },
     timeRequests: {
         title: "Pedidos de tempo extra",
@@ -457,6 +460,8 @@ const dashboard: Messages["dashboard"] = {
             bonusUsedMonth: {one: "Usou um bônus de tempo: mais {count} minuto ({used} de {total} neste mês)", other: "Usou um bônus de tempo: mais {count} minutos ({used} de {total} neste mês)"},
             extraTime: {one: "{count} minuto de tempo extra concedido", other: "{count} minutos de tempo extra concedidos"},
             extraTimeBy: {one: "{count} minuto de tempo extra concedido por {by}", other: "{count} minutos de tempo extra concedidos por {by}"},
+            extraTimeRevoked: "Todo o tempo extra foi removido",
+            extraTimeRevokedBy: "Todo o tempo extra foi removido por {by}",
             timeRequested: {one: "Pediu mais {count} minuto", other: "Pediu mais {count} minutos"},
             timeRequestedOn: {one: "Pediu mais {count} minuto em {device}", other: "Pediu mais {count} minutos em {device}"},
             requestApproved: {one: "{count} minuto de tempo extra aprovado", other: "{count} minutos de tempo extra aprovados"},

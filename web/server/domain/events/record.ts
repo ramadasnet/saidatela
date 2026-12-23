@@ -18,7 +18,7 @@ export interface EventInput {
 
 // Privacy mode keeps only protection, pairing, extra-time and privacy mode changes.
 export function privacyAllowsEvent(privacyMode: boolean, type: EventType): boolean {
-    return !privacyMode || ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "bonus_used", "privacy_mode_changed"].includes(type)
+    return !privacyMode || ["device_paired", "device_removed", "protection_disabled", "protection_enabled", "extra_time", "extra_time_revoked", "bonus_used", "privacy_mode_changed"].includes(type)
 }
 
 // Store one or more events for a child. Inputs whose `dedupeKey` is already stored are skipped silently.
