@@ -31,6 +31,7 @@ import {bonusesUsedUp, getBonusStatus} from "../children/bonuses"
 import {enqueueTimeRequestExtraTime} from "../devices/commands"
 import {currentChildConfig} from "../devices/state"
 import {recordEvent, recordEventOnce} from "../events/record"
+import {isDeviceEntitled} from "../family/entitlement"
 import {sendMail} from "../mail/send"
 import {timeRequestEmail, type TimeRequestRedirect} from "../mail/templates"
 import {addNotification} from "../notifications/notify"
@@ -102,7 +103,12 @@ export function planTimeRequestDecision(request: Pick<TimeRequestDocument, "stat
 export async function createTimeRequest(family: Doc<FamilyDocument>, child: Doc<ChildDocument>, device: Doc<DeviceDocument>, minutes: number): Promise<{request: Doc<TimeRequestDocument>; token: string | null; created: boolean}> {
     const presets = getSettings().screenTime.extraTimePresets
     if (!presets.includes(minutes)) {
+        logger.warn("TimeRequests.create", `Device ${device._id}`, `Unsupported time preset: ${minutes} minutes`)
         throw localizedError(400, "server.errors.extraTimePreset", {presets: presets.join(", ")})
+    }
+    if (!(await isDeviceEntitled(family, device._id))) {
+        logger.warn("TimeRequests.create", `Device ${device._id}`, "Device is not covered by the plan")
+        throw localizedError(403, "server.errors.deviceNotCovered")
     }
     const today = localDate(new Date(), family.timezone)
     // A retry of a request already pending stays idempotent, even if the guardians turned requests off since.
@@ -114,9 +120,11 @@ export async function createTimeRequest(family: Doc<FamilyDocument>, child: Doc<
     // time bonus of the week or month cannot ask for more time either.
     const bonuses = await getBonusStatus(child._id, await currentChildConfig(child, today), today)
     if (bonuses && !bonuses.timeRequests) {
+        logger.warn("TimeRequests.create", `Device ${device._id}`, "Time requests are disabled")
         throw localizedError(409, "server.errors.timeRequestsDisabled")
     }
     if (bonusesUsedUp(bonuses)) {
+        logger.warn("TimeRequests.create", `Device ${device._id}`, "Bonus period limit reached")
         throw localizedError(409, bonuses!.period === "week" ? "server.errors.timeRequestBonusesUsedUpWeek" : "server.errors.timeRequestBonusesUsedUpMonth")
     }
     let request: Doc<TimeRequestDocument>

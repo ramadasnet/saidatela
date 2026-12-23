@@ -50,8 +50,12 @@ export async function pendingCommands(deviceId: string): Promise<DeviceCommand[]
 // Mark a command as handled by the device.
 export async function acknowledgeCommand(deviceId: string, commandId: string, result: string, error?: string): Promise<boolean> {
     const changes = await acknowledgeCommandRow(commandId, deviceId, result, error ?? null, new Date())
+    if (!changes) {
+        logger.warn("Commands.ack", `Device ${deviceId}`, `Ignoring acknowledgement for unknown command ${commandId}`)
+        return false
+    }
     if (error) {
         logger.warn("Commands.ack", `Device ${deviceId}`, `Command ${commandId}`, error)
     }
-    return changes > 0
+    return true
 }

@@ -39,12 +39,20 @@ export default defineEventHandler(async (event) => {
     const now = new Date()
     const settings = getSettings().devices
     const today = localDate(now, family.timezone)
+    const privacyMode = child.config.privacyMode
+    const hasAppUsage = Boolean(body.appUsage?.length)
+    const matchesChild = appUsageMatchesChild(device, body.appUsageChildId)
+    if (privacyMode && (hasAppUsage || body.foregroundApp !== undefined || body.network)) {
+        logger.warn("Device.heartbeat", `Device ${device._id}`, "Ignoring telemetry disabled by privacy mode")
+    } else if (hasAppUsage && !matchesChild) {
+        logger.warn("Device.heartbeat", `Device ${device._id}`, "Ignoring app usage for an unknown or different child")
+    }
     // Only count usage for the current family day; stale reports for other days are ignored. The
     // report is clamped to the seconds elapsed so far in the family day so a buggy or compromised
     // device cannot inflate the shared counter and lock the child out on every device.
     if (body.date === today) {
         await recordDeviceUsage(family._id, child._id, device._id, today, body.usedSecondsToday, secondsSinceLocalMidnight(now, family.timezone))
-        if (!child.config.privacyMode && body.appUsage?.length && appUsageMatchesChild(device, body.appUsageChildId)) {
+        if (!privacyMode && body.appUsage?.length && matchesChild) {
             await recordAppUsage(family._id, child._id, device._id, today, body.appUsage)
         }
     } else {
@@ -60,9 +68,9 @@ export default defineEventHandler(async (event) => {
     await serializeByKey(device._id, async () => {
         const fresh = await getDevice(device._id)
         const previous = fresh ? fresh.lastHeartbeat : device.lastHeartbeat
-        const reportedNetwork = child.config.privacyMode ? undefined : body.network
+        const reportedNetwork = privacyMode ? undefined : body.network
         const network = reportedNetwork && {type: reportedNetwork.type, ssid: reportedNetwork.ssid}
-        const wifi: ReturnType<typeof wifiHeartbeatTransition> = child.config.privacyMode
+        const wifi: ReturnType<typeof wifiHeartbeatTransition> = privacyMode
             ? {events: []}
             : wifiHeartbeatTransition(previous, network, now, settings.timeline.wifiDisconnectAfterSeconds, device.platform === "android" ? reportedNetwork?.wifiAwaySince : undefined)
         const derived = heartbeatEvents(device.platform, previous, {batteryLevel: body.batteryLevel, missingPermissions}, settings.batteryLowPercent)
@@ -75,7 +83,7 @@ export default defineEventHandler(async (event) => {
         await updateDevice(device._id, {
             lastSeenAt: now,
             lastHeartbeat: {
-                foregroundApp: child.config.privacyMode ? undefined : body.foregroundApp,
+                foregroundApp: privacyMode ? undefined : body.foregroundApp,
                 batteryLevel: body.batteryLevel,
                 lastBatteryLevel: body.batteryLevel ?? batteryBaseline(previous),
                 network,

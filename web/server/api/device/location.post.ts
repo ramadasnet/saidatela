@@ -8,6 +8,7 @@ import {ignoreAutoLocation, locationFixTime, locationTrigger, staleLocation} fro
 
 import {planLimits} from "../../domain/family/entitlement"
 import {geocodedAddress} from "../../domain/devices/geocode"
+import logger from "../../utils/logger"
 
 const bodySchema = z.object({
     address: z.string().trim().max(200).optional(),
@@ -27,6 +28,9 @@ export default defineEventHandler(async (event) => {
     if (staleLocation(device.lastLocation, location, now)) return {ok: true, ignored: true, reason: "stale"}
     if (trigger === "auto") {
         const reason = ignoreAutoLocation(child.config.privacyMode, device, location, now, planLimits(family).autoLocation)
+        if (reason === "privacy_mode" || reason === "plan") {
+            logger.warn("Device.location", `Device ${device._id}`, `Ignoring automatic location: ${reason}`)
+        }
         if (reason) return {ok: true, ignored: true, reason}
     }
     const condition = locationSaveCondition(location, now, trigger === "auto" ? new Date(now.getTime() - 5 * 60_000) : undefined)

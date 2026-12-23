@@ -51,6 +51,7 @@ import {
 import {closeDatabase, ensureSchema, execute, isDuplicateColumnError, isUniqueViolation, one, pingDatabase, purgeExpired, query} from "../server/data/sql"
 import {serializeAccount, setPreferences, setSupportAccess} from "../server/domain/account/preferences"
 import {hasAppUnlock, serializeUser} from "../server/domain/auth/session"
+import {useBonus} from "../server/domain/children/bonuses"
 import {createChildEntry, updateChildEntry} from "../server/domain/children/manage"
 import {serializeChildren} from "../server/domain/children/serialize"
 import {settleForceBlock} from "../server/domain/devices/force-block"
@@ -63,6 +64,8 @@ import {addNotification, listFamilyNotifications, markFamilyNotificationsRead, s
 import {matchesPushRecovery, pushEndpointSchema, pushRecoveryProof, pushRecoverySchema, sendGuardianPush} from "../server/domain/notifications/push"
 import {createTimeRequest} from "../server/domain/time-requests/requests"
 import {removeMember} from "../server/domain/family/account"
+import {hashSecret} from "../server/utils/codes"
+import logger from "../server/utils/logger"
 import {getSettings, resetSettings} from "../server/utils/settings"
 import type {ChildConfig, NotificationType} from "../shared/types/domain"
 import {localDate, minutesToClock} from "../shared/time"
@@ -916,7 +919,7 @@ describe("heartbeat missingPermissions", () => {
 
     test("a retried time request reuses the pending one after guardians turn requests off", async () => {
         const now = new Date()
-        const family = {_id: createId(), ownerUserId: createId(), name: "Requests", timezone: "UTC", plan: "free" as const, createdAt: now, updatedAt: now}
+        const family = {_id: createId(), ownerUserId: createId(), name: "Requests", timezone: "UTC", plan: "max" as const, stripeSubscriptionStatus: "active", createdAt: now, updatedAt: now}
         const bonuses = {count: 5, period: "month" as const, minutes: 30, maxPerDay: 2, timeRequests: true}
         const child = {_id: createId(), familyId: family._id, name: "Ada", color: "#2f5bea", config: {...config, bonuses}, createdAt: now, updatedAt: now}
         const other = {...child, _id: createId(), name: "Ben"}
@@ -936,6 +939,8 @@ describe("heartbeat missingPermissions", () => {
         await insertChild(child)
         await insertChild(other)
         await insertDevice(device)
+        const otherDevice = {...device, _id: createId(), childId: other._id}
+        await insertDevice(otherDevice)
         const minutes = getSettings().screenTime.extraTimePresets[0]!
 
         const first = await createTimeRequest(family, child, device, minutes)
@@ -948,7 +953,160 @@ describe("heartbeat missingPermissions", () => {
         expect(retry).toMatchObject({created: false, token: null})
         expect(retry.request._id).toBe(first.request._id)
         // A new request is still refused while requests are off.
-        await expect(createTimeRequest(family, {...other, config: disabled}, {...device, childId: other._id}, minutes)).rejects.toMatchObject({statusCode: 409})
+        const warn = spyOn(logger, "warn")
+        try {
+            await expect(createTimeRequest(family, {...other, config: disabled}, otherDevice, minutes)).rejects.toMatchObject({statusCode: 409})
+            expect(warn).toHaveBeenCalledWith("TimeRequests.create", `Device ${otherDevice._id}`, "Time requests are disabled")
+        } finally {
+            warn.mockRestore()
+        }
+    })
+
+    test("stale time requests and bonus uses do not grant or request time", async () => {
+        const now = new Date()
+        const family = {_id: createId(), ownerUserId: createId(), name: "Free family", timezone: "UTC", plan: "free" as const, createdAt: now, updatedAt: now}
+        const bonuses = {count: 2, period: "week" as const, minutes: 30, maxPerDay: 1, timeRequests: true}
+        const child = {_id: createId(), familyId: family._id, name: "Ada", color: "#2f5bea", config: {...config, bonuses}, createdAt: now, updatedAt: now}
+        const device = {
+            _id: createId(),
+            familyId: family._id,
+            childId: child._id,
+            name: "Phone",
+            platform: "android" as const,
+            status: "active" as const,
+            protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+            createdAt: now,
+            updatedAt: now
+        }
+        const uncovered = {...device, _id: createId(), name: "Tablet", createdAt: new Date(now.getTime() + 1000)}
+        await insertFamily(family)
+        await insertChild(child)
+        await insertDevice(device)
+        await insertDevice(uncovered)
+        const presets = getSettings().screenTime.extraTimePresets
+        const minutes = presets[0]!
+        const obsoletePreset = Math.max(...presets) + 1
+        const warn = spyOn(logger, "warn")
+        try {
+            await expect(createTimeRequest(family, child, uncovered, minutes)).rejects.toMatchObject({statusCode: 403})
+            expect(warn).toHaveBeenCalledWith("TimeRequests.create", `Device ${uncovered._id}`, "Device is not covered by the plan")
+            await expect(createTimeRequest(family, child, device, obsoletePreset)).rejects.toMatchObject({statusCode: 400})
+            expect(warn).toHaveBeenCalledWith("TimeRequests.create", `Device ${device._id}`, `Unsupported time preset: ${obsoletePreset} minutes`)
+            await expect(useBonus(family, child, device, null)).rejects.toMatchObject({statusCode: 400})
+            expect(warn).toHaveBeenCalledWith("Bonuses.use", `Device ${device._id}`, "Time bonuses are unavailable")
+            await useBonus(family, child, device, bonuses)
+            await expect(useBonus(family, child, device, bonuses)).rejects.toMatchObject({statusCode: 409})
+            expect(warn).toHaveBeenCalledWith("Bonuses.use", `Device ${device._id}`, "Daily bonus limit reached")
+            await useBonus(family, child, device, {...bonuses, maxPerDay: 2})
+            await expect(useBonus(family, child, device, bonuses)).rejects.toMatchObject({statusCode: 409})
+            expect(warn).toHaveBeenCalledWith("Bonuses.use", `Device ${device._id}`, "Bonus period limit reached")
+            await expect(createTimeRequest(family, child, device, minutes)).rejects.toMatchObject({statusCode: 409})
+            expect(warn).toHaveBeenCalledWith("TimeRequests.create", `Device ${device._id}`, "Bonus period limit reached")
+            expect((await childTimeline(family._id, child._id, {}, 10)).map((entry) => entry.type)).toEqual(["bonus_used", "bonus_used"])
+        } finally {
+            warn.mockRestore()
+        }
+    })
+})
+
+describe("stale device reports", () => {
+    test("device handlers log invalid data without persisting it", async () => {
+        const now = new Date()
+        const familyId = createId()
+        const childId = createId()
+        const deviceId = createId()
+        const token = "test-device-token"
+        await insertFamily({_id: familyId, name: "Family", ownerUserId: createId(), timezone: "UTC", plan: "free", createdAt: now, updatedAt: now})
+        await insertChild({_id: childId, familyId, name: "Ada", color: "#2f5bea", config, createdAt: now, updatedAt: now})
+        await insertDevice({
+            _id: deviceId,
+            familyId,
+            childId,
+            name: "Phone",
+            platform: "ios",
+            status: "active",
+            tokenHash: hashSecret(token),
+            protection: {active: true, disabledAt: null, disabledBy: null, reactivateAt: null},
+            createdAt: now,
+            updatedAt: now
+        })
+        const nitro = {
+            defineEventHandler: (handler: unknown) => handler,
+            readValidatedBody: async (event: {body: unknown}, parse: (body: unknown) => unknown) => parse(event.body),
+            getHeader: (_event: unknown, name: string) => (name === "authorization" ? `Bearer ${token}` : undefined),
+            getRouterParam: (event: {id?: string}) => event.id,
+            setResponseStatus: (event: {status?: number}, status: number) => {
+                event.status = status
+            }
+        }
+        const globals = globalThis as Record<string, unknown>
+        const previous = Object.fromEntries(Object.keys(nitro).map((key) => [key, globals[key]]))
+        Object.assign(globals, nitro)
+        const warn = spyOn(logger, "warn")
+        try {
+            const {default: heartbeat} = await import("../server/api/device/heartbeat.post")
+            const {default: location} = await import("../server/api/device/location.post")
+            const {default: events} = await import("../server/api/device/events.post")
+            const {default: protection} = await import("../server/api/device/protection.post")
+            const {default: ack} = await import("../server/api/device/commands/[id]/ack.post")
+            const event = (body: unknown) => ({body}) as unknown as Parameters<typeof heartbeat>[0]
+            const date = localDate(now, "UTC")
+            const baseHeartbeat = {date, usedSecondsToday: 0}
+            const appUsage = [{appId: "test-app", usedSeconds: 1}]
+            const fix = {trigger: "auto", latitude: 52, longitude: 13}
+            const wifi = {type: "wifi_connected", at: now, data: {ssid: "private-network"}}
+
+            await heartbeat(event({...baseHeartbeat, appUsage: []}))
+            expect(warn).not.toHaveBeenCalled()
+            await heartbeat(event({...baseHeartbeat, appUsage, appUsageChildId: createId()}))
+            expect(await listTopAppUsage(childId, date, date)).toEqual([])
+            expect(warn).toHaveBeenCalledWith("Device.heartbeat", `Device ${deviceId}`, "Ignoring app usage for an unknown or different child")
+            await heartbeat(event({...baseHeartbeat, appUsage, appUsageChildId: childId}))
+            expect(await listTopAppUsage(childId, date, date)).toEqual(appUsage)
+
+            expect(await location(event(fix))).toEqual({ok: true, ignored: true, reason: "plan"})
+            expect(warn).toHaveBeenCalledWith("Device.location", `Device ${deviceId}`, "Ignoring automatic location: plan")
+            await updateFamily(familyId, {plan: "max", stripeSubscriptionStatus: "active", updatedAt: now})
+            await updateChild(childId, {config: {...config, privacyMode: true}, updatedAt: now})
+            expect(await location(event(fix))).toEqual({ok: true, ignored: true, reason: "privacy_mode"})
+            expect(warn).toHaveBeenCalledWith("Device.location", `Device ${deviceId}`, "Ignoring automatic location: privacy_mode")
+            expect((await getDevice(deviceId))?.lastLocation).toBeUndefined()
+
+            await heartbeat(event({...baseHeartbeat, appUsage: [{appId: "private-app", usedSeconds: 1}], foregroundApp: "private-app", network: {type: "wifi", ssid: "private-network"}}))
+            expect(warn).toHaveBeenCalledWith("Device.heartbeat", `Device ${deviceId}`, "Ignoring telemetry disabled by privacy mode")
+            expect(await listTopAppUsage(childId, date, date)).toEqual(appUsage)
+            expect((await getDevice(deviceId))?.lastHeartbeat?.foregroundApp).toBeUndefined()
+            expect((await getDevice(deviceId))?.lastHeartbeat?.network).toBeUndefined()
+
+            const reports = event({
+                events: [
+                    wifi,
+                    {type: "app_used", at: now, data: {appId: "private-app"}},
+                    {type: "setting_changed", at: now, data: {setting: "wifi", state: "on"}},
+                    {type: "protection_disabled", at: now, data: {method: "code"}},
+                    {type: "protection_enabled", at: now, data: {method: "auto"}},
+                    {type: "protection_disabled", at: now, data: {method: "authorization_revoked"}}
+                ]
+            })
+            expect(await events(reports)).toEqual({accepted: 1})
+            expect(reports).toHaveProperty("status", 202)
+            expect(warn).toHaveBeenCalledWith("Device.events", `Device ${deviceId}`, "Ignoring 4 unsupported events")
+            expect(warn).toHaveBeenCalledWith("Events.record", `Device ${deviceId}`, "Ignoring events disabled by privacy mode (1)")
+            expect((await getDevice(deviceId))?.lastSsid).toBeUndefined()
+            expect(await events(event({events: [wifi]}))).toEqual({accepted: 0})
+            expect((await childTimeline(familyId, childId, {}, 10)).map((entry) => entry.type)).toEqual(["protection_disabled"])
+
+            const minutes = Math.max(...getSettings().screenTime.reactivatePresets) + 1
+            await expect(protection(event({active: false, method: "code", reactivateAfterMinutes: minutes}))).rejects.toMatchObject({statusCode: 400})
+            expect(warn).toHaveBeenCalledWith("Protection.disable", `Device ${deviceId}`, `Unsupported reactivation preset: ${minutes}`)
+            expect((await getDevice(deviceId))?.protection.active).toBe(true)
+            const commandId = createId()
+            await expect(ack(Object.assign(event({result: "ok"}), {id: commandId}))).rejects.toMatchObject({statusCode: 404})
+            expect(warn).toHaveBeenCalledWith("Commands.ack", `Device ${deviceId}`, `Ignoring acknowledgement for unknown command ${commandId}`)
+        } finally {
+            warn.mockRestore()
+            Object.assign(globals, previous)
+        }
     })
 })
 

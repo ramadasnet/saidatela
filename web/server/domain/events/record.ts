@@ -22,10 +22,15 @@ export function privacyAllowsEvent(privacyMode: boolean, type: EventType): boole
 }
 
 // Store one or more events for a child. Inputs whose `dedupeKey` is already stored are skipped silently.
-export async function recordEvents(familyId: string, childId: string, inputs: EventInput[]): Promise<number> {
+// Only directly reported device events are warned about when privacy mode filters them.
+export async function recordEvents(familyId: string, childId: string, inputs: EventInput[], sourceDeviceId?: string): Promise<number> {
     if (inputs.length) {
         const child = await getChild(childId)
-        inputs = inputs.filter((input) => privacyAllowsEvent(child?.config.privacyMode ?? false, input.type))
+        const allowed = inputs.filter((input) => privacyAllowsEvent(child?.config.privacyMode ?? false, input.type))
+        if (sourceDeviceId && allowed.length < inputs.length) {
+            logger.warn("Events.record", `Device ${sourceDeviceId}`, `Ignoring events disabled by privacy mode (${inputs.length - allowed.length})`)
+        }
+        inputs = allowed
     }
     if (inputs.length === 0) {
         return 0
