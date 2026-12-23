@@ -28,15 +28,25 @@ class AppAccessibilityService : AccessibilityService() {
     private val graph = AppGraph
     private var lastGuardCheckAt = 0L
     private var lastWindowScanAt = 0L
+    private var lastContentBlockCheckAt = 0L
     private var settingsWindowId = -1
     private var settingsActivity = ""
+    private var pendingGuardPackage: String? = null
     private val handler = Handler(Looper.getMainLooper())
     private var windowScanPending = false
+    private var guardCheckPending = false
     private var monitoring = false
     private val consentListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> updateMonitoring() }
     private val trailingWindowScan = Runnable {
         windowScanPending = false
         refreshVisibleWindows(force = true)
+    }
+    private val trailingGuardCheck = Runnable {
+        guardCheckPending = false
+        val pkg = pendingGuardPackage ?: return@Runnable
+        if (monitoring && graph.foreground.screenOn && graph.foreground.current.value == pkg) {
+            inspectGuardedScreen(pkg, settingsActivity)
+        }
     }
 
     override fun onServiceConnected() {
@@ -75,8 +85,23 @@ class AppAccessibilityService : AccessibilityService() {
                 }
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
-                if (graph.settingsGuard.isGuardedPackage(packageName) && graph.foreground.current.value == packageName) {
-                    guardSettings(packageName, event, force = false)
+                if (packageName == this.packageName || !graph.foreground.screenOn) return
+                if (graph.enforcement.activeBlock.value?.packageName == packageName) {
+                    graph.enforcement.onForeground(packageName)
+                    return
+                }
+                if (graph.foreground.current.value == packageName) {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastContentBlockCheckAt >= CONTENT_BLOCK_CHECK_MILLIS) {
+                        lastContentBlockCheckAt = now
+                        if (graph.enforcement.evaluate(packageName) is Decision.Block) {
+                            graph.enforcement.onForeground(packageName)
+                            return
+                        }
+                    }
+                    if (graph.settingsGuard.isGuardedPackage(packageName)) {
+                        guardSettings(packageName, event, force = false)
+                    }
                 }
             }
         }
@@ -94,6 +119,9 @@ class AppAccessibilityService : AccessibilityService() {
         graph.foreground.updateVisible(emptySet())
         handler.removeCallbacks(trailingWindowScan)
         windowScanPending = false
+        handler.removeCallbacks(trailingGuardCheck)
+        guardCheckPending = false
+        pendingGuardPackage = null
         graph.enforcement.homeAction = null
         graph.enforcement.dismissPictureInPictureAction = null
     }
@@ -105,7 +133,7 @@ class AppAccessibilityService : AccessibilityService() {
         if (wasMonitoring && graph.secureStore.isPaired && !graph.permissions.isAccessibilityEnabled()) {
             graph.scope.launch {
                 try {
-                    graph.events.record(DeviceEvent.PROTECTION_DISABLED, mapOf("method" to "accessibility_disabled", "reactivateAt" to null))
+                    graph.events.record(DeviceEvent.PROTECTION_DISABLED, mapOf("method" to "accessibility_disabled", "reactivateAt" to null), force = true)
                     graph.notifications.showProtectionIncomplete()
                     graph.enforcement.refreshPermissions()
                 } catch (ignored: Exception) {
@@ -181,10 +209,25 @@ class AppAccessibilityService : AccessibilityService() {
         }
         val className = event.className?.toString().orEmpty()
         if (force && (className.startsWith("$packageName.") || PolicyInput.DEFAULT_SETTINGS_PACKAGES.any { className.startsWith("$it.") })) settingsActivity = className
-        val now = System.currentTimeMillis()
-        if (!force && now - lastGuardCheckAt < GUARD_THROTTLE_MILLIS) return
+        val now = SystemClock.uptimeMillis()
+        if (!force && now - lastGuardCheckAt < GUARD_THROTTLE_MILLIS) {
+            pendingGuardPackage = packageName
+            if (!guardCheckPending) {
+                guardCheckPending = handler.postAtTime(trailingGuardCheck, lastGuardCheckAt + GUARD_THROTTLE_MILLIS)
+            }
+            return
+        }
+        if (guardCheckPending) {
+            handler.removeCallbacks(trailingGuardCheck)
+            guardCheckPending = false
+        }
+        pendingGuardPackage = null
         lastGuardCheckAt = now
+        inspectGuardedScreen(packageName, settingsActivity.ifEmpty { className })
+    }
 
+    private fun inspectGuardedScreen(packageName: String, activityClass: String) {
+        if (!graph.enforcement.shouldGuardSettings()) return
         val root = try {
             rootInActiveWindow
         } catch (error: Exception) {
@@ -196,7 +239,7 @@ class AppAccessibilityService : AccessibilityService() {
             val onboarding = graph.enforcement.isOnboarding
             if (graph.settingsGuard.isProtectedScreen(
                     packageName,
-                    settingsActivity.ifEmpty { className },
+                    activityClass,
                     root,
                     onboarding = onboarding,
                     settingsBlocked = permission != null && graph.enforcement.evaluate(packageName, allowPermissionFlow = false) is Decision.Block,
@@ -219,7 +262,8 @@ class AppAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "AppAccessibility"
-        private const val GUARD_THROTTLE_MILLIS = 400L
+        private const val GUARD_THROTTLE_MILLIS = 150L
         private const val WINDOW_SCAN_THROTTLE_MILLIS = 400L
+        private const val CONTENT_BLOCK_CHECK_MILLIS = 250L
     }
 }

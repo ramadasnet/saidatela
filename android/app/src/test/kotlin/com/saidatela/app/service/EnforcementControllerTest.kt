@@ -41,6 +41,7 @@ class EnforcementControllerTest {
 
     private class FakeHost(override val ownPackage: String = OWN) : EnforcementHost {
         val shownBlocks = mutableListOf<BlockReason>()
+        var shieldDismissals = 0
         var missingRequired = false
         var accessibilityEnabled = false
         var accessibilityConsent = AccessibilityConsent.MISSING
@@ -48,6 +49,10 @@ class EnforcementControllerTest {
 
         override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
             shownBlocks += reason
+        }
+
+        override fun dismissBlockShield() {
+            shieldDismissals++
         }
 
         override fun launcherPackages(): Set<String> = setOf(LAUNCHER)
@@ -225,6 +230,31 @@ class EnforcementControllerTest {
         stateStore.onboardingStep.first { it == StateStore.STEP_DONE }
         assertEquals(Decision.Block(BlockReason.SETTINGS_BLOCKED), controller.onForeground(SETTINGS))
         assertTrue(controller.shouldGuardSettings())
+    }
+
+    @Test
+    fun `rapid repeated launches of a blocked app cannot starve the block screen`() = runBlocking<Unit> {
+        var now = 10_000L
+        val enforcement = EnforcementController(host, PolicyEngine(), stateStore, usage, clock = { now })
+        publish(state())
+
+        enforcement.onForeground("com.tiktok")
+        assertEquals(1, host.shownBlocks.size)
+
+        // Duplicate event right away is coalesced, but must not push the debounce window forward.
+        now += 200L
+        enforcement.onForeground("com.tiktok")
+        assertEquals(1, host.shownBlocks.size)
+
+        // 200ms later (400ms total since last show): the block screen must be shown again immediately.
+        now += 200L
+        enforcement.onForeground("com.tiktok")
+        assertEquals(2, host.shownBlocks.size)
+
+        // Resuming the block screen dismisses the transient overlay shield.
+        val before = host.shieldDismissals
+        enforcement.onBlockScreenResumed()
+        assertEquals(before + 1, host.shieldDismissals)
     }
 
     @Test

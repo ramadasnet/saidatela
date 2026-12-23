@@ -2,11 +2,18 @@ package com.saidatela.app.service
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
+import android.view.View
+import android.view.WindowManager
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import com.saidatela.app.R
 import com.saidatela.app.data.model.DeviceState
 import com.saidatela.app.data.store.StateStore
 import com.saidatela.app.domain.AllowanceCalculator
@@ -45,6 +52,9 @@ interface EnforcementHost {
      */
     fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean)
 
+    /** Removes any immediate touch-blocking overlay shield once the block activity is visible or the block ends. */
+    fun dismissBlockShield() {}
+
     /** Packages of the installed launchers: never blocked nor counted. */
     fun launcherPackages(): Set<String>
 
@@ -60,11 +70,18 @@ class AndroidEnforcementHost(
 ) : EnforcementHost {
 
     private val handler = Handler(Looper.getMainLooper())
+    private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private var shieldView: View? = null
+    private var pendingStart: Runnable? = null
+    private val dismissShieldTimeout = Runnable { removeShieldOnMain() }
 
     override val ownPackage: String
         get() = context.packageName
 
     override fun showBlockScreen(packageName: String, reason: BlockReason, afterHome: Boolean) {
+        // Cover the blocked app immediately with an opaque touch-blocking overlay so the child cannot tap anything
+        // while the home transition and BlockedActivity start.
+        showShield()
         // The missing permission already has its own persistent alert.
         if (reason != BlockReason.PROTECTION_INCOMPLETE) {
             notifications.showBlocked(inventory.label(packageName), reason)
@@ -73,16 +90,72 @@ class AndroidEnforcementHost(
             .putExtra(BlockedActivity.EXTRA_REASON, reason.name)
             .putExtra(BlockedActivity.EXTRA_PACKAGE, packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        pendingStart?.let(handler::removeCallbacks)
         val start = Runnable {
+            pendingStart = null
             try {
                 context.startActivity(intent)
             } catch (error: Exception) {
                 Log.w(TAG, "Could not show the blocked screen: ${error.message}")
             }
         }
-        // The home action is asynchronous: started right away, the launcher lands on top of the blocked screen and
-        // hides it, so the blocked app seems to just close.
+        pendingStart = start
+        // The home action is asynchronous: started right away, the launcher can land on top of the blocked screen and
+        // hide it. The opaque overlay shield already covers the screen during this brief settle delay.
         if (afterHome) handler.postDelayed(start, AFTER_HOME_DELAY_MILLIS) else start.run()
+    }
+
+    override fun dismissBlockShield() {
+        runOnMain(::removeShieldOnMain)
+    }
+
+    private fun showShield() {
+        if (!Settings.canDrawOverlays(context)) return
+        runOnMain {
+            handler.removeCallbacks(dismissShieldTimeout)
+            if (shieldView == null) {
+                val view = View(context).apply {
+                    setBackgroundColor(ContextCompat.getColor(context, R.color.blocked_background))
+                    isClickable = true
+                    isFocusable = false
+                }
+                val type = if (Build.VERSION.SDK_INT >= 26) {
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WindowManager.LayoutParams.TYPE_PHONE
+                }
+                val params = WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    type,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.OPAQUE
+                )
+                try {
+                    windowManager.addView(view, params)
+                    shieldView = view
+                } catch (error: Exception) {
+                    Log.d(TAG, "Could not attach block shield: ${error.message}")
+                }
+            }
+            handler.postDelayed(dismissShieldTimeout, SHIELD_TIMEOUT_MILLIS)
+        }
+    }
+
+    private fun removeShieldOnMain() {
+        handler.removeCallbacks(dismissShieldTimeout)
+        val view = shieldView ?: return
+        shieldView = null
+        try {
+            windowManager.removeViewImmediate(view)
+        } catch (error: Exception) {
+            Log.d(TAG, "Could not remove block shield: ${error.message}")
+        }
+    }
+
+    private fun runOnMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) block() else handler.post(block)
     }
 
     override fun launcherPackages(): Set<String> = inventory.launcherPackages()
@@ -91,7 +164,8 @@ class AndroidEnforcementHost(
 
     companion object {
         private const val TAG = "Enforcement"
-        private const val AFTER_HOME_DELAY_MILLIS = 400L
+        private const val AFTER_HOME_DELAY_MILLIS = 200L
+        private const val SHIELD_TIMEOUT_MILLIS = 1_500L
     }
 }
 
@@ -131,6 +205,15 @@ class EnforcementController(
 
     @Volatile
     private var permissionHealth = PermissionHealth()
+
+    @Volatile
+    private var lastShownPackage: String? = null
+
+    @Volatile
+    private var lastShownReason: BlockReason? = null
+
+    @Volatile
+    private var lastShownAt = 0L
 
     val permissionRepairNeeded: Boolean get() = permissionHealth.needsRepair
 
@@ -189,7 +272,7 @@ class EnforcementController(
                 // allowed app, so usage counting continues. Exempt packages (the launcher we were sent to by the
                 // home action, our own block screen, system UI) never lift it.
                 if (active != null && (active.packageName == packageName || !isExempt(packageName))) {
-                    mutableActiveBlock.value = null
+                    clearActiveBlock()
                 }
             }
         }
@@ -209,24 +292,23 @@ class EnforcementController(
     fun refreshActiveBlock() {
         val active = mutableActiveBlock.value ?: return
         if (active.reason == BlockReason.PROTECTED_SCREEN) {
-            if (!shouldGuardSettings()) mutableActiveBlock.value = null
+            if (!shouldGuardSettings()) clearActiveBlock()
             return
         }
         val decision = evaluate(active.packageName)
         if (decision is Decision.Allow) {
-            mutableActiveBlock.value = null
+            clearActiveBlock()
         } else if (decision is Decision.Block && decision.reason != active.reason) {
             mutableActiveBlock.value = active.copy(reason = decision.reason)
         }
     }
 
-    /** Shows a block for a package: go home when possible and bring up the blocked screen (debounced). */
+    /** Shows a block for a package: go home when possible and bring up the blocked screen (briefly debounced). */
     fun block(packageName: String, reason: BlockReason) {
         val now = clock()
-        val previous = mutableActiveBlock.value
         mutableActiveBlock.value = ActiveBlock(packageName, reason, now)
 
-        val recentlyShown = previous != null && previous.packageName == packageName && previous.reason == reason && now - previous.at < RELAUNCH_DEBOUNCE_MILLIS
+        val recentlyShown = lastShownPackage == packageName && lastShownReason == reason && now - lastShownAt < RELAUNCH_DEBOUNCE_MILLIS
         try {
             dismissPictureInPictureAction?.invoke(packageName)
         } catch (error: Exception) {
@@ -239,8 +321,16 @@ class EnforcementController(
             false
         }
         if (!recentlyShown) {
+            lastShownPackage = packageName
+            lastShownReason = reason
+            lastShownAt = now
             host.showBlockScreen(packageName, reason, wentHome)
         }
+    }
+
+    /** Dismisses the transient overlay shield once BlockedActivity is on screen and interactive. */
+    fun onBlockScreenResumed() {
+        host.dismissBlockShield()
     }
 
     /** Whether the accessibility service should inspect a guarded package for tampering. */
@@ -263,6 +353,10 @@ class EnforcementController(
     /** Clears the active block (used when protection is paused or the screen turns off). */
     fun clearActiveBlock() {
         mutableActiveBlock.value = null
+        lastShownPackage = null
+        lastShownReason = null
+        lastShownAt = 0L
+        host.dismissBlockShield()
     }
 
     /** True when the package is never blocked nor counted (ourselves, the launcher, system UI). */
@@ -295,8 +389,8 @@ class EnforcementController(
 
     companion object {
         private const val TAG = "Enforcement"
-        private const val RELAUNCH_DEBOUNCE_MILLIS = 1_500L
-        private const val PROTECTED_SCREEN_SETTLE_MILLIS = RELAUNCH_DEBOUNCE_MILLIS
+        private const val RELAUNCH_DEBOUNCE_MILLIS = 350L
+        private const val PROTECTED_SCREEN_SETTLE_MILLIS = 1_500L
         private const val LAUNCHER_REFRESH_MILLIS = 5 * 60_000L
     }
 }

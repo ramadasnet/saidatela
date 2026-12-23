@@ -87,6 +87,11 @@ class BlockedActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        AppGraph.enforcement.onBlockScreenResumed()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val newReason = readReason(intent)
