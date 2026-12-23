@@ -1040,7 +1040,7 @@ describe("stale device reports", () => {
             }
         }
         const globals = globalThis as Record<string, unknown>
-        const previous = Object.fromEntries(Object.keys(nitro).map((key) => [key, globals[key]]))
+        const previous = Object.keys(nitro).map((key) => [key, Object.hasOwn(globals, key), globals[key]] as const)
         Object.assign(globals, nitro)
         const warn = spyOn(logger, "warn")
         try {
@@ -1105,7 +1105,10 @@ describe("stale device reports", () => {
             expect(warn).toHaveBeenCalledWith("Commands.ack", `Device ${deviceId}`, `Ignoring acknowledgement for unknown command ${commandId}`)
         } finally {
             warn.mockRestore()
-            Object.assign(globals, previous)
+            for (const [key, existed, value] of previous) {
+                if (existed) globals[key] = value
+                else delete globals[key]
+            }
         }
     })
 })
