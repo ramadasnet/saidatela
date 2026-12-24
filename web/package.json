@@ -1,6 +1,6 @@
 {
     "name": "@saidatela/web",
-    "version": "26.522.201",
+    "version": "26.524.202",
     "type": "module",
     "private": true,
     "scripts": {
@@ -21,7 +21,7 @@
         "anyhow": "^4.0.2",
         "lucide-vue-next": "^1.0.0",
         "mapbox-gl": "^3.37.1",
-        "nodemailer": "^10.6.10",
+        "nodemailer": "^10.6.11",
         "nuxt": "^4.7.1",
         "pinia": "^4.1.1",
         "qrcode": "^1.5.4",
