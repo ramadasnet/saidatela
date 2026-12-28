@@ -77,6 +77,8 @@ targets:
         scheme:
             testTargets:
                 - SaidatelaTests
+                - package: SaidatelaCore/SaidatelaCoreTests
+                - SaidatelaUITests
             gatherCoverageData: false
 
     # Unit tests for app level logic (hosted by the app, runs in the simulator).
@@ -89,6 +91,22 @@ targets:
             base:
                 PRODUCT_BUNDLE_IDENTIFIER: com.saidatela.app.tests
                 GENERATE_INFOPLIST_FILE: YES
+        dependencies:
+            - target: Saidatela
+
+    # UI tests of the app lifecycle: cold launch, background and pairing links (runs in the simulator).
+    SaidatelaUITests:
+        type: bundle.ui-testing
+        platform: iOS
+        sources:
+            - path: SaidatelaUITests
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: com.saidatela.app.uitests
+                GENERATE_INFOPLIST_FILE: YES
+                TEST_TARGET_NAME: Saidatela
+                # Opening a link through the system needs iOS 16.4.
+                IPHONEOS_DEPLOYMENT_TARGET: "16.4"
         dependencies:
             - target: Saidatela
 
