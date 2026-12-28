@@ -61,9 +61,11 @@ package tests and `SaidatelaUITests` (cold launch, background and pairing links)
 (`xcodebuild test -scheme Saidatela -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`).
 
 The `iOS` GitHub workflow (`.github/workflows/ios.yml`) runs the same tests and an unsigned Release build for devices on
-every branch push that changes the app. A simulator can't show Screen Time at work, so check these on a real iPhone:
-the Family Controls authorization, shields and their buttons, usage thresholds and interval callbacks, app removal and
-App Store restrictions, push notifications, and the NextDNS profile.
+pushes to non-`master` branches that change non-Markdown files under `ios/**` or the workflow itself, or when triggered
+manually (`workflow_dispatch`); `master` is omitted intentionally because PR branches are already built before merging.
+A simulator can't show Screen Time at work, so check these on a real iPhone: the Family Controls authorization, shields
+and their buttons, usage thresholds and interval callbacks, app removal and App Store restrictions, push notifications,
+and the NextDNS profile.
 
 Firebase is fetched with Swift Package Manager (`firebase-ios-sdk`, product `FirebaseMessaging`) the first time the project is resolved.
 
