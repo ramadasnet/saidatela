@@ -1,0 +1,74 @@
+# Checks the iOS app on a GitHub Mac runner: every test on an iPhone simulator, then an unsigned Release build for devices.
+# Mac runners are scarce and queue. So: one run per push, only when the app changes, and a newer push cancels the older run.
+# It runs on pushes and not on pull requests, because both together would build everything twice.
+# Screen Time blocking can't be checked here, it needs a real iPhone (see ios/README.md).
+name: iOS
+on:
+    workflow_dispatch:
+    push:
+        branches-ignore:
+            - master
+        paths:
+            - "ios/**"
+            - "!ios/**.md"
+            - ".github/workflows/ios.yml"
+concurrency:
+    group: ios-${{ github.ref }}
+    cancel-in-progress: true
+permissions:
+    contents: read
+jobs:
+    build:
+        name: Tests and release build
+        # Standard runner (free for public repositories). This image has Xcode 26 and its simulators too.
+        runs-on: macos-15
+        env:
+            DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+        timeout-minutes: 40
+        defaults:
+            run:
+                working-directory: ios
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Generate the Xcode project
+              env:
+                  HOMEBREW_NO_AUTO_UPDATE: "1"
+                  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+              run: |
+                  xcodebuild -version
+                  brew install --quiet xcodegen
+                  xcodegen generate
+
+            # Signed to run locally: without a signature the simulator leaves out the App Group and the Keychain.
+            - name: Tests on a simulator
+              run: |
+                  set -o pipefail
+                  xcodebuild test -project Saidatela.xcodeproj -scheme Saidatela \
+                      -destination "platform=iOS Simulator,name=iPhone 17 Pro" \
+                      -derivedDataPath build -resultBundlePath "$RUNNER_TEMP/tests.xcresult" \
+                      -parallel-testing-enabled NO COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=- \
+                      | tee "$RUNNER_TEMP/test.log" | grep -E "error:|Test|Executed|\*\*" || { tail -60 "$RUNNER_TEMP/test.log"; exit 1; }
+
+            # A test target that is dropped from the scheme would otherwise go unnoticed.
+            - name: Check that every test target ran
+              run: |
+                  for target in SaidatelaTests SaidatelaCoreTests SaidatelaUITests; do
+                      grep -A 1 "Test Suite '$target.xctest' passed" "$RUNNER_TEMP/test.log" || { echo "::error::$target did not run"; exit 1; }
+                  done
+
+            - name: Release build for devices, unsigned
+              run: |
+                  xcodebuild build -quiet -project Saidatela.xcodeproj -scheme Saidatela -configuration Release \
+                      -destination "generic/platform=iOS" -derivedDataPath build \
+                      COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
+
+            - name: Upload the log and test results
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: ios-reports
+                  path: |
+                      ${{ runner.temp }}/test.log
+                      ${{ runner.temp }}/tests.xcresult
+                  if-no-files-found: ignore

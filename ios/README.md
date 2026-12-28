@@ -18,6 +18,7 @@ ios/
 │   ├── Services/                   Sync, protection, usage tracking, location, network, NextDNS, push, BG refresh
 │   └── Resources/                  Info.plist, GoogleService-Info.example.plist
 ├── SaidatelaTests/                 Unit tests for app level logic (hosted by the app)
+├── SaidatelaUITests/               UI tests of the app lifecycle (cold launch, background, pairing links)
 ├── SaidatelaMonitor/              DeviceActivityMonitor extension (intervals, usage thresholds, warnings)
 ├── SaidatelaShield/               ShieldConfiguration extension (shield look, reason text, buttons)
 ├── SaidatelaShieldAction/         ShieldAction extension (block / parent unlock flags)
@@ -55,8 +56,16 @@ swift build
 swift test          # use DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer if `swift` points to the command line tools
 ```
 
-App level logic (blocked screen gesture, routing) is covered by the `SaidatelaTests` target, run with the
-`Saidatela` scheme's test action (`xcodebuild test -scheme Saidatela -destination 'platform=iOS Simulator,name=iPhone 16'`).
+The test action of the `Saidatela` scheme runs everything on a simulator: `SaidatelaTests` (app level logic), the core
+package tests and `SaidatelaUITests` (cold launch, background and pairing links)
+(`xcodebuild test -scheme Saidatela -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`).
+
+The `iOS` GitHub workflow (`.github/workflows/ios.yml`) runs the same tests and an unsigned Release build for devices on
+pushes to non-`master` branches that change non-Markdown files under `ios/**` or the workflow itself, or when triggered
+manually (`workflow_dispatch`); `master` is omitted intentionally because PR branches are already built before merging.
+A simulator can't show Screen Time at work, so check these on a real iPhone: the Family Controls authorization, shields
+and their buttons, usage thresholds and interval callbacks, app removal and App Store restrictions, push notifications,
+and the NextDNS profile.
 
 Firebase is fetched with Swift Package Manager (`firebase-ios-sdk`, product `FirebaseMessaging`) the first time the project is resolved.
 
