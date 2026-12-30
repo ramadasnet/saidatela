@@ -7,6 +7,7 @@ export default defineNitroPlugin((nitroApp) => {
     const settings = getSettings()
     // Infisical secrets were already loaded on import; drop the client secret in production (dev reloads modules in-process).
     if (process.env.NODE_ENV === "production") {
+        delete process.env.SDT_infisical_clientSecret
         delete process.env.SDT_INFISICAL_CLIENT_SECRET
     }
     logger.info("Saidatela.startup", `PID ${process.pid}`, `Environment ${process.env.NODE_ENV || "development"}`, `URL ${settings.app.url}`)

@@ -2,7 +2,7 @@
 // guardian, then print the review.* settings to store in Infisical or settings.secret.json.
 // Usage (from web/): bun scripts/create-review-family.ts <guardian email> [child name] (asks before writing)
 // Writes to the database of the loaded settings (development by default): for production D1 run it with
-// APP_ENV=production SDT_INFISICAL_ENVIRONMENT=prod.
+// APP_ENV=production SDT_infisical_environment=prod.
 import {z} from "zod"
 import {defaultChildConfig} from "../shared/screen-time"
 import {createId} from "../server/data/ids"
