@@ -15,10 +15,10 @@ test("settings save persists to Infisical but leaves the running settings unchan
     const aiKey = "ai_provider_baseUrl"
     const dir = mkdtempSync(path.join(tmpdir(), "saidatela-admin-settings-"))
     const previous = {
-        SDT_INFISICAL_CLIENT_ID: process.env.SDT_INFISICAL_CLIENT_ID,
-        SDT_INFISICAL_CLIENT_SECRET: process.env.SDT_INFISICAL_CLIENT_SECRET,
-        SDT_INFISICAL_PROJECT_ID: process.env.SDT_INFISICAL_PROJECT_ID,
-        SDT_INFISICAL_SITE_URL: process.env.SDT_INFISICAL_SITE_URL,
+        SDT_infisical_clientId: process.env.SDT_infisical_clientId,
+        SDT_infisical_clientSecret: process.env.SDT_infisical_clientSecret,
+        SDT_infisical_projectId: process.env.SDT_infisical_projectId,
+        SDT_infisical_siteUrl: process.env.SDT_infisical_siteUrl,
         SDT_database_sqlite_path: process.env.SDT_database_sqlite_path,
         SDT_security_sessionSecret: process.env.SDT_security_sessionSecret,
         // Ambient overrides of the Infisical-backed values below would change their source and value.
@@ -65,10 +65,10 @@ test("settings save persists to Infisical but leaves the running settings unchan
         process.env.SDT_security_sessionSecret = "test-session-secret"
         resetSettings()
         Object.assign(process.env, {
-            SDT_INFISICAL_CLIENT_ID: "test-id",
-            SDT_INFISICAL_CLIENT_SECRET: "test-secret",
-            SDT_INFISICAL_PROJECT_ID: "test-project",
-            SDT_INFISICAL_SITE_URL: vault.url.origin
+            SDT_infisical_clientId: "test-id",
+            SDT_infisical_clientSecret: "test-secret",
+            SDT_infisical_projectId: "test-project",
+            SDT_infisical_siteUrl: vault.url.origin
         })
         await ensureAdminSchema()
         const startupSettings = getSettings()

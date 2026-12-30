@@ -24,7 +24,7 @@ console.log(`[cron] Deploying ${name} for ${settings.app.url} with triggers: ${c
 
 // Wrangler reads the token from the environment; pass the Infisical one without leaking Infisical credentials.
 const token = cloudflareApiToken()
-const childEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("SDT_INFISICAL_")))
+const childEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith("SDT_INFISICAL_")))
 if (token) {
     childEnv.CLOUDFLARE_API_TOKEN = token
 }

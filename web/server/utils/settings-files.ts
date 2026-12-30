@@ -1,26 +1,30 @@
 import path from "node:path"
 import type setmeup from "setmeup"
 
-// SetMeUp connection options from the SDT_INFISICAL_* variables, with explicit defaults so SetMeUp never falls back
+// Infisical connection variable, for example SDT_infisical_clientId, else the older SDT_INFISICAL_CLIENT_ID. Empty counts as unset.
+function connectionVariable(key: string): string | undefined {
+    return process.env[`SDT_infisical_${key}`] || process.env[`SDT_INFISICAL_${key.replace(/[A-Z]/g, "_$&").toUpperCase()}`] || undefined
+}
+
+// SetMeUp connection options from the SDT_infisical_* variables, with explicit defaults so SetMeUp never falls back
 // to SMU_INFISICAL_* variables. Without a client ID nothing is loaded (see infisicalEnabled).
 export function infisicalOptions() {
-    const {env} = process
     return {
-        clientId: env.SDT_INFISICAL_CLIENT_ID,
-        clientSecret: env.SDT_INFISICAL_CLIENT_SECRET,
-        projectId: env.SDT_INFISICAL_PROJECT_ID,
-        environment: env.SDT_INFISICAL_ENVIRONMENT || "prod",
-        secretPath: env.SDT_INFISICAL_SECRET_PATH || "/",
-        siteUrl: env.SDT_INFISICAL_SITE_URL || "https://app.infisical.com"
+        clientId: connectionVariable("clientId"),
+        clientSecret: connectionVariable("clientSecret"),
+        projectId: connectionVariable("projectId"),
+        environment: connectionVariable("environment") || "prod",
+        secretPath: connectionVariable("secretPath") || "/",
+        siteUrl: connectionVariable("siteUrl") || "https://app.infisical.com"
     }
 }
 
-/** Whether SDT_INFISICAL_CLIENT_ID is set. SetMeUp is only called then, so it can't use SMU_INFISICAL_* credentials. */
+/** Whether the Infisical client ID is set. SetMeUp is only called then, so it can't use SMU_INFISICAL_* credentials. */
 export function infisicalEnabled(): boolean {
-    return Boolean(process.env.SDT_INFISICAL_CLIENT_ID)
+    return Boolean(infisicalOptions().clientId)
 }
 
-/** Whether every required SDT_INFISICAL_* connection variable is set. */
+/** Whether every required SDT_infisical_* connection variable is set. */
 export function infisicalConfigured(): boolean {
     const {clientId, clientSecret, projectId} = infisicalOptions()
     return Boolean(clientId && clientSecret && projectId)

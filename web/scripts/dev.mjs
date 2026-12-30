@@ -12,7 +12,7 @@ const settings = getSettings()
 const host = new URL(settings.app.url).hostname
 const local = isLocalHost(host)
 
-const tunnelEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("SDT_INFISICAL_")))
+const tunnelEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith("SDT_INFISICAL_")))
 const commands = [
     {
         name: "website",

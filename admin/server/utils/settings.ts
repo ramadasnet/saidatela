@@ -299,7 +299,7 @@ export async function getSettingsView(): Promise<SettingsResponse> {
     if (!infisicalEnabled()) {
         return view(null)
     }
-    // A partial SDT_INFISICAL_* configuration already fails startup in web/server/utils/settings.ts.
+    // A partial SDT_infisical_* configuration already fails startup in web/server/utils/settings.ts.
     return view(await readStored())
 }
 
