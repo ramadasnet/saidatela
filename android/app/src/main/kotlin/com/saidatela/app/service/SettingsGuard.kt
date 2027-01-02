@@ -13,9 +13,21 @@ import com.saidatela.app.system.PermissionId
  */
 class SettingsGuard(
     private val appLabel: String,
-    private val accessibilityLabel: String
+    private val accessibilityLabel: String,
+    private val ownPackageName: String = ""
 ) {
-    private val accessibilityStopPrefixes: List<String> = setOf(appLabel.lowercase(), accessibilityLabel.lowercase()).flatMap { target ->
+    private val normalizedAppLabel: String = appLabel.trim().lowercase()
+    private val normalizedServiceLabel: String = accessibilityLabel.trim().lowercase()
+    private val normalizedPackageName: String = ownPackageName.trim().lowercase()
+    private val targetNames: Set<String> = setOf(normalizedAppLabel, normalizedServiceLabel).filter { it.isNotEmpty() }.toSet()
+
+    private val accessibilityToggleLabels: Set<String> = setOf(
+        "use $normalizedServiceLabel",
+        "usar $normalizedServiceLabel",
+        "$normalizedServiceLabel verwenden"
+    )
+
+    private val accessibilityStopPrefixes: List<String> = targetNames.flatMap { target ->
         listOf(
             "stop $target",
             "turn off $target",
@@ -26,6 +38,41 @@ class SettingsGuard(
             "$target stoppen",
             "parar $target",
             "desativar $target"
+        )
+    }
+
+    private val appActionPrefixPhrases: List<String> = targetNames.flatMap { target ->
+        listOf(
+            "uninstall $target",
+            "force stop $target",
+            "force close $target",
+            "deactivate $target",
+            "turn off $target",
+            "disable $target",
+            "remove $target",
+            "stop $target",
+            "use $target",
+            "desinstalar $target",
+            "desinstalar o app $target",
+            "desinstalar o aplicativo $target",
+            "desativar $target",
+            "parar $target",
+            "usar $target",
+            "désinstaller $target",
+            "désactiver $target",
+            "forcer l'arrêt de $target"
+        )
+    }
+
+    private val appActionSuffixPhrases: List<String> = targetNames.flatMap { target ->
+        listOf(
+            "$target deinstallieren",
+            "$target deaktivieren",
+            "$target ausschalten",
+            "$target entfernen",
+            "$target beenden",
+            "$target stoppen",
+            "$target verwenden"
         )
     }
 
@@ -101,8 +148,8 @@ class SettingsGuard(
         val title = windowTitle.trim().lowercase()
         val labels = (texts + windowTitle).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
         val joined = labels.joinToString("\n")
-        val serviceLabel = accessibilityLabel.lowercase()
-        val mentionsApp = joined.contains(appLabel.lowercase()) || joined.contains(serviceLabel)
+        val serviceLabel = normalizedServiceLabel
+        val identifiesApp = labels.any(::isOwnAppLabel)
         val settings = packageName in PolicyInput.DEFAULT_SETTINGS_PACKAGES
         val permission = requestedPermission.takeIf { settings }
         if (settings && !onboarding && protectPrivateDns && (privateDnsControl || cls.contains("privatedns"))) return true
@@ -110,41 +157,55 @@ class SettingsGuard(
         if (settings && (onboarding || permission != null)) {
             if (SENSITIVE_SETTINGS_CLASSES.any(cls::contains) || title in SENSITIVE_SETTINGS_TITLES) return true
         }
-        if (settings && mentionsApp) {
+        if (settings && identifiesApp) {
             if (cls.contains("installedappdetails") || cls.contains("appinfodashboard") || title in APP_INFO_TITLES) return true
             if (labels.any { it in APP_REMOVAL_ACTIONS }) return true
         }
-        if (packageName in GUARDED_EXTRA && mentionsApp && cls.contains("uninstall")) return true
+        if (packageName in GUARDED_EXTRA && identifiesApp && cls.contains("uninstall")) return true
 
-        if (DEVICE_ADMIN_CLASSES.any(cls::contains) && mentionsApp) {
+        if (DEVICE_ADMIN_CLASSES.any(cls::contains) && identifiesApp) {
             return permission != PermissionId.DEVICE_ADMIN || !cls.endsWith("deviceadminadd") || adminActive
         }
 
         val expected = when (permission) {
             PermissionId.ACCESSIBILITY -> {
-                if (mentionsApp && labels.any { it in ACCESSIBILITY_STOP_ACTIONS || accessibilityStopPrefixes.any(it::startsWith) }) return true
+                if (identifiesApp && labels.any { it in ACCESSIBILITY_STOP_ACTIONS || accessibilityStopPrefixes.any { prefix -> matchesExactPhrase(it, prefix) } }) return true
                 cls.endsWith("accessibilitysettingsactivity") || title in ACCESSIBILITY_TITLES ||
-                    labels.any { it == serviceLabel || it == "use $serviceLabel" || it == "usar $serviceLabel" || it == "$serviceLabel verwenden" }
+                    labels.any { it == serviceLabel || it in accessibilityToggleLabels }
             }
             PermissionId.USAGE_ACCESS -> {
-                if (cls.endsWith("appusageaccesssettingsactivity") || labels.any { it in USAGE_SWITCH_LABELS }) mentionsApp
+                if (cls.endsWith("appusageaccesssettingsactivity") || labels.any { it in USAGE_SWITCH_LABELS }) identifiesApp
                 else cls.contains("usageaccess") || labels.any { it in USAGE_TITLES }
             }
             PermissionId.OVERLAY -> {
-                if (labels.any { it in OVERLAY_SWITCH_LABELS }) mentionsApp
+                if (labels.any { it in OVERLAY_SWITCH_LABELS }) identifiesApp
                 else cls.contains("overlay") || labels.any { it in OVERLAY_TITLES }
             }
             PermissionId.DEVICE_ADMIN -> cls.endsWith("deviceadminadd") && !adminActive
-            PermissionId.NOTIFICATIONS -> mentionsApp && (cls.contains("appnotification") || labels.any { it in NOTIFICATION_TITLES })
+            PermissionId.NOTIFICATIONS -> identifiesApp && (cls.contains("appnotification") || labels.any { it in NOTIFICATION_TITLES })
             PermissionId.BATTERY -> cls.contains("requestignorebatteryoptimizations") || labels.any { it in BATTERY_TITLES }
             PermissionId.LOCATION, PermissionId.BACKGROUND_LOCATION ->
-                mentionsApp && (cls.contains("apppermission") || cls.contains("locationpermission") || labels.any { it in LOCATION_TITLES })
+                identifiesApp && (cls.contains("apppermission") || cls.contains("locationpermission") || labels.any { it in LOCATION_TITLES })
             else -> false
         }
         if (expected) return false
         if (permission != null && settingsBlocked && labels.isNotEmpty()) return true
 
-        return mentionsApp && DANGEROUS_WORDS.any(joined::contains)
+        return identifiesApp && DANGEROUS_WORDS.any(joined::contains)
+    }
+
+    /**
+     * True when a single visible label identifies Saidatela itself (exact app/service label, whole own package name,
+     * or a known dialog/toggle phrase targeting Saidatela rather than another app like "Saidatela Notes").
+     */
+    private fun isOwnAppLabel(label: String): Boolean {
+        if (label in targetNames) return true
+        if (normalizedPackageName.isNotEmpty() && containsPackageToken(label, normalizedPackageName)) return true
+        if (label in accessibilityToggleLabels) return true
+        if (accessibilityStopPrefixes.any { matchesExactPhrase(label, it) }) return true
+        val cleaned = stripQuotes(label)
+        return appActionPrefixPhrases.any { matchesActionPrefixPhrase(cleaned, it) } ||
+            appActionSuffixPhrases.any { matchesActionSuffixPhrase(cleaned, it) }
     }
 
     /** Depth-first collection of node texts and content descriptions, bounded to keep the cost low. */
@@ -174,6 +235,58 @@ class SettingsGuard(
     companion object {
         private const val MAX_DEPTH = 24
         private const val MAX_NODES = 300
+
+        private fun stripQuotes(text: String): String =
+            text.filterNot { it == '"' || it == '\'' || it == '«' || it == '»' || it == '“' || it == '”' || it == '„' }
+
+        /** True when `label` equals `phrase` followed only by optional punctuation or whitespace (no extra words). */
+        private fun matchesExactPhrase(label: String, phrase: String): Boolean {
+            if (!label.startsWith(phrase)) return false
+            return label.substring(phrase.length).none { it.isLetterOrDigit() }
+        }
+
+        /**
+         * True when `phrase` (ending in the app/service name) appears at a word boundary and nothing after it has
+         * letters or digits, so "Uninstall Saidatela?" matches while "Uninstall Saidatela Notes?" does not.
+         */
+        private fun matchesActionPrefixPhrase(label: String, phrase: String): Boolean {
+            var start = label.indexOf(phrase)
+            while (start >= 0) {
+                val leftOk = start == 0 || !label[start - 1].isLetterOrDigit()
+                val tail = label.substring(start + phrase.length)
+                if (leftOk && tail.none { it.isLetterOrDigit() }) return true
+                start = label.indexOf(phrase, start + 1)
+            }
+            return false
+        }
+
+        /** True when `phrase` (app/service name followed by verb, e.g. German) appears on word boundaries. */
+        private fun matchesActionSuffixPhrase(label: String, phrase: String): Boolean {
+            var start = label.indexOf(phrase)
+            while (start >= 0) {
+                val end = start + phrase.length
+                val leftOk = start == 0 || !label[start - 1].isLetterOrDigit()
+                val rightOk = end == label.length || !label[end].isLetterOrDigit()
+                if (leftOk && rightOk) return true
+                start = label.indexOf(phrase, start + 1)
+            }
+            return false
+        }
+
+        /** True when `pkg` appears as a full package identifier token (not a prefix of another package name). */
+        private fun containsPackageToken(label: String, pkg: String): Boolean {
+            var start = label.indexOf(pkg)
+            while (start >= 0) {
+                val end = start + pkg.length
+                val leftOk = start == 0 || !isPackageChar(label[start - 1])
+                val rightOk = end == label.length || !isPackageChar(label[end])
+                if (leftOk && rightOk) return true
+                start = label.indexOf(pkg, start + 1)
+            }
+            return false
+        }
+
+        private fun isPackageChar(c: Char): Boolean = c.isLetterOrDigit() || c == '.' || c == '_'
 
         private val PRIVATE_DNS_CONTROLS = setOf("private_dns_mode_provider", "private_dns_mode_provider_hostname")
 

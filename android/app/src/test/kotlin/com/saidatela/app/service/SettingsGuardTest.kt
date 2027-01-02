@@ -100,7 +100,13 @@ class SettingsGuardTest {
     @Test
     fun `OEM package installers record AOSP uninstaller activity classes but ignore View classes`() {
         val aospUninstaller = "com.android.packageinstaller.UninstallerActivity"
-        for (pkg in listOf("com.google.android.packageinstaller", "com.samsung.android.packageinstaller", "com.miui.packageinstaller")) {
+        for (pkg in listOf(
+            "com.google.android.packageinstaller",
+            "com.samsung.android.packageinstaller",
+            "com.miui.packageinstaller",
+            "com.oplus.appdetail",
+            "com.coloros.appdetail"
+        )) {
             assertTrue(SettingsGuard.isGuardedActivityClass(pkg, aospUninstaller), "Expected $aospUninstaller to be recorded for $pkg")
             assertTrue(guard.isProtectedScreen(pkg, aospUninstaller, listOf("Saidatela", "OK"), settingsBlocked = false))
             assertFalse(SettingsGuard.isGuardedActivityClass(pkg, "android.widget.TextView"))
@@ -110,6 +116,37 @@ class SettingsGuardTest {
             assertFalse(SettingsGuard.isGuardedActivityClass(pkg, ""))
         }
         assertTrue(SettingsGuard.isGuardedActivityClass(settings, "com.android.settings.applications.InstalledAppDetails"))
+    }
+
+    @Test
+    fun `other apps whose label contains Saidatela are not blocked on App info, uninstall or Play Store screens`() {
+        val guardWithPkg = SettingsGuard("Saidatela", "Saidatela protection", own)
+        val installer = "com.google.android.packageinstaller"
+        val uninstaller = "com.android.packageinstaller.UninstallerActivity"
+
+        // App info screens for another app ("Saidatela Notes") must stay allowed, including non-EN/DE/PT locales.
+        assertFalse(guardWithPkg.isProtectedScreen(settings, "com.android.settings.applications.InstalledAppDetails", listOf("Saidatela Notes", "Uninstall", "Force stop")))
+        assertFalse(guardWithPkg.isProtectedScreen(settings, "com.android.settings.applications.InstalledAppDetails", listOf("Saidatela Notes", "Désinstaller"), windowTitle = "Informations sur l'appli"))
+        assertFalse(guardWithPkg.isProtectedScreen(settings, "SubSettings", listOf("Saidatela Notes", "Force stop"), windowTitle = "App info"))
+        assertFalse(guardWithPkg.isProtectedScreen(settings, "SpaActivity", listOf("Saidatela Notes", "Uninstall")))
+
+        // Saidatela's own App info screen is still blocked, including French labels and package-name display.
+        assertTrue(guardWithPkg.isProtectedScreen(settings, "com.android.settings.applications.InstalledAppDetails", listOf("Saidatela", "Désinstaller"), windowTitle = "Informations sur l'appli"))
+        assertTrue(guardWithPkg.isProtectedScreen(settings, "com.android.settings.applications.InstalledAppDetails", listOf("com.saidatela.app", "Désinstaller")))
+        assertFalse(guardWithPkg.isProtectedScreen(settings, "com.android.settings.applications.InstalledAppDetails", listOf("com.saidatela.app.notes", "Uninstall")))
+
+        // Uninstall dialogs, device admin and Play Store differentiate Saidatela from Saidatela Notes.
+        assertFalse(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Saidatela Notes", "OK")))
+        assertFalse(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Do you want to uninstall Saidatela Notes?", "OK")))
+        assertFalse(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Möchtest du Saidatela Notes deinstallieren?", "OK")))
+        assertTrue(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Do you want to uninstall Saidatela?", "OK")))
+        assertTrue(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Möchtest du Saidatela deinstallieren?", "OK")))
+        assertFalse(guardWithPkg.isProtectedScreen(settings, "DeviceAdminAdd", listOf("Saidatela Notes", "Deactivate"), adminActive = true))
+        assertFalse(guardWithPkg.isProtectedScreen("com.android.vending", "Listing", listOf("Saidatela Notes", "Uninstall")))
+
+        // Accessibility stop prefix does not match another app whose name starts with Saidatela.
+        guardWithPkg.startPermissionRequest(PermissionId.ACCESSIBILITY)
+        assertFalse(guardWithPkg.isProtectedScreen(settings, "AlertDialog", listOf("Stop Saidatela Notes?", "Stop"), settingsBlocked = false))
     }
 
     @Test
