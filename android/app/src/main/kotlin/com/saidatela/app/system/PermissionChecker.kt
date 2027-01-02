@@ -179,12 +179,13 @@ class PermissionChecker(private val context: Context) {
     }
 
     /** Deactivates the device admin receiver when active (used during unlinking so the app can be uninstalled). */
-    fun removeDeviceAdmin() {
-        if (!isDeviceAdminSupported()) return
-        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return
+    fun removeDeviceAdmin(): Boolean {
+        if (!isDeviceAdminSupported()) return true
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return false
         if (dpm.isAdminActive(adminComponent)) {
             dpm.removeActiveAdmin(adminComponent)
         }
+        return true
     }
 
     /** True when notifications can be posted. */

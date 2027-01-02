@@ -27,6 +27,8 @@ class SaidatelaApp : Application() {
                 AppGraph.protection.reactivateIfDue()
             }
             MonitorService.start(this)
+        } else {
+            AppGraph.unlinker.retryPendingDeviceAdminRemoval()
         }
     }
 }
