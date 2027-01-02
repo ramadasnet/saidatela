@@ -16,14 +16,15 @@ class SettingsGuard(
     private val accessibilityLabel: String,
     private val ownPackageName: String = ""
 ) {
-    private val normalizedAppLabel: String = appLabel.trim().lowercase()
-    private val normalizedServiceLabel: String = accessibilityLabel.trim().lowercase()
-    private val normalizedPackageName: String = ownPackageName.trim().lowercase()
+    private val normalizedAppLabel: String = normalizeText(appLabel)
+    private val normalizedServiceLabel: String = normalizeText(accessibilityLabel)
+    private val normalizedPackageName: String = normalizeText(ownPackageName)
     private val targetNames: Set<String> = setOf(normalizedAppLabel, normalizedServiceLabel).filter { it.isNotEmpty() }.toSet()
 
     private val accessibilityToggleLabels: Set<String> = setOf(
         "use $normalizedServiceLabel",
         "usar $normalizedServiceLabel",
+        "utiliser $normalizedServiceLabel",
         "$normalizedServiceLabel verwenden"
     )
 
@@ -37,7 +38,9 @@ class SettingsGuard(
             "$target ausschalten",
             "$target stoppen",
             "parar $target",
-            "desativar $target"
+            "desativar $target",
+            "arrêter $target",
+            "désactiver $target"
         )
     }
 
@@ -59,7 +62,12 @@ class SettingsGuard(
             "parar $target",
             "usar $target",
             "désinstaller $target",
+            "désinstaller l'appli $target",
+            "désinstaller l'application $target",
             "désactiver $target",
+            "arrêter $target",
+            "supprimer $target",
+            "utiliser $target",
             "forcer l'arrêt de $target"
         )
     }
@@ -145,8 +153,8 @@ class SettingsGuard(
         privateDnsControl: Boolean = false
     ): Boolean {
         val cls = className.lowercase()
-        val title = windowTitle.trim().lowercase()
-        val labels = (texts + windowTitle).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val title = normalizeText(windowTitle)
+        val labels = (texts + windowTitle).map(::normalizeText).filter { it.isNotEmpty() }
         val joined = labels.joinToString("\n")
         val serviceLabel = normalizedServiceLabel
         val identifiesApp = labels.any(::isOwnAppLabel)
@@ -204,6 +212,7 @@ class SettingsGuard(
         if (label in accessibilityToggleLabels) return true
         if (accessibilityStopPrefixes.any { matchesExactPhrase(label, it) }) return true
         val cleaned = stripQuotes(label)
+        if (cleaned in targetNames) return true
         return appActionPrefixPhrases.any { matchesActionPrefixPhrase(cleaned, it) } ||
             appActionSuffixPhrases.any { matchesActionSuffixPhrase(cleaned, it) }
     }
@@ -236,8 +245,30 @@ class SettingsGuard(
         private const val MAX_DEPTH = 24
         private const val MAX_NODES = 300
 
-        private fun stripQuotes(text: String): String =
-            text.filterNot { it == '"' || it == '\'' || it == '«' || it == '»' || it == '“' || it == '”' || it == '„' }
+        private val WHITESPACE_RUN = Regex("[\\s\\u00A0\\u202F]+")
+
+        private fun normalizeText(text: String): String =
+            text.trim().lowercase().replace('\u2019', '\'')
+
+        /**
+         * Strips surrounding quote delimiters while preserving apostrophes inside words (e.g. French `l'arrêt`).
+         * Also collapses whitespace left behind by spaced quotes such as French guillemets (`« Saidatela »`).
+         */
+        private fun stripQuotes(text: String): String {
+            val out = StringBuilder(text.length)
+            for (index in text.indices) {
+                val c = text[index]
+                val isInternalApostrophe = (c == '\'' || c == '\u2019') &&
+                    index > 0 && index + 1 < text.length &&
+                    text[index - 1].isLetter() && text[index + 1].isLetter()
+                when {
+                    isInternalApostrophe -> out.append('\'')
+                    c == '"' || c == '\'' || c == '«' || c == '»' || c == '“' || c == '”' || c == '„' || c == '‘' || c == '’' || c == '‚' -> Unit
+                    else -> out.append(c)
+                }
+            }
+            return out.toString().replace(WHITESPACE_RUN, " ").trim()
+        }
 
         /** True when `label` equals `phrase` followed only by optional punctuation or whitespace (no extra words). */
         private fun matchesExactPhrase(label: String, phrase: String): Boolean {
@@ -260,18 +291,48 @@ class SettingsGuard(
             return false
         }
 
-        /** True when `phrase` (app/service name followed by verb, e.g. German) appears on word boundaries. */
+        /**
+         * True when `phrase` (app/service name followed by verb, e.g. German) appears on word boundaries and any
+         * preceding text is a known German dialog prompt prefix rather than extra words of another app's name
+         * (so "Möchtest du My Saidatela deinstallieren?" does not match).
+         */
         private fun matchesActionSuffixPhrase(label: String, phrase: String): Boolean {
             var start = label.indexOf(phrase)
             while (start >= 0) {
                 val end = start + phrase.length
                 val leftOk = start == 0 || !label[start - 1].isLetterOrDigit()
                 val rightOk = end == label.length || !label[end].isLetterOrDigit()
-                if (leftOk && rightOk) return true
+                if (leftOk && rightOk) {
+                    val head = label.substring(0, start).trim { !it.isLetterOrDigit() }
+                    if (head.isEmpty() || head in GERMAN_ACTION_PREFIXES) return true
+                }
                 start = label.indexOf(phrase, start + 1)
             }
             return false
         }
+
+        private val GERMAN_ACTION_PREFIXES = setOf(
+            "app",
+            "die app",
+            "diese app",
+            "dienst",
+            "den dienst",
+            "möchtest du",
+            "möchtest du wirklich",
+            "möchtest du die app",
+            "möchtest du diese app",
+            "möchtest du den dienst",
+            "möchten sie",
+            "möchten sie wirklich",
+            "möchten sie die app",
+            "möchten sie diese app",
+            "möchten sie den dienst",
+            "willst du",
+            "willst du wirklich",
+            "willst du die app",
+            "willst du diese app",
+            "willst du den dienst"
+        )
 
         /** True when `pkg` appears as a full package identifier token (not a prefix of another package name). */
         private fun containsPackageToken(label: String, pkg: String): Boolean {
@@ -328,9 +389,14 @@ class SettingsGuard(
             "entwickleroptionen", "datum & uhrzeit", "optionen zum zurücksetzen", "nutzer",
             "opções do desenvolvedor", "data e hora", "opções de redefinição", "usuários"
         )
-        private val APP_INFO_TITLES = setOf("app info", "app-info", "informações do app")
-        private val APP_REMOVAL_ACTIONS = setOf("force stop", "uninstall", "clear storage", "clear data", "stopp erzwingen", "deinstallieren", "speicherinhalt löschen", "forçar parada", "desinstalar", "limpar dados")
-        private val ACCESSIBILITY_STOP_ACTIONS = setOf("stop", "turn off", "disable", "beenden", "stopp", "stoppen", "ausschalten", "deaktivieren", "parar", "desativar")
+        private val APP_INFO_TITLES = setOf("app info", "app-info", "informações do app", "informations sur l'appli", "infos sur l'appli")
+        private val APP_REMOVAL_ACTIONS = setOf(
+            "force stop", "uninstall", "clear storage", "clear data",
+            "stopp erzwingen", "deinstallieren", "speicherinhalt löschen",
+            "forçar parada", "desinstalar", "limpar dados",
+            "forcer l'arrêt", "désinstaller", "désactiver", "effacer l'espace de stockage", "effacer le stockage", "effacer les données"
+        )
+        private val ACCESSIBILITY_STOP_ACTIONS = setOf("stop", "turn off", "disable", "beenden", "stopp", "stoppen", "ausschalten", "deaktivieren", "parar", "desativar", "arrêter", "désactiver")
         private val ACCESSIBILITY_TITLES = setOf("accessibility", "barrierefreiheit", "acessibilidade")
         private val USAGE_TITLES = setOf("usage access", "nutzungszugriff", "apps mit nutzungsdatenzugriff", "acesso ao uso")
         private val USAGE_SWITCH_LABELS = setOf("permit usage access", "nutzungszugriff erlauben", "zugriff auf nutzungsdaten gewähren", "permitir acesso ao uso")
@@ -367,7 +433,17 @@ class SettingsGuard(
             "limpar armazenamento",
             "limpar dados",
             "parar",
-            "usar "
+            "usar ",
+            // French equivalents.
+            "désinstaller",
+            "forcer l'arrêt",
+            "désactiver",
+            "supprimer",
+            "effacer l'espace de stockage",
+            "effacer le stockage",
+            "effacer les données",
+            "arrêter",
+            "utiliser "
         )
     }
 }

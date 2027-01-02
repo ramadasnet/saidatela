@@ -135,18 +135,49 @@ class SettingsGuardTest {
         assertTrue(guardWithPkg.isProtectedScreen(settings, "com.android.settings.applications.InstalledAppDetails", listOf("com.saidatela.app", "Désinstaller")))
         assertFalse(guardWithPkg.isProtectedScreen(settings, "com.android.settings.applications.InstalledAppDetails", listOf("com.saidatela.app.notes", "Uninstall")))
 
-        // Uninstall dialogs, device admin and Play Store differentiate Saidatela from Saidatela Notes.
+        // Uninstall dialogs, device admin and Play Store differentiate Saidatela from Saidatela Notes and My Saidatela.
         assertFalse(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Saidatela Notes", "OK")))
         assertFalse(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Do you want to uninstall Saidatela Notes?", "OK")))
+        assertFalse(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Do you want to uninstall My Saidatela?", "OK")))
         assertFalse(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Möchtest du Saidatela Notes deinstallieren?", "OK")))
+        assertFalse(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Möchtest du My Saidatela deinstallieren?", "OK")))
+        assertFalse(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("My Saidatela deinstallieren?", "OK")))
         assertTrue(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Do you want to uninstall Saidatela?", "OK")))
+        assertTrue(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Do you want to uninstall 'Saidatela'?", "OK")))
         assertTrue(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Möchtest du Saidatela deinstallieren?", "OK")))
+        assertTrue(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Möchten Sie Saidatela deinstallieren?", "OK")))
+        assertTrue(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Möchtest du die App „Saidatela“ deinstallieren?", "OK")))
+        assertTrue(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Saidatela deinstallieren?", "OK")))
         assertFalse(guardWithPkg.isProtectedScreen(settings, "DeviceAdminAdd", listOf("Saidatela Notes", "Deactivate"), adminActive = true))
         assertFalse(guardWithPkg.isProtectedScreen("com.android.vending", "Listing", listOf("Saidatela Notes", "Uninstall")))
 
         // Accessibility stop prefix does not match another app whose name starts with Saidatela.
         guardWithPkg.startPermissionRequest(PermissionId.ACCESSIBILITY)
         assertFalse(guardWithPkg.isProtectedScreen(settings, "AlertDialog", listOf("Stop Saidatela Notes?", "Stop"), settingsBlocked = false))
+    }
+
+    @Test
+    fun `French Play Store and dialog labels block Saidatela while preserving apostrophes`() {
+        val guardWithPkg = SettingsGuard("Saidatela", "Protection Saidatela", own)
+        val installer = "com.google.android.packageinstaller"
+        val uninstaller = "com.android.packageinstaller.UninstallerActivity"
+
+        // Play Store listing in French blocks Saidatela but not Saidatela Notes.
+        assertTrue(guardWithPkg.isProtectedScreen("com.android.vending", "Listing", listOf("Saidatela", "Désinstaller")))
+        assertTrue(guardWithPkg.isProtectedScreen("com.android.vending", "Listing", listOf("Saidatela", "Désactiver")))
+        assertFalse(guardWithPkg.isProtectedScreen("com.android.vending", "Listing", listOf("Saidatela Notes", "Désinstaller")))
+
+        // Settings SpaActivity / AlertDialog in French with ASCII and typographic apostrophes.
+        assertTrue(guardWithPkg.isProtectedScreen(settings, "SpaActivity", listOf("Saidatela", "Forcer l'arrêt")))
+        assertTrue(guardWithPkg.isProtectedScreen(settings, "SpaActivity", listOf("Saidatela", "Forcer l\u2019arrêt")))
+        assertTrue(guardWithPkg.isProtectedScreen(settings, "AlertDialog", listOf("Forcer l'arrêt de Saidatela ?", "OK")))
+        assertTrue(guardWithPkg.isProtectedScreen(settings, "AlertDialog", listOf("Forcer l\u2019arrêt de Saidatela\u202F?", "OK")))
+        assertTrue(guardWithPkg.isProtectedScreen(settings, "AlertDialog", listOf("Forcer l'arrêt de 'Saidatela' ?", "OK")))
+        assertFalse(guardWithPkg.isProtectedScreen(settings, "AlertDialog", listOf("Forcer l'arrêt de Saidatela Notes ?", "OK")))
+
+        // French uninstall dialog with guillemets and non-breaking spaces.
+        assertTrue(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Voulez-vous désinstaller «\u00A0Saidatela\u00A0»\u202F?", "OK")))
+        assertFalse(guardWithPkg.isProtectedScreen(installer, uninstaller, listOf("Voulez-vous désinstaller «\u00A0Saidatela Notes\u00A0»\u202F?", "OK")))
     }
 
     @Test
