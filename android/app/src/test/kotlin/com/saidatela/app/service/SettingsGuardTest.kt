@@ -48,11 +48,31 @@ class SettingsGuardTest {
         val deGuard = SettingsGuard("Saidatela", "Saidatela-Schutz")
         deGuard.startPermissionRequest(PermissionId.ACCESSIBILITY)
         assertTrue(deGuard.isProtectedScreen(settings, "AlertDialog", listOf("Saidatela-Schutz beenden?", "OK"), windowTitle = "Barrierefreiheit", settingsBlocked = true))
+        assertTrue(deGuard.isProtectedScreen(settings, "AlertDialog", listOf("„Saidatela-Schutz“ beenden?", "OK"), windowTitle = "Barrierefreiheit", settingsBlocked = true))
+        assertTrue(deGuard.isProtectedScreen(settings, "AlertDialog", listOf("Möchtest du Saidatela-Schutz beenden?", "OK"), windowTitle = "Barrierefreiheit", settingsBlocked = true))
+        assertTrue(deGuard.isProtectedScreen(settings, "AlertDialog", listOf("Möchtest du den Dienst „Saidatela-Schutz“ deaktivieren?", "OK"), windowTitle = "Barrierefreiheit", settingsBlocked = true))
         assertTrue(deGuard.isProtectedScreen(settings, "AlertDialog", listOf("Saidatela-Schutz", "Stopp"), settingsBlocked = true))
+        assertFalse(deGuard.isProtectedScreen(settings, "AlertDialog", listOf("Möchtest du My Saidatela-Schutz beenden?", "OK"), windowTitle = "Barrierefreiheit", settingsBlocked = false))
+        assertFalse(deGuard.isProtectedScreen(settings, "AlertDialog", listOf("Saidatela-Schutz", "„Saidatela-Schutz“ volle Kontrolle über dein Gerät gewähren?", "Zulassen", "Ablehnen"), windowTitle = "Barrierefreiheit", settingsBlocked = true))
 
         val ptGuard = SettingsGuard("Saidatela", "Proteção Saidatela")
         ptGuard.startPermissionRequest(PermissionId.ACCESSIBILITY)
         assertTrue(ptGuard.isProtectedScreen(settings, "AlertDialog", listOf("Parar Proteção Saidatela?", "OK"), windowTitle = "Acessibilidade", settingsBlocked = true))
+        assertTrue(ptGuard.isProtectedScreen(settings, "AlertDialog", listOf("Parar \"Proteção Saidatela\"?", "OK"), windowTitle = "Acessibilidade", settingsBlocked = true))
+        assertTrue(ptGuard.isProtectedScreen(settings, "AlertDialog", listOf("Deseja parar \"Proteção Saidatela\"?", "OK"), windowTitle = "Acessibilidade", settingsBlocked = true))
+        assertFalse(ptGuard.isProtectedScreen(settings, "AlertDialog", listOf("Parar \"Proteção Saidatela Extra\"?", "OK"), windowTitle = "Acessibilidade", settingsBlocked = false))
+        assertFalse(ptGuard.isProtectedScreen(settings, "AlertDialog", listOf("Proteção Saidatela", "Permitir que \"Proteção Saidatela\" tenha controle total do seu dispositivo?", "Permitir", "Negar"), windowTitle = "Acessibilidade", settingsBlocked = true))
+
+        val enGuard = SettingsGuard("Saidatela", "Saidatela protection")
+        enGuard.startPermissionRequest(PermissionId.ACCESSIBILITY)
+        assertTrue(enGuard.isProtectedScreen(settings, "AlertDialog", listOf("Stop \"Saidatela protection\"?", "OK"), windowTitle = "Accessibility", settingsBlocked = true))
+        assertTrue(enGuard.isProtectedScreen(settings, "AlertDialog", listOf("Do you want to turn off 'Saidatela protection'?", "OK"), windowTitle = "Accessibility", settingsBlocked = true))
+        assertFalse(enGuard.isProtectedScreen(settings, "AlertDialog", listOf("Saidatela protection", "Allow \"Saidatela protection\" to have full control of your device?", "Allow", "Deny"), windowTitle = "Accessibility", settingsBlocked = true))
+
+        val frGuard = SettingsGuard("Saidatela", "Protection Saidatela")
+        frGuard.startPermissionRequest(PermissionId.ACCESSIBILITY)
+        assertTrue(frGuard.isProtectedScreen(settings, "AlertDialog", listOf("Voulez-vous arrêter «\u00A0Protection Saidatela\u00A0»\u202F?", "OK"), windowTitle = "Accessibility", settingsBlocked = true))
+        assertFalse(frGuard.isProtectedScreen(settings, "AlertDialog", listOf("Protection Saidatela", "Autoriser «\u00A0Protection Saidatela\u00A0» à avoir un contrôle total ?", "Autoriser", "Refuser"), windowTitle = "Accessibility", settingsBlocked = true))
     }
 
     @Test

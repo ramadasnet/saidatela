@@ -28,15 +28,11 @@ class SettingsGuard(
         "$normalizedServiceLabel verwenden"
     )
 
-    private val accessibilityStopPrefixes: List<String> = targetNames.flatMap { target ->
+    private val accessibilityStopPrefixPhrases: List<String> = targetNames.flatMap { target ->
         listOf(
             "stop $target",
             "turn off $target",
             "disable $target",
-            "$target beenden",
-            "$target deaktivieren",
-            "$target ausschalten",
-            "$target stoppen",
             "parar $target",
             "desativar $target",
             "arrêter $target",
@@ -44,42 +40,40 @@ class SettingsGuard(
         )
     }
 
-    private val appActionPrefixPhrases: List<String> = targetNames.flatMap { target ->
+    private val accessibilityStopSuffixPhrases: List<String> = targetNames.flatMap { target ->
+        listOf(
+            "$target beenden",
+            "$target deaktivieren",
+            "$target ausschalten",
+            "$target stoppen"
+        )
+    }
+
+    private val appActionPrefixPhrases: List<String> = accessibilityStopPrefixPhrases + targetNames.flatMap { target ->
         listOf(
             "uninstall $target",
             "force stop $target",
             "force close $target",
             "deactivate $target",
-            "turn off $target",
-            "disable $target",
             "remove $target",
-            "stop $target",
             "use $target",
             "desinstalar $target",
             "desinstalar o app $target",
             "desinstalar o aplicativo $target",
-            "desativar $target",
-            "parar $target",
             "usar $target",
             "désinstaller $target",
             "désinstaller l'appli $target",
             "désinstaller l'application $target",
-            "désactiver $target",
-            "arrêter $target",
             "supprimer $target",
             "utiliser $target",
             "forcer l'arrêt de $target"
         )
     }
 
-    private val appActionSuffixPhrases: List<String> = targetNames.flatMap { target ->
+    private val appActionSuffixPhrases: List<String> = accessibilityStopSuffixPhrases + targetNames.flatMap { target ->
         listOf(
             "$target deinstallieren",
-            "$target deaktivieren",
-            "$target ausschalten",
             "$target entfernen",
-            "$target beenden",
-            "$target stoppen",
             "$target verwenden"
         )
     }
@@ -177,7 +171,7 @@ class SettingsGuard(
 
         val expected = when (permission) {
             PermissionId.ACCESSIBILITY -> {
-                if (identifiesApp && labels.any { it in ACCESSIBILITY_STOP_ACTIONS || accessibilityStopPrefixes.any { prefix -> matchesExactPhrase(it, prefix) } }) return true
+                if (identifiesApp && labels.any(::isAccessibilityStopLabel)) return true
                 cls.endsWith("accessibilitysettingsactivity") || title in ACCESSIBILITY_TITLES ||
                     labels.any { it == serviceLabel || it in accessibilityToggleLabels }
             }
@@ -202,6 +196,14 @@ class SettingsGuard(
         return identifiesApp && DANGEROUS_WORDS.any(joined::contains)
     }
 
+    private fun isAccessibilityStopLabel(label: String): Boolean {
+        if (label in ACCESSIBILITY_STOP_ACTIONS) return true
+        val cleaned = stripQuotes(label)
+        return cleaned in ACCESSIBILITY_STOP_ACTIONS ||
+            accessibilityStopPrefixPhrases.any { matchesActionPrefixPhrase(cleaned, it) } ||
+            accessibilityStopSuffixPhrases.any { matchesActionSuffixPhrase(cleaned, it) }
+    }
+
     /**
      * True when a single visible label identifies Saidatela itself (exact app/service label, whole own package name,
      * or a known dialog/toggle phrase targeting Saidatela rather than another app like "Saidatela Notes").
@@ -210,7 +212,6 @@ class SettingsGuard(
         if (label in targetNames) return true
         if (normalizedPackageName.isNotEmpty() && containsPackageToken(label, normalizedPackageName)) return true
         if (label in accessibilityToggleLabels) return true
-        if (accessibilityStopPrefixes.any { matchesExactPhrase(label, it) }) return true
         val cleaned = stripQuotes(label)
         if (cleaned in targetNames) return true
         return appActionPrefixPhrases.any { matchesActionPrefixPhrase(cleaned, it) } ||
@@ -268,12 +269,6 @@ class SettingsGuard(
                 }
             }
             return out.toString().replace(WHITESPACE_RUN, " ").trim()
-        }
-
-        /** True when `label` equals `phrase` followed only by optional punctuation or whitespace (no extra words). */
-        private fun matchesExactPhrase(label: String, phrase: String): Boolean {
-            if (!label.startsWith(phrase)) return false
-            return label.substring(phrase.length).none { it.isLetterOrDigit() }
         }
 
         /**
