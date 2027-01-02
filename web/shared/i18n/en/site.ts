@@ -345,7 +345,9 @@ export default {
         android: {
             text: "Phones and tablets with Android 8 or newer.",
             action: "Download the APK",
-            note: "Allow installing apps from your browser when Android asks, then open the downloaded file."
+            note: "Allow installing apps from your browser when Android asks, then open the downloaded file.",
+            playAction: "Get it on Google Play",
+            playNote: "Install directly from Google Play on your child's device."
         },
         windows: {
             text: "PCs and laptops with Windows 10 version 2004 or newer, or Windows 11, 64-bit.",

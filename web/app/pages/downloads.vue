@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Download links for the child apps: iOS on TestFlight, Android APK, Windows installer and macOS app (settings app.downloads).
+// Download links for the child apps: iOS on TestFlight, Android on Google Play (or APK), Windows installer and macOS app (settings app.downloads).
 import {ArrowRight, Download, Laptop, Monitor, Smartphone, TabletSmartphone} from "lucide-vue-next"
 
 const config = useRuntimeConfig()
@@ -9,12 +9,33 @@ const {data: downloads} = await useFetch<Record<"android" | "ios" | "macos" | "w
 
 useSeoMeta({title: () => t("site.downloads.seoTitle"), description: () => t("site.downloads.seoDescription", {app: config.public.appName})})
 
-const platforms = computed(() => [
-    {id: "ios", name: "iOS", icon: Smartphone, url: downloads.value.ios, text: t("site.downloads.ios.text"), action: t("site.downloads.ios.action"), note: t("site.downloads.ios.note")},
-    {id: "android", name: "Android", icon: TabletSmartphone, url: downloads.value.android, text: t("site.downloads.android.text"), action: t("site.downloads.android.action"), note: t("site.downloads.android.note")},
-    {id: "windows", name: "Windows", icon: Monitor, url: downloads.value.windows, text: t("site.downloads.windows.text"), action: t("site.downloads.windows.action"), note: t("site.downloads.windows.note")},
-    {id: "macos", name: "macOS", icon: Laptop, url: downloads.value.macos, text: t("site.downloads.macos.text"), action: t("site.downloads.macos.action"), note: t("site.downloads.macos.note")}
-])
+// Detect Google Play links so the Android card shows Play Store copy instead of APK sideload instructions.
+function isPlayStoreUrl(url: string): boolean {
+    if (!url) return false
+    try {
+        return new URL(url).hostname === "play.google.com"
+    } catch {
+        return false
+    }
+}
+
+const platforms = computed(() => {
+    const androidOnPlay = isPlayStoreUrl(downloads.value.android)
+    return [
+        {id: "ios", name: "iOS", icon: Smartphone, url: downloads.value.ios, text: t("site.downloads.ios.text"), action: t("site.downloads.ios.action"), note: t("site.downloads.ios.note")},
+        {
+            id: "android",
+            name: "Android",
+            icon: TabletSmartphone,
+            url: downloads.value.android,
+            text: t("site.downloads.android.text"),
+            action: t(androidOnPlay ? "site.downloads.android.playAction" : "site.downloads.android.action"),
+            note: t(androidOnPlay ? "site.downloads.android.playNote" : "site.downloads.android.note")
+        },
+        {id: "windows", name: "Windows", icon: Monitor, url: downloads.value.windows, text: t("site.downloads.windows.text"), action: t("site.downloads.windows.action"), note: t("site.downloads.windows.note")},
+        {id: "macos", name: "macOS", icon: Laptop, url: downloads.value.macos, text: t("site.downloads.macos.text"), action: t("site.downloads.macos.action"), note: t("site.downloads.macos.note")}
+    ]
+})
 </script>
 
 <template>
