@@ -1,11 +1,16 @@
 package com.saidatela.app.sync
 
+import android.content.ContextWrapper
+import android.content.Intent
 import android.content.SharedPreferences
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+import com.saidatela.app.service.SaidatelaDeviceAdminReceiver
+import com.saidatela.app.system.deactivateDeviceAdmin
 import org.junit.Test
 
 class UnlinkerCleanupTest {
@@ -83,20 +88,106 @@ class UnlinkerCleanupTest {
     }
 
     @Test
-    fun `retry never removes device admin while paired and pairing clears stale marker`() {
+    fun `retry never removes device admin while paired and markPaired clears stale marker`() {
         val prefs = InMemoryUnlinkPreferences()
         markPendingDeviceAdminRemoval(prefs)
+        var pairedInStore = false
         var calls = 0
+        val unlinker = Unlinker(
+            cleanupPrefs = prefs,
+            isPairedProvider = { pairedInStore },
+            isStateEmpty = { true },
+            clearSecureStore = { pairedInStore = false },
+            resetAccessibilityConsent = {},
+            removeDeviceAdmin = {
+                calls++
+                true
+            }
+        )
 
-        assertTrue(retryPendingDeviceAdminRemoval(prefs, isPaired = true, removeDeviceAdmin = {
-            calls++
-            true
-        }))
+        assertFalse(unlinker.paired.value)
+        assertTrue(hasPendingDeviceAdminRemoval(prefs))
+
+        // Pairing clears the stale marker and updates paired state directly through Unlinker.markPaired().
+        pairedInStore = true
+        unlinker.markPaired()
+        assertTrue(unlinker.paired.value)
+        assertFalse(hasPendingDeviceAdminRemoval(prefs))
+
+        // Even if a marker were present while paired, retry never deactivates the admin.
+        markPendingDeviceAdminRemoval(prefs)
+        assertTrue(unlinker.retryPendingDeviceAdminRemoval())
         assertEquals(0, calls)
         assertTrue(hasPendingDeviceAdminRemoval(prefs))
 
-        clearPendingDeviceAdminRemoval(prefs)
+        // Calling markPaired() again clears it.
+        unlinker.markPaired()
         assertFalse(hasPendingDeviceAdminRemoval(prefs))
+    }
+
+    @Test
+    fun `async device admin deactivation keeps pending marker until confirmed by onDisabled or retry`() = runTest {
+        val prefs = InMemoryUnlinkPreferences()
+        var pairedInStore = true
+        var adminActive = true
+        var removeCalls = 0
+        val unlinker = Unlinker(
+            cleanupPrefs = prefs,
+            isPairedProvider = { pairedInStore },
+            isStateEmpty = { false },
+            clearSecureStore = { pairedInStore = false },
+            resetAccessibilityConsent = {},
+            removeDeviceAdmin = {
+                deactivateDeviceAdmin(
+                    isActive = { adminActive },
+                    removeActiveAdmin = { removeCalls++ }
+                )
+            }
+        )
+
+        // During unlink, removeActiveAdmin returns asynchronously while admin is still active: marker stays pending.
+        unlinker.unlink("test")
+        assertFalse(unlinker.paired.value)
+        assertEquals(1, removeCalls)
+        assertTrue(hasPendingDeviceAdminRemoval(prefs))
+
+        // While admin is still active, retry tries again and keeps the marker set.
+        assertFalse(unlinker.retryPendingDeviceAdminRemoval())
+        assertEquals(2, removeCalls)
+        assertTrue(hasPendingDeviceAdminRemoval(prefs))
+
+        // Once Android completes async deactivation and fires onDisabled, the marker is cleared even while unpaired.
+        adminActive = false
+        val fakeContext = object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
+        }
+        SaidatelaDeviceAdminReceiver().onDisabled(fakeContext, Intent())
+        assertFalse(hasPendingDeviceAdminRemoval(prefs))
+
+        // Subsequent retries are no-ops.
+        assertTrue(unlinker.retryPendingDeviceAdminRemoval())
+        assertEquals(2, removeCalls)
+    }
+
+    @Test
+    fun `deactivateDeviceAdmin confirms inactive state before returning true`() {
+        var active = false
+        var calls = 0
+        assertTrue(deactivateDeviceAdmin(isActive = { active }, removeActiveAdmin = { calls++ }))
+        assertEquals(0, calls)
+
+        // Synchronous deactivation confirms inactive immediately.
+        active = true
+        assertTrue(deactivateDeviceAdmin(isActive = { active }, removeActiveAdmin = {
+            calls++
+            active = false
+        }))
+        assertEquals(1, calls)
+
+        // Asynchronous deactivation that leaves admin active returns false so the caller keeps retrying.
+        active = true
+        assertFalse(deactivateDeviceAdmin(isActive = { active }, removeActiveAdmin = { calls++ }))
+        assertEquals(2, calls)
     }
 }
 

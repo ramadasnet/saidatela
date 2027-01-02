@@ -178,14 +178,19 @@ class PermissionChecker(private val context: Context) {
         return dpm.isAdminActive(adminComponent)
     }
 
-    /** Deactivates the device admin receiver when active (used during unlinking so the app can be uninstalled). */
+    /**
+     * Deactivates the device admin receiver when active (used during unlinking so the app can be uninstalled).
+     * Returns true only once `!dpm.isAdminActive` confirms deactivation: `removeActiveAdmin` is asynchronous on
+     * Android, so a `false` return keeps the unlink retry marker set until `SaidatelaDeviceAdminReceiver.onDisabled`
+     * or a later retry confirms removal.
+     */
     fun removeDeviceAdmin(): Boolean {
         if (!isDeviceAdminSupported()) return true
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return false
-        if (dpm.isAdminActive(adminComponent)) {
-            dpm.removeActiveAdmin(adminComponent)
-        }
-        return true
+        return deactivateDeviceAdmin(
+            isActive = { dpm.isAdminActive(adminComponent) },
+            removeActiveAdmin = { dpm.removeActiveAdmin(adminComponent) }
+        )
     }
 
     /** True when notifications can be posted. */
@@ -224,6 +229,17 @@ class PermissionChecker(private val context: Context) {
             PermissionId.BATTERY -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
         }
     }
+}
+
+/**
+ * Deactivates the device admin when active and returns true only once `!isActive()` confirms deactivation.
+ * `DevicePolicyManager.removeActiveAdmin` is asynchronous on Android, so returning false keeps retries pending.
+ */
+internal fun deactivateDeviceAdmin(isActive: () -> Boolean, removeActiveAdmin: () -> Unit): Boolean {
+    if (isActive()) {
+        removeActiveAdmin()
+    }
+    return !isActive()
 }
 
 private const val ACCESSIBILITY_DISCLOSURE_VERSION = 1
