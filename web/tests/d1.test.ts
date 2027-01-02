@@ -1030,11 +1030,23 @@ describe("heartbeat missingPermissions", () => {
         const retry = await createTimeRequest(family, {...child, config: disabled}, device, minutes)
         expect(retry).toMatchObject({created: false, token: null})
         expect(retry.request._id).toBe(first.request._id)
+        // A retry from a device that lost plan coverage (e.g. second child after downgrading to Free) also stays idempotent.
+        const secondChild = {...other, config}
+        await updateChild(secondChild._id, {config, updatedAt: new Date()})
+        const coveredSecond = await createTimeRequest({...family, plan: "max", stripeSubscriptionStatus: "active"}, secondChild, otherDevice, minutes)
+        expect(coveredSecond.created).toBe(true)
+        const uncoveredRetry = await createTimeRequest({...family, plan: "free", stripeSubscriptionStatus: undefined}, secondChild, otherDevice, minutes)
+        expect(uncoveredRetry).toMatchObject({created: false, token: null})
+        expect(uncoveredRetry.request._id).toBe(coveredSecond.request._id)
         // A new request is still refused while requests are off.
+        const third = {_id: createId(), familyId: family._id, name: "Lin", color: "#1971c2", config: disabled, createdAt: new Date(now.getTime() + 2000), updatedAt: now}
+        const thirdDevice = {...device, _id: createId(), childId: third._id}
+        await insertChild(third)
+        await insertDevice(thirdDevice)
         const warn = spyOn(logger, "warn")
         try {
-            await expect(createTimeRequest(family, {...other, config: disabled}, otherDevice, minutes)).rejects.toMatchObject({statusCode: 409})
-            expect(warn).toHaveBeenCalledWith("TimeRequests.create", `Device ${otherDevice._id}`, "Time requests are disabled")
+            await expect(createTimeRequest({...family, plan: "max", stripeSubscriptionStatus: "active"}, third, thirdDevice, minutes)).rejects.toMatchObject({statusCode: 409})
+            expect(warn).toHaveBeenCalledWith("TimeRequests.create", `Device ${thirdDevice._id}`, "Time requests are disabled")
         } finally {
             warn.mockRestore()
         }

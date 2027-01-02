@@ -106,15 +106,15 @@ export async function createTimeRequest(family: Doc<FamilyDocument>, child: Doc<
         logger.warn("TimeRequests.create", `Device ${device._id}`, `Unsupported time preset: ${minutes} minutes`)
         throw localizedError(400, "server.errors.extraTimePreset", {presets: presets.join(", ")})
     }
-    if (!(await isDeviceEntitled(family, device._id))) {
-        logger.warn("TimeRequests.create", `Device ${device._id}`, "Device is not covered by the plan")
-        throw localizedError(403, "server.errors.deviceNotCovered")
-    }
     const today = localDate(new Date(), family.timezone)
-    // A retry of a request already pending stays idempotent, even if the guardians turned requests off since.
+    // A retry of a request already pending stays idempotent, even if the device lost plan coverage or the guardians turned requests off since.
     const pending = await currentTimeRequest(child._id, today)
     if (pending?.status === "pending") {
         return {request: pending, token: null, created: false}
+    }
+    if (!(await isDeviceEntitled(family, device._id))) {
+        logger.warn("TimeRequests.create", `Device ${device._id}`, "Device is not covered by the plan")
+        throw localizedError(403, "server.errors.deviceNotCovered")
     }
     // With time bonuses, the guardians may turn requests off altogether; otherwise a child who used every
     // time bonus of the week or month cannot ask for more time either.
