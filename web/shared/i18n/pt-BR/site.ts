@@ -348,7 +348,9 @@ const site: Messages["site"] = {
         android: {
             text: "Celulares e tablets com Android 8 ou mais recente.",
             action: "Baixar o APK",
-            note: "Permita a instalação de apps pelo navegador quando o Android pedir e depois abra o arquivo baixado."
+            note: "Permita a instalação de apps pelo navegador quando o Android pedir e depois abra o arquivo baixado.",
+            playAction: "Baixar no Google Play",
+            playNote: "Instale diretamente pelo Google Play no dispositivo da criança."
         },
         windows: {
             text: "PCs e notebooks com Windows 10 versão 2004 ou mais recente, ou Windows 11, 64 bits.",

@@ -45,16 +45,16 @@
             "umami": {"scriptUrl": "https://todeolho.ramadas.net/script.js", "websiteId": "7dff42c6-7d73-497a-96c6-5ac18b9e0628"}
         },
         // Child app downloads listed on the /downloads page (empty shows "coming soon").
-        // Android, macOS and Windows builds are hosted on downloads.saidatela.com (Cloudflare R2); iOS ships through TestFlight.
+        // Android is on Google Play; iOS, macOS and Windows links are empty until builds are published.
         "downloads": {
-            // Android APK file.
-            "android": "https://downloads.saidatela.com/saidatela-android.apk",
-            // iOS public TestFlight invite link.
+            // Android Google Play listing or direct APK link.
+            "android": "https://play.google.com/store/apps/details?id=com.saidatela.app",
+            // iOS public TestFlight invite or App Store link.
             "ios": "",
-            // macOS app.
-            "macos": "https://downloads.saidatela.com/saidatela-macos.dmg",
-            // Windows installer (.exe).
-            "windows": "https://downloads.saidatela.com/saidatela-win-x64-setup.exe"
+            // macOS app download link.
+            "macos": "",
+            // Windows installer (.exe) download link.
+            "windows": ""
         },
         "name": "Saidatela",
         // Who runs this instance, shown on the Terms, Privacy Policy and Impressum pages. Change it when self-hosting.

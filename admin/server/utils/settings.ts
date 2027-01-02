@@ -139,7 +139,7 @@ const groups: GroupDefinition[] = [
             {key: "app.support.email", label: "Support email", type: "email"},
             {key: "app.support.ragpulse.url", label: "RAGPulse chat URL", type: "url"},
             {key: "app.support.ragpulse.projectId", label: "RAGPulse project ID", hint: "Empty shows the support email instead of the chat"},
-            {key: "app.downloads.android", label: "Android download", type: "url", hint: "APK file"},
+            {key: "app.downloads.android", label: "Android download", type: "url", hint: "Google Play link or APK file"},
             {key: "app.downloads.ios", label: "iOS download", type: "url", hint: "TestFlight or App Store link"},
             {key: "app.downloads.macos", label: "macOS download", type: "url"},
             {key: "app.downloads.windows", label: "Windows download", type: "url", hint: "Installer (.exe)"}
