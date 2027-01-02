@@ -64,7 +64,7 @@ object AppGraph {
     val inventory: AppInventory by lazy { AppInventory(application) }
     val scheduler: ProtectionScheduler by lazy { ProtectionScheduler(application) }
     val foreground: ForegroundTracker by lazy { ForegroundTracker() }
-    val settingsGuard: SettingsGuard by lazy { SettingsGuard(application.getString(R.string.app_name), application.getString(R.string.accessibility_service_label)) }
+    val settingsGuard: SettingsGuard by lazy { SettingsGuard(application.getString(R.string.app_name), application.getString(R.string.accessibility_service_label), application.packageName) }
 
     val usageSession: UsageSession by lazy { UsageSession(usageStore, stateStore) }
     val enforcement: EnforcementController by lazy {

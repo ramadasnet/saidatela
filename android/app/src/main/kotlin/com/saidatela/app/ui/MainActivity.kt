@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
                 AppGraph.sync.heartbeat("app-open")
                 AppGraph.sync.reportLocationIfDue()
             }
+        } else {
+            AppGraph.unlinker.retryPendingDeviceAdminRemoval()
         }
     }
 

@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 import com.saidatela.app.AppGraph
 import com.saidatela.app.R
 import com.saidatela.app.data.model.DeviceEvent
+import com.saidatela.app.sync.clearPendingDeviceAdminRemoval
 
 /** Device admin hooks: warns before deactivation and reports the removal of the admin as a tamper event. */
 class SaidatelaDeviceAdminReceiver : DeviceAdminReceiver() {
@@ -31,6 +32,7 @@ class SaidatelaDeviceAdminReceiver : DeviceAdminReceiver() {
 
     override fun onDisabled(context: Context, intent: Intent) {
         Log.w(TAG, "Device admin disabled")
+        clearPendingDeviceAdminRemoval(context)
         if (!AppGraph.isInitialized || !AppGraph.secureStore.isPaired) return
         AppGraph.enforcement.setDeviceAdminRemoved(true)
         val pending = goAsync()
